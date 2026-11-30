@@ -66,7 +66,8 @@ def test_node04_power_table_follows_node02_nets_on_open(qapp):
         assert [r.channel for r in panel._config.power_rows] == \
             ["daqm908a_1:1", "daqm908a_1:2"]
         assert panel.rgnd_table.item(0, 0).text() == "VDD_3V3"
-        assert panel.rgnd_table.item(0, 6).text() == "daqm908a_1:1"
+        assert panel.rgnd_table.cellWidget(0, 6).currentText() == \
+            "daqm908a_1:1"
     finally:
         wizard.deleteLater()
 
@@ -103,8 +104,9 @@ def test_node04_rail_rows_get_unique_ai_channels_and_sequence_order(qapp):
         assert all(not r.ai_channel for r in rows[12:])
         assert all(r.not_tested for r in rows[12:])
         assert panel.rails_table.rowCount() == 14
-        assert panel.rails_table.item(0, 4).text() == "U2355A AI01"
-        assert panel.rails_table.item(0, 5).text() == "1"
+        assert panel.rails_table.cellWidget(0, 4).currentText() == \
+            "U2355A AI01"
+        assert panel.rails_table.cellWidget(0, 5).value() == 1
     finally:
         wizard.deleteLater()
 

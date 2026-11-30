@@ -116,6 +116,8 @@ RAIL_LIMIT = 12                     # U2355A AI pool
 DEFAULT_RAIL_RATE_HZ = 20000
 DEFAULT_RAIL_WINDOW_MS = 1000
 DEFAULT_RAIL_ARM_LEAD_MS = 100
+#: production voltage window: +/- 0.1 % around the nominal (M167)
+VOLTAGE_TOLERANCE_PCT = 0.1
 RAIL_TOLERANCE_PCT = 5.0            # +/- 5 %
 
 
@@ -143,6 +145,9 @@ class ClockRow:
     ppm: float = DEFAULT_CLOCK_PPM
     resource: str = ""
     not_tested: bool = False
+    #: M167: the editable per-row window (0 = derive from nominal + ppm)
+    min_hz: float = 0.0
+    max_hz: float = 0.0
 
 
 @dataclass
@@ -321,6 +326,12 @@ def clock_limits_hz(nominal_hz: float, ppm: float) -> tuple[float, float]:
     return nominal_hz - delta, nominal_hz + delta
 
 
+def power_voltage_window(nominal_v: float) -> tuple[float, float]:
+    """The production voltage window: nominal +/- 0.1 % (M167)."""
+    delta = nominal_v * VOLTAGE_TOLERANCE_PCT / 100.0
+    return nominal_v - delta, nominal_v + delta
+
+
 def clock_resolution_ppm(freq_hz: float, gate_s: float) -> float:
     """Resolution the totalizer/counter delivers for a gate time."""
     return 1_000_000.0 / (freq_hz * gate_s)
@@ -431,7 +442,8 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
             "clock": [
                 {"net": r.net, "tp": r.tp, "nominal_hz": r.nominal_hz,
                  "ppm": r.ppm, "resource": r.resource or None,
-                 "not_tested": r.not_tested}
+                 "not_tested": r.not_tested,
+                 "min_hz": r.min_hz, "max_hz": r.max_hz}
                 for r in config.clock_rows],
             "rails": {
                 "rate_hz": config.rails.rate_hz,
@@ -500,7 +512,9 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
                  nominal_hz=float(r.get("nominal_hz", 0.0)),
                  ppm=float(r.get("ppm", DEFAULT_CLOCK_PPM)),
                  resource=r.get("resource") or "",
-                 not_tested=bool(r.get("not_tested", False)))
+                 not_tested=bool(r.get("not_tested", False)),
+                 min_hz=float(r.get("min_hz", 0.0)),
+                 max_hz=float(r.get("max_hz", 0.0)))
         for r in (channels.get("clock") or [])]
 
     rails = (channels.get("rails") or {})

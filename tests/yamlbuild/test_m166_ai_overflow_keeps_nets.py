@@ -128,7 +128,8 @@ def test_node04_rail_channel_uses_the_allocation_spelling(qapp):
         rows = panel._config.rails.rows
         assert [row.ai_channel for row in rows] == \
             ["U2355A AI01", "U2355A AI02"]
-        assert panel.rails_table.item(0, 4).text() == "U2355A AI01"
+        assert panel.rails_table.cellWidget(0, 4).currentText() == \
+            "U2355A AI01"
         # the equipment export carries the same string
         from mtkgui.gui.yamlbuild.equipment_config import \
             emit_equipment_config

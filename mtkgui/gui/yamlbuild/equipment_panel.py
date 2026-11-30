@@ -12,7 +12,10 @@ The panel still exposes ``validate()`` so the wizard can block
 """
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
@@ -40,14 +43,46 @@ from PySide6.QtWidgets import (
 
 from mtkgui.gui.yamlbuild.dialog_layout import hint
 from mtkgui.gui.yamlbuild.equipment_config import (
-    DEFAULT_PROMPT_OFF, DEFAULT_PROMPT_ON, FIXTURE_SIGNALS,
+    COUNTER_MAX_HZ, DEFAULT_PROMPT_OFF, DEFAULT_PROMPT_ON, FIXTURE_SIGNALS,
     FIXTURE_TYPE_ATE, INSTRUMENT_KEYS, INSTRUMENT_LABEL,
-    INSTRUMENT_PARENT, RESOURCE_COUNTER, RESOURCE_OUT_OF_RANGE,
-    RESOURCE_TOTALIZER, SOURCE_ADAPTER, SOURCE_PSU, EquipmentConfig,
-    RailRow, capacity_line, map_clock_resource, power_point_channel,
-    rail_ai_channel, rail_limits_v, validate)
+    INSTRUMENT_PARENT, RESOURCE_COUNTER,
+    RESOURCE_TOTALIZER, SOURCE_ADAPTER, SOURCE_PSU, VOLTAGE_TOLERANCE_PCT,
+    ClockRow, EquipmentConfig, PowerRow,
+    RailRow, capacity_line, clock_limits_hz, map_clock_resource,
+    power_point_channel, power_voltage_window,
+    rail_ai_channel, validate)
 
 TABS_LOCKED_TEXT = "Run an instrument check first (Instruments)"
+
+#: M167: the 80 offered DAQM908A points (node-04 spelling)
+POWER_CHANNELS: tuple[str, ...] = tuple(
+    power_point_channel(index) for index in range(1, 81))
+
+#: M167: the AI pool offered in the rails combo
+AI_CHANNELS: tuple[str, ...] = tuple(
+    rail_ai_channel(index) for index in range(1, 13))
+
+#: M167: edit-error paint
+_ERROR_BRUSH = QBrush(QColor("#fdecea"))
+
+
+def _ai_number(channel) -> int | None:
+    """The 1-based AI number of ``U2355A AI01`` (None for other text)."""
+    text = str(channel or "").strip()
+    prefix = "U2355A AI"
+    if not text.startswith(prefix):
+        return None
+    digits = text[len(prefix):]
+    return int(digits) if digits.isdigit() else None
+
+
+def _positive_from(text) -> float | None:
+    """The first positive number of a parse rule ("> 10" -> 10.0)."""
+    match = re.search(r"(\d+(?:\.\d+)?)", str(text or ""))
+    if not match:
+        return None
+    value = float(match.group(1))
+    return value if value > 0 else None
 
 #: key, tile title, one-line purpose, dialog width, dialog height
 MODULES: tuple[tuple[str, str, str, int, int], ...] = (
@@ -168,6 +203,11 @@ class EquipmentConfigPanel(QWidget):
         self.equipment_provider = equipment_provider
         #: M158a: the last Check availability result (read-only text).
         self._check_status: str = ""
+        #: M167: seed provenance and the TBD lists shown in the footers
+        self._rgnd_note: dict[str, str] = {}
+        self._tbd_power: set[str] = set()
+        self._tbd_clock: set[str] = set()
+        self._tbd_rails: set[str] = set()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -704,7 +744,12 @@ class EquipmentConfigPanel(QWidget):
         columns = ("Net", "Test Point", "R-GND min (ohm)", "Nominal (V)",
                    "Min (V)", "Max (V)", "Channel", "Not tested")
         self.rgnd_table = self._table(page, columns)
+        self.rgnd_table.itemChanged.connect(self._on_rgnd_item_changed)
         lay.addWidget(self.rgnd_table, 1)
+        self.lbl_rgnd_footer = QLabel("", page)
+        self.lbl_rgnd_footer.setObjectName("muted")
+        self.lbl_rgnd_footer.setWordWrap(True)
+        lay.addWidget(self.lbl_rgnd_footer)
         lay.addWidget(hint(
             "step 1 measures two-wire R-GND on all 80 points; step 2 applies "
             "the rail and judges the voltage window (±0.1 %)", 1140))
@@ -713,7 +758,12 @@ class EquipmentConfigPanel(QWidget):
     def _table(self, parent: QWidget, columns: tuple[str, ...]) -> QTableWidget:
         table = QTableWidget(0, len(columns), parent)
         table.setHorizontalHeaderLabels(columns)
-        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        # M167: the parse owns the net name only - every other cell is an
+        # operator-editable plan value (double-click / selected-key edit)
+        table.setEditTriggers(
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.SelectedClicked
+            | QAbstractItemView.EditTrigger.EditKeyPressed)
         table.setAlternatingRowColors(True)
         table.verticalHeader().setVisible(False)
         header = table.horizontalHeader()
@@ -753,15 +803,27 @@ class EquipmentConfigPanel(QWidget):
         columns = ("Net", "Test Point", "Nominal (kHz)", "Min (kHz)",
                    "Max (kHz)", "Resource", "Not tested")
         self.clock_table = self._table(page, columns)
+        self.clock_table.itemChanged.connect(self._on_clock_item_changed)
         lay.addWidget(self.clock_table, 1)
+        self.lbl_clock_footer = QLabel("", page)
+        self.lbl_clock_footer.setObjectName("muted")
+        self.lbl_clock_footer.setWordWrap(True)
+        lay.addWidget(self.lbl_clock_footer)
         lay.addWidget(hint(
             "resources map by nominal frequency: U2355A counter below 6 MHz, "
             "DAQM907A totalizer below 100 kHz", 1140))
         return page
 
     def _on_ppm(self) -> None:
+        ppm = self.ppm_spin.value()
+        for row in self._config.clock_rows:
+            row.ppm = ppm
+            if row.nominal_hz:
+                row.min_hz, row.max_hz = clock_limits_hz(
+                    row.nominal_hz, ppm)
         self._refresh_clock_table()
         self.refresh_tiles()
+        self.content_changed.emit()
 
     def _on_gate(self) -> None:
         self._refresh_clock_table()
@@ -805,7 +867,12 @@ class EquipmentConfigPanel(QWidget):
         self.lbl_rails_caption.setWordWrap(True)
         lay.addWidget(self.lbl_rails_caption)
         self.rails_table = self._table(page, columns)
+        self.rails_table.itemChanged.connect(self._on_rail_item_changed)
         lay.addWidget(self.rails_table, 1)
+        self.lbl_rails_footer = QLabel("", page)
+        self.lbl_rails_footer.setObjectName("muted")
+        self.lbl_rails_footer.setWordWrap(True)
+        lay.addWidget(self.lbl_rails_footer)
         lay.addWidget(hint(
             "record-only: samples are written to the CSV log and plotted on "
             "the Test Work Flow page; MTK judges nothing", 1140))
@@ -913,15 +980,16 @@ class EquipmentConfigPanel(QWidget):
 
     # ------------------------------------------------- M164 net hand-off
     def apply_parsed_nets(self, parsed: dict | None) -> None:
-        """Fill node 04 from node 02's parse (M164).
+        """Fill node 04 from node 02's parse (M164/M167).
 
         The three tables follow the parsed nets: power rows (and one rail
-        per power net) plus clock rows.  Operator choices already stored
-        in the persisted config win for the nets that survive; a net the
-        operator never touched gets the deterministic default channel.
-        An empty parse dict (no ``power_nets`` key at all) is a fresh
-        project and leaves the tables alone; a parse that produced zero
-        nets replaces them with zero rows (never stale rows).
+        per power net) plus clock rows.  A fresh row is seeded with the
+        parser's ``net_details`` (test point, nominal, R-GND rule) so a
+        new project never opens with zeros (M167); an operator choice
+        already stored in the persisted config wins for the nets that
+        survive.  An empty parse dict (no ``power_nets`` key at all) is a
+        fresh project and leaves the tables alone; a parse that produced
+        zero nets replaces them with zero rows (never stale rows).
         """
         if not isinstance(parsed, dict) or "power_nets" not in parsed:
             return
@@ -929,24 +997,84 @@ class EquipmentConfigPanel(QWidget):
                  if str(name).strip()]
         clock = [str(name).strip() for name in parsed.get("clock_nets") or []
                  if str(name).strip()]
+        details = parsed.get("net_details")
+        if not isinstance(details, dict):
+            details = {}
+        self._rgnd_note = {}
+        self._tbd_power = set()
+        self._tbd_clock = set()
+        self._tbd_rails = set()
         # M165: the gate compares these counts against the allocated rows
         self._config.parsed_power_nets = len(power)
         self._config.parsed_clock_nets = len(clock)
-        self._merge_power_nets(power)
-        self._merge_clock_nets(clock)
-        self._merge_rail_nets(power)
+        self._merge_power_nets(power, details)
+        self._merge_clock_nets(clock, details)
+        self._merge_rail_nets(power, details)
         self._refresh_rgnd_table()
         self._refresh_clock_table()
         self._refresh_rails_table()
         self.refresh_tiles()
+        self._seed_footer(len(power), len(clock))
 
-    def _merge_power_nets(self, names: list[str]) -> None:
-        from mtkgui.gui.yamlbuild.equipment_config import PowerRow
+    def _seed_footer(self, power: int, clock: int) -> None:
+        """Name where the seeded values came from and what is still TBD."""
+        note = (f"Seeded {power} power nets from 02: test point, nominal "
+                "and the ±0.1 % window")
+        tbd = sorted(self._tbd_power)
+        if tbd:
+            note += "; nominal (TBD): " + ", ".join(tbd)
+        self._set_footer(self.lbl_rgnd_footer, note)
+        note = f"Seeded {clock} clock nets from 02: nominal and resource"
+        tbd = sorted(self._tbd_clock)
+        if tbd:
+            note += "; nominal (TBD): " + ", ".join(tbd)
+        self._set_footer(self.lbl_clock_footer, note)
+        self._set_footer(
+            self.lbl_rails_footer,
+            "Seeded rails in up-sequence order: Order n <-> U2355A AI<n> "
+            "for the 12 captured rails")
+
+    def _merge_power_nets(self, names: list[str], details: dict) -> None:
+        from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
+
         previous = {r.net: r for r in self._config.power_rows}
         rows: list = []
         for name in names:
+            info = details.get(name) or {}
             old = previous.get(name)
-            rows.append(old if old is not None else PowerRow(net=name))
+            if old is not None:
+                # operator/config values win (M164 merge rule); only the
+                # blanks a pre-M167 project carries are back-filled
+                if not old.tp:
+                    old.tp = str(info.get("test_point") or "")
+                if not old.nominal_v:
+                    volts = expected_voltage(name)
+                    if volts is not None:
+                        old.nominal_v = volts
+                    else:
+                        self._tbd_power.add(name)
+                if old.nominal_v and not old.min_v and not old.max_v:
+                    old.min_v, old.max_v = power_voltage_window(
+                        old.nominal_v)
+                self._rgnd_note[name] = "default 30 Ω"
+                rows.append(old)
+                continue
+            row = PowerRow(net=name)
+            row.tp = str(info.get("test_point") or "")
+            volts = expected_voltage(name)
+            if volts is not None:
+                row.nominal_v = volts
+                row.min_v, row.max_v = power_voltage_window(volts)
+            else:
+                self._tbd_power.add(name)
+            rule = _positive_from(info.get("limits"))
+            if rule is not None:
+                row.r_gnd_min_ohm = rule
+                self._rgnd_note[name] = (
+                    f"from the parse: {info.get('limits')}")
+            else:
+                self._rgnd_note[name] = "default 30 Ω"
+            rows.append(row)
         self._assign_power_channels(rows)
         self._config.power_rows = rows
 
@@ -970,31 +1098,73 @@ class EquipmentConfigPanel(QWidget):
                     used.add(candidate)
                     break
 
-    def _merge_clock_nets(self, names: list[str]) -> None:
-        from mtkgui.gui.yamlbuild.equipment_config import ClockRow
+    def _merge_clock_nets(self, names: list[str], details: dict) -> None:
+        from mtkgui.gui.yamlbuild.ict_sequence import expected_hz
+
+        ppm = self.ppm_spin.value() if hasattr(self, "ppm_spin") else 50
         previous = {r.net: r for r in self._config.clock_rows}
         rows: list = []
         for name in names:
+            info = details.get(name) or {}
             old = previous.get(name)
-            rows.append(old if old is not None else ClockRow(net=name))
-        for row in rows:
-            if not row.resource:
-                row.resource = map_clock_resource(row.nominal_hz)
+            if old is not None:
+                if not old.tp:
+                    old.tp = str(info.get("test_point") or "")
+                if not old.nominal_hz:
+                    hz = expected_hz(name)
+                    if hz:
+                        old.nominal_hz = hz
+                    else:
+                        self._tbd_clock.add(name)
+                if old.nominal_hz and not old.min_hz and not old.max_hz:
+                    old.min_hz, old.max_hz = clock_limits_hz(
+                        old.nominal_hz, ppm)
+                if not old.resource and old.nominal_hz:
+                    old.resource = map_clock_resource(old.nominal_hz)
+                rows.append(old)
+                continue
+            row = ClockRow(net=name)
+            row.tp = str(info.get("test_point") or "")
+            hz = expected_hz(name)
+            if hz:
+                row.nominal_hz = hz
+                row.min_hz, row.max_hz = clock_limits_hz(hz, ppm)
+                row.resource = map_clock_resource(hz)
+            else:
+                self._tbd_clock.add(name)
+            rows.append(row)
         self._config.clock_rows = rows
 
-    def _merge_rail_nets(self, names: list[str]) -> None:
-        """One rail row per power net, in up-sequence order (M164)."""
+    def _merge_rail_nets(self, names: list[str], details: dict) -> None:
+        """One rail row per power net, in up-sequence order (M164/M167)."""
+        from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
+
         previous = {r.rail: r for r in self._config.rails.rows}
         rows: list = []
         for name in names:
             old = previous.get(name)
             if old is not None:
+                if not old.nominal_v:
+                    volts = expected_voltage(name)
+                    if volts is not None:
+                        old.nominal_v = volts
+                    else:
+                        self._tbd_rails.add(name)
+                if old.nominal_v and not old.min_v and not old.max_v:
+                    old.min_v, old.max_v = power_voltage_window(
+                        old.nominal_v)
                 rows.append(old)
+                continue
+            row = RailRow(rail=name)
+            volts = expected_voltage(name)
+            if volts is not None:
+                row.nominal_v = volts
+                row.min_v, row.max_v = power_voltage_window(volts)
             else:
-                rows.append(RailRow(rail=name))
+                self._tbd_rails.add(name)
+            rows.append(row)
         self._assign_rail_channels(rows)
-        for order, row in enumerate(rows, start=1):
-            row.order = order
+        self._normalize_rail_orders(rows)
         self._config.rails.rows = rows
 
     @staticmethod
@@ -1026,44 +1196,443 @@ class EquipmentConfigPanel(QWidget):
                 row.not_tested = False
                 row.note = ""
             if row.nominal_v and not row.min_v and not row.max_v:
-                row.min_v, row.max_v = rail_limits_v(row.nominal_v)
+                row.min_v, row.max_v = power_voltage_window(row.nominal_v)
 
+    @staticmethod
+    def _normalize_rail_orders(rows: list) -> None:
+        """Order n <-> U2355A AI<n> for every captured rail (M167 §4).
+
+        A captured rail takes its AI number as the up-sequence order, so
+        a re-parse can never leave an input rail on AI07 with Order 1;
+        the uncaptured rails continue after the captured orders.
+        """
+        used: set[int] = set()
+        for row in rows:
+            number = _ai_number(row.ai_channel)
+            if number is not None:
+                row.order = number
+                used.add(number)
+        nxt = 1
+        for row in rows:
+            if _ai_number(row.ai_channel) is not None:
+                continue
+            while nxt in used:
+                nxt += 1
+            row.order = nxt
+            used.add(nxt)
+
+    # ------------------------------------------------- editable plan cells
+    @staticmethod
+    def _fmt(value: float) -> str:
+        """A limit with 3 decimals and at least one ("5.0", "4.995")."""
+        text = f"{value:.3f}".rstrip("0").rstrip(".")
+        return text if "." in text else text + ".0"
+
+    @staticmethod
+    def _parse_float(text: str) -> float | None:
+        try:
+            return float(str(text).strip())
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _mark(widget, error: bool) -> None:
+        if widget is None:
+            return
+        widget.setStyleSheet(
+            "border: 1px solid #b91c1c;" if error else "")
+
+    def _set_footer(self, label, text: str) -> None:
+        if label is not None:
+            label.setText(text)
+
+    def _accept(self, target, label, text: str) -> None:
+        """A committed edit: clear the paint, name the result, persist."""
+        if hasattr(target, "setBackground"):
+            target.setBackground(QBrush())
+        else:
+            self._mark(target, False)
+        self._set_footer(label, text)
+        self.content_changed.emit()
+        self.refresh_tiles()
+
+    def _reject(self, item, label, reason: str) -> None:
+        """An edit that never reaches the model: paint + name the reason."""
+        item.setBackground(_ERROR_BRUSH)
+        self._set_footer(label, reason)
+
+    def _channel_owners(self, exclude_net: str = "") -> dict[str, tuple]:
+        """Every allocated resource channel -> (table, net) (M167).
+
+        The power Channel column and the rails AI channel share one rack,
+        so a free-text DAQM908A cell may collide with an AI channel; the
+        check spans BOTH tables.  The row under test is excluded so its
+        own (tentative) value never shadows the real owner."""
+        owners: dict[str, tuple] = {}
+        for row in self._config.rails.rows:
+            channel = str(row.ai_channel or "").strip()
+            if channel and channel not in owners:
+                owners[channel] = ("rail", row.rail)
+        for row in self._config.power_rows:
+            if row.net == exclude_net:
+                continue
+            channel = str(row.channel or "").strip()
+            if channel and channel not in owners:
+                owners[channel] = ("power", row.net)
+        return owners
+
+    def _power_issues(self, row) -> list[str]:
+        """The per-row power rules, reusing the export-gate vocabulary."""
+        net = row.net
+        issues: list[str] = []
+        channel = str(row.channel or "").strip()
+        if not channel:
+            issues.append(f"row {net}: channel not allocated")
+        else:
+            owner = self._channel_owners(exclude_net=net).get(channel)
+            if owner and owner != ("power", net):
+                issues.append(
+                    f"row {net}: channel {channel} already used by "
+                    f"{owner[1]}")
+            elif channel not in POWER_CHANNELS:
+                issues.append(
+                    f"row {net}: channel {channel} not in the DAQM908A pool")
+        if row.r_gnd_min_ohm <= 0:
+            issues.append(f"row {net}: R-GND min must be > 0")
+        if row.nominal_v > 0:
+            lo, hi = power_voltage_window(row.nominal_v)
+            if not (lo - 1e-9 <= row.min_v < row.nominal_v < row.max_v
+                    <= hi + 1e-9):
+                issues.append(
+                    f"row {net}: limits outside the "
+                    f"±{VOLTAGE_TOLERANCE_PCT:g} % band")
+        return issues
+
+    def _clock_issues(self, row) -> list[str]:
+        """The per-row clock rules: frequency -> resource + ppm window."""
+        net = row.net
+        issues: list[str] = []
+        if row.nominal_hz > COUNTER_MAX_HZ:
+            issues.append(
+                f"clock {net}: > 6 MHz is not measurable on this rack")
+        elif row.nominal_hz > 0:
+            expected = map_clock_resource(row.nominal_hz)
+            if row.resource and row.resource != expected:
+                issues.append(
+                    f"clock {net}: resource {row.resource} does not "
+                    f"match {expected}")
+            lo, hi = clock_limits_hz(row.nominal_hz, row.ppm)
+            if row.min_hz or row.max_hz:
+                if not (lo - 1e-6 <= row.min_hz < row.nominal_hz
+                        < row.max_hz <= hi + 1e-6):
+                    issues.append(
+                        f"clock {net}: limits outside the "
+                        f"±{row.ppm:g} ppm window")
+        return issues
+
+    def _rail_issues(self) -> list[str]:
+        """Order n <-> U2355A AI<n>; unique channels and orders."""
+        issues: list[str] = []
+        channels: dict[str, str] = {}
+        orders: dict[int, str] = {}
+        power_channels = {str(r.channel or "").strip()
+                          for r in self._config.power_rows}
+        for row in self._config.rails.rows:
+            channel = str(row.ai_channel or "").strip()
+            if channel:
+                number = _ai_number(channel)
+                if number is None or number != row.order:
+                    issues.append(
+                        f"rail {row.rail}: channel/order mismatch")
+                if channel in channels or channel in power_channels:
+                    issues.append(
+                        f"rail {row.rail}: channel/order mismatch")
+                channels[channel] = row.rail
+            if row.order in orders:
+                issues.append(f"rail {row.rail}: channel/order mismatch")
+            orders[row.order] = row.rail
+        return issues
+
+    # ---- power table (R-GND & Voltage)
     def _refresh_rgnd_table(self) -> None:
         rows = self._config.power_rows
         self.lbl_rgnd.setText(
             f"Source: {len(rows)} power nets from 02")
-        self.rgnd_table.setRowCount(len(rows))
-        for i, r in enumerate(rows):
-            vals = (r.net, r.tp, str(r.r_gnd_min_ohm),
-                    f"{r.nominal_v:g}", f"{r.min_v:g}", f"{r.max_v:g}",
-                    r.channel or "", str(r.not_tested))
-            for col, v in enumerate(vals):
-                item = QTableWidgetItem(v)
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.rgnd_table.setItem(i, col, item)
+        table = self.rgnd_table
+        table.blockSignals(True)
+        try:
+            table.setRowCount(len(rows))
+            for i, r in enumerate(rows):
+                net = QTableWidgetItem(r.net)
+                net.setFlags(net.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                table.setItem(i, 0, net)
+                for col, text in ((1, r.tp),
+                                  (2, self._fmt(r.r_gnd_min_ohm)),
+                                  (3, self._fmt(r.nominal_v)),
+                                  (4, self._fmt(r.min_v)),
+                                  (5, self._fmt(r.max_v))):
+                    item = QTableWidgetItem(text)
+                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
+                    if col == 2:
+                        item.setToolTip(
+                            self._rgnd_note.get(r.net, "default 30 Ω"))
+                    if col == 3 and not r.nominal_v:
+                        item.setToolTip("nominal (TBD)")
+                    table.setItem(i, col, item)
+                combo = QComboBox(table)
+                combo.setEditable(True)
+                combo.addItems(("",) + POWER_CHANNELS)
+                combo.setCurrentText(r.channel or "")
+                combo.activated.connect(
+                    lambda _index, row=i: self._on_power_channel(row))
+                combo.lineEdit().editingFinished.connect(
+                    lambda row=i: self._on_power_channel(row))
+                table.setCellWidget(i, 6, combo)
+                box = QCheckBox(table)
+                box.setChecked(r.not_tested)
+                box.toggled.connect(
+                    lambda checked, row=i: self._on_power_not_tested(
+                        row, checked))
+                table.setCellWidget(i, 7, box)
+        finally:
+            table.blockSignals(False)
         self.refresh_tiles()
 
+    def _on_rgnd_item_changed(self, item) -> None:
+        col = item.column()
+        index = item.row()
+        rows = self._config.power_rows
+        if col not in (1, 2, 3, 4, 5) or not (0 <= index < len(rows)):
+            return
+        row = rows[index]
+        text = item.text().strip()
+        if col == 1:
+            row.tp = text
+            self._accept(item, self.lbl_rgnd_footer,
+                         f"Saved {row.net} test point {text or '(none)'}")
+            return
+        value = self._parse_float(text)
+        if value is None:
+            self._reject(item, self.lbl_rgnd_footer,
+                         f"row {row.net}: not a number")
+            return
+        if col == 3:
+            if value < 0:
+                self._reject(item, self.lbl_rgnd_footer,
+                             f"row {row.net}: nominal must be >= 0")
+                return
+            row.nominal_v = value
+            if row.nominal_v > 0:
+                row.min_v, row.max_v = power_voltage_window(row.nominal_v)
+                self._tbd_power.discard(row.net)
+            else:
+                row.min_v = row.max_v = 0.0
+                self._tbd_power.add(row.net)
+            self._write_power_limits(index)
+            self._accept(
+                item, self.lbl_rgnd_footer,
+                f"Saved {row.net} nominal {self._fmt(row.nominal_v)} V")
+            return
+        field = {2: "r_gnd_min_ohm", 4: "min_v", 5: "max_v"}[col]
+        old = getattr(row, field)
+        setattr(row, field, value)
+        issues = self._power_issues(row)
+        if issues:
+            setattr(row, field, old)
+            self._reject(item, self.lbl_rgnd_footer, issues[0])
+            return
+        self._accept(item, self.lbl_rgnd_footer,
+                     f"Saved {row.net} {text}")
+
+    def _write_power_limits(self, index: int) -> None:
+        """Render the recomputed Min/Max without re-entering the handler."""
+        table = self.rgnd_table
+        row = self._config.power_rows[index]
+        table.blockSignals(True)
+        try:
+            for col, value in ((4, row.min_v), (5, row.max_v)):
+                item = table.item(index, col)
+                if item is not None:
+                    item.setText(self._fmt(value))
+                    item.setBackground(QBrush())
+        finally:
+            table.blockSignals(False)
+
+    def _on_power_channel(self, index: int) -> None:
+        rows = self._config.power_rows
+        combo = self.rgnd_table.cellWidget(index, 6)
+        if combo is None or not (0 <= index < len(rows)):
+            return
+        row = rows[index]
+        text = combo.currentText().strip()
+        if text == str(row.channel or ""):
+            return
+        old = row.channel
+        row.channel = text
+        issues = self._power_issues(row)
+        if issues:
+            row.channel = old
+            combo.setCurrentText(old)
+            self._mark(combo, True)
+            self._set_footer(self.lbl_rgnd_footer, issues[0])
+            return
+        self._mark(combo, False)
+        self._accept(combo, self.lbl_rgnd_footer,
+                     f"Saved {row.net} channel {text or '(none)'}")
+
+    def _on_power_not_tested(self, index: int, checked: bool) -> None:
+        rows = self._config.power_rows
+        if not (0 <= index < len(rows)):
+            return
+        rows[index].not_tested = checked
+        self._set_footer(
+            self.lbl_rgnd_footer,
+            f"Saved {rows[index].net} not tested {checked}")
+        self.content_changed.emit()
+        self.refresh_tiles()
+
+    # ---- clock table
     def _refresh_clock_table(self) -> None:
-        from mtkgui.gui.yamlbuild.equipment_config import (
-            clock_limits_hz)
         rows = self._config.clock_rows
         self.lbl_clock.setText(
             f"Source: {len(rows)} single-ended clock nets from 02")
         ppm = self.ppm_spin.value()
-        self.clock_table.setRowCount(len(rows))
-        for i, r in enumerate(rows):
-            r.ppm = ppm
-            lo, hi = clock_limits_hz(r.nominal_hz, ppm) if r.nominal_hz \
-                else (0.0, 0.0)
-            if r.resource == "":
-                r.resource = map_clock_resource(r.nominal_hz)
-            vals = (r.net, r.tp, f"{r.nominal_hz / 1000:g}",
-                    f"{lo / 1000:g}", f"{hi / 1000:g}",
-                    r.resource or "", str(r.not_tested))
-            for col, v in enumerate(vals):
-                item = QTableWidgetItem(v)
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.clock_table.setItem(i, col, item)
+        table = self.clock_table
+        table.blockSignals(True)
+        try:
+            table.setRowCount(len(rows))
+            for i, r in enumerate(rows):
+                r.ppm = ppm
+                if r.nominal_hz and not r.min_hz and not r.max_hz:
+                    r.min_hz, r.max_hz = clock_limits_hz(r.nominal_hz, ppm)
+                if not r.resource and r.nominal_hz:
+                    r.resource = map_clock_resource(r.nominal_hz)
+                net = QTableWidgetItem(r.net)
+                net.setFlags(net.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                table.setItem(i, 0, net)
+                for col, text in ((1, r.tp),
+                                  (2, self._fmt(r.nominal_hz / 1000.0)),
+                                  (3, self._fmt(r.min_hz / 1000.0)),
+                                  (4, self._fmt(r.max_hz / 1000.0))):
+                    item = QTableWidgetItem(text)
+                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
+                    if col == 2 and not r.nominal_hz:
+                        item.setToolTip("nominal (TBD)")
+                    table.setItem(i, col, item)
+                combo = QComboBox(table)
+                for choice in ("", RESOURCE_TOTALIZER, RESOURCE_COUNTER):
+                    combo.addItem(choice)
+                if r.resource and r.resource not in (
+                        "", RESOURCE_TOTALIZER, RESOURCE_COUNTER):
+                    combo.addItem(r.resource)
+                combo.setCurrentText(r.resource or "")
+                combo.activated.connect(
+                    lambda _index, row=i: self._on_clock_resource(row))
+                table.setCellWidget(i, 5, combo)
+                box = QCheckBox(table)
+                box.setChecked(r.not_tested)
+                box.toggled.connect(
+                    lambda checked, row=i: self._on_clock_not_tested(
+                        row, checked))
+                table.setCellWidget(i, 6, box)
+        finally:
+            table.blockSignals(False)
+
+    def _on_clock_item_changed(self, item) -> None:
+        col = item.column()
+        index = item.row()
+        rows = self._config.clock_rows
+        if col not in (1, 2, 3, 4) or not (0 <= index < len(rows)):
+            return
+        row = rows[index]
+        text = item.text().strip()
+        if col == 1:
+            row.tp = text
+            self._accept(item, self.lbl_clock_footer,
+                         f"Saved {row.net} test point {text or '(none)'}")
+            return
+        value = self._parse_float(text)
+        if value is None:
+            self._reject(item, self.lbl_clock_footer,
+                         f"clock {row.net}: not a number")
+            return
+        old = (row.nominal_hz, row.min_hz, row.max_hz, row.resource)
+        if col == 2:
+            row.nominal_hz = value * 1000.0 if value > 0 else 0.0
+            if row.nominal_hz:
+                row.min_hz, row.max_hz = clock_limits_hz(
+                    row.nominal_hz, row.ppm)
+                row.resource = map_clock_resource(row.nominal_hz)
+                self._tbd_clock.discard(row.net)
+            else:
+                row.min_hz = row.max_hz = 0.0
+                row.resource = ""
+                self._tbd_clock.add(row.net)
+        elif col == 3:
+            row.min_hz = value * 1000.0
+        else:
+            row.max_hz = value * 1000.0
+        issues = self._clock_issues(row)
+        if issues:
+            (row.nominal_hz, row.min_hz, row.max_hz,
+             row.resource) = old
+            self._reject(item, self.lbl_clock_footer, issues[0])
+            return
+        if col == 2:
+            self._write_clock_derived(index)
+        self._accept(item, self.lbl_clock_footer,
+                     f"Saved {row.net} {text}")
+
+    def _write_clock_derived(self, index: int) -> None:
+        table = self.clock_table
+        row = self._config.clock_rows[index]
+        table.blockSignals(True)
+        try:
+            for col, value in ((3, row.min_hz), (4, row.max_hz)):
+                item = table.item(index, col)
+                if item is not None:
+                    item.setText(self._fmt(value / 1000.0))
+                    item.setBackground(QBrush())
+        finally:
+            table.blockSignals(False)
+        combo = table.cellWidget(index, 5)
+        if combo is not None:
+            if row.resource and combo.findText(row.resource) < 0:
+                combo.addItem(row.resource)
+            combo.blockSignals(True)
+            combo.setCurrentText(row.resource or "")
+            combo.blockSignals(False)
+
+    def _on_clock_resource(self, index: int) -> None:
+        rows = self._config.clock_rows
+        combo = self.clock_table.cellWidget(index, 5)
+        if combo is None or not (0 <= index < len(rows)):
+            return
+        row = rows[index]
+        chosen = combo.currentText().strip()
+        old = row.resource
+        row.resource = chosen
+        issues = self._clock_issues(row)
+        if issues:
+            row.resource = old
+            combo.setCurrentText(old)
+            self._mark(combo, True)
+            self._set_footer(self.lbl_clock_footer, issues[0])
+            return
+        self._mark(combo, False)
+        self._accept(combo, self.lbl_clock_footer,
+                     f"Saved {row.net} resource {chosen or '(none)'}")
+
+    def _on_clock_not_tested(self, index: int, checked: bool) -> None:
+        rows = self._config.clock_rows
+        if not (0 <= index < len(rows)):
+            return
+        rows[index].not_tested = checked
+        self._set_footer(
+            self.lbl_clock_footer,
+            f"Saved {rows[index].net} not tested {checked}")
+        self.content_changed.emit()
+        self.refresh_tiles()
 
     def _rails_caption(self) -> str:
         """The 12-AI reality, named instead of hidden (M165 §5)."""
@@ -1077,28 +1646,203 @@ class EquipmentConfigPanel(QWidget):
                     "U2355A AI limit")
         return f"{captured} rails waveform-captured"
 
+    # ---- rails table
     def _refresh_rails_table(self) -> None:
-        """Render the rail rows (M164: they were never filled before)."""
+        """Render the editable rail plan (nominal / window / AI / order)."""
         rows = self._config.rails.rows
-        self.rails_table.setRowCount(len(rows))
-        for i, r in enumerate(rows):
-            vals = (r.rail, f"{r.nominal_v:g}", f"{r.min_v:g}",
-                    f"{r.max_v:g}", r.ai_channel or "", str(r.order),
-                    "yes" if r.not_tested else "")
-            for col, v in enumerate(vals):
-                item = QTableWidgetItem(v)
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                if r.note:
-                    item.setToolTip(r.note)
-                if col == 6 and r.note:
-                    # the operator did not choose this skip: the cell is
-                    # visibly disabled and carries the reason
-                    item.setFlags(item.flags()
-                                  & ~Qt.ItemFlag.ItemIsEnabled)
-                self.rails_table.setItem(i, col, item)
+        table = self.rails_table
+        table.blockSignals(True)
+        try:
+            table.setRowCount(len(rows))
+            for i, r in enumerate(rows):
+                rail = QTableWidgetItem(r.rail)
+                rail.setFlags(rail.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                table.setItem(i, 0, rail)
+                for col, value in ((1, r.nominal_v), (2, r.min_v),
+                                   (3, r.max_v)):
+                    item = QTableWidgetItem(self._fmt(value))
+                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
+                    if r.note:
+                        item.setToolTip(r.note)
+                    if col == 1 and not r.nominal_v:
+                        item.setToolTip("nominal (TBD)")
+                    table.setItem(i, col, item)
+                combo = QComboBox(table)
+                for choice in ("",) + AI_CHANNELS:
+                    combo.addItem(choice)
+                combo.setCurrentText(r.ai_channel or "")
+                combo.activated.connect(
+                    lambda _index, row=i: self._on_rail_channel(row))
+                table.setCellWidget(i, 4, combo)
+                spin = QSpinBox(table)
+                spin.setRange(1, max(1, len(rows)))
+                spin.setValue(r.order)
+                spin.valueChanged.connect(
+                    lambda value, row=i: self._on_rail_order(row, value))
+                table.setCellWidget(i, 5, spin)
+                box = QCheckBox(table)
+                box.setChecked(r.not_tested)
+                box.setEnabled(bool(r.ai_channel))
+                box.setToolTip(r.note)
+                box.toggled.connect(
+                    lambda checked, row=i: self._on_rail_not_tested(
+                        row, checked))
+                table.setCellWidget(i, 6, box)
+        finally:
+            table.blockSignals(False)
         caption = getattr(self, "lbl_rails_caption", None)
         if caption is not None:
             caption.setText(self._rails_caption())
+
+    def _rail_snapshot(self) -> list[tuple]:
+        return [(r.order, r.ai_channel, r.not_tested, r.note)
+                for r in self._config.rails.rows]
+
+    def _rail_restore(self, snapshot: list[tuple]) -> None:
+        for row, (order, channel, not_tested, note) in zip(
+                self._config.rails.rows, snapshot):
+            row.order = order
+            row.ai_channel = channel
+            row.not_tested = not_tested
+            row.note = note
+
+    @staticmethod
+    def _rail_set_channel(row, channel: str) -> None:
+        row.ai_channel = channel
+        number = _ai_number(channel)
+        row.not_tested = not channel
+        row.note = "" if channel else "no U2355A AI channel (12 AI limit)"
+        if number is not None:
+            row.order = number
+
+    def _on_rail_channel(self, index: int) -> None:
+        rows = self._config.rails.rows
+        combo = self.rails_table.cellWidget(index, 4)
+        if combo is None or not (0 <= index < len(rows)):
+            return
+        row = rows[index]
+        chosen = combo.currentText().strip()
+        if chosen == str(row.ai_channel or ""):
+            return
+        snapshot = self._rail_snapshot()
+        target = _ai_number(chosen)
+        old_order = row.order
+        self._rail_set_channel(row, chosen)
+        if target is not None:
+            other = next((r for r in rows
+                          if r is not row and r.order == target), None)
+            if other is not None:
+                self._rail_set_channel(other, rail_ai_channel(old_order))
+        issues = self._rail_issues()
+        if issues:
+            self._rail_restore(snapshot)
+            self._refresh_rails_table()
+            self._mark(self.rails_table.cellWidget(index, 4), True)
+            self._set_footer(self.lbl_rails_footer, issues[0])
+            return
+        self._refresh_rails_table()
+        self._accept(self.rails_table.cellWidget(index, 4),
+                     self.lbl_rails_footer,
+                     f"Saved {row.rail} AI channel {chosen or '(none)'}")
+
+    def _on_rail_order(self, index: int, value: int) -> None:
+        rows = self._config.rails.rows
+        if not (0 <= index < len(rows)):
+            return
+        row = rows[index]
+        if value == row.order:
+            return
+        snapshot = self._rail_snapshot()
+        old_order = row.order
+        other = next((r for r in rows
+                      if r is not row and r.order == value), None)
+        self._rail_set_channel(row, rail_ai_channel(value))
+        if other is not None:
+            self._rail_set_channel(other, rail_ai_channel(old_order))
+        issues = self._rail_issues()
+        if issues:
+            self._rail_restore(snapshot)
+            self._refresh_rails_table()
+            self._mark(self.rails_table.cellWidget(index, 5), True)
+            self._set_footer(self.lbl_rails_footer, issues[0])
+            return
+        self._refresh_rails_table()
+        self._accept(self.rails_table.cellWidget(index, 5),
+                     self.lbl_rails_footer,
+                     f"Saved {row.rail} order {value}")
+
+    def _on_rail_item_changed(self, item) -> None:
+        col = item.column()
+        index = item.row()
+        rows = self._config.rails.rows
+        if col not in (1, 2, 3) or not (0 <= index < len(rows)):
+            return
+        row = rows[index]
+        text = item.text().strip()
+        value = self._parse_float(text)
+        if value is None:
+            self._reject(item, self.lbl_rails_footer,
+                         f"rail {row.rail}: not a number")
+            return
+        old = (row.nominal_v, row.min_v, row.max_v)
+        if col == 1:
+            row.nominal_v = value if value > 0 else 0.0
+            if row.nominal_v:
+                row.min_v, row.max_v = power_voltage_window(row.nominal_v)
+                self._tbd_rails.discard(row.rail)
+            else:
+                row.min_v = row.max_v = 0.0
+                self._tbd_rails.add(row.rail)
+            issues = self._rail_issues()
+            if issues:
+                (row.nominal_v, row.min_v, row.max_v) = old
+                self._reject(item, self.lbl_rails_footer, issues[0])
+                return
+            self._write_rail_limits(index)
+            self._accept(item, self.lbl_rails_footer,
+                         f"Saved {row.rail} nominal "
+                         f"{self._fmt(row.nominal_v)} V")
+            return
+        if col == 2:
+            row.min_v = value
+        else:
+            row.max_v = value
+        if row.nominal_v > 0:
+            lo, hi = power_voltage_window(row.nominal_v)
+            if not (lo - 1e-9 <= row.min_v < row.nominal_v < row.max_v
+                    <= hi + 1e-9):
+                (row.nominal_v, row.min_v, row.max_v) = old
+                self._reject(
+                    item, self.lbl_rails_footer,
+                    f"rail {row.rail}: limits outside the "
+                    f"±{VOLTAGE_TOLERANCE_PCT:g} % band")
+                return
+        self._accept(item, self.lbl_rails_footer,
+                     f"Saved {row.rail} {text}")
+
+    def _write_rail_limits(self, index: int) -> None:
+        table = self.rails_table
+        row = self._config.rails.rows[index]
+        table.blockSignals(True)
+        try:
+            for col, value in ((2, row.min_v), (3, row.max_v)):
+                item = table.item(index, col)
+                if item is not None:
+                    item.setText(self._fmt(value))
+                    item.setBackground(QBrush())
+        finally:
+            table.blockSignals(False)
+
+    def _on_rail_not_tested(self, index: int, checked: bool) -> None:
+        rows = self._config.rails.rows
+        if not (0 <= index < len(rows)):
+            return
+        row = rows[index]
+        row.not_tested = checked
+        self._set_footer(self.lbl_rails_footer,
+                         f"Saved {row.rail} not tested {checked}")
+        self.content_changed.emit()
+        self.refresh_tiles()
 
     # ------------------------------------------------------------- model io
     def set_values(self, config: EquipmentConfig) -> None:

@@ -13,7 +13,6 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
@@ -177,12 +176,12 @@ def test_rail_overflow_is_labelled_with_the_ai_limit(qapp):
             assert row.ai_channel == ""
             assert row.not_tested is True
             assert row.note == "no U2355A AI channel (12 AI limit)"
-        overflow = panel.rails_table.item(12, 6)
-        assert not (overflow.flags() & Qt.ItemFlag.ItemIsEnabled)
+        overflow = panel.rails_table.cellWidget(12, 6)
+        assert overflow is not None and not overflow.isEnabled()
         assert overflow.toolTip() == \
             "no U2355A AI channel (12 AI limit)"
-        allocated = panel.rails_table.item(0, 6)
-        assert allocated.flags() & Qt.ItemFlag.ItemIsEnabled
+        allocated = panel.rails_table.cellWidget(0, 6)
+        assert allocated is not None and allocated.isEnabled()
         # export keeps every overflow row not tested - no reuse, no dupes
         channels = [row.ai_channel for row in rows if row.ai_channel]
         assert len(channels) == len(set(channels)) == 12

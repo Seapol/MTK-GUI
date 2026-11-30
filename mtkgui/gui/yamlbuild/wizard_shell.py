@@ -134,11 +134,17 @@ def _parsed_nets_dict(state) -> dict:
     """The model's ``parsed_nets`` shape, derived from a ``V2ParseState``.
 
     Net names are emitted in table order (the ``rows`` order) and are not
-    sorted or de-duplicated.
+    sorted or de-duplicated.  M167: ``net_details`` carries the per-net
+    test point / nominal / limit text the node-04 tables seed from (the
+    flat category lists stay the schema's single source of net names).
     """
     from mtkgui.ict.netparse.model import (CATEGORY_GND, CATEGORY_OTHER,
                                            CATEGORY_POWER,
                                            CATEGORY_SE_CLOCK)
+
+    def _clean(value) -> str:
+        text = str(value or "").strip()
+        return "" if text in ("", "—", "NA") else text
 
     return {
         "route": state.route,
@@ -152,6 +158,11 @@ def _parsed_nets_dict(state) -> dict:
                      if r.category == CATEGORY_GND],
         "other_nets": [r.name for r in state.rows
                        if r.category == CATEGORY_OTHER],
+        "net_details": {
+            r.name: {"test_point": _clean(r.test_point),
+                     "nominal": _clean(r.nominal),
+                     "limits": _clean(r.limits)}
+            for r in state.rows},
     }
 
 
