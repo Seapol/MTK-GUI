@@ -15,6 +15,7 @@ collapses a :class:`RouteCResult` from
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from mtkgui.ict.netparse import ParseNetsResult
@@ -54,6 +55,9 @@ class V2NetRow:
     limits: str = NA
     confidence: str = NA
     route: str = ROUTE_A
+    #: M173: the workbook's expected R-GND value in ohms (0 = none) -
+    #: evidence for node 04, never the ICT threshold itself
+    impedance_expect: float = 0.0
 
 
 @dataclass
@@ -140,7 +144,9 @@ def collapse_route_b(result: RouteBResult) -> V2ParseState:
             test_point=net.test_point or NA,
             nominal=net.nominal or NA,
             limits=_limits(net.min_v, net.max_v),
-            confidence=NA, route=ROUTE_B))
+            confidence=NA, route=ROUTE_B,
+            impedance_expect=_ohms_value(net.min_v)
+            if net.category == CATEGORY_POWER else 0.0))
     return state
 
 
@@ -161,7 +167,8 @@ def collapse_route_c(result: RouteCResult) -> V2ParseState:
             test_point=net.test_point or NA,
             nominal=f"{net.nominal_v:.3f} V",
             limits=f"{net.lower_v:.3f} / {net.upper_v:.3f} V",
-            confidence=NA, route=ROUTE_C))
+            confidence=NA, route=ROUTE_C,
+            impedance_expect=float(net.r_gnd_min_ohm or 0.0)))
     for net in result.clock:
         state.rows.append(V2NetRow(
             name=net.name, category=CATEGORY_SE_CLOCK,
@@ -196,3 +203,16 @@ def _limits(min_v: str, max_v: str) -> str:
     if max_v:
         return max_v
     return NA
+
+
+def _ohms_value(text) -> float:
+    """The first positive number of an impedance rule ("> 10" -> 10.0).
+
+    M173: the workbook's "Expected Value (ohm)" is evidence for node 04
+    - it is never the ICT R-GND threshold (that comes from the rail).
+    """
+    match = re.search(r"(\d+(?:\.\d+)?)", str(text or ""))
+    if not match:
+        return 0.0
+    value = float(match.group(1))
+    return value if value > 0 else 0.0

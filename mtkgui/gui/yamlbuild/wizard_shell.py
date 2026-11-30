@@ -138,6 +138,9 @@ def _parsed_nets_dict(state) -> dict:
     sorted or de-duplicated.  M167: ``net_details`` carries the per-net
     test point / nominal / limit text the node-04 tables seed from (the
     flat category lists stay the schema's single source of net names).
+    M173: ``power`` / ``clock`` are the lookup node 04 consumes (test
+    point + the workbook's impedance expectation) - ``net_details``
+    stays for the older consumers.
     """
     from mtkgui.ict.netparse.model import (CATEGORY_GND, CATEGORY_OTHER,
                                            CATEGORY_POWER,
@@ -147,18 +150,28 @@ def _parsed_nets_dict(state) -> dict:
         text = str(value or "").strip()
         return "" if text in ("", "—", "NA") else text
 
+    power_rows = [r for r in state.rows if r.category == CATEGORY_POWER]
+    clock_rows = [r for r in state.rows
+                  if r.category == CATEGORY_SE_CLOCK]
     return {
         "route": state.route,
         "gate_ok": state.gate_ok,
         "gate_error": state.gate_error,
-        "power_nets": [r.name for r in state.rows
-                       if r.category == CATEGORY_POWER],
-        "clock_nets": [r.name for r in state.rows
-                       if r.category == CATEGORY_SE_CLOCK],
+        "power_nets": [r.name for r in power_rows],
+        "clock_nets": [r.name for r in clock_rows],
         "gnd_nets": [r.name for r in state.rows
                      if r.category == CATEGORY_GND],
         "other_nets": [r.name for r in state.rows
                        if r.category == CATEGORY_OTHER],
+        # M173 §1: the lookup node 04 seeds PowerRow.tp /
+        # PowerRow.impedance_expect and ClockRow.tp from
+        "power": [{"net": r.name,
+                   "test_point": _clean(r.test_point),
+                   "impedance_expect": float(
+                       getattr(r, "impedance_expect", 0.0) or 0.0)}
+                  for r in power_rows],
+        "clock": [{"net": r.name, "test_point": _clean(r.test_point)}
+                  for r in clock_rows],
         "net_details": {
             r.name: {"test_point": _clean(r.test_point),
                      "nominal": _clean(r.nominal),

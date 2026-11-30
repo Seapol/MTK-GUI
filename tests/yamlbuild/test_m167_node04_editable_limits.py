@@ -202,12 +202,16 @@ def test_seed_fills_test_point_nominal_and_window_from_the_parse(qapp):
         assert row.min_v == pytest.approx(4.995)
         assert row.max_v == pytest.approx(5.005)
         assert row.tp == "TP1.1"
-        assert row.r_gnd_min_ohm == pytest.approx(10.0)
+        # M173: the workbook expectation is evidence; the threshold comes
+        # from the rail (5.0 V / 3.0 A -> 1.67 Ω)
+        assert row.impedance_expect == pytest.approx(10.0)
+        assert row.r_gnd_min_ohm == pytest.approx(1.67)
         table = panel.rgnd_table
         assert table.item(index, 3).text() == "5.0"
         assert table.item(index, 4).text() == "4.995"
         assert table.item(index, 5).text() == "5.005"
-        assert table.item(index, 2).toolTip() == "from the parse: > 10"
+        assert table.item(index, 2).toolTip() == \
+            "5.0 V / 3.0 A -> 1.67 Ω"
         # every power row carries a test point (the 96317 assertion)
         assert all(row.tp for row in panel._config.power_rows)
         # a name without a voltage is TBD, never a fake zero
@@ -244,14 +248,15 @@ def test_operator_edit_survives_a_reparse(qapp):
         row = panel._config.power_rows[index]
         assert row.tp == "TP99.9"
         assert row.nominal_v == pytest.approx(3.25)
-        assert row.min_v == pytest.approx(3.24675)
+        # M173: the window is recomputed from the rounded nominal
+        assert row.min_v == pytest.approx(3.247)
         # a re-parse with the same net keeps the operator's values
         wizard.model.set_parsed_nets(_parse())
         wizard._refresh_equipment_nets()
         rows = {r.net: r for r in panel._config.power_rows}
         assert rows["VDD_3V3"].tp == "TP99.9"
         assert rows["VDD_3V3"].nominal_v == pytest.approx(3.25)
-        assert rows["VDD_3V3"].min_v == pytest.approx(3.24675)
+        assert rows["VDD_3V3"].min_v == pytest.approx(3.247)
         # a pre-M167 saved channel/order mismatch is normalised on open
         config = wizard.model.get_equipment_config()
         config.rails.rows = [RailRow(rail="DC_5V_IN",

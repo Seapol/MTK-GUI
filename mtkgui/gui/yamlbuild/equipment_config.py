@@ -121,18 +121,25 @@ VOLTAGE_TOLERANCE_PCT = 0.1
 RAIL_TOLERANCE_PCT = 5.0            # +/- 5 %
 
 
+#: M173: the R-GND threshold fallback when the rail current is unknown
+R_GND_DEFAULT_OHM = 30.0
+
+
 @dataclass
 class PowerRow:
     """Tab 3 row - one power net, one 908A channel, two tests."""
 
     net: str
     tp: str = ""
-    r_gnd_min_ohm: float = 30.0
+    r_gnd_min_ohm: float = R_GND_DEFAULT_OHM
     nominal_v: float = 0.0
     min_v: float = 0.0
     max_v: float = 0.0
     channel: str = ""               # "daqm908a_1:12"
     not_tested: bool = False
+    #: M173: the workbook's expected R-GND value (0 = the source has
+    #: none) - evidence, never the ICT threshold itself
+    impedance_expect: float = 0.0
 
 
 @dataclass
@@ -148,6 +155,10 @@ class ClockRow:
     #: M167: the editable per-row window (0 = derive from nominal + ppm)
     min_hz: float = 0.0
     max_hz: float = 0.0
+    #: M173: the source line was a component description (the row is
+    #: resolved from the netlist's clock candidates, or the gate fails)
+    unverified: bool = False
+    source_text: str = ""
 
 
 @dataclass
@@ -551,9 +562,80 @@ def clock_limits_hz(nominal_hz: float, ppm: float) -> tuple[float, float]:
 
 
 def power_voltage_window(nominal_v: float) -> tuple[float, float]:
-    """The production voltage window: nominal +/- 0.1 % (M167)."""
-    delta = nominal_v * VOLTAGE_TOLERANCE_PCT / 100.0
-    return nominal_v - delta, nominal_v + delta
+    """The production voltage window: nominal +/- 0.1 % (M167).
+
+    M173: the nominal and both limits are rounded to three decimals, so
+    the window never carries float noise (``3.3032999999999997``).
+    """
+    nominal = round(float(nominal_v or 0.0), 3)
+    delta = nominal * VOLTAGE_TOLERANCE_PCT / 100.0
+    return round(nominal - delta, 3), round(nominal + delta, 3)
+
+
+def _rail_number_text(value: float) -> str:
+    """``5.0`` / ``3.3`` - a rail number with at least one decimal."""
+    text = f"{value:.3f}".rstrip("0")
+    return text + "0" if text.endswith(".") else text
+
+
+def r_gnd_threshold(volts: float, amps: float) -> tuple[float, str]:
+    """M173 §4: the R-GND threshold from the rail, not a constant.
+
+    ``r_gnd_min_ohm = V_rail / I_allow`` where ``I_allow`` is the Power
+    On/Off current limit.  A row without a rail voltage or current
+    keeps the :data:`R_GND_DEFAULT_OHM` default and says why.
+
+    Returns:
+        ``(ohm, tooltip)`` - the tooltip records the source.
+    """
+    volts = float(volts or 0.0)
+    amps = float(amps or 0.0)
+    if volts > 0 and amps > 0:
+        value = round(volts / amps, 2)
+        return value, (f"{_rail_number_text(volts)} V / "
+                       f"{_rail_number_text(amps)} A -> {value:.2f} Ω")
+    return R_GND_DEFAULT_OHM, "default 30 Ω (no rail current set)"
+
+
+#: M173 §2: a clock "net" carrying these is a component description
+_DESCRIPTION_TOKEN_RE = re.compile(
+    r"XTAL|\bPPM\b|(?<![A-Z])PF(?![A-Z])|--\s*SMT", re.IGNORECASE)
+#: 3+ spaces is a description shape ("XTAL 32.768KHZ 7PF 20PPM -- SMT")
+_DESCRIPTION_SPACES = 3
+
+
+def _normalized_text(value) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip().upper()
+
+
+def looks_like_component_description(text, library: dict | None = None) \
+        -> bool:
+    """True when a parsed clock "net" is really a component description.
+
+    M173 §2: such a string must never become a net name - the ICT
+    sequence would look for a net that does not exist.  ``library`` is
+    the imported BOM (``refdes -> {part_number, description}``); a text
+    that matches one of its descriptions is a description too.
+    """
+    text = str(text or "").strip()
+    if not text:
+        return False
+    if text.count(" ") >= _DESCRIPTION_SPACES:
+        return True
+    if _DESCRIPTION_TOKEN_RE.search(text):
+        return True
+    key = _normalized_text(text)
+    if len(key) < 4:
+        return False
+    for entry in (library or {}).values():
+        if not isinstance(entry, dict):
+            continue
+        description = _normalized_text(entry.get("description"))
+        if description and (key == description
+                            or (len(description) >= 8
+                                and description in key)):
+            return True
+    return False
 
 
 def clock_resolution_ppm(freq_hz: float, gate_s: float) -> float:
@@ -619,6 +701,18 @@ def validate(config: EquipmentConfig) -> tuple[bool, str]:
         if not r.not_tested and not r.channel)
     if missing_power:
         return False, f"{missing_power} power nets not allocated"
+
+    # 2b. M173: a clock "net" that is a component description blocks the
+    #     node until a real net is resolved - it is never sent to the
+    #     ICT sequence as a net name
+    for r in config.clock_rows:
+        if r.not_tested or str(r.net or "").strip():
+            continue
+        if r.unverified:
+            return False, (
+                "clock row: no net name - the source line "
+                f"\"{r.source_text}\" is a component description")
+        return False, "clock row: no net name"
 
     # 3. every clock row has a resource or is not tested
     missing_clock = sum(

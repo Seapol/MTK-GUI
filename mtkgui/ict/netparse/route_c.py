@@ -120,6 +120,13 @@ class RouteCResult:
             "clock_nets": [n.name for n in self.clock],
             "gnd_nets": [n.name for n in self.gnd],
             "other_nets": [],
+            # M173 §1: node 04 seeds the test point and the workbook's
+            # impedance expectation from this lookup
+            "power": [{"net": n.name, "test_point": n.test_point,
+                       "impedance_expect": float(n.r_gnd_min_ohm or 0.0)}
+                      for n in self.power],
+            "clock": [{"net": n.name, "test_point": n.test_point}
+                      for n in self.clock],
         }
 
     def to_allocation_rows(self) -> dict:

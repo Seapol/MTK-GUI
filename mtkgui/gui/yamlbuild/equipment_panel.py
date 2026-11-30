@@ -54,7 +54,8 @@ from mtkgui.gui.yamlbuild.equipment_config import (
     POWER_INPUT_LABELS, PowerInputWay, adapter_prompt, detect_power_inputs,
     strongest_way,
     RailRow, capacity_line, clock_limits_hz, map_clock_resource,
-    power_point_channel, power_voltage_window,
+    looks_like_component_description, power_point_channel,
+    power_voltage_window, r_gnd_threshold,
     rail_ai_channel, validate)
 
 TABS_LOCKED_TEXT = "Run an instrument check first (Instruments)"
@@ -1336,26 +1337,57 @@ class EquipmentConfigPanel(QWidget):
 
     # ------------------------------------------------- M164 net hand-off
     def apply_parsed_nets(self, parsed: dict | None) -> None:
-        """Fill node 04 from node 02's parse (M164/M167).
+        """Fill node 04 from node 02's parse (M164/M167/M173).
 
         The three tables follow the parsed nets: power rows (and one rail
         per power net) plus clock rows.  A fresh row is seeded with the
-        parser's ``net_details`` (test point, nominal, R-GND rule) so a
-        new project never opens with zeros (M167); an operator choice
-        already stored in the persisted config wins for the nets that
-        survive.  An empty parse dict (no ``power_nets`` key at all) is a
-        fresh project and leaves the tables alone; a parse that produced
-        zero nets replaces them with zero rows (never stale rows).
+        parser's lookup (test point, nominal, R-GND rule) so a new
+        project never opens with zeros (M167); an operator choice already
+        stored in the persisted config wins for the nets that survive.
+        M173: the lookup is ``power`` / ``clock`` (``{net, test_point,
+        impedance_expect}``); the older ``power_nets`` + ``net_details``
+        shape keeps working.  An empty parse dict (no net list at all) is
+        a fresh project and leaves the tables alone; a parse that
+        produced zero nets replaces them with zero rows (never stale).
         """
-        if not isinstance(parsed, dict) or "power_nets" not in parsed:
+        if not isinstance(parsed, dict):
             return
+        if "power_nets" not in parsed and "power" not in parsed:
+            return
+        power_entries = parsed.get("power")
+        clock_entries = parsed.get("clock")
         power = [str(name).strip() for name in parsed.get("power_nets") or []
                  if str(name).strip()]
         clock = [str(name).strip() for name in parsed.get("clock_nets") or []
                  if str(name).strip()]
+        if not power and isinstance(power_entries, list):
+            power = [str(entry.get("net") or "").strip()
+                     for entry in power_entries
+                     if isinstance(entry, dict)
+                     and str(entry.get("net") or "").strip()]
+        if not clock and isinstance(clock_entries, list):
+            clock = [str(entry.get("net") or "").strip()
+                     for entry in clock_entries
+                     if isinstance(entry, dict)
+                     and str(entry.get("net") or "").strip()]
         details = parsed.get("net_details")
         if not isinstance(details, dict):
             details = {}
+        # M173 §1: the lookup entries carry the test point and the
+        # workbook's impedance expectation per net
+        for entries in (power_entries, clock_entries):
+            for entry in entries or []:
+                if not isinstance(entry, dict):
+                    continue
+                net = str(entry.get("net") or "").strip()
+                if not net:
+                    continue
+                merged = dict(details.get(net) or {})
+                for key in ("test_point", "impedance_expect"):
+                    value = entry.get(key)
+                    if value not in (None, ""):
+                        merged[key] = value
+                details[net] = merged
         self._rgnd_note = {}
         self._tbd_power = set()
         self._tbd_clock = set()
@@ -1394,10 +1426,19 @@ class EquipmentConfigPanel(QWidget):
     def _merge_power_nets(self, names: list[str], details: dict) -> None:
         from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
 
+        #: M173 §4: I_allow = the Power On/Off current limit
+        current = float(self._config.psu_current_limit or 0.0)
         previous = {r.net: r for r in self._config.power_rows}
         rows: list = []
         for name in names:
             info = details.get(name) or {}
+            expect = _positive_from(info.get("impedance_expect"))
+            if expect is None and "impedance_expect" not in info:
+                # legacy lookup (M167): the expectation lived in the
+                # limits text ("> 10"); a voltage window never counts
+                limits = str(info.get("limits") or "")
+                if "V" not in limits.upper():
+                    expect = _positive_from(limits)
             old = previous.get(name)
             if old is not None:
                 # operator/config values win (M164 merge rule); only the
@@ -1413,27 +1454,35 @@ class EquipmentConfigPanel(QWidget):
                 if old.nominal_v and not old.min_v and not old.max_v:
                     old.min_v, old.max_v = power_voltage_window(
                         old.nominal_v)
-                self._rgnd_note[name] = "default 30 Ω"
+                if expect is not None and not old.impedance_expect:
+                    old.impedance_expect = expect
+                self._rgnd_note[name] = self._rgnd_note_for(old, current)
                 rows.append(old)
                 continue
             row = PowerRow(net=name)
             row.tp = str(info.get("test_point") or "")
+            row.impedance_expect = expect or 0.0
             volts = expected_voltage(name)
             if volts is not None:
                 row.nominal_v = volts
                 row.min_v, row.max_v = power_voltage_window(volts)
             else:
                 self._tbd_power.add(name)
-            rule = _positive_from(info.get("limits"))
-            if rule is not None:
-                row.r_gnd_min_ohm = rule
-                self._rgnd_note[name] = (
-                    f"from the parse: {info.get('limits')}")
-            else:
-                self._rgnd_note[name] = "default 30 Ω"
+            # M173 §4: the threshold comes from the rail, never from a
+            # constant nor from the workbook's expectation
+            row.r_gnd_min_ohm, note = r_gnd_threshold(row.nominal_v,
+                                                      current)
+            self._rgnd_note[name] = note
             rows.append(row)
         self._assign_power_channels(rows)
         self._config.power_rows = rows
+
+    def _rgnd_note_for(self, row, current: float) -> str:
+        """The R-GND cell tooltip: derived source or the kept value."""
+        value, note = r_gnd_threshold(row.nominal_v, current)
+        if abs(float(row.r_gnd_min_ohm or 0.0) - value) < 1e-9:
+            return note
+        return f"kept {row.r_gnd_min_ohm:g} Ω (operator value)"
 
     @staticmethod
     def _assign_power_channels(rows: list) -> None:
@@ -1459,10 +1508,21 @@ class EquipmentConfigPanel(QWidget):
         from mtkgui.gui.yamlbuild.ict_sequence import expected_hz
 
         ppm = self.ppm_spin.value() if hasattr(self, "ppm_spin") else 50
+        library = self._bom_library()
         previous = {r.net: r for r in self._config.clock_rows}
+        # M173 §2: a description entry may only take a candidate that no
+        # normal entry of the same parse already owns
+        normal_names = {
+            name for name in names
+            if not looks_like_component_description(name, library)}
+        used: set[str] = set(normal_names)
         rows: list = []
         for name in names:
             info = details.get(name) or {}
+            if looks_like_component_description(name, library):
+                rows.append(self._merge_clock_description(
+                    name, info, previous, used, ppm))
+                continue
             old = previous.get(name)
             if old is not None:
                 if not old.tp:
@@ -1491,6 +1551,58 @@ class EquipmentConfigPanel(QWidget):
                 self._tbd_clock.add(name)
             rows.append(row)
         self._config.clock_rows = rows
+
+    def _merge_clock_description(self, text: str, info: dict,
+                                 previous: dict, used: set,
+                                 ppm: float):
+        """M173 §2: resolve a component description to a real net.
+
+        The source line never becomes a net name.  When a single-ended
+        clock candidate exists, the row carries it (marked unverified);
+        otherwise the row stays unresolved with an empty net and the
+        completeness gate names the source line.
+        """
+        from mtkgui.gui.yamlbuild.ict_sequence import expected_hz
+
+        target = ""
+        for candidate in self._clock_candidates():
+            if candidate not in used:
+                target = candidate
+                break
+        row = previous.get(target) if target else None
+        if row is None:
+            row = ClockRow(net=target)
+        row.unverified = True
+        row.source_text = str(text)
+        if target:
+            used.add(target)
+            if not row.tp:
+                row.tp = str(info.get("test_point") or "")
+            hz = expected_hz(target)
+            if hz and not row.nominal_hz:
+                row.nominal_hz = hz
+            if row.nominal_hz and not row.min_hz and not row.max_hz:
+                row.min_hz, row.max_hz = clock_limits_hz(row.nominal_hz,
+                                                         ppm)
+            if not row.resource and row.nominal_hz:
+                row.resource = map_clock_resource(row.nominal_hz)
+        return row
+
+    def _clock_candidates(self) -> list[str]:
+        """M173 §2: the netlist's single-ended clock candidates.
+
+        ``classify_net`` -> ``SE Clock`` over the node-02 testable nets -
+        node 04 never invents a clock from a description string.
+        """
+        from mtkgui.ict.netparse.rules import (CATEGORY_SE_CLOCK,
+                                               classify_net)
+        candidates: list[str] = []
+        for net, info in (self._power_testable or {}).items():
+            if str((info or {}).get("category") or "") != "Clock":
+                continue
+            if classify_net(net) == CATEGORY_SE_CLOCK:
+                candidates.append(str(net))
+        return candidates
 
     def _merge_rail_nets(self, names: list[str], details: dict) -> None:
         """One rail row per power net, in up-sequence order (M164/M167)."""
@@ -1723,16 +1835,24 @@ class EquipmentConfigPanel(QWidget):
                 net = QTableWidgetItem(r.net)
                 net.setFlags(net.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 table.setItem(i, 0, net)
-                for col, text in ((1, r.tp),
+                # M173 §1: a missing test point reads "—" with the reason
+                # in the tooltip instead of a silent blank cell
+                tp_text = r.tp or "—"
+                for col, text in ((1, tp_text),
                                   (2, self._fmt(r.r_gnd_min_ohm)),
                                   (3, self._fmt(r.nominal_v)),
                                   (4, self._fmt(r.min_v)),
                                   (5, self._fmt(r.max_v))):
                     item = QTableWidgetItem(text)
                     item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
+                    if col == 1 and not r.tp:
+                        item.setToolTip(
+                            "No test point in the parsed source - "
+                            "double-click to type one")
                     if col == 2:
                         item.setToolTip(
-                            self._rgnd_note.get(r.net, "default 30 Ω"))
+                            self._rgnd_note.get(
+                                r.net, "default 30 Ω (no rail current set)"))
                     if col == 3 and not r.nominal_v:
                         item.setToolTip("nominal (TBD)")
                     table.setItem(i, col, item)
@@ -1864,8 +1984,17 @@ class EquipmentConfigPanel(QWidget):
                     r.min_hz, r.max_hz = clock_limits_hz(r.nominal_hz, ppm)
                 if not r.resource and r.nominal_hz:
                     r.resource = map_clock_resource(r.nominal_hz)
-                net = QTableWidgetItem(r.net)
+                # M173 §2: a resolved description keeps the marker so the
+                # operator knows the source line was not a net name
+                net_text = r.net or ""
+                if r.unverified:
+                    net_text = (f"{net_text} (unverified: source text is a "
+                                "component description)").strip()
+                net = QTableWidgetItem(net_text)
                 net.setFlags(net.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                if r.unverified:
+                    net.setToolTip(
+                        f"Source line: {r.source_text or '(none)'}")
                 table.setItem(i, 0, net)
                 for col, text in ((1, r.tp),
                                   (2, self._fmt(r.nominal_hz / 1000.0)),
