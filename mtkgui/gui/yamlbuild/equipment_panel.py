@@ -14,10 +14,13 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QRect, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QAbstractScrollArea,
+    QAbstractSpinBox,
+    QApplication,
     QButtonGroup,
     QCheckBox,
     QComboBox,
@@ -83,6 +86,63 @@ def _positive_from(text) -> float | None:
         return None
     value = float(match.group(1))
     return value if value > 0 else None
+
+
+def _wrapped_height(label: QLabel, width: int) -> int:
+    """The height a word-wrapped label needs at *width* (+ padding)."""
+    rect = label.fontMetrics().boundingRect(
+        QRect(0, 0, max(80, int(width)), 10_000),
+        Qt.TextFlag.TextWordWrap, label.text() or " ")
+    return rect.height() + 8
+
+
+def dialog_clipping(dlg) -> list:
+    """Visible widgets squeezed below their own size hints (M168).
+
+    A correctly sized dialog returns ``[]``: the window is at least its
+    layout minimum and every visible widget owns at least
+    ``max(sizeHint, minimumSizeHint)`` (a word-wrapped label is measured
+    at the width it actually got, since QLabel's sizeHint is width-blind
+    for wrapped text).  Scroll-area internals (table viewports, bars,
+    headers) and the line edits of spin boxes / combos follow their own
+    host widget and are skipped.
+    """
+    clipped: list = []
+    if dlg is None:
+        return clipped
+    layout = dlg.layout()
+    if layout is not None:
+        need = max(layout.sizeHint().height(),
+                   layout.minimumSize().height())
+        if dlg.height() < need:
+            clipped.append(dlg)
+    for child in dlg.findChildren(QWidget):
+        if child is dlg or child.isWindow() or not child.isVisible():
+            continue
+        parent = child.parentWidget()
+        inside_host = False
+        while parent is not None and parent is not dlg:
+            if isinstance(parent, QAbstractScrollArea):
+                inside_host = True
+                break
+            parent = parent.parentWidget()
+        if inside_host:
+            continue
+        if isinstance(child.parentWidget(), (QAbstractSpinBox, QComboBox)):
+            # a spin box / combo line edit follows its host widget
+            continue
+        if isinstance(child, QLabel) and child.wordWrap():
+            # QLabel.sizeHint is width-blind for wrapped text; the real
+            # need is the wrapped height at the width it actually got
+            need = max(child.minimumSizeHint().height(),
+                       child.heightForWidth(child.width()))
+        else:
+            need = max(child.sizeHint().height(),
+                       child.minimumSizeHint().height())
+        if need > 0 and child.height() < need:
+            clipped.append(child)
+    return clipped
+
 
 #: key, tile title, one-line purpose, dialog width, dialog height
 MODULES: tuple[tuple[str, str, str, int, int], ...] = (
@@ -369,9 +429,33 @@ class EquipmentConfigPanel(QWidget):
         dlg.activateWindow()
         return dlg
 
+    def _screen_geometry(self):
+        """The screen the dialog opens on (tests replace this)."""
+        screen = self.screen() or QApplication.primaryScreen()
+        return screen.availableGeometry() if screen is not None \
+            else QRect(0, 0, 1920, 1080)
+
+    @staticmethod
+    def _wrap_label(label: QLabel, width: int) -> QLabel:
+        """M168: a wrapped label never gets squeezed below its text.
+
+        The height is computed at a deliberately narrow width (the
+        layout may hand the label less than the dialog's full width), so
+        the reserved lines cover every real allocation."""
+        label.setWordWrap(True)
+        label.setMinimumHeight(
+            _wrapped_height(label, min(int(width), 420)))
+        return label
+
+    def _hint(self, text: str, width: int) -> QLabel:
+        """A node-04 hint label with the wrapped minimum height (M168)."""
+        return self._wrap_label(hint(text, width), width - 32)
+
     def _make_dialog(self, key: str) -> QDialog:
         spec = next(m for m in MODULES if m[0] == key)
         _key, title, blurb, width, _height = spec
+        # M168: a 1180 px table must still open on a 1280 px laptop
+        width = min(int(width), int(self._screen_geometry().width() * 0.9))
         dlg = QDialog(self)
         dlg.setObjectName("moduleDialog")
         dlg.setWindowTitle(f"04 · Equipment Config · {title}")
@@ -384,7 +468,7 @@ class EquipmentConfigPanel(QWidget):
         lbl_title = QLabel(title, dlg)
         lbl_title.setObjectName("dialogTitle")
         lay.addWidget(lbl_title)
-        lay.addWidget(hint(blurb, width))
+        lay.addWidget(self._wrap_label(hint(blurb, width), width - 40))
 
         line = QFrame(dlg)
         line.setFrameShape(QFrame.Shape.HLine)
@@ -402,13 +486,13 @@ class EquipmentConfigPanel(QWidget):
         foot.addWidget(btn_close)
         lay.addLayout(foot)
 
-        # M158c: the height follows the page content (+130 px chrome)
-        # instead of the MODULES hint, which left ~400 px of dead space.
-        content_h = max(self.page(key).minimumSizeHint().height(),
-                        self.page(key).minimumSize().height(),
-                        self.page(key).sizeHint().height())
-        dlg.resize(width, content_h + 130)
-        dlg.setMinimumSize(min(width, 680), min(content_h + 110, 480))
+        # M168: size from the BUILT layout - reading the detached page
+        # missed wrapped text and the grid, and the old min(..., 480)
+        # cap let a dialog open 9 px short of its own minimum.
+        lay.activate()
+        hint_h = max(lay.sizeHint().height(), lay.minimumSize().height())
+        dlg.resize(width, hint_h)
+        dlg.setMinimumSize(min(width, 680), lay.minimumSize().height())
         return dlg
 
     # ------------------------------------------------------------- page 1
@@ -457,8 +541,8 @@ class EquipmentConfigPanel(QWidget):
         lbl_cap_title = QLabel("Capacity", card)
         lbl_cap_title.setObjectName("muted")
         card_lay.addWidget(lbl_cap_title)
-        self.lbl_capacity = QLabel(capacity_line(self._config.instruments), card)
-        self.lbl_capacity.setWordWrap(True)
+        self.lbl_capacity = self._wrap_label(
+            QLabel(capacity_line(self._config.instruments), card), 640)
         card_lay.addWidget(self.lbl_capacity)
         lay.addWidget(card)
 
@@ -685,7 +769,7 @@ class EquipmentConfigPanel(QWidget):
         prom_form.addRow("Power-off prompt", self.prompt_off)
         lay.addWidget(prompts)
 
-        lay.addWidget(hint(
+        lay.addWidget(self._hint(
             "rails are derived by the DUT (LDO / DCDC / PMIC), not set here",
             660))
         return page
@@ -746,11 +830,10 @@ class EquipmentConfigPanel(QWidget):
         self.rgnd_table = self._table(page, columns)
         self.rgnd_table.itemChanged.connect(self._on_rgnd_item_changed)
         lay.addWidget(self.rgnd_table, 1)
-        self.lbl_rgnd_footer = QLabel("", page)
+        self.lbl_rgnd_footer = self._wrap_label(QLabel("", page), 1100)
         self.lbl_rgnd_footer.setObjectName("muted")
-        self.lbl_rgnd_footer.setWordWrap(True)
         lay.addWidget(self.lbl_rgnd_footer)
-        lay.addWidget(hint(
+        lay.addWidget(self._hint(
             "step 1 measures two-wire R-GND on all 80 points; step 2 applies "
             "the rail and judges the voltage window (±0.1 %)", 1140))
         return page
@@ -805,11 +888,10 @@ class EquipmentConfigPanel(QWidget):
         self.clock_table = self._table(page, columns)
         self.clock_table.itemChanged.connect(self._on_clock_item_changed)
         lay.addWidget(self.clock_table, 1)
-        self.lbl_clock_footer = QLabel("", page)
+        self.lbl_clock_footer = self._wrap_label(QLabel("", page), 1100)
         self.lbl_clock_footer.setObjectName("muted")
-        self.lbl_clock_footer.setWordWrap(True)
         lay.addWidget(self.lbl_clock_footer)
-        lay.addWidget(hint(
+        lay.addWidget(self._hint(
             "resources map by nominal frequency: U2355A counter below 6 MHz, "
             "DAQM907A totalizer below 100 kHz", 1140))
         return page
@@ -862,18 +944,17 @@ class EquipmentConfigPanel(QWidget):
 
         columns = ("Rail", "Nominal (V)", "Min (V)", "Max (V)",
                    "AI channel (U2355A)", "Order", "Not tested")
-        self.lbl_rails_caption = QLabel(self._rails_caption(), page)
+        self.lbl_rails_caption = self._wrap_label(
+            QLabel(self._rails_caption(), page), 1100)
         self.lbl_rails_caption.setObjectName("muted")
-        self.lbl_rails_caption.setWordWrap(True)
         lay.addWidget(self.lbl_rails_caption)
         self.rails_table = self._table(page, columns)
         self.rails_table.itemChanged.connect(self._on_rail_item_changed)
         lay.addWidget(self.rails_table, 1)
-        self.lbl_rails_footer = QLabel("", page)
+        self.lbl_rails_footer = self._wrap_label(QLabel("", page), 1100)
         self.lbl_rails_footer.setObjectName("muted")
-        self.lbl_rails_footer.setWordWrap(True)
         lay.addWidget(self.lbl_rails_footer)
-        lay.addWidget(hint(
+        lay.addWidget(self._hint(
             "record-only: samples are written to the CSV log and plotted on "
             "the Test Work Flow page; MTK judges nothing", 1140))
         return page
@@ -890,7 +971,7 @@ class EquipmentConfigPanel(QWidget):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
-        lay.addWidget(hint(
+        lay.addWidget(self._hint(
             "Station-level settings — configured on the Equipment page.",
             660))
 
@@ -932,7 +1013,7 @@ class EquipmentConfigPanel(QWidget):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
-        lay.addWidget(hint(
+        lay.addWidget(self._hint(
             "Station-level settings — configured on the Equipment page.",
             660))
 
@@ -943,13 +1024,19 @@ class EquipmentConfigPanel(QWidget):
         self.periph_labels: dict[str, QLabel] = {}
         self.periph_states: dict[str, QLabel] = {}
         for index, (key, label) in enumerate(PERIPHERAL_LABELS):
-            name = QLabel(label, found)
+            name = self._wrap_label(QLabel(label, found), 640)
+            name.setMinimumHeight(30)
             state = QLabel("off", found)
             state.setProperty("tone", "muted")
+            state.setAlignment(Qt.AlignmentFlag.AlignRight
+                               | Qt.AlignmentFlag.AlignVCenter)
             self.periph_labels[key] = name
             self.periph_states[key] = state
             grid.addWidget(name, index // 2, (index % 2) * 2)
             grid.addWidget(state, index // 2, (index % 2) * 2 + 1)
+            grid.setRowMinimumHeight(index // 2, 30)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
         lay.addWidget(found)
 
         btn = QPushButton("Open Equipment page", page)
