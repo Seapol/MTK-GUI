@@ -234,6 +234,178 @@ class PeripheralsConfig:
     dut_console: bool = False
 
 
+#: M171: the operator-facing way names on the Main power inputs card
+POWER_INPUT_LABELS = ("DC jack", "USB Type-C", "USB-PD inlet", "Bench PSU",
+                      "Other")
+
+
+@dataclass
+class PowerInputWay:
+    """M171: one main power input way (DC jack / two USB-C inlets / ...).
+
+    The candidates and their evidence come from the node-02 parse (+ the
+    BOM library); the operator confirms the ways the flow should use.
+    """
+
+    key: str
+    label: str = "Other"
+    net: str = ""
+    connector: str = ""             # inlet refdes ("J45"), "" when none
+    test_point: str = ""            # TP on the net ("TP72.1")
+    volts: float = 0.0
+    amps: float = 1.0
+    tier: int = -1                  # input_rail_tier
+    evidence: str = ""
+    prompt_on: str = ""
+    prompt_off: str = ""
+    override: str = ""              # reason when a tier -1 way is confirmed
+    confirmed: bool = False
+
+
+#: M171: member refdes helpers for the evidence text
+_CONNECTOR_REF = re.compile(r"^(J|P)\d+", re.IGNORECASE)
+_TP_REF = re.compile(r"^TP\d+\.\d+", re.IGNORECASE)
+_FUSE_REF = re.compile(r"^F\d+", re.IGNORECASE)
+_IC_REF = re.compile(r"^U\d+", re.IGNORECASE)
+_AMP_RE = re.compile(r"(\d+(?:\.\d+)?)\s*A\b")
+
+
+def _base_refdes(member: str) -> str:
+    text = str(member or "").strip()
+    return text.split(".", 1)[0] if "." in text else text
+
+
+def _refdes_text(refdes: str, library: dict | None) -> str:
+    """Upper-cased part number + description of one library entry."""
+    entry = (library or {}).get(refdes)
+    if not entry:
+        return ""
+    info = entry if isinstance(entry, dict) else {
+        "part_number": str(entry), "description": ""}
+    return (str(info.get("part_number") or "") + " "
+            + str(info.get("description") or "")).upper()
+
+
+def _way_evidence(members, library) -> str:
+    """The human-readable reasons behind a detected way (M171)."""
+    parts: list[str] = []
+    test_point = ""
+    for member in members or []:
+        member = str(member)
+        base = _base_refdes(member)
+        text = _refdes_text(base, library)
+        if _FUSE_REF.match(base) and "FUSE" in text:
+            part = f"fuse {base}"
+        elif _CONNECTOR_REF.match(base) and (
+                "PWR PLUG" in text or "PWR JACK" in text):
+            kind = "PWR JACK" if "PWR JACK" in text else "PWR PLUG"
+            part = f"{kind} {base}"
+        elif _IC_REF.match(base) and "CURRENT LIMITED" in text and (
+                "USB PD" in text or "PWR SW" in text):
+            name = ("USB-PD current-limited PWR SW" if "USB PD" in text
+                    else "current-limited PWR SW")
+            part = f"{name} {base}"
+        else:
+            if not test_point and _TP_REF.match(member):
+                test_point = member
+            continue
+        if part not in parts:
+            parts.append(part)
+    if test_point:
+        # a device-only inlet names its probe; a fuse + connector row does
+        # not need the redundant TP
+        if not any(p.startswith(("fuse ", "PWR ")) for p in parts):
+            parts.append(test_point)
+        elif not parts:
+            parts.append(test_point)
+    return " + ".join(parts)
+
+
+def _way_amps(members, library) -> float:
+    for member in members or []:
+        for base in (_base_refdes(str(member)), str(member)):
+            match = _AMP_RE.search(_refdes_text(base, library))
+            if match:
+                value = float(match.group(1))
+                if value > 0:
+                    return value
+    return 1.0
+
+
+def detect_power_inputs(testable_nets: dict,
+                        library: dict | None = None) -> list[PowerInputWay]:
+    """M171 §2: every parsed Power net as a candidate input way.
+
+    ``input_rail_tier`` ranks the nets; the evidence text names the fuse /
+    inlet connector / input power device behind the rank.  Unranked nets
+    (tier -1) are returned too - the card hides them behind its toggle.
+    """
+    from mtkgui.ict.netparse.rules import input_rail_tier
+    from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
+
+    ways: list[PowerInputWay] = []
+    for index, (net, info) in enumerate((testable_nets or {}).items(),
+                                        start=1):
+        info = info or {}
+        if str(info.get("category") or "") != "Power":
+            continue
+        members = list(info.get("members") or [])
+        tier = input_rail_tier(members, library)
+        evidence = _way_evidence(members, library)
+        connector = ""
+        test_point = ""
+        for member in members:
+            member = str(member)
+            base = _base_refdes(member)
+            if not connector and _CONNECTOR_REF.match(base):
+                connector = base
+            if not test_point and _TP_REF.match(member):
+                test_point = member
+        upper = net.upper()
+        if "USB" in upper:
+            label = "USB Type-C"
+        elif "USB-PD" in evidence:
+            # a USB-PD power switch whose net name omits "USB"
+            label = "USB-PD inlet"
+        elif connector:
+            label = "DC jack"
+        else:
+            label = "Other"
+        volts = expected_voltage(net) or 0.0
+        ways.append(PowerInputWay(
+            key=f"way{index}", label=label, net=net,
+            connector=connector, test_point=test_point,
+            volts=volts, amps=_way_amps(members, library),
+            tier=tier, evidence=evidence,
+            prompt_on=f"Insert the {label} ({net}), then press Go.",
+            prompt_off=f"Remove the {label} ({net})."))
+    ways.sort(key=lambda way: (way.tier, way.net))
+    return ways
+
+
+def adapter_prompt(ways: list[PowerInputWay]) -> str:
+    """M171 §5: the power-on prompt enumerating the confirmed ways."""
+    confirmed = [way for way in ways if way.confirmed]
+    if not confirmed:
+        return DEFAULT_PROMPT_ON
+    parts = [f"the {way.label} ({way.net})" for way in confirmed]
+    if len(parts) == 1:
+        return f"Insert {parts[0]}, then press Go."
+    return "Insert " + ", or ".join(parts) + ", then press Go."
+
+
+def strongest_way(ways: list[PowerInputWay]) -> PowerInputWay | None:
+    """M171 §5: the PSU drives the strongest confirmed way.
+
+    Tier 0 (fuse + inlet) is stronger than tier 1 (input power device),
+    so the LOWEST tier number wins.
+    """
+    confirmed = [way for way in ways if way.confirmed]
+    if not confirmed:
+        return None
+    return sorted(confirmed, key=lambda way: (way.tier, way.net))[0]
+
+
 @dataclass
 class EquipmentConfig:
     """The whole node 04 payload."""
@@ -252,6 +424,8 @@ class EquipmentConfig:
     peripherals: PeripheralsConfig = field(
         default_factory=PeripheralsConfig)
     check_run: bool = False
+    #: M171: detected / operator-confirmed main power input ways
+    power_inputs: list[PowerInputWay] = field(default_factory=list)
     #: M165: how many nets node 02's parse produced.  Kept on the config
     #: so ``validate`` can refuse a parsed-but-unallocated project
     #: without importing the model (pure-function gate).
@@ -368,6 +542,26 @@ def validate(config: EquipmentConfig) -> tuple[bool, str]:
         return False, ("node 04 has no clock allocation - node 02 parsed "
                        f"{nets} clock net" + ("s" if nets != 1 else ""))
 
+    # 1c. M171: the Main power inputs ways.  Only checked when the parse
+    #     produced candidates (a project without them keeps the old gate).
+    if config.power_inputs:
+        confirmed = [way for way in config.power_inputs if way.confirmed]
+        if not confirmed:
+            return False, "no main power input confirmed"
+        seen: list[str] = []
+        for way in confirmed:
+            net = str(way.net or "").strip()
+            if net and net in seen:
+                return False, f"two ways share {net}"
+            if net:
+                seen.append(net)
+            if way.tier < 0 and not str(way.override or "").strip():
+                return False, (f"way {way.label}: reason required for a "
+                               "tier -1 net")
+            if way.volts <= 0 or way.amps <= 0:
+                return False, (f"way {way.label}: volts and amps must be "
+                               "> 0")
+
     # 2. every power row allocated or not tested (missing nominal -> TBD,
     #    allowed)
     missing_power = sum(
@@ -475,6 +669,14 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
             "router": {"declared": config.peripherals.router},
             "dut_console": {"declared": config.peripherals.dut_console},
         },
+        "power_inputs": [
+            {"key": way.key, "label": way.label, "net": way.net,
+             "connector": way.connector, "test_point": way.test_point,
+             "volts": way.volts, "amps": way.amps, "tier": way.tier,
+             "evidence": way.evidence,
+             "prompt_on": way.prompt_on, "prompt_off": way.prompt_off,
+             "override": way.override, "confirmed": way.confirmed}
+            for way in config.power_inputs],
         "dio_unused": 24,
     }
 
@@ -558,5 +760,24 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
         (peripherals.get("router") or {}).get("declared", False))
     config.peripherals.dut_console = bool(
         (peripherals.get("dut_console") or {}).get("declared", False))
+
+    config.power_inputs = [
+        PowerInputWay(
+            key=str(way.get("key") or f"way{index}"),
+            label=str(way.get("label") or "Other"),
+            net=str(way.get("net") or ""),
+            connector=str(way.get("connector") or ""),
+            test_point=str(way.get("test_point") or ""),
+            volts=float(way.get("volts", 0.0) or 0.0),
+            amps=float(way.get("amps", 1.0) or 1.0),
+            tier=int(way.get("tier", -1)),
+            evidence=str(way.get("evidence") or ""),
+            prompt_on=str(way.get("prompt_on") or ""),
+            prompt_off=str(way.get("prompt_off") or ""),
+            override=str(way.get("override") or ""),
+            confirmed=bool(way.get("confirmed", False)))
+        for index, way in enumerate(
+            (data.get("power_inputs") or []), start=1)
+        if isinstance(way, dict)]
 
     return config

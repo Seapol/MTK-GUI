@@ -357,6 +357,11 @@ class YamlBuildWizard(QWidget):
             panel.set_values(self.model.get_equipment_config())
             # M164: node 04 consumes node 02's parsed nets (power / clock /
             # rails + deterministic channel allocation) on open
+            # M171: the Main power inputs card detects from node 02's nets
+            # and the BOM library - hand both over before the rows seed
+            panel.set_power_input_context(
+                self.model.imported.get("testable_nets") or {},
+                str(self._design_values().get("bom_file") or ""))
             panel.apply_parsed_nets(self.model.get_parsed_nets())
             self.model.set_equipment_config(panel.values())
             panel.content_changed.connect(
@@ -460,6 +465,11 @@ class YamlBuildWizard(QWidget):
         # persisted operator choices first (channel / limits / check run),
         # then the parsed nets fill the rows and their defaults
         panel.set_values(self.model.get_equipment_config())
+        # M171: refresh the Main power inputs sources (nets + BOM)
+        context = getattr(panel, "set_power_input_context", None)
+        if callable(context):
+            context(self.model.imported.get("testable_nets") or {},
+                    str(self._design_values().get("bom_file") or ""))
         apply_nets(self.model.get_parsed_nets())
         self.model.set_equipment_config(panel.values())
 
