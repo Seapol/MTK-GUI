@@ -46,36 +46,49 @@ _LEFT_CATEGORIES = (CATEGORY_POWER, CATEGORY_SE_CLOCK, CATEGORY_GND)
 _ARROW_COLOR = "#33455a"
 
 
-def _arrow_icon(up: bool, color: str = _ARROW_COLOR, size: int = 16) -> QIcon:
-    """One drawn arrow (stem + head) - the two move buttons are the only
-    controls standing between the tables, so they have to read as arrows
-    at 16 px rather than as the words they used to carry."""
+#: disabled arrow colour - a disabled move must not look active
+_ARROW_DISABLED_COLOR = "#9aa7b4"
+
+
+def _arrow_icon(up: bool, color: str = _ARROW_COLOR,
+                size: int = 20) -> QIcon:
+    """One drawn arrow (stem + head) at *size* px.
+
+    M163-D2: the geometry below is written in Qt's y-down space, so the
+    old painter flip (``translate(0, s); scale(1, -1)``) rendered every
+    arrow upside down - "Move up" showed a down arrow.  No flip now:
+    ``up`` puts the head at the top, ``down`` mirrors it.
+    """
     icon = QIcon()
-    for scale in (1, 2):
-        pixels = QPixmap(size * scale, size * scale)
-        pixels.fill(Qt.GlobalColor.transparent)
-        pixels.setDevicePixelRatio(scale)
-        painter = QPainter(pixels)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        s = size * scale
-        pen = QPen(QColor(color))
-        pen.setWidthF(max(1.2, s / 9.0))
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
-        painter.setPen(pen)
-        painter.setBrush(QColor(color))
-        painter.translate(0, s)
-        painter.scale(1, -1)          # one geometry, drawn upside down
-        head_h, head_w = s * 0.30, s * 0.26
-        stem_top, stem_bottom = s * 0.10, s * 0.88
-        painter.drawLine(QLineF(s / 2, stem_bottom, s / 2,
-                                stem_top + head_h * 0.9))
-        head = QPolygonF([QPointF(s / 2, stem_top),
-                          QPointF(s / 2 - head_w, stem_top + head_h),
-                          QPointF(s / 2 + head_w, stem_top + head_h)])
-        painter.drawPolygon(head)          # solid head, pen kept for the stem
-        painter.end()
-        icon.addPixmap(pixels)
+    for mode, shade in ((QIcon.Mode.Normal, color),
+                        (QIcon.Mode.Disabled, _ARROW_DISABLED_COLOR)):
+        for scale in (1, 2):
+            pixels = QPixmap(size * scale, size * scale)
+            pixels.fill(Qt.GlobalColor.transparent)
+            pixels.setDevicePixelRatio(scale)
+            painter = QPainter(pixels)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            s = size * scale
+            pen = QPen(QColor(shade))
+            pen.setWidthF(max(2.6, s / 7.0))
+            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+            painter.setPen(pen)
+            painter.setBrush(QColor(shade))
+            head_h, head_w = s * 0.34, s * 0.30
+            if up:
+                tip, base = s * 0.10, s * 0.10 + head_h
+                tail = s * 0.86
+            else:
+                tip, base = s * 0.90, s * 0.90 - head_h
+                tail = s * 0.14
+            painter.drawLine(QLineF(s / 2, tail, s / 2, base))
+            head = QPolygonF([QPointF(s / 2, tip),
+                              QPointF(s / 2 - head_w / 2, base),
+                              QPointF(s / 2 + head_w / 2, base)])
+            painter.drawPolygon(head)
+            painter.end()
+            icon.addPixmap(pixels, mode)
     return icon
 
 
@@ -151,31 +164,24 @@ class ParseNetsV2Panel(QWidget):
         # the gutter BETWEEN the tables.  They act on the selected row of
         # the left table, so they belong beside it, not in the toolbar
         # where they were two more word buttons competing with Parse.
+        # M163-D2: words beside the icon, a 20 px glyph, 16 px apart and
+        # each 104x34 px - the pair must read as two targets, and the
+        # disabled twin stays grey (explicit Disabled pixmap).
         arrows = QVBoxLayout()
         arrows.setContentsMargins(0, 0, 0, 0)
-        arrows.setSpacing(6)
-        self.btn_up = QToolButton()
-        self.btn_up.setObjectName("moveRowUp")
-        self.btn_up.setIcon(_arrow_icon(up=True))
-        self.btn_up.setIconSize(QSize(16, 16))
-        self.btn_up.setAutoRaise(True)
-        self.btn_up.setToolTip("Move the selected net up")
-        self.btn_up.setAccessibleName("Move the selected net up")
+        arrows.setSpacing(16)
+        self.btn_up = self._move_button(up=True, text="Move up",
+                                        tip="Move the selected net up")
         self.btn_up.clicked.connect(lambda: self._move(-1))
-        self.btn_down = QToolButton()
-        self.btn_down.setObjectName("moveRowDown")
-        self.btn_down.setIcon(_arrow_icon(up=False))
-        self.btn_down.setIconSize(QSize(16, 16))
-        self.btn_down.setAutoRaise(True)
-        self.btn_down.setToolTip("Move the selected net down")
-        self.btn_down.setAccessibleName("Move the selected net down")
+        self.btn_down = self._move_button(up=False, text="Move down",
+                                          tip="Move the selected net down")
         self.btn_down.clicked.connect(lambda: self._move(+1))
         arrows.addStretch(1)
         arrows.addWidget(self.btn_up)
         arrows.addWidget(self.btn_down)
         arrows.addStretch(1)
         columns.addLayout(arrows, 1, 1)
-        columns.setColumnMinimumWidth(1, 26)
+        columns.setColumnMinimumWidth(1, 112)
 
         self.lbl_other_note = QLabel("")
         self.lbl_other_note.setObjectName("muted")
@@ -300,6 +306,22 @@ class ParseNetsV2Panel(QWidget):
                 widest = max(widest, metrics.horizontalAdvance(item.text()))
         self._text_widths[column] = widest
         return widest
+
+    def _move_button(self, up: bool, text: str, tip: str) -> QToolButton:
+        """One move control: 20 px arrow + its words, 104x34 px (D2)."""
+        button = QToolButton(self)
+        button.setObjectName("moveRowUp" if up else "moveRowDown")
+        button.setText(text)
+        button.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        button.setIcon(_arrow_icon(up=up))
+        button.setIconSize(QSize(20, 20))
+        button.setAutoRaise(True)
+        button.setToolTip(tip)
+        button.setAccessibleName(tip)
+        button.setMinimumWidth(104)
+        button.setMinimumHeight(34)
+        return button
 
     def _make_table(self) -> QTableWidget:
         table = QTableWidget(0, len(V2_COLUMNS))

@@ -60,8 +60,9 @@ def test_the_move_controls_are_arrows_between_the_tables():
         panel = _panel(wizard)
         assert isinstance(panel.btn_up, QToolButton)
         assert isinstance(panel.btn_down, QToolButton)
-        assert panel.btn_up.text() == ""
-        assert panel.btn_down.text() == ""
+        # M163-D2: the arrows now carry their words beside the icon
+        assert panel.btn_up.text() == "Move up"
+        assert panel.btn_down.text() == "Move down"
         assert panel.btn_up.objectName() == "moveRowUp"
         assert panel.btn_down.objectName() == "moveRowDown"
         grid = next(lay for lay in panel.findChildren(QGridLayout)
