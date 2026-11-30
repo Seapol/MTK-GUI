@@ -17,9 +17,7 @@ echo "[2/3] Installing dependencies ..."
 .venv/bin/pip install -r requirements.txt
 
 echo "[3/3] Building with PyInstaller ..."
-.venv/bin/pyinstaller --noconfirm --windowed --name MTK_GUI \
-    --osx-bundle-identifier com.mtk.gui \
-    --collect-submodules serial main.py
+.venv/bin/pyinstaller --noconfirm MTK_GUI.spec
 
 echo ""
 echo "Build complete: dist/MTK_GUI.app"
