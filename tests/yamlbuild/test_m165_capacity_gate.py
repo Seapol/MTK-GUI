@@ -93,7 +93,7 @@ def test_unchecking_u2355a_zeroes_ai_dio_and_rail_channels(qapp):
         config = EquipmentConfig()
         config.check_run = True
         config.rails.rows = [
-            RailRow(rail=f"VDD_{index}", ai_channel=f"u2355a:ai{index}")
+            RailRow(rail=f"VDD_{index}", ai_channel=f"U2355A AI{index:02d}")
             for index in range(1, 13)]
         panel.set_values(config)
         assert "12 AI + 24 DIO + 2 counters (U2355A)" in \
@@ -172,7 +172,7 @@ def test_rail_overflow_is_labelled_with_the_ai_limit(qapp):
         rows = panel._config.rails.rows
         assert len(rows) == 16
         assert [row.ai_channel for row in rows[:12]] == \
-            [f"u2355a:ai{index}" for index in range(1, 13)]
+            [f"U2355A AI{index:02d}" for index in range(1, 13)]
         for row in rows[12:]:
             assert row.ai_channel == ""
             assert row.not_tested is True

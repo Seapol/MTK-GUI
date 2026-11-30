@@ -474,12 +474,15 @@ class YamlBuildModel:
         Test Work Flow sequence builder).
 
         A net qualifies when every channel cell of its table kind is
-        assigned: power = Impedance + Power rails + Voltage (the three
-        DAQM908A / U2355A resources), clock = SE Clock Hz, gpio = DIO
-        Channel.  Nets not present in the allocation keep the parse
-        result (they are not table objects)."""
+        assigned: power = Impedance + Voltage (the DAQM908A resources),
+        clock = SE Clock Hz, gpio = DIO Channel.  The U2355A AI
+        power-rails cell is a waveform-capture link only, so it is NOT
+        required (M166): the AI pool holds 12 channels while a board can
+        carry 55+ rails, and a rail without an AI channel still keeps its
+        R-GND and voltage tests.  Nets not present in the allocation keep
+        the parse result (they are not table objects)."""
         testable = self.imported.get("testable_nets") or {}
-        required = {"power": ("impedance", "power_rails", "voltage"),
+        required = {"power": ("impedance", "voltage"),
                     "clock": ("se_clock_hz",),
                     "gpio": ("dio_channel",)}
         out = {}

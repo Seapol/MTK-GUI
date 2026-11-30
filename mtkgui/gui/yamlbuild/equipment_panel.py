@@ -999,7 +999,7 @@ class EquipmentConfigPanel(QWidget):
 
     @staticmethod
     def _assign_rail_channels(rows: list) -> None:
-        """``u2355a:ai1..ai12`` unique; overflow rows stay unallocated.
+        """``U2355A AI01..AI12`` unique; overflow rows stay unallocated.
 
         The U2355A AI pool holds 12 rails; a 13th rail cannot be captured,
         so it keeps an empty channel, is marked not-tested and carries the

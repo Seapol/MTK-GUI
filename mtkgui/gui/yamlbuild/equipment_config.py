@@ -9,6 +9,7 @@ gate the wizard checks before ``[Next: 05 >]``.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 # ---------------------------------------------------------------------------
@@ -54,12 +55,34 @@ def power_point_channel(index: int) -> str:
 def rail_ai_channel(index: int) -> str:
     """The deterministic AI channel for the 1-based rail *index*.
 
-    ``u2355a:ai1..ai12``; past the 12-channel pool the rail gets no
-    channel (it cannot be captured) - see M164's overflow rule.
+    ``U2355A AI01..AI12`` - the SAME spelling the Channel Allocation
+    power-rails cell and the runtime rail matcher use (M166); past the
+    12-channel pool the rail gets no channel (it cannot be captured).
     """
     if 1 <= index <= RAIL_LIMIT:
-        return f"u2355a:ai{index}"
+        return f"U2355A AI{index:02d}"
     return ""
+
+
+#: the pre-M166 node-04 spelling: ``u2355a:ai1``
+_LEGACY_AI_RE = re.compile(r"^u2355a:ai(\d{1,2})$", re.IGNORECASE)
+
+
+def normalize_ai_channel(channel) -> str:
+    """One spelling of the U2355A AI channel (M166).
+
+    Older project files store ``u2355a:ai1``; import normalises it to
+    ``U2355A AI01`` so the equipment export, the allocation export, the
+    reports and the runtime matcher all read the same string.
+    """
+    text = str(channel or "").strip()
+    if not text:
+        return ""
+    match = _LEGACY_AI_RE.match(text)
+    if match:
+        return f"U2355A AI{int(match.group(1)):02d}"
+    return text
+
 
 # ---------------------------------------------------------------------------
 # Power source + derived mechanism (tab 2)
@@ -130,7 +153,7 @@ class RailRow:
     nominal_v: float = 0.0
     min_v: float = 0.0
     max_v: float = 0.0
-    ai_channel: str = ""            # "u2355a:ai1"
+    ai_channel: str = ""            # "U2355A AI01"
     order: int = 1
     not_tested: bool = False
     #: M165: why this row is not captured ("" = the operator's choice)
@@ -491,7 +514,7 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
                     nominal_v=float(r.get("nominal_v", 0.0)),
                     min_v=float(r.get("min_v", 0.0)),
                     max_v=float(r.get("max_v", 0.0)),
-                    ai_channel=r.get("ai_channel") or "",
+                    ai_channel=normalize_ai_channel(r.get("ai_channel")),
                     order=int(r.get("order", 1)),
                     not_tested=bool(r.get("not_tested", False)))
             for r in (rails.get("rows") or [])])

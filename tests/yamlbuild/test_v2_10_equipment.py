@@ -106,8 +106,8 @@ def test_validate_adapter_needs_relay_or_prompt():
 def test_validate_duplicate_rail_ai():
     cfg = _allocated()
     cfg.rails.rows = [
-        RailRow(rail="VDD1", ai_channel="u2355a:ai1", order=1),
-        RailRow(rail="VDD2", ai_channel="u2355a:ai1", order=2),
+        RailRow(rail="VDD1", ai_channel="U2355A AI01", order=1),
+        RailRow(rail="VDD2", ai_channel="U2355A AI01", order=2),
     ]
     ok, item = validate(cfg)
     assert not ok
@@ -135,6 +135,7 @@ def test_yaml_round_trip():
     assert out.source == SOURCE_ADAPTER
     assert out.fixture.relay_channel == "daqm907a:1:0"
     assert out.power_rows[0].channel == "daqm908a_1:1"
-    assert out.rails.rows[0].ai_channel == "u2355a:ai1"
+    # M166: the legacy node-04 spelling is normalised on import
+    assert out.rails.rows[0].ai_channel == "U2355A AI01"
     assert out.peripherals.wifi is True
     # check_run is a build-session gate, intentionally not persisted

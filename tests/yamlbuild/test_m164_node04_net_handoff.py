@@ -97,13 +97,13 @@ def test_node04_rail_rows_get_unique_ai_channels_and_sequence_order(qapp):
         assert [r.rail for r in rows] == nets
         assert [r.order for r in rows] == list(range(1, 15))
         channels = [r.ai_channel for r in rows[:12]]
-        assert channels == [f"u2355a:ai{i}" for i in range(1, 13)]
+        assert channels == [f"U2355A AI{i:02d}" for i in range(1, 13)]
         assert len(set(channels)) == 12
         # overflow: no channel to give -> not tested, never a duplicate
         assert all(not r.ai_channel for r in rows[12:])
         assert all(r.not_tested for r in rows[12:])
         assert panel.rails_table.rowCount() == 14
-        assert panel.rails_table.item(0, 4).text() == "u2355a:ai1"
+        assert panel.rails_table.item(0, 4).text() == "U2355A AI01"
         assert panel.rails_table.item(0, 5).text() == "1"
     finally:
         wizard.deleteLater()
@@ -153,15 +153,15 @@ def test_node04_keeps_operator_channel_on_a_surviving_net(qapp):
         equipment.power_rows = [PowerRow(net="VDD_3V3",
                                          channel="daqm908a_2:7")]
         equipment.rails.rows = [RailRow(rail="VDD_3V3",
-                                        ai_channel="u2355a:ai9")]
+                                        ai_channel="U2355A AI09")]
         _seed(wizard, ["VDD_3V3", "VDD_1V8"], [], equipment=equipment)
         panel = _panel(wizard)
         channels = {r.net: r.channel for r in panel._config.power_rows}
         assert channels["VDD_3V3"] == "daqm908a_2:7"   # operator wins
         assert channels["VDD_1V8"] == "daqm908a_1:1"   # next free default
         rails = {r.rail: r.ai_channel for r in panel._config.rails.rows}
-        assert rails["VDD_3V3"] == "u2355a:ai9"
-        assert rails["VDD_1V8"] == "u2355a:ai1"
+        assert rails["VDD_3V3"] == "U2355A AI09"
+        assert rails["VDD_1V8"] == "U2355A AI01"
     finally:
         wizard.deleteLater()
 
