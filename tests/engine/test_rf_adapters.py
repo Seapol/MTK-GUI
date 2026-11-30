@@ -218,6 +218,77 @@ def test_wifi_explicit_gateway_preferred_over_discovery():
     assert "ping -c 20 10.9.8.7" not in ad._runner.calls
 
 
+#: captured ``netsh wlan show networks`` dump (English Windows) — a
+#: text fixture, never a live call.
+WINDOWS_NETSH_DUMP = """\
+Interface name : Wi-Fi
+There are 3 networks currently visible.
+
+SSID 1 : NETGEAR
+    Network type            : Infrastructure
+    Authentication          : WPA2-Personal
+    Encryption              : CCMP
+
+SSID 2 : DUT-AP
+    Network type            : Infrastructure
+    Authentication          : Open
+    Encryption              : None
+
+SSID 3 : OfficeGuest
+    Network type            : Infrastructure
+    Authentication          : WPA2-Enterprise
+    Encryption              : CCMP
+"""
+
+
+def test_record_competing_parses_only_real_ssids_from_netsh(monkeypatch):
+    """A Windows ``netsh`` dump must yield only the ``SSID <n> :`` values
+    (minus the DUT's own SSID), never the header / Authentication /
+    Encryption rows - so the adapter never issues a delete+re-add for a
+    bogus "SSID"."""
+    import mtkgui.engine.rf_adapters as rf_adapters
+    monkeypatch.setattr(rf_adapters, "backend_key_for",
+                        lambda system=None: "windows")
+    cfg = {
+        "wifi": {
+            "mode": "full_stack",
+            "expected_ssid": "DUT-AP",
+            "password": "pw",
+            "gateway": "192.168.1.1",
+            "rssi_min": -70,
+            "cmds": {
+                "windows": {
+                    "list_networks_cmd": "netsh wlan show networks",
+                    "list_networks_parse": "netsh",
+                    "remove_network_cmd": "netsh wlan delete profile name={{ssid}}",
+                    "connect_cmd": "netsh wlan connect name={{ssid}}",
+                    "add_network_cmd": "cmd /c echo no-profile & exit 1",
+                    "rssi_cmd": "netsh wlan show networks mode=bssid",
+                    "rssi_parse": r"Signal\s*:\s*(\d+)%",
+                    "ping_cmd": "ping -n {{count}} {{gateway}}",
+                    "ping_loss_parse": r"\((\d+)% ?loss\)",
+                },
+            },
+        },
+    }
+    script = {
+        "netsh wlan show networks": (0, WINDOWS_NETSH_DUMP.split("\n")),
+        "netsh wlan delete profile name=NETGEAR": (0, []),
+        "netsh wlan delete profile name=OfficeGuest": (0, []),
+        "netsh wlan connect name=DUT-AP": (0, []),
+        "netsh wlan show networks mode=bssid": (
+            0, ["SSID 1 : DUT-AP", "Signal : 80%"]),
+        "ping -n 20 192.168.1.1": (0, ["Lost = 0 (0% loss)"]),
+        "cmd /c echo no-profile & exit 1": (0, []),
+    }
+    ad = WifiAdapter(cfg, StubRunner(script))
+    ad._record_competing()
+    # only the two real competing SSIDs survive; the DUT's own is dropped
+    assert ad._competing == ["NETGEAR", "OfficeGuest"]
+    # restore re-adds only those two, never a bogus header/attribute row
+    assert "netsh wlan delete profile name=DUT-AP" not in script
+
+
 # ---------------------------------------------------------------- E: bt
 BT_CFG = {
     "bluetooth": {

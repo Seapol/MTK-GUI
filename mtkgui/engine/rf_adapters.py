@@ -127,11 +127,51 @@ class WifiAdapter:
     # ------------------------------------------------------------- full_stack
     def _record_competing(self):
         res = self._run(self.cmds["list_networks_cmd"])
-        self._competing = [
-            ln for ln in res.lines
-            if ln.strip() and "network" not in ln.lower()
-            and "en0" not in ln.lower()
-            and self.expected_ssid not in ln]
+        self._competing = self._parse_competing(res.lines)
+
+    def _parse_competing(self, lines: list[str]) -> list[str]:
+        """Parse the REAL competing SSIDs from a ``list_networks`` dump.
+
+        M162: the old filter treated EVERY line as an SSID, so a Windows
+        ``netsh wlan show networks`` dump (headers, "SSID <n> :",
+        "Authentication", "Encryption" rows) yielded dozens of bogus
+        "SSIDs" and the adapter issued a delete + re-add for each.  The
+        backend now declares ``list_networks_parse`` and only genuine
+        records survive; the list is deduped and capped.
+        """
+        import re
+        parser = self.cmds.get("list_networks_parse", "")
+        records: list[str] = []
+        if parser == "netsh":
+            # Windows: "SSID <n> : <name>" lines only
+            for raw in lines:
+                m = re.match(r"\s*SSID\s+\d+\s*:\s*(\S.*)", raw, re.I)
+                if m and m.group(1).strip():
+                    records.append(m.group(1).strip())
+        elif parser == "preferred":
+            # macOS ``networksetup -listpreferredwirelessnetworks en0``:
+            # a header ("Preferred networks on en0:") then one SSID/line
+            for raw in lines:
+                text = raw.strip()
+                if not text or "preferred networks on" in text.lower():
+                    continue
+                records.append(text)
+        else:
+            # legacy backend without a parser: keep the historic filter
+            records = [ln for ln in lines if ln.strip()
+                       and "network" not in ln.lower()
+                       and "en0" not in ln.lower()]
+        # dedupe, drop the DUT itself, cap the restore list (a real
+        # station never needs to re-add hundreds of neighbours)
+        out: list[str] = []
+        for ssid in records:
+            ssid = ssid.strip()
+            if not ssid or ssid == self.expected_ssid or ssid in out:
+                continue
+            out.append(ssid)
+            if len(out) >= 20:
+                break
+        return out
 
     def _restore_competing(self):
         """Re-add the pre-test networks.  NOTE (macOS 15 verified):

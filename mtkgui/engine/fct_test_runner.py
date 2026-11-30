@@ -168,6 +168,7 @@ def _flash_gui_process_running(path: str) -> bool:
 WIFI_MAC_CMDS = {
     "list_networks_cmd":
         "networksetup -listpreferredwirelessnetworks en0",
+    "list_networks_parse": "preferred",
     "remove_network_cmd":
         'networksetup -removepreferredwirelessnetwork en0 "{{ssid}}"',
     "connect_cmd":
@@ -211,6 +212,7 @@ BT_MAC_CMDS = {
 #: equivalent).
 WIFI_MAC_CMDS_WINDOWS = {
     "list_networks_cmd": "netsh wlan show networks",
+    "list_networks_parse": "netsh",
     "remove_network_cmd": 'netsh wlan delete profile name="{{ssid}}"',
     "connect_cmd": 'netsh wlan connect name="{{ssid}}"',
     "add_network_cmd":
