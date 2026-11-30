@@ -36,6 +36,27 @@ DIO_IN_PER_907A = 8
 #: U2355A counter channels
 COUNTERS_PER_U2355A = 2
 
+
+def power_point_channel(index: int) -> str:
+    """The deterministic 908A point for the 1-based point *index*.
+
+    ``daqm908a_1:1..40`` then ``daqm908a_2:1..40`` (80 points), which is
+    the allocation node 04 shows on a fresh build (M164).
+    """
+    module = 1 if index <= POINTS_PER_908A else 2
+    return f"daqm908a_{module}:{((index - 1) % POINTS_PER_908A) + 1}"
+
+
+def rail_ai_channel(index: int) -> str:
+    """The deterministic AI channel for the 1-based rail *index*.
+
+    ``u2355a:ai1..ai12``; past the 12-channel pool the rail gets no
+    channel (it cannot be captured) - see M164's overflow rule.
+    """
+    if 1 <= index <= RAIL_LIMIT:
+        return f"u2355a:ai{index}"
+    return ""
+
 # ---------------------------------------------------------------------------
 # Power source + derived mechanism (tab 2)
 # ---------------------------------------------------------------------------

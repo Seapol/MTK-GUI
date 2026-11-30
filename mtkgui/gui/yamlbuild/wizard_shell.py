@@ -319,6 +319,10 @@ class YamlBuildWizard(QWidget):
             # v2-10: node 04 reaches the model - load the persisted
             # equipment config, then write back on every change.
             panel.set_values(self.model.get_equipment_config())
+            # M164: node 04 consumes node 02's parsed nets (power / clock /
+            # rails + deterministic channel allocation) on open
+            panel.apply_parsed_nets(self.model.get_parsed_nets())
+            self.model.set_equipment_config(panel.values())
             panel.content_changed.connect(
                 lambda: self.model.set_equipment_config(panel.values()))
             return panel
@@ -405,6 +409,24 @@ class YamlBuildWizard(QWidget):
         ]
         return " · ".join(parts)
 
+    def _refresh_equipment_nets(self) -> None:
+        """Push a fresh node-02 parse into an already built node 04 (M164).
+
+        Re-parsing must replace the rows, not append: the panel rebuilds
+        from ``parsed_nets`` and keeps the operator's channels for the
+        nets that survived.  A not-yet-built panel picks the parse up when
+        it is opened.
+        """
+        panel = self._panels.get("equipment")
+        apply_nets = getattr(panel, "apply_parsed_nets", None)
+        if not callable(apply_nets):
+            return
+        # persisted operator choices first (channel / limits / check run),
+        # then the parsed nets fill the rows and their defaults
+        panel.set_values(self.model.get_equipment_config())
+        apply_nets(self.model.get_parsed_nets())
+        self.model.set_equipment_config(panel.values())
+
     def _seed_build_ict(self, panel) -> None:
         """Seed node 05 from the latest node 04 equipment facts."""
         eq = self.model.get_equipment_config()
@@ -446,6 +468,7 @@ class YamlBuildWizard(QWidget):
             UNSET, AllocatedRow)
 
         self.model.set_parsed_nets(result.to_parsed_nets())
+        self._refresh_equipment_nets()
         fresh = result.to_allocation_rows()
         existing = self.model.get_channel_allocation() or {}
         carry = ("instrument", "channel", "impedance", "power_rails",
@@ -562,6 +585,7 @@ class YamlBuildWizard(QWidget):
             f"Parsed {len(result.nets)} nets from {RESULTS_SHEET} "
             f"({result.summary()})")
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
+        self._refresh_equipment_nets()
 
     def _parse_route_c(self, panel, notify: bool = True) -> None:
         """Route C: read the MTK ICT Excel Sheet (parse happened on 01).
@@ -599,6 +623,7 @@ class YamlBuildWizard(QWidget):
             self._report_parse_failure(panel, error, notify)
             return
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
+        self._refresh_equipment_nets()
 
     def _route_a_net_file(self) -> str:
         """The NET path node 01 shows right now.
@@ -683,6 +708,7 @@ class YamlBuildWizard(QWidget):
         # a Route A parse is not a signal-emitter (like a Route B load):
         # persist it immediately rather than waiting for a category edit
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
+        self._refresh_equipment_nets()
 
     # ------------------------------------------------------------- state
     def _design_values(self) -> dict:
@@ -761,7 +787,10 @@ class YamlBuildWizard(QWidget):
         self.current = key
         self.visited.add(key)
         # refresh the panels whose content is derived from earlier nodes
-        if key == "build_ict":
+        if key == "equipment":
+            # M164: opening node 04 re-applies the latest node-02 parse
+            self._refresh_equipment_nets()
+        elif key == "build_ict":
             self._seed_build_ict(panel)
         elif key == "apply_save":
             panel.refresh()
@@ -1409,6 +1438,9 @@ class YamlBuildWizard(QWidget):
         """Programmatic navigation (tests): visit *key* directly."""
         self.current = key
         self.visited.add(key)
+        if key == "equipment":
+            # M164: navigation is the same door as opening the dialog
+            self._refresh_equipment_nets()
         self._refresh()
 
     # ------------------------------------------------- public entry points

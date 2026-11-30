@@ -44,7 +44,8 @@ from mtkgui.gui.yamlbuild.equipment_config import (
     FIXTURE_TYPE_ATE, INSTRUMENT_KEYS, INSTRUMENT_LABEL,
     INSTRUMENT_PARENT, RESOURCE_COUNTER, RESOURCE_OUT_OF_RANGE,
     RESOURCE_TOTALIZER, SOURCE_ADAPTER, SOURCE_PSU, EquipmentConfig,
-    RailRow, capacity_line, map_clock_resource, validate)
+    RailRow, capacity_line, map_clock_resource, power_point_channel,
+    rail_ai_channel, rail_limits_v, validate)
 
 TABS_LOCKED_TEXT = "Run an instrument check first (Instruments)"
 
@@ -276,7 +277,8 @@ class EquipmentConfigPanel(QWidget):
         self.tiles["rails"].set_status(
             "RECORD-ONLY",
             f"rate {cfg.rails.rate_hz} Hz · window {cfg.rails.window_ms} ms "
-            f"· arm lead {cfg.rails.arm_lead_ms} ms",
+            f"· arm lead {cfg.rails.arm_lead_ms} ms · "
+            f"{len(cfg.rails.rows)} rails",
             "muted")
 
         station = self._station()
@@ -889,8 +891,7 @@ class EquipmentConfigPanel(QWidget):
             from mtkgui.gui.yamlbuild.equipment_config import PowerRow
             self._config.power_rows.append(PowerRow(
                 net=net.get("name", ""), tp=net.get("test_point", ""),
-                channel=f"daqm908a_{'1' if i <= 40 else '2'}:"
-                        f"{((i - 1) % 40) + 1}"))
+                channel=power_point_channel(i)))
         self._refresh_rgnd_table()
 
     def set_clock_nets(self, nets: list[dict]) -> None:
@@ -902,6 +903,118 @@ class EquipmentConfigPanel(QWidget):
                 net=net.get("name", ""), tp=net.get("test_point", ""),
                 nominal_hz=net.get("nominal_hz", 0.0)))
         self._refresh_clock_table()
+
+    # ------------------------------------------------- M164 net hand-off
+    def apply_parsed_nets(self, parsed: dict | None) -> None:
+        """Fill node 04 from node 02's parse (M164).
+
+        The three tables follow the parsed nets: power rows (and one rail
+        per power net) plus clock rows.  Operator choices already stored
+        in the persisted config win for the nets that survive; a net the
+        operator never touched gets the deterministic default channel.
+        An empty parse dict (no ``power_nets`` key at all) is a fresh
+        project and leaves the tables alone; a parse that produced zero
+        nets replaces them with zero rows (never stale rows).
+        """
+        if not isinstance(parsed, dict) or "power_nets" not in parsed:
+            return
+        power = [str(name).strip() for name in parsed.get("power_nets") or []
+                 if str(name).strip()]
+        clock = [str(name).strip() for name in parsed.get("clock_nets") or []
+                 if str(name).strip()]
+        self._merge_power_nets(power)
+        self._merge_clock_nets(clock)
+        self._merge_rail_nets(power)
+        self._refresh_rgnd_table()
+        self._refresh_clock_table()
+        self._refresh_rails_table()
+        self.refresh_tiles()
+
+    def _merge_power_nets(self, names: list[str]) -> None:
+        from mtkgui.gui.yamlbuild.equipment_config import PowerRow
+        previous = {r.net: r for r in self._config.power_rows}
+        rows: list = []
+        for name in names:
+            old = previous.get(name)
+            rows.append(old if old is not None else PowerRow(net=name))
+        self._assign_power_channels(rows)
+        self._config.power_rows = rows
+
+    @staticmethod
+    def _assign_power_channels(rows: list) -> None:
+        """Give every unallocated row the next free 908A point.
+
+        Kept operator channels stay untouched; the defaults are unique
+        and follow the row order (``daqm908a_1:1..40`` then ``_2``).
+        """
+        used = {r.channel for r in rows if r.channel}
+        index = 1
+        for row in rows:
+            if row.channel:
+                continue
+            while index <= 80:
+                candidate = power_point_channel(index)
+                index += 1
+                if candidate not in used:
+                    row.channel = candidate
+                    used.add(candidate)
+                    break
+
+    def _merge_clock_nets(self, names: list[str]) -> None:
+        from mtkgui.gui.yamlbuild.equipment_config import ClockRow
+        previous = {r.net: r for r in self._config.clock_rows}
+        rows: list = []
+        for name in names:
+            old = previous.get(name)
+            rows.append(old if old is not None else ClockRow(net=name))
+        for row in rows:
+            if not row.resource:
+                row.resource = map_clock_resource(row.nominal_hz)
+        self._config.clock_rows = rows
+
+    def _merge_rail_nets(self, names: list[str]) -> None:
+        """One rail row per power net, in up-sequence order (M164)."""
+        previous = {r.rail: r for r in self._config.rails.rows}
+        rows: list = []
+        for name in names:
+            old = previous.get(name)
+            if old is not None:
+                rows.append(old)
+            else:
+                rows.append(RailRow(rail=name))
+        self._assign_rail_channels(rows)
+        for order, row in enumerate(rows, start=1):
+            row.order = order
+        self._config.rails.rows = rows
+
+    @staticmethod
+    def _assign_rail_channels(rows: list) -> None:
+        """``u2355a:ai1..ai12`` unique; overflow rows stay unallocated.
+
+        The U2355A AI pool holds 12 rails; a 13th rail cannot be captured,
+        so it keeps an empty channel and is marked not-tested (the node
+        gate never blocks on a rail that has no channel to give).
+        """
+        used = {r.ai_channel for r in rows if r.ai_channel}
+        index = 1
+        for row in rows:
+            if row.ai_channel:
+                continue
+            while index <= 12:
+                candidate = rail_ai_channel(index)
+                index += 1
+                if candidate and candidate not in used:
+                    row.ai_channel = candidate
+                    used.add(candidate)
+                    break
+            else:
+                row.not_tested = True
+        for row in rows:
+            if row.ai_channel and row.not_tested:
+                # an allocated rail is testable again after a refresh
+                row.not_tested = False
+            if row.nominal_v and not row.min_v and not row.max_v:
+                row.min_v, row.max_v = rail_limits_v(row.nominal_v)
 
     def _refresh_rgnd_table(self) -> None:
         rows = self._config.power_rows
@@ -940,6 +1053,19 @@ class EquipmentConfigPanel(QWidget):
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.clock_table.setItem(i, col, item)
 
+    def _refresh_rails_table(self) -> None:
+        """Render the rail rows (M164: they were never filled before)."""
+        rows = self._config.rails.rows
+        self.rails_table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            vals = (r.rail, f"{r.nominal_v:g}", f"{r.min_v:g}",
+                    f"{r.max_v:g}", r.ai_channel or "", str(r.order),
+                    "yes" if r.not_tested else "")
+            for col, v in enumerate(vals):
+                item = QTableWidgetItem(v)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.rails_table.setItem(i, col, item)
+
     # ------------------------------------------------------------- model io
     def set_values(self, config: EquipmentConfig) -> None:
         self._config = config
@@ -958,6 +1084,7 @@ class EquipmentConfigPanel(QWidget):
         self.lbl_capacity.setText(capacity_line(config.instruments))
         self._refresh_rgnd_table()
         self._refresh_clock_table()
+        self._refresh_rails_table()
         self._sync_gating()
         self.refresh_tiles()
 
