@@ -273,6 +273,9 @@ class EquipmentConfigPanel(QWidget):
         #: M171: the node-02 testable nets + BOM the input ways detect from
         self._power_testable: dict = {}
         self._power_bom_file: str = ""
+        #: M172: the ingested drawing (text SPF members / pin types, or
+        #: the PDF name index) behind the input-rail evidence
+        self._power_spf: dict = {}
         self._bom_library_cache: dict | None = None
 
         root = QVBoxLayout(self)
@@ -874,9 +877,12 @@ class EquipmentConfigPanel(QWidget):
 
     # ------------------------------------------------- M171 power inputs
     def set_power_input_context(self, testable_nets: dict,
-                                bom_file: str = "") -> None:
-        """Give the Main power inputs card its node-02 / BOM sources."""
+                                bom_file: str = "",
+                                spf: dict | None = None) -> None:
+        """Give the Main power inputs card its node-02 / BOM / SPF
+        sources (M172 adds the drawing evidence)."""
         self._power_testable = dict(testable_nets or {})
+        self._power_spf = dict(spf or {})
         if str(bom_file or "") != self._power_bom_file:
             self._bom_library_cache = None
         self._power_bom_file = str(bom_file or "")
@@ -902,7 +908,8 @@ class EquipmentConfigPanel(QWidget):
         """M171 §2: re-read the parse + BOM and refresh the candidates."""
         detected = detect_power_inputs(
             self._power_testable,
-            library if library is not None else self._bom_library())
+            library if library is not None else self._bom_library(),
+            self._power_spf)
         detected_nets = {way.net for way in detected}
         merged: list = []
         existing = {way.net: way for way in self._config.power_inputs

@@ -365,19 +365,22 @@ def test_spf_title_extractor():
 
 
 # ------------------------------------------------ item 21 (final fix)
-def test_spf_filter_pdf_only(panel, monkeypatch):
-    """Import SPF accepts ONLY Allegro Smart PDF (*.pdf) - the txt /
-    .spf text fallback is removed from the file dialog filter."""
+def test_spf_filter_accepts_pdf_and_text_spf(panel, monkeypatch):
+    """M172: the dialog offers the Smart PDF AND a Concept-HDL text SPF -
+    the text format is the only one that carries real structure
+    (nets / components / pin types), so it must be importable again."""
     captured = {}
     monkeypatch.setattr(
         QFileDialog_PATCH,
         staticmethod(lambda _p, _t, _d, flt: captured.update(
             filter=flt) or ("", "")))
     panel._import_spf()
-    assert captured["filter"] == \
-        "Allegro Smart PDF (*.pdf);;All files (*.*)"
-    assert "*.txt" not in captured["filter"]
-    assert "*.spf" not in captured["filter"]
+    assert captured["filter"] == (
+        "Allegro Smart PDF (*.pdf);;Concept-HDL text SPF "
+        "(*.spf *.txt);;All files (*.*)")
+    assert "*.pdf" in captured["filter"]
+    assert "*.txt" in captured["filter"]
+    assert "*.spf" in captured["filter"]
 
 
 def test_optional_labels_and_only_product_id_required():

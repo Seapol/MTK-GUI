@@ -332,16 +332,54 @@ def _way_amps(members, library) -> float:
     return 1.0
 
 
+def _connector_pin_evidence(net: str, members, pin_types: dict) \
+        -> str:
+    """M172: ``J45.1 PWR_IN -> DC_5V_IN`` from a text SPF.
+
+    The inlet pin and its schematic attribute are structure evidence -
+    stronger than any refdes found in drawing text.
+    """
+    for member in members or []:
+        member = str(member)
+        if not _CONNECTOR_REF.match(_base_refdes(member)):
+            continue
+        attribute = (pin_types or {}).get(member) \
+            or (pin_types or {}).get(_base_refdes(member)) or ""
+        if attribute:
+            return f"{member} {attribute} -> {net}"
+    return ""
+
+
+def _pdf_presence_evidence(members, text_index) -> str:
+    """M172: a PDF-only SPF proves the refdes appears in the drawing."""
+    for member in members or []:
+        base = _base_refdes(str(member))
+        if _CONNECTOR_REF.match(base) and base in (text_index or set()):
+            return f"{base} appears in the drawing"
+    return ""
+
+
 def detect_power_inputs(testable_nets: dict,
-                        library: dict | None = None) -> list[PowerInputWay]:
+                        library: dict | None = None,
+                        spf: dict | None = None) -> list[PowerInputWay]:
     """M171 §2: every parsed Power net as a candidate input way.
 
     ``input_rail_tier`` ranks the nets; the evidence text names the fuse /
     inlet connector / input power device behind the rank.  Unranked nets
     (tier -1) are returned too - the card hides them behind its toggle.
+
+    M172: a text SPF supplies the structural member list (instead of the
+    NET token list) plus the inlet pin attribute; a PDF-only SPF adds the
+    refdes presence in the drawing.
     """
     from mtkgui.ict.netparse.rules import input_rail_tier
     from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
+
+    spf = spf or {}
+    text_spf = spf.get("source") == "text"
+    spf_nets = spf.get("nets") or {}
+    pin_types_by_net = spf.get("pin_types") or {}
+    text_index = spf.get("text_index") or set()
 
     ways: list[PowerInputWay] = []
     for index, (net, info) in enumerate((testable_nets or {}).items(),
@@ -349,9 +387,21 @@ def detect_power_inputs(testable_nets: dict,
         info = info or {}
         if str(info.get("category") or "") != "Power":
             continue
-        members = list(info.get("members") or [])
+        net_members = list(info.get("members") or [])
+        members = list(spf_nets.get(net) or net_members) if text_spf \
+            else net_members
         tier = input_rail_tier(members, library)
         evidence = _way_evidence(members, library)
+        if text_spf:
+            pin_evidence = _connector_pin_evidence(
+                net, members, pin_types_by_net.get(net) or {})
+        elif spf.get("source") == "pdf":
+            pin_evidence = _pdf_presence_evidence(net_members, text_index)
+        else:
+            pin_evidence = ""
+        if pin_evidence:
+            evidence = f"{evidence} + {pin_evidence}" if evidence \
+                else pin_evidence
         connector = ""
         test_point = ""
         for member in members:

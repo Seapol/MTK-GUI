@@ -14,6 +14,7 @@ from PySide6.QtGui import (QColor, QFont, QFontMetrics, QIcon, QPainter,
                            QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -105,6 +106,10 @@ class ParseNetsV2Panel(QWidget):
     content_changed = Signal()
     #: v2-12a: the operator asked to run a Route A parse from the raw NET text
     parse_requested = Signal()
+    #: M172: (level, message) Event-Log mirror for the SPF checks
+    task_log = Signal(str, str)
+    #: M172: the "Keep auto-generated nets testable" override changed
+    spf_override_changed = Signal(bool)
 
     #: M169: the two-table window (default) and its floor; the wizard
     #: clamps both to 90 % of the available screen
@@ -127,6 +132,8 @@ class ParseNetsV2Panel(QWidget):
         # user category overrides (Route A only) - a change moves the
         # row between the two tables
         self._overrides: dict[str, str] = {}
+        #: M172: the SPF-check summary suffix ("" before a check ran)
+        self._spf_note = ""
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -193,6 +200,16 @@ class ParseNetsV2Panel(QWidget):
         self.lbl_summary = QLabel("no parse yet")
         self.lbl_summary.setObjectName("muted")
         lay.addWidget(self.lbl_summary)
+        # M172 §2.2: the SPF check lock an operator may override - the
+        # flag travels into the YAML as ``spf_check_override``
+        self.chk_spf_override = QCheckBox(
+            "Keep auto-generated nets testable")
+        self.chk_spf_override.setToolTip(
+            "Nets the NET export carries but the SPF drawing does not are "
+            "Allegro auto-generated and locked Do Not Test.  Tick this to "
+            "keep them testable (records spf_check_override in the YAML).")
+        self.chk_spf_override.toggled.connect(self.spf_override_changed.emit)
+        lay.addWidget(self.chk_spf_override)
 
         # M142: one deferred column fit per show.  The timer is owned by the
         # panel so a panel closed before the event runs never fires into a
@@ -362,6 +379,7 @@ class ParseNetsV2Panel(QWidget):
         """Load a Route A collapse (SPF + NET + BoM)."""
         self._state = collapse_route_a(result)
         self._overrides = {}
+        self._spf_note = ""
         self._render()
 
     def load_route_b(self, path: str) -> tuple[bool, str]:
@@ -373,6 +391,7 @@ class ParseNetsV2Panel(QWidget):
             return False, str(exc)
         self._state = collapse_route_b(result)
         self._overrides = {}
+        self._spf_note = ""
         self._render()
         return True, ""
 
@@ -388,6 +407,7 @@ class ParseNetsV2Panel(QWidget):
             return False, str(exc)
         self._state = collapse_route_c(result)
         self._overrides = {}
+        self._spf_note = ""
         self._render()
         return True, ""
 
@@ -400,10 +420,35 @@ class ParseNetsV2Panel(QWidget):
     def set_state(self, state: V2ParseState) -> None:
         self._state = state
         self._overrides = {}
+        self._spf_note = ""
         self._render()
 
     def state(self) -> V2ParseState:
         return self._state
+
+    # ------------------------------------------------------ M172 SPF check
+    def spf_override(self) -> bool:
+        """The operator keeps auto-generated nets testable."""
+        return self.chk_spf_override.isChecked()
+
+    def set_spf_override(self, checked: bool) -> None:
+        """Restore the persisted override without re-triggering the
+        check while the panel is being built."""
+        self.chk_spf_override.blockSignals(True)
+        try:
+            self.chk_spf_override.setChecked(bool(checked))
+        finally:
+            self.chk_spf_override.blockSignals(False)
+
+    def note_spf_check(self, count: int, kept: bool = False) -> None:
+        """Append the SPF-check result to the summary line (§2.2)."""
+        if kept:
+            self._spf_note = (f" · SPF check: {count} auto-generated nets "
+                              "kept testable (override)")
+        else:
+            self._spf_note = (f" · SPF check: {count} auto-generated nets "
+                              "set Do Not Test")
+        self._render()
 
     # ------------------------------------------------------------- gate
     def validate(self) -> tuple[bool, str]:
@@ -450,8 +495,10 @@ class ParseNetsV2Panel(QWidget):
         self.lbl_other_note.setVisible(route_b)
         # Keep the mechanics: Route C parses on node 01 (no Parse control)
         self.btn_parse.setVisible(self._state.route != ROUTE_C)
+        # M172: the SPF check only runs on Route A (a drawing + a NET)
+        self.chk_spf_override.setVisible(self._state.route == ROUTE_A)
         if self._state.rows:
-            self.lbl_summary.setText(self._state.summary())
+            self.lbl_summary.setText(self._state.summary() + self._spf_note)
         else:
             self.lbl_summary.setText("no parse yet")
         self._update_selection_state()

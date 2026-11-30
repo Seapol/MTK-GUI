@@ -641,11 +641,16 @@ class YamlBuildModel:
         # Nets result (the Channel Allocation data source)
         net = self.imported.get("net") or {}
         if self.imported.get("testable_nets") or net.get("file"):
-            section["design_data"] = {
+            design_data = {
                 "net_file": net.get("file", ""),
                 "testable_nets": dict(
                     self.imported.get("testable_nets", {})),
             }
+            # M172: the operator kept the SPF-flagged auto-generated nets
+            # testable - the override travels with the project
+            if self.imported.get("spf_check_override"):
+                design_data["spf_check_override"] = True
+            section["design_data"] = design_data
         # T10 Channel Allocation configuration (project YAML)
         # M75: UNSET ("—") is GUI / Excel display state - it is never
         # written to the YAML, so a limit edit adds exactly its own key
@@ -790,6 +795,10 @@ class YamlBuildModel:
             if isinstance(design.get("testable_nets"), dict):
                 self.imported["testable_nets"] = dict(
                     design["testable_nets"])
+            # M172: restore the operator's auto-generated-net override
+            # (a project without the key clears any previous state)
+            self.imported["spf_check_override"] = bool(
+                design.get("spf_check_override"))
         # T10 Channel Allocation restore (empty / legacy: no section
         # loads blank without error)
         alloc = section.get("channel_allocation")

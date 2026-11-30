@@ -201,6 +201,8 @@ class YamlBuildWizard(QWidget):
     #: M158b: node 04's fixture / peripheral mirrors ask for the
     #: Equipment tab (re-emitted from the equipment panel)
     equipment_page_requested = Signal()
+    #: M172: (level, message) Event-Log mirror for the node panels
+    task_log = Signal(str, str)
 
     @property
     def equipment_provider(self):
@@ -296,6 +298,10 @@ class YamlBuildWizard(QWidget):
             # M102: Route C parses on import here; the result is applied
             # to the model (nets + limits) immediately.
             panel.mtk_sheet_imported.connect(self._apply_route_c)
+            # M172: the drawing ingest reaches the model (spf / spf_nets
+            # / BOM diff / schematic-only nets) and the Event Log
+            panel.spf_parsed.connect(self._apply_spf_import)
+            panel.task_log.connect(self.task_log.emit)
             # keep the live panel for the route read of node 02
             self._design_panel = panel
             return panel
@@ -330,6 +336,13 @@ class YamlBuildWizard(QWidget):
             panel.content_changed.connect(
                 lambda: self.model.set_parsed_nets(
                     _parsed_nets_dict(panel.state())))
+            # M172: the SPF check reports to the Event Log, and its
+            # override re-runs the check + the allocation tags
+            panel.task_log.connect(self.task_log.emit)
+            panel.set_spf_override(
+                bool(self.model.imported.get("spf_check_override")))
+            panel.spf_override_changed.connect(
+                lambda checked, p=panel: self._on_spf_override(p, checked))
             if loaded:
                 # an unreadable file must never wipe the applied nets
                 self.model.set_parsed_nets(
@@ -359,9 +372,12 @@ class YamlBuildWizard(QWidget):
             # rails + deterministic channel allocation) on open
             # M171: the Main power inputs card detects from node 02's nets
             # and the BOM library - hand both over before the rows seed
+            # M172: the text-SPF member list + pin types strengthen the
+            # input-rail evidence
             panel.set_power_input_context(
                 self.model.imported.get("testable_nets") or {},
-                str(self._design_values().get("bom_file") or ""))
+                str(self._design_values().get("bom_file") or ""),
+                self.model.imported.get("spf") or {})
             panel.apply_parsed_nets(self.model.get_parsed_nets())
             self.model.set_equipment_config(panel.values())
             panel.content_changed.connect(
@@ -469,7 +485,8 @@ class YamlBuildWizard(QWidget):
         context = getattr(panel, "set_power_input_context", None)
         if callable(context):
             context(self.model.imported.get("testable_nets") or {},
-                    str(self._design_values().get("bom_file") or ""))
+                    str(self._design_values().get("bom_file") or ""),
+                    self.model.imported.get("spf") or {})
         apply_nets(self.model.get_parsed_nets())
         self.model.set_equipment_config(panel.values())
 
@@ -478,7 +495,7 @@ class YamlBuildWizard(QWidget):
     _ALLOCATION_CATEGORY = {"Power": "Power", "SE Clock": "Clock",
                             "Other": "GPIO"}
 
-    def _sync_allocation_nets(self, state) -> None:
+    def _sync_allocation_nets(self, state, auto_generated=None) -> None:
         """Feed the Channel Allocation tables from the node-02 parse (M165).
 
         Written through the SAME ``imported["testable_nets"]`` schema the
@@ -487,9 +504,13 @@ class YamlBuildWizard(QWidget):
         ``refresh_from_model`` / ``auto_allocate`` fill the three pools.
         Only successful parses call this - a failed one never wipes the
         previous nets (M102 rule).
+
+        M172: a net the SPF drawing does not carry is tagged
+        ``auto_generated`` (Do Not Test) unless the operator overrode it.
         """
         from mtkgui.yaml_build_page import testable_net_entry
 
+        auto = {str(name) for name in (auto_generated or ())}
         testable: dict = {}
         for row in getattr(state, "rows", None) or []:
             category = self._ALLOCATION_CATEGORY.get(
@@ -497,8 +518,115 @@ class YamlBuildWizard(QWidget):
             if category is None:
                 continue
             testable[row.name] = testable_net_entry(
-                _TestableNetRecord(row), category)
+                _TestableNetRecord(row), category,
+                auto_generated=row.name in auto)
         self.model.imported["testable_nets"] = testable
+
+    # ------------------------------------------------------ M172 SPF flow
+    def _apply_spf_import(self, payload) -> None:
+        """Copy node 01's drawing ingest into the model (M172).
+
+        The payload is the single ingest result: the parsed drawing (or
+        the PDF name index), the NET names it knows, the BOM
+        reconciliation and the schematic-only nets.  A route switch
+        clears them again.
+        """
+        payload = payload or {}
+        keys = ("spf", "spf_nets", "spf_bom_diff", "spf_net_only")
+        if payload.get("cleared") or not payload.get("spf"):
+            for key in keys:
+                self.model.imported.pop(key, None)
+            return
+        self.model.imported["spf"] = dict(payload.get("spf") or {})
+        self.model.imported["spf_nets"] = set(
+            payload.get("spf_nets") or [])
+        self.model.imported["spf_bom_diff"] = dict(
+            payload.get("spf_bom_diff") or {})
+        self.model.imported["spf_net_only"] = list(
+            payload.get("spf_net_only") or [])
+        for entry in payload.get("audit") or []:
+            self.task_log.emit(str(entry.get("level") or "INFO"),
+                               str(entry.get("message") or ""))
+
+    def _ensure_text_spf_model(self) -> None:
+        """M172: re-read a TEXT SPF recorded by a loaded project.
+
+        Node 01 ingests the drawing on import; a project that only
+        restored the recorded path has no in-memory payload.  The text
+        format is cheap to re-parse (a Smart PDF is not - it stays
+        unextracted until the operator imports it again).
+        """
+        if self.model.imported.get("spf"):
+            return
+        path = self._design_file("spf_file")
+        if not path:
+            return
+        from pathlib import Path
+        if Path(path).suffix.lower() == ".pdf":
+            return
+        from mtkgui.gui.yamlbuild.spf_flow import build_spf_model
+        from mtkgui.ict.netparse import read_text_any_encoding
+        from mtkgui.ict.netparse.spf import SpfParseError
+        try:
+            text = read_text_any_encoding(str(self._resolved(path)))
+            spf = build_spf_model(text, "text")
+        except (OSError, ValueError, SpfParseError) as exc:
+            self.task_log.emit("WARNING", f"SPF reload failed: {exc}")
+            return
+        self.model.imported["spf"] = spf
+        self.model.imported["spf_nets"] = set(spf.get("nets") or {})
+        self.task_log.emit(
+            "INFO",
+            f"SPF drawing reloaded: {len(spf.get('nets') or {})} nets · "
+            f"{len(spf.get('components') or [])} components (text)")
+
+    def _apply_spf_check(self, panel) -> set[str]:
+        """M172 §2.2: lock the NET nets the drawing does not carry.
+
+        Returns the auto-generated net names (empty when the operator
+        overrode the check or no SPF was imported).
+        """
+        from mtkgui.gui.yamlbuild.spf_flow import (auto_generated_nets,
+                                                   spf_net_names)
+        state = panel.state()
+        names = [row.name for row in (getattr(state, "rows", None) or [])]
+        spf = self.model.imported.get("spf") or {}
+        if not spf:
+            self.task_log.emit(
+                "INFO",
+                "SPF not imported - auto-generated net check skipped")
+            return set()
+        spf_nets = spf_net_names(spf, names)
+        auto = set(auto_generated_nets(names, spf_nets))
+        if panel.spf_override():
+            self.model.imported["spf_check_override"] = True
+            panel.note_spf_check(len(auto), kept=True)
+            return set()
+        self.model.imported["spf_check_override"] = False
+        for name in sorted(auto):
+            self.task_log.emit(
+                "WARNING",
+                f"net {name}: not found in SPF - Allegro auto-generated "
+                "net, locked Do Not Test")
+        panel.note_spf_check(len(auto))
+        return auto
+
+    def _on_spf_override(self, panel, checked: bool) -> None:
+        """M172: the override re-runs the check and the YAML tag."""
+        self.model.imported["spf_check_override"] = bool(checked)
+        if not getattr(panel.state(), "rows", None):
+            return
+        auto = self._apply_spf_check(panel)
+        self._sync_allocation_nets(panel.state(), auto_generated=auto)
+        self._refresh_equipment_nets()
+
+    def _log_spf_pin_conflicts(self, names) -> None:
+        """M172 §2.3: name every net the pin attribute reclassified."""
+        from mtkgui.gui.yamlbuild.spf_flow import (classification_conflicts,
+                                                   pin_type_by_net)
+        spf = self.model.imported.get("spf") or {}
+        for line in classification_conflicts(names, pin_type_by_net(spf)):
+            self.task_log.emit("INFO", line)
 
     def _seed_build_ict(self, panel) -> None:
         """Seed node 05 from the latest node 04 equipment facts."""
@@ -750,6 +878,7 @@ class YamlBuildWizard(QWidget):
         from pathlib import Path
 
         from mtkgui.gui.progress_dialog import busy_progress
+        from mtkgui.gui.yamlbuild.spf_flow import pin_type_by_net
         from mtkgui.ict.netparse import read_text_any_encoding
         from mtkgui.ict.netparse.parser import parse_testable_nets
 
@@ -773,13 +902,19 @@ class YamlBuildWizard(QWidget):
                 f"exist:\n{path}\n\nImport the NET file again on "
                 "01 Design Input.", notify)
             return
+        # M172: a loaded project carries the SPF path only - a text SPF
+        # is re-read here so the check / pin types work after reload
+        self._ensure_text_spf_model()
+        pin_types = pin_type_by_net(self.model.imported.get("spf"))
         try:
             with busy_progress(panel.window(), "Parse nets",
                                maximum=100) as stage:
                 stage(2, f"Reading {path.name}…")
                 net_text = read_text_any_encoding(str(path))
                 # the parser owns 12 % and up, so the file read owns 2-8
-                result = parse_testable_nets(net_text, progress=stage)
+                result = parse_testable_nets(
+                    net_text, progress=stage,
+                    spf_pin_types=pin_types or None)
                 stage(98, "Filling the two tables…")
                 panel.load_route_a(result)
                 stage(100, "Done")
@@ -787,12 +922,18 @@ class YamlBuildWizard(QWidget):
             self._report_parse_failure(panel, f"{exc}\n\nFile: {path}",
                                        notify)
             return
+        # M172 §2.3: audit every net the SPF pin attribute reclassified
+        self._log_spf_pin_conflicts([row.name for row in panel.state().rows])
+        # M172 §2.2: Task 6 - the nets the drawing does not carry
+        auto = self._apply_spf_check(panel)
         # a Route A parse is not a signal-emitter (like a Route B load):
         # persist it immediately rather than waiting for a category edit
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
-        self._refresh_equipment_nets()
         # M165: the same successful parse also feeds the allocation tables
-        self._sync_allocation_nets(panel.state())
+        # (M172: before node 04 refreshes - its power-input evidence reads
+        # the testable_nets entries this call writes)
+        self._sync_allocation_nets(panel.state(), auto_generated=auto)
+        self._refresh_equipment_nets()
 
     # ------------------------------------------------------------- state
     def _design_values(self) -> dict:

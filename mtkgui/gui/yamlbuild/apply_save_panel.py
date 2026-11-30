@@ -106,6 +106,13 @@ class ApplySavePanel(QWidget):
         self.lbl_errors.setProperty("tone", "warn")
         root.addWidget(self.lbl_errors)
 
+        #: M172: the SPF / BOM reconciliation counts (advisory only -
+        #: they never block the save)
+        self.lbl_spf_report = QLabel("")
+        self.lbl_spf_report.setObjectName("muted")
+        self.lbl_spf_report.setWordWrap(True)
+        root.addWidget(self.lbl_spf_report)
+
         # M170 §2: the target is CHOSEN, never typed - a read-only field
         # shows the absolute path, Browse picks directory + file name
         target_row = QHBoxLayout()
@@ -179,6 +186,7 @@ class ApplySavePanel(QWidget):
             self.lbl_status.setStyleSheet(
                 f"color: {gui_theme_color('ok')};")
             self.lbl_errors.setText("")
+        self._refresh_spf_report()
         if self._target is not None:
             self.edit_target.setText(str(self._target))
             return
@@ -186,6 +194,31 @@ class ApplySavePanel(QWidget):
             self.edit_target.setText(plan_filename(self._model, "draft"))
         except ValueError:
             self.edit_target.setText(NO_TARGET)
+
+    def _refresh_spf_report(self) -> None:
+        """M172 §2.4: the SPF / BOM counts on the node-07 report.
+
+        Advisory evidence only - these lines never block the save.
+        """
+        imported = (self._model.imported if self._model is not None
+                    else {}) or {}
+        diff = imported.get("spf_bom_diff") or {}
+        lines: list[str] = []
+        if diff:
+            lines.append(
+                "SPF/BOM: "
+                f"{len(diff.get('missing_in_bom') or [])} on the "
+                "schematic, missing from the BOM · "
+                f"{len(diff.get('not_on_schematic') or [])} in the BOM, "
+                "not on the schematic · "
+                f"{len(diff.get('part_mismatch') or [])} part number "
+                "mismatch")
+        net_only = imported.get("spf_net_only") or []
+        if net_only:
+            lines.append(
+                f"SPF/netlist: {len(net_only)} nets on the schematic are "
+                "absent from the netlist - the NET export may be stale")
+        self.lbl_spf_report.setText("\n".join(lines))
 
     def yaml_text(self) -> str:
         """The preview text (tests / diagnostics)."""

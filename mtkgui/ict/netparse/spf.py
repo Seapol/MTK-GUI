@@ -8,7 +8,10 @@ Reads the structured ``[Document]`` / ``[Drawing]`` / ``[Component]`` /
 * ``[Component]`` lines hold ``RefDes`` + part number pairs;
 * ``[Net]`` lines hold net names with member pins - these feed the
   SPF-vs-netlist cross check (net names not matching the external
-  Allegro netlist produce a WARNING, never an error).
+  Allegro netlist produce a WARNING, never an error).  A member pin may
+  carry its schematic pin attribute as ``REF.PIN@TYPE`` (M172:
+  ``J45.1@PWR_IN``); the attribute feeds the structural classification,
+  the bare pin token stays in ``nets`` for every other consumer.
 
 A file without any recognizable SPF block (or an empty file) is
 corrupt: :class:`SpfParseError` terminates the parse (ERROR log
@@ -32,12 +35,14 @@ class SpfData:
         drawing_title: ``[Drawing]`` title ("" when absent).
         components:    (refdes, part_number) pairs in file order.
         nets:          net name -> member pin tokens.
+        pin_types:     net name -> {pin token: pin attribute} (M172).
         document_meta: ``[Document]`` key/value lines (informational).
     """
 
     drawing_title: str = ""
     components: list[tuple[str, str]] = field(default_factory=list)
     nets: dict[str, list[str]] = field(default_factory=dict)
+    pin_types: dict[str, dict[str, str]] = field(default_factory=dict)
     document_meta: dict[str, str] = field(default_factory=dict)
 
 
@@ -85,7 +90,7 @@ def parse_spf(text: str) -> SpfData:
             if comp is not None:
                 data.components.append(comp)
         elif section == "NET":
-            _parse_net_line(line, data.nets)
+            _parse_net_line(line, data.nets, data.pin_types)
     if not seen_section:
         raise SpfParseError(
             "no [Document]/[Drawing]/[Component]/[Net] section found")
@@ -117,13 +122,28 @@ def _parse_component_line(line: str) -> tuple[str, str] | None:
     return refdes, part
 
 
-def _parse_net_line(line: str, nets: dict[str, list[str]]) -> None:
-    """Add one [Net] block line (``name pin pin ...``) to *nets*."""
+def _parse_net_line(line: str, nets: dict[str, list[str]],
+                    pin_types: dict[str, dict[str, str]] | None = None) \
+        -> None:
+    """Add one [Net] block line (``name pin pin ...``) to *nets*.
+
+    A member written ``REF.PIN@TYPE`` (M172) contributes the bare pin
+    token to *nets* and ``{pin: TYPE}`` to *pin_types* - the pin
+    attribute is schematic structure, the member list stays netlist
+    shaped for every other consumer.
+    """
     tokens = line.split()
     if not tokens:
         return
     name = tokens[0].strip('"')
-    pins = [t for t in tokens[1:] if re.match(r"^[\w.\-\[\]/#]+$", t)]
+    pins: list[str] = []
+    for token in tokens[1:]:
+        pin, _, attribute = token.partition("@")
+        if not re.match(r"^[\w.\-\[\]/#]+$", pin):
+            continue
+        pins.append(pin)
+        if attribute and pin_types is not None:
+            pin_types.setdefault(name, {})[pin] = attribute.strip().upper()
     nets.setdefault(name, []).extend(pins)
 
 

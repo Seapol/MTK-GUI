@@ -1115,6 +1115,11 @@ class MainWindow(QMainWindow):
         self._yaml_wizard.capture_buffer = self.capture_buffer
         self._yaml_wizard.equipment_page_requested.connect(
             self._goto_equipment)
+        # M172: node panels' warnings (SPF checks, ingest findings) reach
+        # the Event Log through the wizard's single mirror
+        self._yaml_wizard.task_log.connect(
+            lambda level, msg:
+                self._append_event_log(f"[{level}] {msg}"))
         yb.setParent(None)
         yb.hide()
 

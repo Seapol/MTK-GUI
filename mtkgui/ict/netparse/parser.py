@@ -73,7 +73,8 @@ def demote_rail_topology(result: ParseNetsResult) -> None:
 def parse_testable_nets(net_text: str, rules: dict | None = None,
                         library: dict[str, str] | None = None,
                         external: dict | None = None,
-                        progress=None) \
+                        progress=None,
+                        spf_pin_types: dict[str, str] | None = None) \
         -> ParseNetsResult:
     """Formally parse the raw netlist text and extract the testable
     nets (headless core - unit-testable without Qt).
@@ -93,6 +94,9 @@ def parse_testable_nets(net_text: str, rules: dict | None = None,
         progress: Optional ``progress(percent, label)`` callback used by
                   the GUI's foreground progress bar.  ``None`` keeps the
                   headless behaviour unchanged.
+        spf_pin_types: Optional ``net -> pin attribute`` map from a text
+                  SPF (M172).  A known attribute classifies the net by
+                  schematic structure before any name rule.
 
     Returns:
         :class:`ParseNetsResult` with the three categories.
@@ -121,7 +125,7 @@ def parse_testable_nets(net_text: str, rules: dict | None = None,
     with (layer_context(external, ext_log) if external
           else nullcontext()):
         stage(40, f"Classifying {len(netlist.nets)} nets…")
-        collection = classify_nets(netlist, library)
+        collection = classify_nets(netlist, library, spf_pin_types)
         result = ParseNetsResult(total=len(collection.nets))
         result.format = detect_netlist_format(net_text)
         hits = classify_external_hits(collection, external) \

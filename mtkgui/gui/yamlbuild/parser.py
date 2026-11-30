@@ -36,6 +36,11 @@ def core_id_from_filename(filename: str) -> str:
     return match.group(1) if match else ""
 
 
+#: M172: a Smart PDF is a name index for the whole drawing - extract
+#: every page, capped so a pathological file cannot stall the worker
+PDF_PAGE_CAP = 200
+
+
 def extract_pdf_text(path: str, max_pages: int = 5) -> str:
     """Extract text from a schematic PDF using the bundled QtPdf
     module (zero new dependencies).
@@ -49,28 +54,44 @@ def extract_pdf_text(path: str, max_pages: int = 5) -> str:
         Extracted text; "" when the PDF is unreadable or QtPdf is
         unavailable (never raises into the UI).
     """
+    return extract_pdf_text_pages(path, max_pages)[0]
+
+
+def extract_pdf_text_pages(path: str, max_pages: int = PDF_PAGE_CAP) \
+        -> tuple[str, int]:
+    """Extract the drawing text and the extracted page count (M172).
+
+    Args:
+        path:      PDF file path.
+        max_pages: Page cap (defaults to :data:`PDF_PAGE_CAP`).
+
+    Returns:
+        ``(text, pages)``; ``("", 0)`` when the PDF is unreadable or
+        QtPdf is unavailable (never raises into the UI).
+    """
     try:
         from PySide6.QtPdf import QPdfDocument
     except ImportError:
-        return ""
+        return "", 0
     try:
         doc = QPdfDocument()
         error = doc.load(path)
         # PySide6 >= 6.4 returns a QPdfDocument.Error enum (int() on
         # the enum itself raises TypeError - use .value)
         if getattr(error, "value", error) != 0:
-            return ""
+            return "", 0
     except Exception:  # noqa: BLE001 - never raise into the UI
-        return ""
+        return "", 0
     parts: list[str] = []
-    for page in range(min(max_pages, max(0, doc.pageCount()))):
+    pages = min(max_pages, max(0, doc.pageCount()))
+    for page in range(pages):
         try:
             selection = doc.getAllText(page)
             parts.append(selection.text() if hasattr(selection, "text")
                          else str(selection))
         except Exception:  # noqa: BLE001 - page-level failure tolerated
             continue
-    return "\n".join(parts)
+    return "\n".join(parts), pages
 
 
 _PROJECT_NAME_RE = re.compile(

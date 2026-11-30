@@ -59,6 +59,9 @@ DEFAULT_RULES: dict[str, str] = {
 _PIN_TYPE_MAP: dict[str, str] = {
     "POWER": CATEGORY_POWER,
     "PWR": CATEGORY_POWER,
+    # M172: inlet pin attributes (``J45.1@PWR_IN``) are Power evidence
+    "PWR_IN": CATEGORY_POWER,
+    "POWER_IN": CATEGORY_POWER,
     "GND": CATEGORY_GND,
     "GROUND": CATEGORY_GND,
     "CLOCK": CATEGORY_SE_CLOCK,
@@ -66,6 +69,17 @@ _PIN_TYPE_MAP: dict[str, str] = {
     "DIFF": CATEGORY_DIFF_PAIR,
     "DIFFERENTIAL": CATEGORY_DIFF_PAIR,
 }
+
+
+def pin_type_category(spf_pin_type: str) -> str:
+    """The category an SPF pin attribute carries ("" when unknown).
+
+    M172: the single mapping the classification chain and the wizard
+    log line share - a pin attribute is schematic STRUCTURE, so it is
+    applied before every name rule.
+    """
+    return _PIN_TYPE_MAP.get(
+        (spf_pin_type or "").strip().upper(), "")
 
 #: fixed exclusion patterns for the GPIO candidate extraction (Task 5)
 GPIO_EXCLUDE_RE = re.compile(
@@ -527,9 +541,9 @@ def classify_net(name: str,
     """
     if manual:
         return manual
-    pin = (spf_pin_type or "").strip().upper()
-    if pin in _PIN_TYPE_MAP:
-        return _PIN_TYPE_MAP[pin]
+    pin_category = pin_type_category(spf_pin_type)
+    if pin_category:
+        return pin_category
     rules = rules or {}
     for key, category in (("power", CATEGORY_POWER),
                           ("gnd", CATEGORY_GND),

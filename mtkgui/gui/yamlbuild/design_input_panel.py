@@ -141,13 +141,14 @@ class SpfExtractWorker(QThread):
 
     A 7-10 MB Allegro Smart PDF takes ~1 s to rasterize and extract
     through QtPdf; running it in the GUI thread freezes the dialog
-    and the page.  The worker emits the raw text; the panel finishes
-    the (cheap) project-info extraction and form fill on the main
-    thread via ``done`` / ``failed``.
+    and the page.  The worker emits the raw text (M172: every page,
+    capped at ``PDF_PAGE_CAP``) plus the extracted page count; the
+    panel finishes the (cheap) project-info extraction and form fill
+    on the main thread via ``done`` / ``failed``.
     """
 
-    done = Signal(str, str)      # (text, path)
-    failed = Signal(str)         # human-readable reason
+    done = Signal(str, str, int)  # (text, path, page_count)
+    failed = Signal(str)          # human-readable reason
 
     def __init__(self, path: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -155,13 +156,13 @@ class SpfExtractWorker(QThread):
 
     def run(self) -> None:
         try:
-            from mtkgui.gui.yamlbuild.parser import extract_pdf_text
-            text = extract_pdf_text(self._path)
+            from mtkgui.gui.yamlbuild.parser import extract_pdf_text_pages
+            text, pages = extract_pdf_text_pages(self._path)
             if not text.strip():
                 raise ValueError(
                     "no extractable text in the PDF (scanned or "
                     "vector-only drawing)")
-            self.done.emit(text, self._path)
+            self.done.emit(text, self._path, pages)
         except Exception as exc:                 # noqa: BLE001
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
@@ -212,6 +213,9 @@ class DesignInputPanel(QWidget):
     content_changed = Signal()
     #: M102 Route C: a parsed MTK ICT Excel Sheet (``RouteCResult``)
     mtk_sheet_imported = Signal(object)
+    #: M172: the SPF drawing was ingested (payload for the model) or
+    #: cleared (route switch) - node 01 owns the single ingest point
+    spf_parsed = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -222,6 +226,15 @@ class DesignInputPanel(QWidget):
         self.bom_path: str = ""      # optional BOM file (CSV / XLSX)
         self.bom_records: int = 0    # parsed BOM record count
         self.bom_dnp: int = 0        # parsed BOM DNP count
+        # M172: the ingested drawing (``build_spf_model`` payload) plus
+        # its advisory findings, all derived on node 01
+        self.spf_data: dict = {}
+        self._spf_nets: set = set()
+        self._spf_audit: list[dict] = []
+        self._spf_bom_diff: dict = {}
+        self._spf_net_only: list = []
+        self._bom_lib = None
+        self._bom_lib_path = ""
         self._ict_excel_path: str = ""  # Route B workbook (LOAD ONLY)
         self._mtk_sheet_path: str = ""  # Route C workbook (parse on import)
 
@@ -426,6 +439,13 @@ class DesignInputPanel(QWidget):
         self.lbl_bom = QLabel("BOM: (not imported)")
         for label in (self.lbl_spf, self.lbl_net, self.lbl_bom):
             files_lay.addWidget(label)
+        # M172: node 01's audit block - the SPF/BOM reconciliation and
+        # the drawing-vs-project warnings, advisory only
+        self.lbl_spf_audit = QLabel("")
+        self.lbl_spf_audit.setObjectName("muted")
+        self.lbl_spf_audit.setWordWrap(True)
+        self.lbl_spf_audit.setVisible(False)
+        files_lay.addWidget(self.lbl_spf_audit)
 
         # --- Route B: one workbook
         self._excel_route = QWidget()
@@ -628,7 +648,15 @@ class DesignInputPanel(QWidget):
 
     def _clear_imports(self) -> None:
         """Drop every imported ICT file (route switch = start over)."""
+        had_spf = bool(self.spf_data)
         self.spf_path = self.spf_text = ""
+        self.spf_data = {}
+        self._spf_nets = set()
+        self._spf_audit = []
+        self._spf_bom_diff = {}
+        self._spf_net_only = []
+        self._bom_lib = None
+        self._bom_lib_path = ""
         self.net_path = self.net_text = ""
         self.bom_path = ""
         self.bom_records = self.bom_dnp = 0
@@ -640,6 +668,11 @@ class DesignInputPanel(QWidget):
         self.lbl_excel.setText("Workbook: (not imported)")
         self.lbl_mtk.setText("Sheet: (not imported)")
         self.lbl_mtk_note.setText(MTK_ROUTE_NOTE)
+        self._refresh_spf_audit([])
+        if had_spf:
+            # the model must not keep SPF evidence for files that were
+            # dropped by the route switch
+            self.spf_parsed.emit({"cleared": True})
 
     def _on_ict_toggled(self, checked: bool) -> None:
         self._refresh_route_state()
@@ -715,20 +748,24 @@ class DesignInputPanel(QWidget):
     # ------------------------------------------------------------ import
     def _import_spf(self) -> None:
         """IMPORT + auto-parse an SPF file: bytes in memory, Core ID
-        from the file name, Project Name from the first-page title.
+        from the file name, Project Name from the title block.
 
         M15: the Smart-PDF text extraction runs in a worker thread so
         a ~1 s extraction never freezes the dialog; the foreground
         progress dialog is driven through ``task_progress`` (0/15/50/
-        100).  Non-PDF files are read directly (fast)."""
+        100).  Non-PDF files are read directly (fast).
+
+        M172: a text SPF (``[Net]`` / ``[Component]`` sections) is
+        accepted again - it parses fully, while a Smart PDF only builds
+        a name index (structure is never guessed from PDF text).
+        """
         from PySide6.QtWidgets import QFileDialog
-        # item 21: SPF import accepts ONLY Allegro Smart PDF - the
-        # txt / .spf text fallback is removed
         begin("yamlbuild: import SPF pick", category="ui", wait=True)
         try:
             path, _ = QFileDialog.getOpenFileName(
                 self, "Import SPF", "",
-                "Allegro Smart PDF (*.pdf);;All files (*.*)")
+                "Allegro Smart PDF (*.pdf);;Concept-HDL text SPF "
+                "(*.spf *.txt);;All files (*.*)")
         finally:
             end("yamlbuild: import SPF pick")
         if not path:
@@ -756,9 +793,9 @@ class DesignInputPanel(QWidget):
             return
         self._spf_apply(text, path)
 
-    def _on_spf_text(self, text: str, path: str) -> None:
+    def _on_spf_text(self, text: str, path: str, pages: int = 0) -> None:
         """Worker done: finish the (cheap) project-info extraction."""
-        self._spf_apply(text, path)
+        self._spf_apply(text, path, page_count=pages)
 
     def _on_spf_failed(self, reason: str) -> None:
         """Worker failed: exact reason, never a silent fail."""
@@ -772,15 +809,21 @@ class DesignInputPanel(QWidget):
         self.task_progress.emit(0, "spf import: idle")
         QMessageBox.critical(self, "SPF Import Failed", reason)
 
-    def _spf_apply(self, text: str, path: str) -> None:
+    def _spf_apply(self, text: str, path: str,
+                   page_count: int = 0) -> None:
         """Shared success path: fill the meta form from the extracted
-        text (main thread; the worker text was already validated)."""
+        text (main thread; the worker text was already validated).
+
+        M172: the same call ingests the drawing for the downstream
+        algorithms (net existence / pin types / BOM reconciliation).
+        """
         end("yamlbuild: import SPF")
         self.btn_import_spf.setEnabled(True)
         self.task_progress.emit(50, "spf import: extracting project info")
         core_id = core_id_from_filename(Path(path).name)
         title = ""
-        if Path(path).suffix.lower() == ".pdf":
+        is_pdf = Path(path).suffix.lower() == ".pdf"
+        if is_pdf:
             # Smart-PDF drawing: the board Project Part# lives in the
             # drawing title block (e.g. FRDM-IMXRT700); the Core ID
             # enables the "Part No. <name> + SCH-<core id>" pairing
@@ -801,7 +844,8 @@ class DesignInputPanel(QWidget):
             self.edit_product_id.setText(core_id)
         if title:
             self.edit_part_number.setText(title)
-        _path_text(self.lbl_spf, "SPF:", _rel_path(path))
+        self._ingest_spf(text, path, page_count=page_count,
+                         drawing_title=title)
         self.task_progress.emit(100, "spf import: done")
         self.task_log.emit(
             "INFO",
@@ -809,6 +853,153 @@ class DesignInputPanel(QWidget):
             f"(Core ID: {core_id or '-'}, Project Name: "
             f"{title or '-'})")
         self.content_changed.emit()
+
+    # ------------------------------------------------------- M172 ingest
+    def _ingest_spf(self, text: str, path: str, page_count: int = 0,
+                    drawing_title: str = "") -> None:
+        """Parse the drawing once and publish what it proves.
+
+        A ``SpfParseError`` is a WARNING, never an import failure: the
+        file stays imported (metadata behaviour unchanged) and the SPF
+        checks are skipped.
+        """
+        from mtkgui.gui.yamlbuild.spf_flow import build_spf_model
+        from mtkgui.ict.netparse.spf import SpfParseError
+
+        is_pdf = Path(path).suffix.lower() == ".pdf"
+        source = "pdf" if is_pdf else "text"
+        self.task_progress.emit(70, "spf import: parsing the drawing")
+        try:
+            spf = build_spf_model(text, source, page_count=page_count,
+                                  drawing_title=drawing_title)
+        except SpfParseError as exc:
+            self.spf_data = {}
+            self._spf_nets = set()
+            self.task_log.emit(
+                "WARNING",
+                f"SPF parse warning: {exc} - the file is kept, the SPF "
+                "checks are skipped")
+            _path_text(self.lbl_spf, "SPF:", _rel_path(path),
+                       " - text (unparsed, SPF checks skipped)")
+            self._refresh_spf_audit([])
+            self._emit_spf_payload()
+            return
+        self.spf_data = spf
+        if source == "text":
+            summary = (f"{len(spf.get('nets') or {})} nets · "
+                       f"{len(spf.get('components') or [])} components "
+                       "(text)")
+        else:
+            summary = (f"text index, {int(page_count)} pages "
+                       "(PDF - name checks only)")
+        _path_text(self.lbl_spf, "SPF:", _rel_path(path), f" - {summary}")
+        self.task_log.emit("INFO", f"SPF drawing: {summary}")
+        self._refresh_spf_derived()
+
+    def _refresh_spf_derived(self) -> None:
+        """Rebuild spf_nets / NET-only nets / BOM diff / name warning.
+
+        Runs after the SPF, NET or BOM import - every ingredient may
+        arrive in any order, and a stale result must never survive.
+        """
+        if not self.spf_data:
+            self._refresh_spf_audit([])
+            return
+        from mtkgui.gui.yamlbuild.spf_flow import (
+            board_name_mismatch,
+            bom_spf_diff,
+            netlist_net_names,
+            schematic_only_nets,
+            spf_net_names,
+        )
+
+        net_names = netlist_net_names(self.net_text) \
+            if self.net_text.strip() else []
+        spf_nets = spf_net_names(self.spf_data, net_names)
+        self._spf_nets = set(spf_nets)
+        net_only = schematic_only_nets(spf_nets, net_names) \
+            if net_names else []
+        bom_diff: dict = {}
+        if self.spf_data.get("source") == "text" and self.bom_path:
+            library = self._spf_bom_library()
+            components = self.spf_data.get("components") or []
+            if library is not None and components:
+                bom_diff = bom_spf_diff(components, library)
+        mismatch = board_name_mismatch(
+            self.spf_data.get("drawing_title") or "",
+            self._reference_core_id())
+        lines: list[dict] = []
+        if bom_diff:
+            lines.append({
+                "level": "INFO",
+                "message": (
+                    "SPF/BOM: "
+                    f"{len(bom_diff['missing_in_bom'])} on the schematic, "
+                    "missing from the BOM"
+                    f"{_names_tail(bom_diff['missing_in_bom'])} · "
+                    f"{len(bom_diff['not_on_schematic'])} in the BOM, not "
+                    "on the schematic"
+                    f"{_names_tail(bom_diff['not_on_schematic'])} · "
+                    f"{len(bom_diff['part_mismatch'])} part number "
+                    "mismatch"
+                    f"{_names_tail([entry['refdes'] for entry in bom_diff['part_mismatch']])}")})
+        if net_only:
+            lines.append({
+                "level": "WARNING",
+                "message": (
+                    f"{len(net_only)} nets on the schematic are absent "
+                    "from the netlist - the NET export may be stale"
+                    f"{_names_tail(net_only)}")})
+        if mismatch:
+            lines.append({"level": "WARNING", "message": mismatch})
+        self._spf_bom_diff = bom_diff
+        self._spf_net_only = list(net_only)
+        self._refresh_spf_audit(lines)
+        self._emit_spf_payload()
+
+    def _emit_spf_payload(self) -> None:
+        """Publish the ingest result for the model (node 01 is the
+        single ingest point)."""
+        self.spf_parsed.emit({
+            "spf": self.spf_data,
+            "spf_nets": sorted(self._spf_nets),
+            "spf_net_only": list(self._spf_net_only),
+            "spf_bom_diff": dict(self._spf_bom_diff),
+            "audit": list(self._spf_audit),
+        })
+
+    def _refresh_spf_audit(self, lines: list[dict]) -> None:
+        """Render node 01's audit block (hidden when there is none)."""
+        self._spf_audit = list(lines or [])
+        text = "\n".join(str(entry.get("message") or "")
+                         for entry in self._spf_audit)
+        self.lbl_spf_audit.setText(text)
+        self.lbl_spf_audit.setVisible(bool(text))
+
+    def _spf_bom_library(self) -> dict | None:
+        """The imported BOM as ``refdes -> {part_number, ...}``."""
+        if not self.bom_path:
+            return None
+        if self._bom_lib is not None and self._bom_lib_path == self.bom_path:
+            return self._bom_lib
+        try:
+            from mtkgui.ict.netparse.bom import load_bom_library
+            library, _report, _bom = load_bom_library(self.bom_path)
+        except (OSError, ValueError):
+            return None
+        self._bom_lib = library
+        self._bom_lib_path = self.bom_path
+        return library
+
+    def _reference_core_id(self) -> str:
+        """The Core ID the drawing must agree with (NET / BOM name)."""
+        for path in (self.net_path, self.bom_path):
+            if path:
+                found = core_id_from_filename(Path(path).name)
+                if found:
+                    return found
+        return self.edit_product_id.text().strip()
+
     def _import_net(self) -> None:
         """IMPORT a NET file: LOAD ONLY - raw bytes into memory, no
         parse, no structure analysis, no data generation."""
@@ -844,6 +1035,9 @@ class DesignInputPanel(QWidget):
             "INFO",
             f"NET import done: {Path(path).name} "
             "(load only - parsed by the Parse Nets module)")
+        if self.spf_data:
+            # M172: the NET names are the drawing-name check candidates
+            self._refresh_spf_derived()
         self.content_changed.emit()
         end("yamlbuild: import NET")
 
@@ -878,6 +1072,8 @@ class DesignInputPanel(QWidget):
         self.bom_path = path
         self.bom_records = len(bom.records)
         self.bom_dnp = sum(1 for rec in bom.records if rec.dnp)
+        self._bom_lib = None            # M172: the diff re-reads this BOM
+        self._bom_lib_path = ""
         _path_text(self.lbl_bom, "BOM:", _rel_path(path),
                    f" - imported ({self.bom_records} records, "
                    f"{self.bom_dnp} DNP)")
@@ -885,6 +1081,9 @@ class DesignInputPanel(QWidget):
             "INFO",
             f"BOM import done: {Path(path).name} "
             f"({self.bom_records} records, {self.bom_dnp} DNP)")
+        if self.spf_data:
+            # M172: reconcile the schematic components against this BOM
+            self._refresh_spf_derived()
         self.content_changed.emit()
         end("yamlbuild: import BOM")
 
@@ -1062,6 +1261,13 @@ class DesignInputPanel(QWidget):
             check.setChecked(key in supported)
         self.spf_path = stored_file_path(
             params.get("spf_file") or params.get("schematic_file") or "")
+        # M172: a loaded project has no in-memory drawing until the SPF
+        # is imported again (the recorded path is kept for that import)
+        self.spf_data = {}
+        self._spf_nets = set()
+        self._spf_bom_diff = {}
+        self._spf_net_only = []
+        self._refresh_spf_audit([])
         if self.spf_path:
             _path_text(self.lbl_spf, "SPF:", _rel_path(self.spf_path))
         else:
@@ -1126,6 +1332,17 @@ class DesignInputPanel(QWidget):
         _path_text(self.lbl_bom, "BOM:", _rel_path(self.bom_path),
                    f" - imported ({self.bom_records} records, "
                    f"{self.bom_dnp} DNP)")
+
+
+def _names_tail(names, limit: int = 5) -> str:
+    """M172: a bounded name sample for the node-01 audit block."""
+    names = [str(name) for name in (names or ())]
+    if not names:
+        return ""
+    shown = ", ".join(names[:limit])
+    if len(names) > limit:
+        shown += f" (+{len(names) - limit} more)"
+    return f" ({shown})"
 
 
 def _path_text(label, prefix: str, path: str, tail: str = "") -> None:

@@ -24,6 +24,7 @@ from .device_roles import (CLOCK_GEN as ROLE_CLOCK_GEN,
 from .model import (NET_TYPE_CLOCK_SINGLE, NET_TYPE_DIFF_PAIR,
                     NET_TYPE_GND_REF, NET_TYPE_POWER, NET_TYPE_SIGNAL,
                     NetCollection, NetlistData, NetRecord)
+from .rules import pin_type_category
 
 _GND_RE = re.compile(
     r"^(GND|AGND|DGND|PGND|VSS|GROUND)([_\W].*)?$", re.IGNORECASE)
@@ -158,17 +159,33 @@ def classify_clock(name: str) -> bool:
                 or _CLOCK_FREQ_RE.match(base))
 
 
+#: M172: SPF pin-attribute category -> kernel net type
+_PIN_CATEGORY_TYPES = {
+    "Power": NET_TYPE_POWER,
+    "GND": NET_TYPE_GND_REF,
+    "SE Clock": NET_TYPE_CLOCK_SINGLE,
+    "Diff Pair": NET_TYPE_DIFF_PAIR,
+    "Signal": NET_TYPE_SIGNAL,
+}
+
+
 def classify_nets(netlist: NetlistData,
-                  library: dict[str, str] | None = None) -> NetCollection:
+                  library: dict[str, str] | None = None,
+                  spf_pin_types: dict[str, str] | None = None) \
+        -> NetCollection:
     """Classify every netlist net into the fixed type set.
 
     Args:
-        netlist: Parsed Allegro netlist (see ``parse_netlist``).
-        library: Optional ``refdes -> part_number`` map (M2 device
-                 knowledge base, built from the BOM).  With a library,
-                 clock-ish nets get a DEVICE-ROLE step between the
-                 clock token match and the chip-model exclusion;
-                 ``None`` keeps the M1 no-library behaviour.
+        netlist:       Parsed Allegro netlist (see ``parse_netlist``).
+        library:       Optional ``refdes -> part_number`` map (M2 device
+                       knowledge base, built from the BOM).  With a
+                       library, clock-ish nets get a DEVICE-ROLE step
+                       between the clock token match and the chip-model
+                       exclusion; ``None`` keeps the M1 no-library
+                       behaviour.
+        spf_pin_types: Optional ``net -> pin attribute`` map from a text
+                       SPF (M172).  A known attribute is schematic
+                       STRUCTURE and wins over every name rule.
 
     Returns:
         :class:`NetCollection` with ``gnd_ref`` / ``diff_pair`` /
@@ -176,10 +193,14 @@ def classify_nets(netlist: NetlistData,
     """
     names = list(netlist.nets)
     pair_map = _diff_pair_map(names)
+    pin_types = spf_pin_types or {}
     collection = NetCollection()
     for name in names:
         members = [t for t in netlist.nets[name] if _PIN_TOKEN_RE.match(t)]
-        if _GND_RE.match(name):
+        pin_type, provenance = _pin_type(name, pin_types.get(name, ""))
+        if pin_type is not None:
+            net_type = pin_type
+        elif _GND_RE.match(name):
             net_type, provenance = NET_TYPE_GND_REF, "rule:gnd_ref"
         elif name in pair_map:
             net_type, provenance = NET_TYPE_DIFF_PAIR, "rule:diff_pair"
@@ -196,6 +217,19 @@ def classify_nets(netlist: NetlistData,
                       provenance=provenance))
     collection.diff_pairs = _pair_tuples(pair_map)
     return collection
+
+
+def _pin_type(name: str, attribute: str) -> tuple[str | None, str]:
+    """M172: the net type a text-SPF pin attribute dictates.
+
+    Returns ``(None, "")`` when the attribute is unknown, so the caller
+    falls through to the name / device-role rules unchanged.
+    """
+    category = pin_type_category(attribute)
+    if not category:
+        return None, ""
+    return _PIN_CATEGORY_TYPES[category], \
+        f"spf:pin:{attribute.strip().upper()}"
 
 
 def _name_type(name: str) -> tuple[str, str]:
