@@ -155,6 +155,30 @@ def _parsed_nets_dict(state) -> dict:
     }
 
 
+class _TestableNetRecord:
+    """Adapter: one V2 net row in the record shape
+    :func:`mtkgui.yaml_build_page.testable_net_entry` reads (M165).
+
+    The v2 parse keeps flat rows (name / category / test point), the
+    allocation schema expects a record with members / confidence /
+    nominal - this carries one across without a second schema.
+    """
+
+    __slots__ = ("name", "members", "isolated", "confidence",
+                 "active_drivers", "nominal")
+
+    def __init__(self, row) -> None:
+        self.name = row.name
+        point = str(getattr(row, "test_point", "") or "")
+        self.members = [] if point in ("", "NA", "—") else [point]
+        self.isolated = None
+        confidence = str(getattr(row, "confidence", "") or "")
+        self.confidence = "" if confidence == "NA" else confidence
+        self.active_drivers: list[str] = []
+        nominal = str(getattr(row, "nominal", "") or "")
+        self.nominal = "" if nominal == "NA" else nominal
+
+
 class YamlBuildWizard(QWidget):
     """Seven-step shell: flowchart + per-node dialog + footer."""
 
@@ -427,6 +451,33 @@ class YamlBuildWizard(QWidget):
         apply_nets(self.model.get_parsed_nets())
         self.model.set_equipment_config(panel.values())
 
+    #: V2 net category -> the Channel Allocation ``testable_nets``
+    #: category (GND has no ICT channel row and is skipped)
+    _ALLOCATION_CATEGORY = {"Power": "Power", "SE Clock": "Clock",
+                            "Other": "GPIO"}
+
+    def _sync_allocation_nets(self, state) -> None:
+        """Feed the Channel Allocation tables from the node-02 parse (M165).
+
+        Written through the SAME ``imported["testable_nets"]`` schema the
+        v1 parse page produces (one entry per net, built by
+        :func:`mtkgui.yaml_build_page.testable_net_entry`), so
+        ``refresh_from_model`` / ``auto_allocate`` fill the three pools.
+        Only successful parses call this - a failed one never wipes the
+        previous nets (M102 rule).
+        """
+        from mtkgui.yaml_build_page import testable_net_entry
+
+        testable: dict = {}
+        for row in getattr(state, "rows", None) or []:
+            category = self._ALLOCATION_CATEGORY.get(
+                str(getattr(row, "category", "")))
+            if category is None:
+                continue
+            testable[row.name] = testable_net_entry(
+                _TestableNetRecord(row), category)
+        self.model.imported["testable_nets"] = testable
+
     def _seed_build_ict(self, panel) -> None:
         """Seed node 05 from the latest node 04 equipment facts."""
         eq = self.model.get_equipment_config()
@@ -495,8 +546,13 @@ class YamlBuildWizard(QWidget):
         # node 02 is the read-only audit view of the same sheet
         panel = self._panels.get("parse_ict")
         path = str(self._design_values().get("ict_mtk_sheet_file") or "")
+        loaded = False
         if panel is not None and path and hasattr(panel, "load_route_c"):
-            panel.load_route_c(path)
+            loaded, _error = panel.load_route_c(path)
+        if loaded:
+            # M165: the same successful parse also feeds the allocation
+            # tables; a failed load leaves them untouched (M102 rule)
+            self._sync_allocation_nets(panel.state())
         self._refresh()
 
     # ------------------------------------------------------------ parse
@@ -586,6 +642,8 @@ class YamlBuildWizard(QWidget):
             f"({result.summary()})")
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
         self._refresh_equipment_nets()
+        # M165: the same successful parse also feeds the allocation tables
+        self._sync_allocation_nets(panel.state())
 
     def _parse_route_c(self, panel, notify: bool = True) -> None:
         """Route C: read the MTK ICT Excel Sheet (parse happened on 01).
@@ -624,6 +682,8 @@ class YamlBuildWizard(QWidget):
             return
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
         self._refresh_equipment_nets()
+        # M165: the same successful parse also feeds the allocation tables
+        self._sync_allocation_nets(panel.state())
 
     def _route_a_net_file(self) -> str:
         """The NET path node 01 shows right now.
@@ -709,6 +769,8 @@ class YamlBuildWizard(QWidget):
         # persist it immediately rather than waiting for a category edit
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
         self._refresh_equipment_nets()
+        # M165: the same successful parse also feeds the allocation tables
+        self._sync_allocation_nets(panel.state())
 
     # ------------------------------------------------------------- state
     def _design_values(self) -> dict:
