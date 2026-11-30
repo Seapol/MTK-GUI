@@ -182,6 +182,42 @@ def test_wifi_iperf3_disabled_is_absent():
     assert "throughput" not in out["items"]
 
 
+# ------------------------------------------- M162: gateway / ap_ip resolution
+def test_wifi_gateway_falls_back_to_ap_ip():
+    """The published v1.3.2 YAML names the AP ``ap_ip``, not ``gateway``.
+    A config with only ``ap_ip`` must ping that address, not an empty
+    target."""
+    cfg = {"wifi": dict(WIFI_CFG["wifi"])}
+    cfg["wifi"].pop("gateway", None)
+    cfg["wifi"]["ap_ip"] = "192.168.4.1"
+    s = _wifi_script()
+    s["ping -c 20 192.168.4.1"] = (0, PING_OK.split("\n"))
+    ad = WifiAdapter(cfg, StubRunner(s))
+    out = ad.run_test()
+    assert out["verdict"] == "Pass"
+    assert out["items"]["loss_pct"] == 0.0
+    assert "ping -c 20 192.168.4.1" in ad._runner.calls
+
+
+def test_wifi_explicit_gateway_preferred_over_discovery():
+    """An explicit ``gateway`` wins over ``ap_ip`` (and over the
+    auto-discovery fallback) so the operator can override the AP."""
+    cfg = {"wifi": dict(WIFI_CFG["wifi"])}
+    cfg["wifi"]["gateway"] = "10.0.0.1"
+    cfg["wifi"]["ap_ip"] = "192.168.4.1"
+    cfg["wifi"]["cmds"]["mac"]["gateway_cmd"] = "route -n get default"
+    cfg["wifi"]["cmds"]["mac"]["gateway_parse"] = r"gateway:\s+(\S+)"
+    s = _wifi_script()
+    s["route -n get default"] = (0, ["gateway: 10.9.8.7"])
+    s["ping -c 20 10.0.0.1"] = (0, PING_OK.split("\n"))
+    ad = WifiAdapter(cfg, StubRunner(s))
+    out = ad.run_test()
+    assert out["verdict"] == "Pass"
+    # the explicit gateway is used, NOT the discovered 10.9.8.7
+    assert "ping -c 20 10.0.0.1" in ad._runner.calls
+    assert "ping -c 20 10.9.8.7" not in ad._runner.calls
+
+
 # ---------------------------------------------------------------- E: bt
 BT_CFG = {
     "bluetooth": {

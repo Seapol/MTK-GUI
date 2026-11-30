@@ -81,7 +81,11 @@ class WifiAdapter:
         self.mode = cfg.get("mode", "rssi_only")
         self.expected_ssid = cfg.get("expected_ssid", "")
         self.ssid_password = cfg.get("password", "")
-        self.gateway = cfg.get("gateway", "")
+        # M162: the published v1.3.2 YAML names the AP as ``ap_ip``
+        # (``fct_test_config.wifi.ap_ip`` and the step ``fct_rf.ap_ip``),
+        # not ``gateway``.  Accept either - an explicit ``gateway`` wins,
+        # ``ap_ip`` is the fallback, auto-discovery only when both absent.
+        self.gateway = cfg.get("gateway") or cfg.get("ap_ip", "")
         self.rssi_min = int(cfg.get("rssi_min", -70))
         self.ping_count = int(cfg.get("ping_count", 20))
         self.warmup_packets = int(cfg.get("warmup_packets", 3))
@@ -184,8 +188,12 @@ class WifiAdapter:
     def _discover_gateway(self, fallback: str) -> str:
         """Optional gateway auto-discovery (cmds key ``gateway_cmd`` +
         ``gateway_parse`` regex, e.g. ``route -n get default``).  Falls
-        back to the configured value when the key is absent."""
-        if "gateway_cmd" not in self.cmds:
+        back to the configured value when the key is absent.
+
+        M162: an explicit ``gateway`` / ``ap_ip`` WINS - discovery runs
+        only when both are absent (a configured AP must never be
+        silently replaced by the host's default route)."""
+        if fallback or "gateway_cmd" not in self.cmds:
             return fallback
         res = self._run(self.cmds["gateway_cmd"], timeout_s=15,
                         regex_extracts={"gw": self.cmds.get(
@@ -224,8 +232,8 @@ class WifiAdapter:
         password = tv.get("password", self.ssid_password)
         # run-time overrides feed back into self so _ping_gateway and
         # the helpers always see the SAME values this run used
-        if tv.get("gateway"):
-            self.gateway = tv["gateway"]
+        if tv.get("gateway") or tv.get("ap_ip"):
+            self.gateway = tv.get("gateway") or tv.get("ap_ip")
         items: dict = {}
 
         if self.mode == "rssi_only":
