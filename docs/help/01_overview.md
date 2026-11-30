@@ -245,7 +245,7 @@ be performed manually by the user.
 - **Chapter 6 - Instruments**: the instrument reference - roles,
   channels, connection strings and test-connection behavior.
 - **Chapter 7 - Station Equipment**: station peripherals (Wi-Fi, BT,
-  router, J-Link, media converter, display, audio, SD card, USB stick)
+  router, debug probe, media converter, display, audio, SD card, USB stick)
   and how they are declared and reached.
 - **Chapter 8 - Hardware BoM**: the fixture / probe-board BoM, the star
   ground topology and the rack wiring the plan assumes.

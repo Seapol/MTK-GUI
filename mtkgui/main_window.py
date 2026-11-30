@@ -854,8 +854,14 @@ class MainWindow(QMainWindow):
         self.status_progress.setFormat("Idle")
         self.status_progress.setRange(0, 1)
         self.status_progress.setValue(0)
-        self.status_progress.setFixedWidth(350)  # M101-E: fixed, no stretch
-        sb.addWidget(self.status_progress)
+        # M163-D3: a fixed 350 px bar (M101-E) overflowed the permanent
+        # widgets once the window was <= 1280 px wide - the bar and the
+        # "Shopfloor:" label intersected by 12-13 px.  Bounded and
+        # stretchable: 350 px at normal widths, shrinking to 160 px before
+        # anything can overlap.
+        self.status_progress.setMinimumWidth(160)
+        self.status_progress.setMaximumWidth(350)
+        sb.addWidget(self.status_progress, 1)
         self._last_progress = (0, 1)
         self._progress_args = (0, 0)
         self._progress_reset_pending = False

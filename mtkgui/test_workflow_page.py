@@ -1317,6 +1317,10 @@ class TestWorkFlowPage(QWidget):
         self.interval_spin.setRange(0.5, 99.0)
         self.interval_spin.setSingleStep(0.5)
         self.interval_spin.setValue(2.0)
+        # M163-D3: the §3.9 numeric band floor is 88 px; at 84 px the two
+        # run-length inputs measured just under it (text-fit audit)
+        self.longrun_spin.setMinimumWidth(88)
+        self.interval_spin.setMinimumWidth(88)
         for w in (lbl_lr, self.longrun_spin, lbl_iv, self.interval_spin):
             w.setStyleSheet("font-size:12px;")
             lr_row.addWidget(w, w is not lbl_lr and w is not lbl_iv)

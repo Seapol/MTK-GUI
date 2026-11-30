@@ -201,11 +201,14 @@ def test_command_helper_shows_linux_only_and_fills_send(page):
     assert sent == []
 
 
-def test_status_progress_fixed_width(qapp):
+def test_status_progress_bounded_width(qapp):
+    """M101-E pinned a fixed 350 px bar; M163-D3 measured that a fixed bar
+    overlaps the permanent widgets at <= 1280 px, so the contract is now a
+    bounded, stretchable one (350 px look, 160 px floor)."""
     from mtkgui.main_window import MainWindow
     w = MainWindow(role="Supervisor")
     try:
-        assert w.status_progress.minimumWidth() == 350
+        assert w.status_progress.minimumWidth() == 160
         assert w.status_progress.maximumWidth() == 350
     finally:
         w.close()

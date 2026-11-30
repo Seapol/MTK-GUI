@@ -39,6 +39,9 @@ class QueuePage(QWidget):
         self.retry_spin = QSpinBox(self)
         self.retry_spin.setRange(0, 9)
         self.retry_spin.setValue(2)
+        # M163-D3: the §3.9 numeric band floor is 88 px
+        self.prio_spin.setMinimumWidth(88)
+        self.retry_spin.setMinimumWidth(88)
         self.submit_btn = QPushButton("Enqueue", self)
         self.submit_btn.clicked.connect(self.on_submit)
         self.refresh_btn = QPushButton("Refresh", self)
@@ -65,8 +68,9 @@ class QueuePage(QWidget):
         root.addWidget(self.table, 1)
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
-        # M162: keep the entry row readable standalone
-        self.setMinimumWidth(600)
+        # M162: keep the entry row readable standalone; M163-D3 widened the
+        # numeric band to 88 px, so the row needs 700 px
+        self.setMinimumWidth(700)
         self.refresh()
 
     # ---------------------------------------------------------- actions
