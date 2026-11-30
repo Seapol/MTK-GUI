@@ -648,7 +648,12 @@ class DesignInputPanel(QWidget):
         _grey_card(self._fct_box, self._fct_body, not checked)
 
     def _import_ict_excel(self) -> None:
-        """Record the ICT Excel workbook (Route B); LOAD ONLY here."""
+        """Record the ICT Excel workbook (Route B); LOAD ONLY here.
+
+        M163-D1: importing the workbook also selects Route B - a user who
+        imported it while Route A was still chosen left ``ict_route`` at
+        ``files``, so node 02 parsed the wrong route and stayed empty.
+        """
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(
             self, "Import ICT Excel Spreadsheet", "", "Excel (*.xlsx)")
@@ -656,6 +661,11 @@ class DesignInputPanel(QWidget):
             return
         self._ict_excel_path = path
         _path_text(self.lbl_excel, "Workbook:", _rel_path(path))
+        # the selection is a consequence of the import, not an operator
+        # route switch: update the tracker first so nothing is cleared
+        self._route_current = "excel"
+        self.radio_excel.setChecked(True)
+        self._refresh_route_state()
         self.content_changed.emit()
 
     def _import_mtk_sheet(self) -> None:
@@ -684,6 +694,11 @@ class DesignInputPanel(QWidget):
         self._mtk_sheet_path = path
         _path_text(self.lbl_mtk, "Sheet:", _rel_path(path))
         self.lbl_mtk_note.setText(result.summary())
+        # M163-D1: a successful import selects Route C (tracker first, so
+        # the route-change handler does not clear the sheet just imported)
+        self._route_current = "mtk_sheet"
+        self.radio_mtk.setChecked(True)
+        self._refresh_route_state()
         self.mtk_sheet_imported.emit(result)
         self.content_changed.emit()
 

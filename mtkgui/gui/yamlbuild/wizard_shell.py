@@ -284,9 +284,10 @@ class YamlBuildWizard(QWidget):
                     loaded, error = panel.load_route_c(mtk)
                     if not loaded:
                         panel.lbl_summary.setText(f"Parse failed: {error}")
-            # v2-12a A: the Parse button runs a Route A parse from the raw
-            # NET text recorded on node 01 (load only there).
-            panel.parse_requested.connect(lambda: self._parse_route_a(panel))
+            # M163-D1: the Parse button follows the route node 01 records
+            # (files / excel / mtk_sheet) instead of always running Route A
+            panel.parse_requested.connect(
+                lambda: self._dispatch_parse(panel))
             # v2-12a B: node 02 writes the parsed nets back to the model,
             # and seeds it once so a Route B import is persisted immediately
             # (not only on the next category edit).
@@ -476,6 +477,129 @@ class YamlBuildWizard(QWidget):
         self._refresh()
 
     # ------------------------------------------------------------ parse
+    def _dispatch_parse(self, panel, notify: bool = True) -> None:
+        """Route-aware Parse nets entry (M163-D1).
+
+        Node 02's button used to run Route A whatever node 01 recorded,
+        so a Route B workbook (an ICT Excel spreadsheet) produced
+        "No NET file is recorded..." and two empty tables.  Both doors -
+        the button and the node-01 lock auto-parse - come through here.
+        """
+        route = str(self._design_values().get("ict_route") or "files")
+        if route == "excel":
+            self._parse_route_b(panel, notify=notify)
+        elif route == "mtk_sheet":
+            self._parse_route_c(panel, notify=notify)
+        else:
+            self._parse_route_a(panel, notify=notify)
+
+    def _design_file(self, key: str) -> str:
+        """A node 01 design file path as recorded right now (live wins)."""
+        return str(self._design_values().get(key) or "").strip()
+
+    def _resolved(self, value: str):
+        """Resolve a recorded design-file path against the working dir."""
+        from pathlib import Path
+        path = Path(value)
+        if not path.is_absolute():
+            path = Path.cwd() / path
+        return path
+
+    def _report_parse_failure(self, panel, message: str,
+                              notify: bool) -> None:
+        """Write the reason to the panel summary and (optionally) warn."""
+        panel.lbl_summary.setText(f"Parse failed: {message}")
+        if notify:
+            QMessageBox.warning(panel.window(), "Parse nets", message)
+
+    def _parse_route_b(self, panel, notify: bool = True) -> None:
+        """Route B: parse the ICT Excel workbook's RESULTS sheet.
+
+        A failed load never empties the tables (M102 rule) - the reason
+        goes to the summary and the previously applied nets stay.
+        """
+        from mtkgui.gui.progress_dialog import busy_progress
+        from mtkgui.gui.yamlbuild.parse_nets_v2 import collapse_route_b
+        from mtkgui.ict.netparse.route_b import (RESULTS_SHEET,
+                                                parse_results_sheet)
+
+        excel = self._design_file("ict_excel_file")
+        if not excel:
+            self._report_parse_failure(
+                panel,
+                "No ICT Excel workbook is recorded in 01 Design Input - "
+                "import the spreadsheet on 01 first.", notify)
+            return
+        path = self._resolved(excel)
+        if not path.is_file():
+            self._report_parse_failure(
+                panel,
+                f"The ICT Excel workbook recorded in 01 Design Input does "
+                f"not exist:\n{path}", notify)
+            return
+        try:
+            with busy_progress(panel.window(), "Parse nets",
+                               maximum=100) as stage:
+                stage(20, f"Reading {path.name}…")
+                result = parse_results_sheet(str(path))
+                if not result.nets:
+                    # a zero-net workbook is not a finished parse: keep the
+                    # previously applied nets and name the reason
+                    stage(100, "No nets found")
+                    self._report_parse_failure(
+                        panel,
+                        f"{RESULTS_SHEET} parsed 0 nets - no block heading "
+                        "above the rows (expected IMPEDANCE / VOLTAGE / "
+                        "FREQUENC*).", notify)
+                    return
+                stage(80, "Filling the two tables…")
+                panel.set_state(collapse_route_b(result))
+                stage(100, "Done")
+        except (ValueError, OSError) as exc:
+            self._report_parse_failure(panel, str(exc), notify)
+            return
+        panel.lbl_summary.setText(
+            f"Parsed {len(result.nets)} nets from {RESULTS_SHEET} "
+            f"({result.summary()})")
+        self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
+
+    def _parse_route_c(self, panel, notify: bool = True) -> None:
+        """Route C: read the MTK ICT Excel Sheet (parse happened on 01).
+
+        The gate error is surfaced unchanged; a rejected sheet keeps the
+        applied nets (M102).
+        """
+        from mtkgui.gui.progress_dialog import busy_progress
+
+        sheet = self._design_file("ict_mtk_sheet_file")
+        if not sheet:
+            self._report_parse_failure(
+                panel,
+                "No MTK ICT Excel Sheet is imported in 01 Design Input - "
+                "import the sheet on 01 first.", notify)
+            return
+        path = self._resolved(sheet)
+        if not path.is_file():
+            self._report_parse_failure(
+                panel,
+                f"The MTK ICT Excel Sheet recorded in 01 Design Input does "
+                f"not exist:\n{path}", notify)
+            return
+        try:
+            with busy_progress(panel.window(), "Parse nets",
+                               maximum=100) as stage:
+                stage(20, f"Reading {path.name}…")
+                ok, error = panel.load_route_c(str(path))
+                stage(100, "Done")
+        except (ValueError, OSError) as exc:
+            self._report_parse_failure(panel, str(exc), notify)
+            return
+        if not ok:
+            # the rejection must keep the previously applied nets
+            self._report_parse_failure(panel, error, notify)
+            return
+        self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
+
     def _route_a_net_file(self) -> str:
         """The NET path node 01 shows right now.
 
@@ -503,11 +627,6 @@ class YamlBuildWizard(QWidget):
         from mtkgui.gui.yamlbuild.design_input_panel import stored_file_path
         return stored_file_path(value).strip()
 
-    def _route_a_ready(self) -> bool:
-        design = self._design_values()
-        return (str(design.get("ict_route") or "files") == "files"
-                and bool(self._route_a_net_file()))
-
     def _parse_route_a(self, panel, notify: bool = True) -> None:
         """Run a Route A parse from the raw NET text recorded on node 01.
 
@@ -529,11 +648,10 @@ class YamlBuildWizard(QWidget):
 
         net_file = self._route_a_net_file()
         if not net_file:
-            message = ("No NET file is recorded in 01 Design Input, so "
-                       "there is nothing to parse.")
-            panel.lbl_summary.setText(f"Parse failed: {message}")
-            if notify:
-                QMessageBox.warning(panel.window(), "Parse nets", message)
+            self._report_parse_failure(
+                panel,
+                "No NET file is recorded in 01 Design Input, so "
+                "there is nothing to parse.", notify)
             return
         path = Path(net_file)
         if not path.is_absolute():
@@ -542,12 +660,11 @@ class YamlBuildWizard(QWidget):
             # a missing file used to read as empty text and surface as
             # "no nets found", which hid the real cause (wrong path /
             # file moved) - say what is actually wrong
-            message = (f"The NET file recorded in 01 Design Input does not "
-                       f"exist:\n{path}\n\nImport the NET file again on "
-                       "01 Design Input.")
-            panel.lbl_summary.setText(f"Parse failed: {message}")
-            if notify:
-                QMessageBox.warning(panel.window(), "Parse nets", message)
+            self._report_parse_failure(
+                panel,
+                f"The NET file recorded in 01 Design Input does not "
+                f"exist:\n{path}\n\nImport the NET file again on "
+                "01 Design Input.", notify)
             return
         try:
             with busy_progress(panel.window(), "Parse nets",
@@ -560,11 +677,8 @@ class YamlBuildWizard(QWidget):
                 panel.load_route_a(result)
                 stage(100, "Done")
         except (ValueError, OSError) as exc:
-            panel.lbl_summary.setText(f"Parse failed: {exc}")
-            if notify:
-                QMessageBox.warning(
-                    panel.window(), "Parse nets",
-                    f"{exc}\n\nFile: {path}")
+            self._report_parse_failure(panel, f"{exc}\n\nFile: {path}",
+                                       notify)
             return
         # a Route A parse is not a signal-emitter (like a Route B load):
         # persist it immediately rather than waiting for a category edit
@@ -1139,16 +1253,15 @@ class YamlBuildWizard(QWidget):
 
         Route A used to parse only when node 02 was opened and Parse was
         clicked, while Route C parsed on import - one action, two places.
-        Locking 01 now runs the Route A parse; node 02 is pure review and
-        keeps ``Parse nets`` for a netlist edited outside the tool.
+        Locking 01 now runs the parse for whichever route node 01 records
+        (M163-D1); node 02 is pure review and keeps ``Parse nets`` for a
+        netlist edited outside the tool.
         """
         parse = self._panels.get("parse_ict")
         if parse is None or self.model.is_locked("parse_ict"):
             return
-        if not self._route_a_ready():
-            return
         try:
-            self._parse_route_a(parse, notify=False)
+            self._dispatch_parse(parse, notify=False)
         except Exception:      # noqa: BLE001 - a parse must never block a lock
             pass
         panel_state = getattr(parse, "state", None)
