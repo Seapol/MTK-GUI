@@ -20,7 +20,7 @@ INSTRUMENT_ROWS = (
     ("daqm908a_1", "DAQM908A #1  40 V/Ohm", True, "daq973a"),
     ("daqm908a_2", "DAQM908A #2  40 V/Ohm", True, "daq973a"),
     ("daqm907a", "DAQM907A  totalizer + 16 DIO", True, "daq973a"),
-    ("u2355a", "U2355A  2 counters", True, None),
+    ("u2355a", "U2355A  12 AI / 2 counters / 24 DIO", True, None),
     ("n5747a", "N5747A  PSU 60 V / 12.5 A", True, None),
 )
 
@@ -35,6 +35,10 @@ DIO_OUT_PER_907A = 8
 DIO_IN_PER_907A = 8
 #: U2355A counter channels
 COUNTERS_PER_U2355A = 2
+#: U2355A analog inputs (power-rail capture bank, see drivers/u2355a.py)
+AI_PER_U2355A = 12
+#: U2355A digital I/O pins
+DIO_PER_U2355A = 24
 
 
 def power_point_channel(index: int) -> str:
@@ -129,6 +133,8 @@ class RailRow:
     ai_channel: str = ""            # "u2355a:ai1"
     order: int = 1
     not_tested: bool = False
+    #: M165: why this row is not captured ("" = the operator's choice)
+    note: str = ""
 
 
 @dataclass
@@ -218,6 +224,11 @@ class EquipmentConfig:
     peripherals: PeripheralsConfig = field(
         default_factory=PeripheralsConfig)
     check_run: bool = False
+    #: M165: how many nets node 02's parse produced.  Kept on the config
+    #: so ``validate`` can refuse a parsed-but-unallocated project
+    #: without importing the model (pure-function gate).
+    parsed_power_nets: int = 0
+    parsed_clock_nets: int = 0
 
     def __post_init__(self) -> None:
         if not self.instruments:
@@ -240,9 +251,14 @@ def capacity_components(instruments: dict[str, bool]) -> dict[str, int]:
     dio_out = DIO_OUT_PER_907A if enabled("daqm907a", True) else 0
     dio_in = DIO_IN_PER_907A if enabled("daqm907a", True) else 0
     counters = COUNTERS_PER_U2355A if enabled("u2355a", True) else 0
+    # M165: the U2355A also carries the 12 AI rail-capture inputs and
+    # 24 DIO pins - the inventory must say so
+    ai = AI_PER_U2355A if enabled("u2355a", True) else 0
+    dio_u2355a = DIO_PER_U2355A if enabled("u2355a", True) else 0
     psu = 1 if enabled("n5747a", True) else 0
     return {"v_ohm_pts": points, "dio_out": dio_out, "dio_in": dio_in,
-            "counters": counters, "psu": psu}
+            "counters": counters, "ai": ai, "dio_u2355a": dio_u2355a,
+            "psu": psu}
 
 
 def capacity_line(instruments: dict[str, bool]) -> str:
@@ -250,6 +266,7 @@ def capacity_line(instruments: dict[str, bool]) -> str:
     cap = capacity_components(instruments)
     return (f"{cap['v_ohm_pts']} V/Ohm pts | "
             f"{cap['dio_out']} DIO out / {cap['dio_in']} DIO in (907A) | "
+            f"{cap['ai']} AI + {cap['dio_u2355a']} DIO + "
             f"{cap['counters']} counters (U2355A) | {cap['psu']} PSU")
 
 
@@ -306,6 +323,16 @@ def validate(config: EquipmentConfig) -> tuple[bool, str]:
     # 1. source chosen
     if config.source not in (SOURCE_PSU, SOURCE_ADAPTER):
         return False, "power-on source not selected"
+
+    # 1b. M165: a project whose node 02 parsed nets must have allocated
+    #     them - an empty plan with a known net count is never complete
+    if config.parsed_power_nets and not config.power_rows:
+        return False, ("node 04 has no power allocation - node 02 parsed "
+                       f"{config.parsed_power_nets} nets")
+    if config.parsed_clock_nets and not config.clock_rows:
+        nets = config.parsed_clock_nets
+        return False, ("node 04 has no clock allocation - node 02 parsed "
+                       f"{nets} clock net" + ("s" if nets != 1 else ""))
 
     # 2. every power row allocated or not tested (missing nominal -> TBD,
     #    allowed)

@@ -17,10 +17,10 @@ def test_capacity_line_full_rack():
     cfg = EquipmentConfig()
     assert capacity_components(cfg.instruments) == {
         "v_ohm_pts": 80, "dio_out": 8, "dio_in": 8, "counters": 2,
-        "psu": 1}
+        "ai": 12, "dio_u2355a": 24, "psu": 1}
     assert capacity_line(cfg.instruments) == (
         "80 V/Ohm pts | 8 DIO out / 8 DIO in (907A) | "
-        "2 counters (U2355A) | 1 PSU")
+        "12 AI + 24 DIO + 2 counters (U2355A) | 1 PSU")
 
 
 def test_capacity_line_one_module_off():

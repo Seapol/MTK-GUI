@@ -223,6 +223,9 @@ class EquipmentConfigPanel(QWidget):
     # ------------------------------------------------------------- helpers
     def _changed(self) -> None:
         self.refresh_tiles()
+        # M165: the rail caption follows the U2355A enable state
+        if hasattr(self, "rails_table"):
+            self._refresh_rails_table()
         self.content_changed.emit()
         self._sync_gating()
 
@@ -278,7 +281,7 @@ class EquipmentConfigPanel(QWidget):
             "RECORD-ONLY",
             f"rate {cfg.rails.rate_hz} Hz · window {cfg.rails.window_ms} ms "
             f"· arm lead {cfg.rails.arm_lead_ms} ms · "
-            f"{len(cfg.rails.rows)} rails",
+            f"{self._rails_caption()}",
             "muted")
 
         station = self._station()
@@ -397,7 +400,7 @@ class EquipmentConfigPanel(QWidget):
         other = QGroupBox("Other instruments", page)
         other_lay = QVBoxLayout(other)
         other_lay.setSpacing(6)
-        for key, label in (("u2355a", "U2355A  2 counters"),
+        for key, label in (("u2355a", INSTRUMENT_LABEL["u2355a"]),
                            ("n5747a", "N5747A  PSU 60 V / 12.5 A")):
             box = QCheckBox(label, other)
             box.setChecked(self._config.instruments.get(key, True))
@@ -797,6 +800,10 @@ class EquipmentConfigPanel(QWidget):
 
         columns = ("Rail", "Nominal (V)", "Min (V)", "Max (V)",
                    "AI channel (U2355A)", "Order", "Not tested")
+        self.lbl_rails_caption = QLabel(self._rails_caption(), page)
+        self.lbl_rails_caption.setObjectName("muted")
+        self.lbl_rails_caption.setWordWrap(True)
+        lay.addWidget(self.lbl_rails_caption)
         self.rails_table = self._table(page, columns)
         lay.addWidget(self.rails_table, 1)
         lay.addWidget(hint(
@@ -922,6 +929,9 @@ class EquipmentConfigPanel(QWidget):
                  if str(name).strip()]
         clock = [str(name).strip() for name in parsed.get("clock_nets") or []
                  if str(name).strip()]
+        # M165: the gate compares these counts against the allocated rows
+        self._config.parsed_power_nets = len(power)
+        self._config.parsed_clock_nets = len(clock)
         self._merge_power_nets(power)
         self._merge_clock_nets(clock)
         self._merge_rail_nets(power)
@@ -992,8 +1002,8 @@ class EquipmentConfigPanel(QWidget):
         """``u2355a:ai1..ai12`` unique; overflow rows stay unallocated.
 
         The U2355A AI pool holds 12 rails; a 13th rail cannot be captured,
-        so it keeps an empty channel and is marked not-tested (the node
-        gate never blocks on a rail that has no channel to give).
+        so it keeps an empty channel, is marked not-tested and carries the
+        note that names the limit (M165) - the operator never chose it.
         """
         used = {r.ai_channel for r in rows if r.ai_channel}
         index = 1
@@ -1009,10 +1019,12 @@ class EquipmentConfigPanel(QWidget):
                     break
             else:
                 row.not_tested = True
+                row.note = "no U2355A AI channel (12 AI limit)"
         for row in rows:
             if row.ai_channel and row.not_tested:
                 # an allocated rail is testable again after a refresh
                 row.not_tested = False
+                row.note = ""
             if row.nominal_v and not row.min_v and not row.max_v:
                 row.min_v, row.max_v = rail_limits_v(row.nominal_v)
 
@@ -1053,6 +1065,18 @@ class EquipmentConfigPanel(QWidget):
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.clock_table.setItem(i, col, item)
 
+    def _rails_caption(self) -> str:
+        """The 12-AI reality, named instead of hidden (M165 §5)."""
+        rows = self._config.rails.rows
+        total = len(rows)
+        if not self._config.instruments.get("u2355a", True):
+            return "0 waveform channels - U2355A disabled"
+        captured = sum(1 for r in rows if r.ai_channel)
+        if captured < total:
+            return (f"{captured} of {total} rails waveform-captured - "
+                    "U2355A AI limit")
+        return f"{captured} rails waveform-captured"
+
     def _refresh_rails_table(self) -> None:
         """Render the rail rows (M164: they were never filled before)."""
         rows = self._config.rails.rows
@@ -1064,7 +1088,17 @@ class EquipmentConfigPanel(QWidget):
             for col, v in enumerate(vals):
                 item = QTableWidgetItem(v)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                if r.note:
+                    item.setToolTip(r.note)
+                if col == 6 and r.note:
+                    # the operator did not choose this skip: the cell is
+                    # visibly disabled and carries the reason
+                    item.setFlags(item.flags()
+                                  & ~Qt.ItemFlag.ItemIsEnabled)
                 self.rails_table.setItem(i, col, item)
+        caption = getattr(self, "lbl_rails_caption", None)
+        if caption is not None:
+            caption.setText(self._rails_caption())
 
     # ------------------------------------------------------------- model io
     def set_values(self, config: EquipmentConfig) -> None:
