@@ -502,6 +502,44 @@ def test_standard_op_without_runner_is_error():
     assert execute_fct_step(step, ctx).verdict == VERDICT_ERROR
 
 
+def test_power_on_with_gostop_style_is_operator_gate_not_instrument():
+    """M162 L1: an Operation/power_on step carrying a dialog ``style``
+    and NO concrete op name is an operator gate, never an instrument
+    gateway call (the old ``run_op(None)`` leak)."""
+    import mtkgui.engine.fct_exec as fe
+    step = FctStep(name="Power On DUT", category="Operation",
+                   type="power_on", timeout_s=0,
+                   params={"style": "gostop"})
+    assert fe._route(step) == fe._ROUTE_GUI_CONFIRM
+    instrument_calls: list = []
+
+    def run_op(name, params):
+        instrument_calls.append((name, params))
+        return "Done"
+
+    ctx = FctContext(run_op=run_op, human_confirm=lambda _s: False)
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_FAIL          # operator STOP
+    assert "STOP" in out.reason
+    assert instrument_calls == []               # no instrument was driven
+
+
+def test_fct_routing_matrix_covers_every_fct_type():
+    """M162 L1: every declared FCT (category, type) pair maps to a
+    concrete execution route - none silently falls through to the
+    default handler."""
+    import mtkgui.engine.fct_exec as fe
+    from mtkgui.engine.step_types import FCT_STEP_CATEGORIES
+    routes = {fe._ROUTE_OPERATION, fe._ROUTE_GUI_CONFIRM,
+              fe._ROUTE_MESSAGE_CHECK, fe._ROUTE_EXTERNAL_TOOL,
+              fe._ROUTE_FLASH, fe._ROUTE_CLI_RUN}
+    for category, sub_types in FCT_STEP_CATEGORIES.items():
+        for sub_type in sub_types:
+            step = FctStep(name=f"{category}.{sub_type}",
+                           category=category, type=sub_type)
+            assert fe._route(step) in routes, (category, sub_type)
+
+
 def test_operation_teardown_step_runs_op():
     """A STEP_OPERATION teardown step (Power Off DUT) runs through
     ctx.run_op and yields PASS on 'Done'."""
