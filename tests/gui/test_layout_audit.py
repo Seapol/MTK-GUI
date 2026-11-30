@@ -120,6 +120,19 @@ def test_window_has_no_unwhitelisted_issue(sweep, label):
     _assert_clean(results[label], label)
 
 
+# M162: the six service-driven windows now build with real, headless-safe
+# services (AccessControl/AuditLog/ClusterScheduler/TaskQueue/SharePointUploader/
+# ResourceManager/ClusterHub) instead of None - so they must be MEASURED, never
+# skipped.  This closes the coverage hole §0 flagged.
+def test_six_service_windows_are_measured_not_skipped(sweep):
+    results, skipped = sweep
+    for label in ("AuditPage", "ClusterPage", "QueuePage", "UploadPage",
+                  "ResourcePage", "FleetPage"):
+        assert label not in skipped, (
+            f"{label} regressed to SKIPPED: {skipped.get(label)}")
+        assert label in results, f"{label} missing from the sweep results"
+
+
 # ------------------------------------------------------ MainWindow tabs
 def test_main_window_every_page_is_clean(sweep):
     """Audit the shell and every tab page built by the sweep.

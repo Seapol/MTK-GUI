@@ -41,6 +41,7 @@ class FleetPage(QWidget):
         bar = QHBoxLayout()
         self.beat_edit = QLineEdit(self)
         self.beat_edit.setPlaceholderText("Device ID")
+        self.beat_edit.setMinimumWidth(140)
         self.beat_btn = QPushButton("Heartbeat", self)
         self.beat_btn.clicked.connect(self.on_heartbeat)
         self.enable_btn = QPushButton("Enable", self)
@@ -70,6 +71,8 @@ class FleetPage(QWidget):
         self.fleet_alert.connect(self._on_alert)
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
+        # M162: keep the device-id field + action row readable standalone
+        self.setMinimumWidth(700)
         self.refresh()
 
     # ------------------------------------------------------------ view

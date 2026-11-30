@@ -71,6 +71,8 @@ class ClusterPage(QWidget):
 
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
+        # M162: the four action buttons need ~723px; keep them on one row
+        self.setMinimumWidth(740)
         self.refresh()
 
     # ------------------------------------------------------------ view

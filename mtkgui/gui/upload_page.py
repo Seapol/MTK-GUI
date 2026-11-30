@@ -42,6 +42,7 @@ class UploadPage(QWidget):
 
         # status + action bar ----------------------------------------------
         self.status_label = QLabel("", self)
+        self.status_label.setWordWrap(True)
         root.addWidget(self.status_label)
         bar = self._build_bar()
         root.addLayout(bar)
@@ -59,6 +60,8 @@ class UploadPage(QWidget):
 
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
+        # M162: the config status line overflows a narrow standalone view
+        self.setMinimumWidth(600)
         self.refresh()
 
     # ---------------------------------------------------------------- UI

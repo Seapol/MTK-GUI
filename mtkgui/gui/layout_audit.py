@@ -24,6 +24,7 @@ issue is NOT in the known-issues whitelist
 """
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import dataclass
 from typing import Callable, Iterable
@@ -114,6 +115,19 @@ def _inside_item_view(widget: QWidget) -> bool:
     return False
 
 
+#: compound inputs whose inner QLineEdit is an implementation detail, not
+#: a standalone free-text field - the compound widget is audited, its inner
+#: editor is not (a QSpinBox's line edit is always the spin's own content
+#: width, so a "narrow" reading there is a false positive).
+_COMPOUND_EDITOR_PARENTS = (QSpinBox, QDoubleSpinBox, QComboBox,
+                            QDateTimeEdit, QFontComboBox)
+
+
+def _is_internal_editor(widget: QWidget) -> bool:
+    return (isinstance(widget, QLineEdit)
+            and isinstance(widget.parentWidget(), _COMPOUND_EDITOR_PARENTS))
+
+
 def _content_length(widget: QWidget) -> int:
     if isinstance(widget, QLineEdit):
         return len(widget.text())
@@ -151,6 +165,11 @@ def _audit_one(root: QWidget, w: QWidget, tol: int) -> list[LayoutIssue]:
 
     def add(kind: str, severity: str, detail: str) -> None:
         issues.append(LayoutIssue(kind, severity, path, cls, detail))
+
+    # a compound input's inner QLineEdit is not a standalone control; the
+    # parent (QSpinBox / QComboBox / ...) is audited instead
+    if _is_internal_editor(w):
+        return issues
 
     # 1. clipped controls (hard: below the minimum size hint)
     if isinstance(w, _CLIP_CONTROLS):
@@ -347,14 +366,28 @@ def _factory_block_flow():
     return BlockFlowWidget()
 
 
+def _audit_services():
+    """Headless-safe service pair for the AuditPage factory (a real
+    AccessControl + AuditLog on a throwaway temp file - no elaborate
+    mock, no hardware)."""
+    import tempfile
+    from mtkgui.engine.auth_audit import AccessControl, AuditLog
+    tmp = tempfile.mkdtemp(prefix="m162-audit-")
+    audit = AuditLog(os.path.join(tmp, "audit.jsonl"))
+    access = AccessControl(os.path.join(tmp, "accounts.json"), audit=audit)
+    return access, audit
+
+
 def _factory_audit_page():
     from mtkgui.gui.audit_page import AuditPage
-    return AuditPage(None, None)
+    access, audit = _audit_services()
+    return AuditPage(access, audit)
 
 
 def _factory_cluster_page():
+    from mtkgui.engine.cluster_scheduler import ClusterScheduler
     from mtkgui.gui.cluster_page import ClusterPage
-    return ClusterPage(None)
+    return ClusterPage(ClusterScheduler())
 
 
 def _factory_pipeline_page():
@@ -363,13 +396,17 @@ def _factory_pipeline_page():
 
 
 def _factory_queue_page():
+    from mtkgui.engine.task_queue import TaskQueue
     from mtkgui.gui.queue_page import QueuePage
-    return QueuePage(None)
+    return QueuePage(TaskQueue())
 
 
 def _factory_upload_page():
+    import tempfile
+    from mtkgui.engine.uploader import SharePointUploader
     from mtkgui.gui.upload_page import UploadPage
-    return UploadPage(None)
+    return UploadPage(SharePointUploader(tempfile.mkdtemp(
+        prefix="m162-upload-")))
 
 
 def _factory_export_page():
@@ -378,13 +415,15 @@ def _factory_export_page():
 
 
 def _factory_resource_page():
+    from mtkgui.engine.resource_hub import ResourceManager
     from mtkgui.gui.resource_page import ResourcePage
-    return ResourcePage(None)
+    return ResourcePage(ResourceManager())
 
 
 def _factory_fleet_page():
+    from mtkgui.engine.cluster_hub import ClusterHub
     from mtkgui.gui.fleet_page import FleetPage
-    return FleetPage(None)
+    return FleetPage(ClusterHub())
 
 
 def _factory_steps_editor():

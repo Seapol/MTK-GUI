@@ -32,6 +32,7 @@ class QueuePage(QWidget):
         bar = QHBoxLayout()
         self.payload_edit = QLineEdit(self)
         self.payload_edit.setPlaceholderText("Task payload (any text)")
+        self.payload_edit.setMinimumWidth(140)
         self.prio_spin = QSpinBox(self)
         self.prio_spin.setRange(-9, 9)
         self.prio_spin.setValue(0)
@@ -43,13 +44,18 @@ class QueuePage(QWidget):
         self.refresh_btn = QPushButton("Refresh", self)
         self.refresh_btn.clicked.connect(self.refresh)
         self.stats_label = QLabel("", self)
-        for w in (self.payload_edit, QLabel("Priority", self),
-                  self.prio_spin, QLabel("Retries", self),
-                  self.retry_spin, self.submit_btn,
-                  self.refresh_btn, self.stats_label):
-            bar.addWidget(w)
-        bar.addStretch(1)
+        bar.addWidget(self.payload_edit, 1)
+        bar.addWidget(QLabel("Priority", self))
+        bar.addWidget(self.prio_spin)
+        bar.addWidget(QLabel("Retries", self))
+        bar.addWidget(self.retry_spin)
+        bar.addWidget(self.submit_btn)
+        bar.addWidget(self.refresh_btn)
         root.addLayout(bar)
+        # M162: the long stats line lived in the same row and forced the
+        # submit bar to 941px (squeezing the payload field to 18px).  Move it
+        # to its own row so the entry row stays readable.
+        root.addWidget(self.stats_label)
 
         self.table = QTableWidget(0, 5, self)
         self.table.setHorizontalHeaderLabels(
@@ -59,6 +65,8 @@ class QueuePage(QWidget):
         root.addWidget(self.table, 1)
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
+        # M162: keep the entry row readable standalone
+        self.setMinimumWidth(600)
         self.refresh()
 
     # ---------------------------------------------------------- actions

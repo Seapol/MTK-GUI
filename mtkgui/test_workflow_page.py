@@ -1985,6 +1985,11 @@ class TestWorkFlowPage(QWidget):
         fct_header.setSectionResizeMode(
             4, QHeaderView.ResizeMode.ResizeToContents)
         _cap_visible_rows(self.fct, 12)
+        # M162: the FCT stage's horizontal splitter lets the (very wide)
+        # console pane squeeze this table to ~193px, below its fixed columns
+        # (# + EN + Duration + Result ≈ 228px), so a horizontal scrollbar
+        # appeared.  Reserve the table's real minimum so it never collapses.
+        self.fct.setMinimumWidth(280)
         layout.addWidget(self.fct)
         return group
 

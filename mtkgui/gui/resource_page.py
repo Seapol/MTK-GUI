@@ -59,6 +59,8 @@ class ResourcePage(QWidget):
         root.addWidget(self.tree, 1)
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
+        # M162: the action row + path tree overflow a narrow standalone view
+        self.setMinimumWidth(520)
         self.refresh()
 
     # ------------------------------------------------------------ view

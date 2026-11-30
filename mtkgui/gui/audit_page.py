@@ -63,7 +63,6 @@ class AuditPage(QWidget):
         root.addLayout(bar)
 
         # guard demo ----------------------------------------------------
-        bar2 = QHBoxLayout()
         self.guard_btn = QPushButton("Edit config (permission-guarded)", self)
         self.guard_btn.clicked.connect(self.on_edit_config)
         self.filter_action = QComboBox(self)
@@ -73,19 +72,32 @@ class AuditPage(QWidget):
             self.filter_action.addItem(a)
         self.filter_user = QLineEdit(self)
         self.filter_user.setPlaceholderText("Filter by operator")
+        self.filter_user.setMinimumWidth(140)
         self.filter_text = QLineEdit(self)
         self.filter_text.setPlaceholderText("Search content…")
+        self.filter_text.setMinimumWidth(140)
         self.query_btn = QPushButton("Query", self)
         self.query_btn.clicked.connect(self.refresh)
         self.csv_btn = QPushButton("Export CSV", self)
         self.csv_btn.clicked.connect(lambda: self.on_export("csv"))
         self.json_btn = QPushButton("Export JSON", self)
         self.json_btn.clicked.connect(lambda: self.on_export("json"))
-        for w in (self.guard_btn, self.filter_action,
-                  self.filter_user, self.filter_text, self.query_btn,
-                  self.csv_btn, self.json_btn):
-            bar2.addWidget(w)
-        root.addLayout(bar2)
+        # M162: the single 7-widget filter row overflowed the scroll viewport
+        # (1066px) and squeezed the two text filters to 18px.  Split it into a
+        # query row (filters stretch) and an action row so the page stays
+        # readable at its natural width.
+        filter_row = QHBoxLayout()
+        filter_row.addWidget(self.filter_action)
+        filter_row.addWidget(self.filter_user, 1)
+        filter_row.addWidget(self.filter_text, 1)
+        filter_row.addWidget(self.query_btn)
+        root.addLayout(filter_row)
+        action_row = QHBoxLayout()
+        action_row.addWidget(self.guard_btn)
+        action_row.addWidget(self.csv_btn)
+        action_row.addWidget(self.json_btn)
+        action_row.addStretch(1)
+        root.addLayout(action_row)
 
         self.table = QTableWidget(0, 7, self)
         self.table.setHorizontalHeaderLabels(
@@ -95,6 +107,8 @@ class AuditPage(QWidget):
 
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
+        # M162: the two filter/action rows must stay readable standalone
+        self.setMinimumWidth(640)
         self.refresh()
 
     # ------------------------------------------------------------ login
