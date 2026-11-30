@@ -1077,8 +1077,20 @@ class YamlBuildWizard(QWidget):
         # scrollbar.  200 px keeps every node scroll-free down to the point
         # where its own panel really is taller than the screen.
         height = max(hint.height() + 44, content_h + 200, 560)
-        dlg.resize(min(width, int(avail.width() * 0.9)),
-                   min(height, int(avail.height() * 0.9)))
+        # M169: a panel may declare the window its plan needs (node 02's
+        # two-table splitter asks for 1500x900 with a 1380x780 floor); the
+        # screen clamp wins over both.
+        preferred = getattr(panel, "PREFERRED_DIALOG_SIZE", None)
+        if preferred:
+            width = max(width, int(preferred[0]))
+            height = max(height, int(preferred[1]))
+        width = min(width, int(avail.width() * 0.9))
+        height = min(height, int(avail.height() * 0.9))
+        minimum = getattr(panel, "MINIMUM_DIALOG_SIZE", None)
+        if minimum:
+            dlg.setMinimumSize(min(int(minimum[0]), width),
+                               min(int(minimum[1]), height))
+        dlg.resize(width, height)
         accepted = bool(dlg.exec())        # 1 = Apply_Save yaml, 0 = Exit
         # M156: Back closes the window to open the previous node - it
         # writes NOTHING (no panel collect, no lock restore).

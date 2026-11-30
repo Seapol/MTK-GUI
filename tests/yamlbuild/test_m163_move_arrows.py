@@ -71,9 +71,9 @@ def test_move_buttons_carry_words_and_are_separated(qapp):
             assert button.toolButtonStyle() == \
                 Qt.ToolButtonStyle.ToolButtonTextBesideIcon
             assert button.text() == text
-            assert button.minimumWidth() >= 104
-            assert button.minimumHeight() >= 34
-            assert button.iconSize() == QSize(20, 20)
+            assert button.minimumWidth() >= 128
+            assert button.minimumHeight() >= 38
+            assert button.iconSize() == QSize(24, 24)
             assert button.toolTip() and button.accessibleName()
         layout = _arrow_layout(panel)
         assert layout is not None, "the two buttons are not in one column"

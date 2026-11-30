@@ -13,7 +13,6 @@ import pytest
 pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import (  # noqa: E402
-    QGridLayout,
     QMessageBox,
     QToolButton,
 )
@@ -65,16 +64,15 @@ def test_the_move_controls_are_arrows_between_the_tables():
         assert panel.btn_down.text() == "Move down"
         assert panel.btn_up.objectName() == "moveRowUp"
         assert panel.btn_down.objectName() == "moveRowDown"
-        grid = next(lay for lay in panel.findChildren(QGridLayout)
-                    if lay.indexOf(panel.btn_parse) >= 0
-                    or lay.indexOf(panel.table) >= 0)
-        left = grid.indexOf(panel.table)
-        right = grid.indexOf(panel.table_other)
-        up_col = grid.getItemPosition(grid.indexOf(panel.btn_up))[1]
-        down_col = grid.getItemPosition(grid.indexOf(panel.btn_down))[1]
-        assert up_col == down_col
-        assert grid.getItemPosition(left)[1] < up_col
-        assert up_col < grid.getItemPosition(right)[1]
+        # M169: the controls live in the action rail between the two
+        # splitter panes (the old grid is superseded by the splitter)
+        splitter = panel.splitter
+        assert splitter.count() == 3
+        assert splitter.widget(0).isAncestorOf(panel.table)
+        assert splitter.widget(1).isAncestorOf(panel.btn_up)
+        assert splitter.widget(1).isAncestorOf(panel.btn_down)
+        assert splitter.widget(2).isAncestorOf(panel.table_other)
+        assert panel.SPLITTER_STRETCH[0] == panel.SPLITTER_STRETCH[2]
     finally:
         wizard.deleteLater()
 

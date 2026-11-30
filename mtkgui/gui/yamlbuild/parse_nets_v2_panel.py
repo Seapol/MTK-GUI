@@ -15,12 +15,14 @@ from PySide6.QtGui import (QColor, QFont, QFontMetrics, QIcon, QPainter,
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
-    QGridLayout,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QPushButton,
     QSizePolicy,
+    QSplitter,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QToolButton,
@@ -104,6 +106,21 @@ class ParseNetsV2Panel(QWidget):
     #: v2-12a: the operator asked to run a Route A parse from the raw NET text
     parse_requested = Signal()
 
+    #: M169: the two-table window (default) and its floor; the wizard
+    #: clamps both to 90 % of the available screen
+    PREFERRED_DIALOG_SIZE = (1500, 900)
+    MINIMUM_DIALOG_SIZE = (1380, 780)
+
+    #: M169 §2: per-column readable minimums (header + 10 is enforced
+    #: on top of these); only the net name stretches
+    COLUMN_MINIMUMS = (150, 96, 96, 84, 66, 70, 76)
+
+    #: M169 §3: rail / button geometry
+    RAIL_WIDTH = 132
+    BUTTON_SIZE = (128, 38)
+    #: equal stretch for the two tables, none for the fixed rail
+    SPLITTER_STRETCH = (1, 0, 1)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._state = V2ParseState()
@@ -113,11 +130,9 @@ class ParseNetsV2Panel(QWidget):
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        # 1168 was the two-table requirement; the arrow gutter between
-        # them costs another 26 px plus the two 10 px spacings, and the
-        # table headers need the rest (M155: at 1204 the net-name column
-        # fell 6 px short and every header lost its first glyph).
-        self.setMinimumWidth(1320)
+        # M169: the splitter trades width, so the panel no longer needs a
+        # 1320 px floor; the tables scroll below the column plan instead.
+        self.setMinimumWidth(900)
 
         # ------------------------------------------ parse control
         # M155: the toolbar keeps one button.  "Re-parse" implied the
@@ -135,64 +150,44 @@ class ParseNetsV2Panel(QWidget):
         top_row.addStretch(1)
         lay.addLayout(top_row)
 
-        # ------------------------------------------ two columns, side by side
-        # M129: Parsed Nets and Other Nets used to be stacked, which left
-        # two huge empty tables in the dialog.  They now share one row so
-        # the four-class split reads left (used) to right (unused).
-        # M137: a grid, not two VBox columns.  The Route B note under the
-        # right table used to shorten that table by one text line, so the
-        # two tables did not end on the same baseline; on a shared grid row
-        # both tables take the same height and the note sits underneath.
-        columns = QGridLayout()
-        columns.setContentsMargins(0, 0, 0, 0)
-        columns.setHorizontalSpacing(10)
-        columns.setVerticalSpacing(4)
-
-        lbl = QLabel("Parsed Nets:")
-        lbl.setObjectName("strong")
-        columns.addWidget(lbl, 0, 0)
-        lbl_other = QLabel("Other Nets:")
-        lbl_other.setObjectName("strong")
-        columns.addWidget(lbl_other, 0, 2)
+        # ------------------------------------------ splitter + action rail
+        # M169: the two tables used to sit in an equal-width grid with a
+        # 26 px arrow gutter, so neither could trade width and the header
+        # text was clipped below the fitter's floor.  Both tables now
+        # live in a horizontal QSplitter around a full-width action rail.
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
 
         self.table = self._make_table()
         self.table_other = self._make_table()
-        columns.addWidget(self.table, 1, 0)
-        columns.addWidget(self.table_other, 1, 2)
-
-        # M155: Move Up / Move Down became two arrow buttons standing in
-        # the gutter BETWEEN the tables.  They act on the selected row of
-        # the left table, so they belong beside it, not in the toolbar
-        # where they were two more word buttons competing with Parse.
-        # M163-D2: words beside the icon, a 20 px glyph, 16 px apart and
-        # each 104x34 px - the pair must read as two targets, and the
-        # disabled twin stays grey (explicit Disabled pixmap).
-        arrows = QVBoxLayout()
-        arrows.setContentsMargins(0, 0, 0, 0)
-        arrows.setSpacing(16)
-        self.btn_up = self._move_button(up=True, text="Move up",
-                                        tip="Move the selected net up")
-        self.btn_up.clicked.connect(lambda: self._move(-1))
-        self.btn_down = self._move_button(up=False, text="Move down",
-                                          tip="Move the selected net down")
-        self.btn_down.clicked.connect(lambda: self._move(+1))
-        arrows.addStretch(1)
-        arrows.addWidget(self.btn_up)
-        arrows.addWidget(self.btn_down)
-        arrows.addStretch(1)
-        columns.addLayout(arrows, 1, 1)
-        columns.setColumnMinimumWidth(1, 112)
-
+        (self._pane_left, self.stack_left, self.empty_left,
+         self.lbl_left) = self._make_pane(
+            self.table, "Recognised · 0 nets",
+            "No recognised nets - run Parse nets first")
+        (self._pane_right, self.stack_right, self.empty_right,
+         self.lbl_right) = self._make_pane(
+            self.table_other, "Unclassified · 0 nets",
+            "No unclassified nets - every net is recognised")
         self.lbl_other_note = QLabel("")
         self.lbl_other_note.setObjectName("muted")
         self.lbl_other_note.setWordWrap(True)
-        columns.addWidget(self.lbl_other_note, 2, 2)
+        # left: a short table keeps its content height (no 500 px blank
+        # frame); right: the table takes the pane and the note sits under it
+        self._pane_left.layout().addStretch(1)
+        self._pane_right.layout().addWidget(self.lbl_other_note)
+        self._pane_right.layout().setStretch(1, 1)
 
-        columns.setColumnStretch(0, 1)
-        columns.setColumnStretch(1, 0)
-        columns.setColumnStretch(2, 1)
-        columns.setRowStretch(1, 1)
-        lay.addLayout(columns, 1)
+        self.rail = self._make_rail()
+        self.splitter.addWidget(self._pane_left)
+        self.splitter.addWidget(self.rail)
+        self.splitter.addWidget(self._pane_right)
+        for index, factor in enumerate(self.SPLITTER_STRETCH):
+            self.splitter.setStretchFactor(index, factor)
+        for index in range(3):
+            self.splitter.setCollapsible(index, False)
+        self.splitter.splitterMoved.connect(
+            lambda *_args: self._fit_columns())
+        lay.addWidget(self.splitter, 1)
 
         # ------------------------------------------ import summary
         self.lbl_summary = QLabel("no parse yet")
@@ -208,6 +203,10 @@ class ParseNetsV2Panel(QWidget):
         self._fit_timer = QTimer(self)
         self._fit_timer.setSingleShot(True)
         self._fit_timer.timeout.connect(self._fit_columns)
+
+        self.table.itemSelectionChanged.connect(self._update_selection_state)
+        self.table_other.itemSelectionChanged.connect(
+            self._update_selection_state)
 
         self._render()
 
@@ -225,8 +224,13 @@ class ParseNetsV2Panel(QWidget):
         self._fit_timer.start(0)
 
     def _fit_columns(self) -> None:
-        """Share the table width: the Category combo keeps what it needs, the
-        net name takes the slack, and no column ever spills into a bar."""
+        """M169: the column plan - every section is at least its header
+        text + 10 px, so a header can never be clipped again.
+
+        The net name absorbs the slack; below the plan width the sections
+        keep their readable minimum and the table scrolls rather than
+        cutting a header word.
+        """
         for table in (self.table, self.table_other):
             viewport = table.viewport().width()
             if viewport <= 0:
@@ -235,92 +239,88 @@ class ParseNetsV2Panel(QWidget):
             # fit runs before the tables lay out, which is why _render also
             # queues this method through _fit_timer (M155)
             metrics = QFontMetrics(table.horizontalHeader().font())
-            # +20: the section paints its own 6 px padding either side plus
-            # the grid line, and a bold header that loses 4 px loses a whole
-            # glyph ("Test Point" read "est Poin" at +14)
-            needs = [metrics.horizontalAdvance(col) + 20 for col in V2_COLUMNS]
-            # M148: a label column is also sized by what it holds - "clock
-            # sense" is twice the width of "power" and used to elide.  The
-            # widest text per column is measured once per render.
-            cell_metrics = QFontMetrics(table.font())
-            # +18: the cell's padding and the grid line are painted by the
-            # delegate - visualItemRect does not report them - and the
-            # Segoe UI glyphs on the bench run a few pixels wider than
-            # Helvetica does here, where +12 was already enough.
-            decor = 18
-            for index in range(len(V2_COLUMNS)):
-                if index == 1:
-                    continue
-                needs[index] = max(needs[index],
-                                   self._widest_text(table, index,
-                                                     cell_metrics) + decor)
-            # M143: the Category cell is a combo box, not a label - a column
-            # sized from the header alone clipped every value to "Po" / "Ot"
-            # once a real netlist filled the table.  The widest category plus
-            # the drop-down arrow is the real requirement, and it is settled
-            # before the other columns get their share, otherwise the shared
-            # width scales it back down.
-            # The combo is a cell widget inside the view, so its own
-            # sizeHint is measured before it is shown and comes back far too
-            # small; the widest label plus room for the arrow, the padding
-            # and the focus frame is what actually holds "SE Clock".
-            needs[1] = max(
-                needs[1],
-                max(cell_metrics.horizontalAdvance(category)
-                    for category in V2_CATEGORIES) + 56,
-                max(metrics.horizontalAdvance(category)
-                    for category in V2_CATEGORIES) + 50)
-            # M148b / M155: the net name absorbs the slack but never drops
-            # under its own header ("Net Name" read "let Nam" when the
-            # leftovers were a few pixels short); the short label columns
-            # keep their measured width and only give space back when the
-            # net header cannot be paid for any other way.
-            labels = [index for index in range(2, len(V2_COLUMNS))]
-            labels_need = sum(needs[index] for index in labels)
-            net_head = needs[0]
-            room = viewport - needs[1]
-            slack = room - net_head - labels_need
-            if slack >= 0:
-                widths = {index: needs[index] for index in labels}
-                widths[0] = room - labels_need
-            else:
-                budget = room - net_head
-                scale = budget / labels_need if labels_need else 0
-                widths = {index: max(40, int(needs[index] * scale))
-                          for index in labels}
-                widths[0] = room - sum(widths.values())
-            # the Category column absorbs the rounding so the table ends flush
-            widths[1] = viewport - sum(widths.values())
-            for column, width in widths.items():
-                table.setColumnWidth(column, max(24, width))
+            widths = [max(metrics.horizontalAdvance(column) + 10,
+                          self.COLUMN_MINIMUMS[index])
+                      for index, column in enumerate(V2_COLUMNS)]
+            total = sum(widths)
+            if viewport > total:
+                widths[0] += viewport - total      # only the net name grows
+            for column, width in enumerate(widths):
+                table.setColumnWidth(column, width)
 
-    def _widest_text(self, table: QTableWidget, column: int,
-                     metrics: QFontMetrics) -> int:
-        """Widest rendered text in one column, cached until the next render."""
-        if column in self._text_widths:
-            return self._text_widths[column]
-        widest = 0
-        for row in range(table.rowCount()):
-            item = table.item(row, column)
-            if item is not None and item.text():
-                widest = max(widest, metrics.horizontalAdvance(item.text()))
-        self._text_widths[column] = widest
-        return widest
+    def _make_pane(self, table: QTableWidget, title: str,
+                   empty_text: str):
+        """One table pane: count header, table / empty line."""
+        pane = QWidget()
+        box = QVBoxLayout(pane)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(4)
+        label = QLabel(title, pane)
+        label.setObjectName("strong")
+        box.addWidget(label)
+        stack = QStackedWidget(pane)
+        stack.addWidget(table)
+        empty = QLabel(empty_text, stack)
+        empty.setObjectName("muted")
+        empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty.setWordWrap(True)
+        stack.addWidget(empty)
+        box.addWidget(stack)
+        return pane, stack, empty, label
+
+    def _make_rail(self) -> QWidget:
+        """M169 §3: the bordered 132 px action rail between the tables."""
+        rail = QFrame(self)
+        rail.setObjectName("moveRail")
+        rail.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        rail.setFixedWidth(self.RAIL_WIDTH)
+        rail.setStyleSheet(
+            "QFrame#moveRail { border: 1px solid #e2e6ec;"
+            " border-radius: 10px; background: #fafbfc; }"
+            "QToolButton { border: 1px solid #c7cdd6; border-radius: 8px;"
+            " background: #ffffff; padding: 8px 12px; }"
+            "QToolButton:hover { background: #f4f6f9; }"
+            "QToolButton:pressed { background: #e8ecf2; }"
+            "QToolButton:disabled { color: #9aa7b4; }")
+        box = QVBoxLayout(rail)
+        box.setContentsMargins(2, 10, 2, 10)
+        box.setSpacing(16)
+        caption = QLabel("Adjust classification", rail)
+        caption.setObjectName("muted")
+        caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        caption.setWordWrap(True)
+        self.btn_up = self._move_button(up=True, text="Move up",
+                                        tip="Move the selected net up")
+        self.btn_up.clicked.connect(lambda: self._move(-1))
+        self.btn_down = self._move_button(up=False, text="Move down",
+                                          tip="Move the selected net down")
+        self.btn_down.clicked.connect(lambda: self._move(+1))
+        self.lbl_selected = QLabel("Selected: -", rail)
+        self.lbl_selected.setObjectName("muted")
+        self.lbl_selected.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_selected.setWordWrap(True)
+        box.addStretch(1)
+        box.addWidget(caption)
+        box.addWidget(self.btn_up)
+        box.addWidget(self.btn_down)
+        box.addWidget(self.lbl_selected)
+        box.addStretch(1)
+        return rail
 
     def _move_button(self, up: bool, text: str, tip: str) -> QToolButton:
-        """One move control: 20 px arrow + its words, 104x34 px (D2)."""
+        """M169: a solid 128x38 button with a 24 px arrow + its words."""
         button = QToolButton(self)
         button.setObjectName("moveRowUp" if up else "moveRowDown")
         button.setText(text)
         button.setToolButtonStyle(
             Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        button.setIcon(_arrow_icon(up=up))
-        button.setIconSize(QSize(20, 20))
-        button.setAutoRaise(True)
+        button.setIcon(_arrow_icon(up=up, size=24))
+        button.setIconSize(QSize(24, 24))
+        button.setAutoRaise(False)
         button.setToolTip(tip)
         button.setAccessibleName(tip)
-        button.setMinimumWidth(104)
-        button.setMinimumHeight(34)
+        button.setFixedSize(*self.BUTTON_SIZE)
+        button.setEnabled(False)
         return button
 
     def _make_table(self) -> QTableWidget:
@@ -336,28 +336,22 @@ class ParseNetsV2Panel(QWidget):
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSizePolicy(QSizePolicy.Policy.Expanding,
                             QSizePolicy.Policy.Expanding)
-        table.setMinimumHeight(420)
+        table.setMinimumHeight(520)
         table.setMinimumWidth(360)
         table.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         table.setTextElideMode(Qt.TextElideMode.ElideRight)
-        # M137: seven columns per table, two tables per window - the global
-        # header padding (6/10) made the headers alone need 653 px per table,
-        # which no default dialog can give twice.  Compact the cell/header
-        # metrics here (the rest of the application keeps the roomier style)
-        # so both tables fit the default window without a horizontal bar.
-        # The sizes live on the widgets, not in the stylesheet: a
-        # font-size in px overrides the widget font for rendering but not
-        # for QFontMetrics, so columns were sized for one font and drawn
-        # with another (one character short on a 125 % display).
+        # M169: cells 13 px, headers 12 px - the old 11/10 px override
+        # fought style.py:133 and was what made the fitter shrink below
+        # the header text.
         table.setStyleSheet(
             "QHeaderView::section { padding: 4px 6px; }"
             "QTableWidget::item { padding: 2px 4px; }")
         cell_font = QFont(table.font())
-        cell_font.setPixelSize(11)
+        cell_font.setPixelSize(13)
         table.setFont(cell_font)
         header_font = QFont(cell_font)
-        header_font.setPixelSize(10)
+        header_font.setPixelSize(12)
         header_font.setBold(True)
         table.horizontalHeader().setFont(header_font)
         table.verticalHeader().setVisible(False)
@@ -438,28 +432,77 @@ class ParseNetsV2Panel(QWidget):
                 if self._effective(r) == CATEGORY_OTHER]
 
     def _render(self) -> None:
-        self._text_widths: dict[int, int] = {}
         left, right = self._left_rows(), self._right_rows()
         self._fill_table(self.table, left)
         self._fill_table(self.table_other, right)
+        self.lbl_left.setText(f"Recognised · {len(left)} nets")
+        self.lbl_right.setText(f"Unclassified · {len(right)} nets")
+        # M169 §5: an empty table explains itself instead of a blank grid
+        self.stack_left.setCurrentWidget(
+            self.table if left else self.empty_left)
+        self.stack_right.setCurrentWidget(
+            self.table_other if right else self.empty_right)
         # Route B / C: the right table is greyed (read-only route)
         read_only = self._state.route in (ROUTE_B, ROUTE_C)
         route_b = self._state.route == ROUTE_B
         self.table_other.setEnabled(not read_only)
         self.lbl_other_note.setText(ROUTE_B_OTHER_NOTE if route_b else "")
-        # Move Up / Down exist on the LEFT table only, Route A only
-        self.btn_up.setEnabled(not read_only and len(left) > 1)
-        self.btn_down.setEnabled(not read_only and len(left) > 1)
-        # Route C parses on node 01: no Parse control on this node
+        self.lbl_other_note.setVisible(route_b)
+        # Keep the mechanics: Route C parses on node 01 (no Parse control)
         self.btn_parse.setVisible(self._state.route != ROUTE_C)
         if self._state.rows:
             self.lbl_summary.setText(self._state.summary())
         else:
             self.lbl_summary.setText("no parse yet")
+        self._update_selection_state()
         self._fit_columns()
         # and once more after the layout settled, when the row count and
         # the vertical bar are known
         self._fit_timer.start(0)
+
+    def _update_selection_state(self) -> None:
+        """M169 §3: the move buttons follow the SELECTION, not the count."""
+        read_only = self._state.route in (ROUTE_B, ROUTE_C)
+        left = self._left_rows()
+        right = self._right_rows()
+        row = self.table.currentRow()
+        other = self.table_other.currentRow()
+        if 0 <= row < len(left):
+            name = left[row].name
+            category = self._effective(left[row])
+            self.lbl_selected.setText(f"Selected: {name} ({category})")
+        elif 0 <= other < len(right):
+            name = right[other].name
+            category = self._effective(right[other])
+            self.lbl_selected.setText(f"Selected: {name} ({category})")
+        else:
+            self.lbl_selected.setText("Selected: -")
+        has_selection = (0 <= row < len(left)) or (0 <= other < len(right))
+        enabled = (not read_only) and has_selection and len(left) > 1
+        self.btn_up.setEnabled(enabled)
+        self.btn_down.setEnabled(enabled)
+        up_tip = "Move the selected net up" if enabled \
+            else "Select a row first"
+        down_tip = "Move the selected net down" if enabled \
+            else "Select a row first"
+        self.btn_up.setToolTip(up_tip)
+        self.btn_down.setToolTip(down_tip)
+        self.btn_up.setAccessibleName(up_tip)
+        self.btn_down.setAccessibleName(down_tip)
+
+    @staticmethod
+    def _display(value) -> str:
+        """M169: an unknown is a dash ("not available here"), never NA."""
+        text = str(value or "").strip()
+        return "—" if text in ("", NA) else text
+
+    @staticmethod
+    def _cell_tooltip(value) -> str:
+        text = str(value or "").strip()
+        if text in ("", NA):
+            return ("Not available in this parse - the selected route does "
+                    "not carry this value")
+        return text
 
     def _fill_table(self, table: QTableWidget, rows) -> None:
         # drop previous cell widgets first (ghost-combo guard)
@@ -480,11 +523,12 @@ class ParseNetsV2Panel(QWidget):
                 if col == 1 and not read_only:
                     self._category_cell(table, row_index, row, category)
                     continue
-                item = QTableWidgetItem(value)
+                item = QTableWidgetItem(self._display(value))
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 # M137: the columns share the table width, so a long net name
-                # is elided - the tooltip carries the full text.
-                item.setToolTip(value)
+                # is elided - the tooltip carries the full text.  M169: an
+                # unknown reads "—" with the reason in the tooltip.
+                item.setToolTip(self._cell_tooltip(value))
                 table.setItem(row_index, col, item)
 
     def _category_cell(self, table, row_index, row, current: str) -> None:

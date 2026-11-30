@@ -24,7 +24,7 @@ from mtkgui.gui.yamlbuild.parse_nets_v2_panel import (  # noqa: E402
     ParseNetsV2Panel,
 )
 
-PANEL_WIDTH = 1194  # the width node 02 gets inside a 1216 px dialog
+PANEL_WIDTH = 1500  # M169: the default two-table window
 
 
 @pytest.fixture(scope="module")
