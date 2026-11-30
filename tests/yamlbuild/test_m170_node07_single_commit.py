@@ -1,0 +1,220 @@
+# -*- coding: utf-8 -*-
+"""M170: node 07 has ONE commit path - Browse the target, padlock writes
+then reloads, the duplicate save buttons are gone.
+
+The page used to carry three save buttons that all duplicated something
+else, the target was a free-text name whose directory was decided behind
+the operator's back, and the padlock wrote a draft it never proved
+readable.  These tests pin the browsed target, the atomic write, the
+reload comparison and the abort/failure behaviour.
+"""
+from __future__ import annotations
+
+import os
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+import yaml  # noqa: E402
+
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication,
+    QFileDialog,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+)
+
+from mtkgui.gui.yamlbuild.apply_save_panel import (  # noqa: E402
+    ApplySavePanel,
+    BROWSE_SIZE,
+)
+from mtkgui.gui.yamlbuild.model import YamlBuildModel  # noqa: E402
+from mtkgui.gui.yamlbuild.publish import (  # noqa: E402
+    verify_plan_roundtrip,
+)
+from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
+
+#: every required field of the modules that validate_all() checks
+_REQUIRED = {
+    "design_input": {
+        "product_id": "P001", "part_number": "MTK12345",
+        "sw_version": "1.2.3", "hw_version": "A",
+        "batch": "MP (Production)",
+    },
+    "instruments": {
+        "psu_visa": "TCPIP0::192.168.1.20::inst0",
+        "daq_visa": "GPIB0::9::INSTR", "dmm_visa": "",
+        "self_test": "true",
+    },
+    "parse_ict": {"netlist_file": "design.net"},
+    "fct_build": {"flow_steps": "step1\nstep2",
+                  "yield_threshold_pct": "98.0",
+                  "exception_branch": "stop", "case_link": ""},
+}
+
+_SAVE_LABELS = ("Apply & Save Yaml", "Save as new yaml",
+                "Export MTK ICT Excel Sheet…")
+
+
+class _NullBar:
+    def __enter__(self):
+        return lambda _value, _label: None
+
+    def __exit__(self, *exc):
+        return False
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def isolated(monkeypatch, tmp_path):
+    """Every write (draft / archive / target) stays inside tmp_path."""
+    import mtkgui.app_paths as app_paths
+    from mtkgui.gui import progress_dialog
+    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(progress_dialog, "busy_progress",
+                        lambda *a, **k: _NullBar())
+    warnings: list[str] = []
+    monkeypatch.setattr(QMessageBox, "warning",
+                        staticmethod(lambda *a, **k: warnings.append(
+                            str(a[2]) if len(a) > 2 else "") or 0))
+    return warnings
+
+
+def _model() -> YamlBuildModel:
+    model = YamlBuildModel()
+    model.enable_all()
+    for key, params in _REQUIRED.items():
+        model.set_params(key, {**model.get_params(key), **params})
+    return model
+
+
+def _wizard() -> YamlBuildWizard:
+    return YamlBuildWizard(model=_model())
+
+
+# -------------------------------------------------------- the button removal
+def test_node07_has_no_duplicate_save_buttons(qapp):
+    wizard = _wizard()
+    try:
+        panel = wizard._panels["apply_save"]
+        texts = [button.text() for button in
+                 panel.findChildren(QPushButton)]
+        for label in _SAVE_LABELS:
+            assert label not in texts
+        assert "Browse…" in texts
+        # the export stays reachable from the main-window menu
+        from mtkgui.main_window import MainWindow
+        assert callable(getattr(MainWindow, "_export_mtk_sheet_menu", None))
+        assert callable(getattr(panel, "export_sheet_dialog", None))
+    finally:
+        wizard.deleteLater()
+
+
+# -------------------------------------------------------------- the target
+def test_target_file_is_read_only_and_browsable(qapp, tmp_path, monkeypatch):
+    wizard = _wizard()
+    try:
+        panel = wizard._panels["apply_save"]
+        assert panel.edit_target.isReadOnly()
+        browse = next(button for button in panel.findChildren(QPushButton)
+                      if button.text() == "Browse…")
+        assert browse.minimumWidth() >= BROWSE_SIZE[0]
+        assert browse.minimumHeight() >= BROWSE_SIZE[1]
+        chosen = tmp_path / "x"
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName",
+            staticmethod(lambda *a, **k: (str(chosen), "")))
+        assert panel.browse_target() is True
+        assert panel.edit_target.text() == str(chosen.with_suffix(".yaml"))
+        assert panel.target_path() == chosen.with_suffix(".yaml")
+        assert panel.lbl_saved.text() == \
+            f"Saves to {chosen.with_suffix('.yaml')}"
+    finally:
+        wizard.deleteLater()
+
+
+def test_browse_rejects_a_name_without_extension(qapp, tmp_path, monkeypatch):
+    wizard = _wizard()
+    try:
+        panel = wizard._panels["apply_save"]
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName",
+            staticmethod(lambda *a, **k: (str(tmp_path / "report"), "")))
+        assert panel.browse_target() is True
+        assert panel.target_path().name == "report.yaml"
+        assert panel.edit_target.text().endswith("report.yaml")
+    finally:
+        wizard.deleteLater()
+
+
+# ------------------------------------------------------- the padlock commit
+def test_lock_writes_then_reloads_the_chosen_target(qapp, tmp_path):
+    wizard = _wizard()
+    try:
+        panel = wizard._panels["apply_save"]
+        target = tmp_path / "picked" / "plan"
+        panel.set_target(target)
+        status = QLabel()
+        wizard._toggle_lock("apply_save", panel, lambda: None, status)
+        path = tmp_path / "picked" / "plan.yaml"
+        assert path.is_file()
+        assert wizard.model.is_locked("apply_save")
+        assert status.text() == \
+            "Locked 07 · plan.yaml written and reloaded"
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        effective = wizard.model.to_effective_dict()["yaml_build"]
+        assert document["yaml_build"]["plan_version"] == \
+            effective["plan_version"]
+        assert set(document["yaml_build"]["modules"]) == \
+            set(effective["modules"])
+        ok, reason = verify_plan_roundtrip(path, document)
+        assert ok, reason
+    finally:
+        wizard.deleteLater()
+
+
+def test_lock_without_a_target_aborts(qapp, tmp_path, monkeypatch,
+                                      isolated):
+    wizard = _wizard()
+    try:
+        panel = wizard._panels["apply_save"]
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName",
+            staticmethod(lambda *a, **k: ("", "")))
+        status = QLabel()
+        wizard._toggle_lock("apply_save", panel, lambda: None, status)
+        assert panel.target_path() is None
+        assert not wizard.model.is_locked("apply_save")
+        assert status.text() == "Not locked - fix the findings first"
+        assert any("Not locked - no target file chosen" in text
+                   for text in isolated)
+        assert list(tmp_path.rglob("*.yaml")) == []
+    finally:
+        wizard.deleteLater()
+
+
+def test_lock_never_leaves_a_partial_file(qapp, tmp_path, monkeypatch,
+                                          isolated):
+    read_only = tmp_path / "ro"
+    read_only.mkdir()
+    os.chmod(read_only, 0o500)
+    try:
+        wizard = _wizard()
+        try:
+            panel = wizard._panels["apply_save"]
+            panel.set_target(read_only / "plan")
+            status = QLabel()
+            wizard._toggle_lock("apply_save", panel, lambda: None, status)
+            assert not wizard.model.is_locked("apply_save")
+            assert list(read_only.iterdir()) == []
+            assert any("Writing plan.yaml" in text for text in isolated)
+        finally:
+            wizard.deleteLater()
+    finally:
+        os.chmod(read_only, 0o700)

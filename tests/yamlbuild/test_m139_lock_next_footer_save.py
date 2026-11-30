@@ -104,42 +104,30 @@ def test_next_locks_the_node_it_leaves(qapp, monkeypatch):
 
 
 def test_footer_exit_does_not_write(qapp, monkeypatch):
-    # M158e: the footer is Exit only - the panel owns the single apply
+    # M158e -> M170: the footer is Exit only, the padlock commits
     wizard = _wizard(qapp)
     try:
         dialog = _open_dialog(wizard, "apply_save")
         panel = wizard._panels["apply_save"]
-        calls = []
 
-        def fake_apply():
-            calls.append(True)
-            return True, "Saved: /tmp/x.yaml"
+        def forbidden():
+            raise AssertionError("Exit must not write the YAML")
 
-        monkeypatch.setattr(panel, "apply_now", fake_apply)
+        monkeypatch.setattr(panel, "write_target", forbidden)
         _button(dialog, "Exit").click()
-        assert calls == [], "Exit must not write the YAML"
         assert dialog.result() != QDialog.DialogCode.Accepted
     finally:
         wizard.deleteLater()
 
 
-def test_panel_apply_button_writes(qapp, monkeypatch):
-    # M158e: node 07's panel button is the ONLY apply action
+def test_padlock_is_the_commit_control(qapp):
+    # M170: the padlock (no panel button) owns the node-07 write
     wizard = _wizard(qapp)
     try:
-        dialog = _open_dialog(wizard, "apply_save")
         panel = wizard._panels["apply_save"]
-        calls = []
-
-        def fake_apply():
-            calls.append(True)
-            return True, "Saved: /tmp/x.yaml"
-
-        monkeypatch.setattr(panel, "apply_now", fake_apply)
-        panel.setEnabled(True)               # the wizard disables it until locked
-        panel.btn_apply.setEnabled(True)
-        panel.btn_apply.click()
-        assert calls == [True], "the panel must run the write"
+        assert not hasattr(panel, "btn_apply")
+        assert callable(getattr(panel, "write_target", None))
+        assert callable(getattr(panel, "browse_target", None))
     finally:
         wizard.deleteLater()
 

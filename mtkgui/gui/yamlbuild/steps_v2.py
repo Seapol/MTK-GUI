@@ -147,10 +147,10 @@ def save_draft(model) -> Path:
 
     No project folder is ever created here.
     """
-    import yaml
-
     from mtkgui.app_paths import timestamp, work_dir
-    from mtkgui.gui.yamlbuild.publish import build_plan_document, plan_filename
+    from mtkgui.gui.yamlbuild.publish import (build_plan_document,
+                                              plan_filename,
+                                              write_plan_document)
 
     design = model.get_params("design_input") or {}
     core = str(design.get("product_id") or "").strip()
@@ -159,12 +159,9 @@ def save_draft(model) -> Path:
     drafts = work_dir() / "drafts"
 
     def _write(path: Path) -> Path:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        document = build_plan_document(model, "draft")
-        path.write_text(
-            yaml.safe_dump(document, sort_keys=False, allow_unicode=True),
-            encoding="utf-8")
-        return path
+        # M170: the same atomic writer the padlock commit uses - a failed
+        # write never leaves a half-written draft behind
+        return write_plan_document(build_plan_document(model, "draft"), path)
 
     tree = (work_dir() / core) if core else None
     if tree is not None and tree.is_dir():

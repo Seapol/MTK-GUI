@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""v2-17: node 07 Apply & Save Yaml panel tests."""
+"""v2-17 -> M170: node 07 Apply & Save Yaml panel tests.
+
+The page is a read-only preview + a CHOSEN target file; the duplicate
+save buttons were removed in M170 (the padlock commits).
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,6 @@ import yaml
 from mtkgui.gui.yamlbuild.apply_save_panel import (
     NO_TARGET,
     ApplySavePanel,
-    save_as,
 )
 from mtkgui.gui.yamlbuild.model import YamlBuildModel
 from mtkgui.gui.yamlbuild.publish import (
@@ -48,11 +51,16 @@ def test_panel_reuses_the_publish_helpers():
     model = valid_model()
     panel = ApplySavePanel()
     panel.set_values(model)
+    assert panel.edit_target.isReadOnly()
     assert panel.edit_target.text() == plan_filename(model, "draft")
     assert panel.validation_errors() == []
-    assert panel.btn_apply.isEnabled()
-    assert panel.btn_save_as.isEnabled()
+    assert panel.validate() == (True, "")
     assert panel.values() == {}
+    # M170: the three duplicate save buttons are gone; Browse is the
+    # only target control
+    assert not hasattr(panel, "btn_apply")
+    assert not hasattr(panel, "btn_save_as")
+    assert not hasattr(panel, "btn_export_sheet")
 
 
 def test_preview_is_the_read_only_safe_dump_of_the_draft():
@@ -70,58 +78,15 @@ def test_preview_is_the_read_only_safe_dump_of_the_draft():
     assert preview["plan"]["kind"] == "draft"
 
 
-def test_invalid_model_disables_both_save_buttons():
+def test_invalid_model_reports_the_errors():
     model = YamlBuildModel()
     panel = ApplySavePanel()
     panel.set_values(model)
     assert panel.lbl_status.text().startswith("Validation:")
     assert "error(s)" in panel.lbl_status.text()
-    assert not panel.btn_apply.isEnabled()
-    assert not panel.btn_save_as.isEnabled()
+    assert panel.validate()[0] is False
     assert panel.edit_target.text() == NO_TARGET
     assert panel.lbl_errors.text()
-
-
-def test_apply_and_save_writes_the_draft_and_an_archive_copy(
-        monkeypatch, tmp_path):
-    monkeypatch.setattr("mtkgui.app_paths.work_dir", lambda: tmp_path)
-    model = valid_model()
-    panel = ApplySavePanel()
-    panel.set_values(model)
-    panel.btn_apply.click()
-    draft = tmp_path / "P001" / plan_filename(model, "draft")
-    assert draft.is_file()
-    archived = list((tmp_path / "archive" / "yamlbuild").rglob("*.yaml"))
-    assert len(archived) == 1
-    assert panel.lbl_saved.text().startswith("Saved:")
-    document = yaml.safe_load(draft.read_text(encoding="utf-8"))
-    assert document["plan"]["kind"] == "draft"
-
-
-def test_save_as_writes_the_chosen_path(monkeypatch, tmp_path):
-    monkeypatch.setattr("mtkgui.app_paths.work_dir", lambda: tmp_path)
-    model = valid_model()
-    chosen = tmp_path / "picked" / "my_plan.yaml"
-    monkeypatch.setattr(
-        "mtkgui.gui.yamlbuild.apply_save_panel.QFileDialog.getSaveFileName",
-        staticmethod(lambda *args, **kwargs: (str(chosen), "YAML (*.yaml)")))
-    panel = ApplySavePanel()
-    panel.set_values(model)
-    panel.btn_save_as.click()
-    assert chosen.is_file()
-    assert yaml.safe_load(chosen.read_text(encoding="utf-8"))["plan"] \
-        ["kind"] == "draft"
-    assert list((tmp_path / "archive" / "yamlbuild").rglob("*.yaml"))
-    assert panel.lbl_saved.text().startswith("Saved:")
-
-
-def test_save_as_helper_appends_the_yaml_suffix(monkeypatch, tmp_path):
-    monkeypatch.setattr("mtkgui.app_paths.work_dir", lambda: tmp_path)
-    model = valid_model()
-    path, archive = save_as(model, tmp_path / "no_suffix")
-    assert path.name == "no_suffix.yaml"
-    assert path.is_file()
-    assert archive.is_file()
 
 
 def test_archive_copy_is_the_same_helper_as_publish():

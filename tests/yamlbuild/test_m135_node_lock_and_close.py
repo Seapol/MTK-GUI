@@ -88,15 +88,14 @@ def test_nodes_01_to_06_have_no_apply_save(qapp):
 
 
 def test_node_07_has_no_footer_apply_save(qapp):
-    # M158e: the panel's ``Apply & Save Yaml`` is the single apply action
+    # M158e -> M170: the footer has no apply action and the panel's old
+    # apply button is gone - the padlock is the single commit control
     wizard = YamlBuildWizard(model=YamlBuildModel())
     try:
         dialog = _open(wizard, "apply_save")
         texts = _button_texts(dialog)
         assert "Apply_Save yaml" not in texts
         assert "Exit" in texts
-        # the panel's own button is the single apply action (M158e)
-        assert (wizard._panels["apply_save"].btn_apply.text()
-                == "Apply & Save Yaml")
+        assert not hasattr(wizard._panels["apply_save"], "btn_apply")
     finally:
         wizard.deleteLater()

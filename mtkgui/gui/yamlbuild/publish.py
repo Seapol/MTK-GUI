@@ -16,6 +16,7 @@ names, keeping the canonical file names exactly compliant.
 from __future__ import annotations
 
 import difflib
+import os
 import re
 import shutil
 from datetime import datetime
@@ -123,6 +124,88 @@ def publish(model: YamlBuildModel, kind: str, out_dir: str | Path) -> Path:
         yaml.safe_dump(document, sort_keys=False, allow_unicode=True),
         encoding="utf-8")
     return path
+
+
+def write_plan_document(document: dict, path: str | Path) -> Path:
+    """Write *document* to *path* atomically (temp file + replace).
+
+    M170: the padlock commit uses this so a failure (a read-only folder,
+    a full disk) never leaves a half-written deliverable behind - the
+    target either keeps its previous content or receives the complete
+    document.
+    """
+    target = Path(path)
+    if target.suffix.lower() not in (".yaml", ".yml"):
+        target = target.with_suffix(".yaml")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_name(f"{target.name}.tmp")
+    try:
+        temp.write_text(
+            yaml.safe_dump(document, sort_keys=False, allow_unicode=True),
+            encoding="utf-8")
+        os.replace(temp, target)
+    finally:
+        if temp.exists():
+            temp.unlink()
+    return target
+
+
+def verify_plan_roundtrip(path: str | Path,
+                          document: dict | None = None) -> tuple[bool, str]:
+    """Read *path* back with the normal loader and compare (M170).
+
+    A ``locked`` module must mean "the file on disk reads back": the
+    written file is loaded into a FRESH model and the plan version, the
+    module count and every key of every module are compared against what
+    was written (``document``) or, when it is omitted, against the fresh
+    model's own effective document.
+
+    Returns ``(ok, reason)``; ``reason`` is empty when the round trip is
+    faithful.
+    """
+    from mtkgui import project_config
+
+    try:
+        config = project_config.load_config(str(path))
+    except Exception as exc:                    # noqa: BLE001 - report it
+        return False, f"cannot read it back: {exc}"
+    if not isinstance(config, dict) or "yaml_build" not in config:
+        return False, "the file has no yaml_build section"
+    fresh = YamlBuildModel()
+    errors = fresh.apply_yaml_dict(config, validate_no_ui=False)
+    if errors:
+        return False, "; ".join(errors)
+    written = document if isinstance(document, dict) else None
+    expected_plan = str(((written or {}).get("plan") or {})
+                        .get("plan_version", ""))
+    loaded_plan = str((config.get("plan") or {}).get("plan_version", ""))
+    if written is not None and loaded_plan != expected_plan:
+        return False, (f"plan version {loaded_plan!r} != {expected_plan!r}")
+    written_section = ((written or {}).get("yaml_build")
+                       or fresh.to_effective_dict().get("yaml_build") or {})
+    loaded_section = config.get("yaml_build") or {}
+    if str(written_section.get("plan_version")) != \
+            str(loaded_section.get("plan_version")):
+        return False, (f"plan version {loaded_section.get('plan_version')!r}"
+                       f" != {written_section.get('plan_version')!r}")
+    written_modules = written_section.get("modules") or {}
+    loaded_modules = loaded_section.get("modules") or {}
+    if len(written_modules) != len(loaded_modules):
+        return False, (f"module count {len(loaded_modules)} != "
+                       f"{len(written_modules)}")
+    for key, params in written_modules.items():
+        other = loaded_modules.get(key)
+        if not isinstance(other, dict):
+            return False, f"module {key!r} missing after the reload"
+        if set(params) != set(other):
+            missing = sorted(set(params) - set(other))
+            extra = sorted(set(other) - set(params))
+            return False, (f"module {key!r} keys differ "
+                           f"(missing {missing}, extra {extra})")
+        for name, value in params.items():
+            if other[name] != value:
+                return False, f"module {key!r}.{name} differs"
+    return True, ""
 
 
 def archive_copy(path: str | Path, archive_root: str | Path,

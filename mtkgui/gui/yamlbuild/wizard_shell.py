@@ -19,6 +19,7 @@ into a hidden host so ``findChildren`` and ``self._panels`` keep working).
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
@@ -1317,7 +1318,14 @@ class YamlBuildWizard(QWidget):
             return
         ok, message = self._check_and_lock(key, panel)
         if ok:
-            status.setText(f"{sv.step_label(key)} locked - Completed")
+            if key == "apply_save":
+                target = getattr(panel, "target_path", None)
+                path = target() if callable(target) else None
+                name = Path(path).name if path is not None else "target"
+                status.setText(
+                    f"Locked 07 · {name} written and reloaded")
+            else:
+                status.setText(f"{sv.step_label(key)} locked - Completed")
         else:
             status.setText("Not locked - fix the findings first")
             QMessageBox.warning(self, "Module check", message)
@@ -1326,11 +1334,18 @@ class YamlBuildWizard(QWidget):
     def _check_and_lock(self, key: str, panel: QWidget) -> tuple[bool, str]:
         """Validate a module behind a foreground progress bar, then lock.
 
+        M170: "locked" now means "the file on disk reads back" - every
+        module writes its plan (atomically) and reloads it with the normal
+        loader before the lock is set.  Node 07 commits to the target the
+        operator picked with ``Browse…``; the other modules use the draft
+        path.
+
         The check runs synchronously but the modal progress dialog pumps
         the event loop between stages, so the window never freezes
         (M128 user direction: "耗时操作用前置进度条，不要卡死界面").
         """
         from mtkgui.gui.progress_dialog import busy_progress
+        from mtkgui.gui.yamlbuild import publish
 
         ok = False
         message = ""
@@ -1338,29 +1353,66 @@ class YamlBuildWizard(QWidget):
             with busy_progress(self, f"Checking {sv.step_label(key)}…") as stage:
                 stage(5, "Collecting the module inputs…")
                 self._collect_panel_values(key)
-                stage(45, "Validating the module…")
+                stage(20, "Validating the module…")
                 validator = getattr(panel, "validate", None)
                 if callable(validator):
                     ok, message = validator()
                 else:
                     ok, message = True, ""
-                if ok and key == "design_input":
-                    stage(60, "Parsing the netlist…")
+                if ok and key == "apply_save":
+                    ok, message = self._commit_apply_save(panel, stage)
+                elif ok and key == "design_input":
+                    stage(50, "Parsing the netlist…")
                     self._auto_parse_after_lock()
-                if ok:
-                    stage(75, "Saving the draft…")
+                if ok and key != "apply_save":
+                    stage(70, "Writing the draft…")
                     try:
-                        sv.save_draft(self.model)
-                    except Exception:       # draft is a bonus, not a gate
-                        pass
+                        path = sv.save_draft(self.model)
+                    except Exception as exc:    # noqa: BLE001 - named stage
+                        ok, message = False, f"Writing the draft: {exc}"
+                    else:
+                        stage(85, f"Loading {Path(path).name} back…")
+                        reloaded, reason = publish.verify_plan_roundtrip(path)
+                        if not reloaded:
+                            ok = False
+                            message = (f"Loading {Path(path).name} back: "
+                                       f"{reason}")
+                if ok:
                     stage(95, "Locking the module…")
                     self.model.set_locked(key, True)
-                stage(100, "Done")
+                stage(100, "Done" if ok else "Failed")
         except Exception as exc:            # noqa: BLE001 - a check must not crash
             return False, str(exc) or exc.__class__.__name__
         if ok:
             self._sync_visuals()
         return ok, message
+
+    def _commit_apply_save(self, panel, stage) -> tuple[bool, str]:
+        """M170 §3: node 07's padlock - target, atomic write, reload.
+
+        No target yet -> the Browse dialog opens first; cancelling aborts
+        the lock with ``Not locked - no target file chosen`` and leaves
+        the tree unchanged.
+        """
+        from mtkgui.gui.yamlbuild import publish
+
+        target = panel.target_path() if callable(
+            getattr(panel, "target_path", None)) else None
+        if target is None:
+            panel.browse_target()
+            target = panel.target_path()
+            if target is None:
+                return False, "Not locked - no target file chosen"
+        name = Path(target).name
+        stage(45, f"Writing {name}…")
+        written, detail = panel.write_target()
+        if not written:
+            return False, f"Writing {name}: {detail}"
+        stage(70, f"Loading {name} back…")
+        reloaded, reason = publish.verify_plan_roundtrip(detail)
+        if not reloaded:
+            return False, f"Loading {name} back: {reason}"
+        return True, ""
 
     def _auto_parse_after_lock(self) -> None:
         """M139: node 01 owns the import, so it also owns the parse.

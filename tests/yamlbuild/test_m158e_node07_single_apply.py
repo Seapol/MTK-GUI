@@ -46,13 +46,14 @@ def _open_dialog(wizard: YamlBuildWizard) -> QDialog:
     return captured["dlg"]
 
 
-def test_node07_has_exactly_one_apply_button(qapp):
+def test_node07_has_no_apply_button(qapp):
+    # M170: the padlock is the single commit control - the panel carries
+    # no Apply button and the footer carries no second apply action
     wizard = _wizard(qapp)
     try:
         dialog = _open_dialog(wizard)
         panel = wizard._panels["apply_save"]
-        assert panel.btn_apply.text() == "Apply & Save Yaml"
-        # the footer carries no second apply action
+        assert not hasattr(panel, "btn_apply")
         footer_applies = [b for b in dialog.findChildren(QPushButton)
                           if "Apply" in b.text()]
         assert footer_applies == []
@@ -81,7 +82,7 @@ def test_exit_does_not_write_yaml(qapp, monkeypatch):
         def forbidden():
             raise AssertionError("Exit must not write the YAML")
 
-        monkeypatch.setattr(panel, "apply_now", forbidden)
+        monkeypatch.setattr(panel, "write_target", forbidden)
         exit_button = next(b for b in dialog.findChildren(QPushButton)
                            if b.text() == "Exit")
         exit_button.click()

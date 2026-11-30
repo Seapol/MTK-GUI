@@ -74,8 +74,13 @@ def test_lock_checks_first_and_refuses_when_the_module_is_incomplete(wizard):
 
 
 def test_lock_succeeds_on_a_complete_module(wizard, monkeypatch):
+    # M170: the padlock writes + reloads its plan before locking - this
+    # test isolates the lock logic from the disk, so it stubs both steps
     monkeypatch.setattr("mtkgui.gui.yamlbuild.steps_v2.save_draft",
-                        lambda model: None)
+                        lambda model: "/tmp/m128_draft.yaml")
+    monkeypatch.setattr(
+        "mtkgui.gui.yamlbuild.publish.verify_plan_roundtrip",
+        lambda *args, **kwargs: (True, ""))
     monkeypatch.setattr("mtkgui.gui.yamlbuild.steps_v2.ensure_project_tree",
                         lambda core: None)
     wizard._panels["design_input"].set_values(DESIGN)

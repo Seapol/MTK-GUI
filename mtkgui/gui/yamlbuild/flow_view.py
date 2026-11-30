@@ -80,7 +80,7 @@ STEP_HINTS = {
     "equipment":    "Assign DAQ / counter / console channels\nConfigure peripherals (Wi-Fi / BT / Router…)",
     "build_ict":    "Author ICT test sequence\nAdd/Edit/Delete/Move steps · set limits (Ω / V / Hz)",
     "build_fct":    "Author FCT test sequence\nMessage tests · RF · optional firmware",
-    "apply_save":   "Preview generated YAML\nValidate then Apply & Save",
+    "apply_save":   "Preview generated YAML\nLock to write + reload",
 }
 
 #: first block of an editable dialog, under the "What this step does" heading
@@ -91,7 +91,7 @@ STEP_GUIDE = {
     "equipment":    "Assign instrument channels: R-GND / voltage → DAQ, clock → counter / totalizer, DUT → console; then configure production peripherals (Wi-Fi, BT, Router, display, etc.).",
     "build_ict":    "Author the ICT test sequence: add / edit / delete / move steps, and set limits for numeric tests — R-GND (Ω), voltage (V), clock (Hz); PASS when the measured value is within range.",
     "build_fct":    "Author the FCT test sequence: message tests (console Wait → Send → Capture, verdict Pass/Fail), optional firmware flashing, and RF (Wi-Fi / BT) — mostly third-party CLI or manual dialog confirm.",
-    "apply_save":   "Final step: preview the generated YAML (read-only), confirm validation passes, then Apply & Save to produce the Draft / Final files.",
+    "apply_save":   "Final step: preview the generated YAML (read-only), choose the target file, then click the padlock - it validates, writes the Draft, reloads it and only then locks.",
 }
 
 #: next-step hint shown directly under the guide
