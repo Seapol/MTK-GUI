@@ -486,11 +486,22 @@ class YamlBuildWizard(QWidget):
         the button looked dead).
         """
         live = self._design_values()
-        net = str(live.get("net_file") or "").strip()
+        net = self._usable_net_path(live.get("net_file"))
         if net:
             return net
         saved = self.model.get_params("design_input") or {}
-        return str(saved.get("net_file") or "").strip()
+        return self._usable_net_path(saved.get("net_file"))
+
+    @staticmethod
+    def _usable_net_path(value) -> str:
+        """A stored ``net_file`` as a path (heals the old caption form).
+
+        Projects saved before M162 carry the node 01 display caption
+        ("<relpath> (<file name>)") instead of the path; without this a
+        reloaded project parses nothing even though the file is intact.
+        """
+        from mtkgui.gui.yamlbuild.design_input_panel import stored_file_path
+        return stored_file_path(value).strip()
 
     def _route_a_ready(self) -> bool:
         design = self._design_values()
@@ -527,6 +538,17 @@ class YamlBuildWizard(QWidget):
         path = Path(net_file)
         if not path.is_absolute():
             path = Path.cwd() / path
+        if not path.is_file():
+            # a missing file used to read as empty text and surface as
+            # "no nets found", which hid the real cause (wrong path /
+            # file moved) - say what is actually wrong
+            message = (f"The NET file recorded in 01 Design Input does not "
+                       f"exist:\n{path}\n\nImport the NET file again on "
+                       "01 Design Input.")
+            panel.lbl_summary.setText(f"Parse failed: {message}")
+            if notify:
+                QMessageBox.warning(panel.window(), "Parse nets", message)
+            return
         try:
             with busy_progress(panel.window(), "Parse nets",
                                maximum=100) as stage:

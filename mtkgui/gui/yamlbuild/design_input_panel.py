@@ -973,8 +973,11 @@ class DesignInputPanel(QWidget):
             "fct_block_enabled": _bool_text(self.chk_fct.isChecked()),
             "dut_board_software": self.combo_board_software.currentText(),
             "fct_supported_tests": fct_tests,
-            "spf_file": _rel_path(self.spf_path) if self.spf_path else "",
-            "net_file": _rel_path(self.net_path) if self.net_path else "",
+            # persisted paths must be readable again: never the display
+            # caption of _rel_path ("<relpath> (<file name>)"), which is
+            # not a path at all and made Parse nets read nothing
+            "spf_file": _stored_path(self.spf_path),
+            "net_file": _stored_path(self.net_path),
             "bom_file": _stored_path(self.bom_path),
         }
 
@@ -1042,18 +1045,18 @@ class DesignInputPanel(QWidget):
             supported = set(FCT_DEFAULT_TESTS.get(sw) or ())
         for key, check in self._fct_type_checks.items():
             check.setChecked(key in supported)
-        self.spf_path = str(params.get("spf_file")
-                            or params.get("schematic_file") or "")
+        self.spf_path = stored_file_path(
+            params.get("spf_file") or params.get("schematic_file") or "")
         if self.spf_path:
-            _path_text(self.lbl_spf, "SPF:", self.spf_path)
+            _path_text(self.lbl_spf, "SPF:", _rel_path(self.spf_path))
         else:
             self.lbl_spf.setText("SPF: (not imported)")
-        self.net_path = str(params.get("net_file") or "")
+        self.net_path = stored_file_path(params.get("net_file") or "")
         if self.net_path:
-            _path_text(self.lbl_net, "NET:", self.net_path)
+            _path_text(self.lbl_net, "NET:", _rel_path(self.net_path))
         else:
             self.lbl_net.setText("NET: (not imported)")
-        self.bom_path = str(params.get("bom_file") or "")
+        self.bom_path = stored_file_path(params.get("bom_file") or "")
         self._reload_bom_label()
 
     # ---------------------------------------------------------- validation
@@ -1128,8 +1131,10 @@ def _path_text(label, prefix: str, path: str, tail: str = "") -> None:
 
 
 def _rel_path(path: str) -> str:
-    """Relative path + file name when inside the repo, else the full
-    path (the caption never loses the file name)."""
+    """DISPLAY caption: relative path + file name when inside the repo,
+    else the full path (the caption never loses the file name).
+
+    Not a path: never persist it (use :func:`_stored_path`)."""
     if not path:
         return ""
     p = Path(path)
@@ -1150,6 +1155,27 @@ def _stored_path(path: str) -> str:
         return p.resolve().relative_to(Path.cwd().resolve()).as_posix()
     except ValueError:
         return str(p.resolve())
+
+
+def stored_file_path(value) -> str:
+    """Read a persisted design-file path, healing the old caption form.
+
+    Builds up to M162 persisted the DISPLAY caption of :func:`_rel_path`
+    (``"<relpath> (<file name>)"``) into ``spf_file`` / ``net_file``.
+    That string is not a readable path, so ``Parse nets`` opened
+    nothing and reported "no nets found".  When the trailing
+    parenthetical is exactly the file name of the part before it, it is
+    that caption - drop it; any other value is returned unchanged.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    head, sep, tail = text.rpartition(" (")
+    if sep and tail.endswith(")"):
+        base = head.rstrip()
+        if base and Path(base).name == tail[:-1].strip():
+            return base
+    return text
 
 
 def _bool_text(value: bool) -> str:
