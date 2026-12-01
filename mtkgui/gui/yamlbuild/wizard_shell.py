@@ -444,15 +444,13 @@ class YamlBuildWizard(QWidget):
             # back on every change.
             cases = self.model.get_fct_test_cases()
             panel.set_sequence(from_project_fct_cases(cases))
-            # M176: one power-up before the flash spine when the project
-            # does not carry node-04 power steps yet (idempotent)
+            # M179: node 06 recomputes its power steps on every entry -
+            # GoStop per FCT prompt line at the head, PSU On / Off (or
+            # the power-off prompts) around the spine
             from mtkgui.gui.yamlbuild import power_paths
-            from mtkgui.gui.yamlbuild.equipment_config import SOURCE_ADAPTER
             eq = self.model.get_equipment_config()
-            if not any(str((step.params or {}).get("power_source") or "")
-                       == "node04" for step in panel.sequence().steps):
-                panel.insert_power_steps(power_paths.fct_power_steps(
-                    eq, adapter=eq.source == SOURCE_ADAPTER))
+            panel.insert_power_steps(power_paths.fct_head_steps(eq),
+                                     power_paths.fct_tail_steps(eq))
             panel.content_changed.connect(
                 lambda: self.model.set_fct_test_cases(
                     to_project_fct_cases(panel.sequence())))
@@ -771,8 +769,8 @@ class YamlBuildWizard(QWidget):
             rails_enabled=bool(eq.rails.rows),
             fixture_type=eq.fixture.type,
             instruments=[k for k, on in eq.instruments.items() if on],
-            # M176: the declared inputs become GoStop / voltage rows
-            plan=power_paths.ict_plan(eq))
+            # M179: the prompt lines + whether the PSU owns the DUT supply
+            power=power_paths.ict_power(eq))
 
     def _design_values(self) -> dict:
         """The LIVE node 01 values (fallback: the persisted params).

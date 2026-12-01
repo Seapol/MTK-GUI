@@ -778,13 +778,7 @@ class EquipmentConfigPanel(QWidget):
         self.lbl_psu_status = self._wrap_label(QLabel("", psu), 420)
         self.lbl_psu_status.setProperty("tone", "muted")
         psu_lay.addWidget(self.lbl_psu_status)
-        # M176: the optional GoStop after the readout + the Event-log tag
-        self.chk_psu_confirm = QCheckBox(
-            "Message · GoStop after the readout (optional)", psu)
-        self.chk_psu_confirm.setChecked(
-            bool(self._config.psu_confirm_after_readout))
-        self.chk_psu_confirm.toggled.connect(self._on_psu_options)
-        psu_lay.addWidget(self.chk_psu_confirm)
+        # M176: the Event-log tag (the readout GoStop was removed by M179)
         self.chk_psu_log = QCheckBox(
             "Record to Event log (default on)", psu)
         self.chk_psu_log.setChecked(bool(self._config.record_psu_to_event_log))
@@ -912,9 +906,7 @@ class EquipmentConfigPanel(QWidget):
         self._changed()
 
     def _on_psu_options(self) -> None:
-        """M176: the optional readout GoStop + the Event-log tag."""
-        self._config.psu_confirm_after_readout = \
-            self.chk_psu_confirm.isChecked()
+        """M176: the Event-log tag (M179 removed the readout GoStop)."""
         self._config.record_psu_to_event_log = self.chk_psu_log.isChecked()
         self._changed()
 

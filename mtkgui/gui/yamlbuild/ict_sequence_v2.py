@@ -166,13 +166,13 @@ def _reset_step(instruments: list[str] | None = None) -> IctStep:
 def generate_sequence(power_nets, clock_nets, rails_enabled: bool,
                       fixture_type: str = "ate",
                       instruments: list[str] | None = None,
-                      plan: list | None = None) -> list[IctStep]:
+                      power: dict | None = None) -> list[IctStep]:
     """Build the generated order from node 02 + 04 facts (§3).
 
-    M176: a ``plan`` (``power_paths.ict_plan``) interleaves the GoStop /
-    unplug prompts with the voltage rows - one supply applied at a time,
-    the last input carrying every Power Voltage row.  Without a plan the
-    output is unchanged.
+    M179: ``power`` (``power_paths.ict_power``) interleaves the operator
+    GoStop lines and adds Power On / Power Off only when the PSU owns the
+    DUT supply.  Without it the output stays the legacy order (always one
+    Power On / one Power Off, no prompts).
     """
     steps = [_init_step(instruments)]
     if fixture_type == "ate":
@@ -184,33 +184,25 @@ def generate_sequence(power_nets, clock_nets, rails_enabled: bool,
                    for n in power_nets]
     clock_steps = [IctStep(name=f"Clock Hz - {n}", kind=KIND_CLOCK_HZ, net=n)
                    for n in clock_nets]
-    if plan:
+    if power:
         if rails_enabled:
             steps.append(_daq_start_step({}))
-        steps.append(_power_on_step())
-        emitted: set[str] = set()
-        for entry in plan:
-            kind = str(entry.get("kind") or "")
-            if kind in ("gostop", "unplug"):
-                steps.append(IctStep(
-                    name=str(entry.get("name") or ""),
-                    kind=KIND_MESSAGE_GO_STOP))
-            elif kind == "voltage":
-                label = str(entry.get("label") or
-                            "Power Voltage - " + str(entry.get("net") or ""))
-                for step in power_steps:
-                    if step.name == label and step.net not in emitted:
-                        emitted.add(step.net)
-                        steps.append(step)
-                        break
-            elif kind == "voltage_all":
-                # the sweep re-measures every power net under the last
-                # supply (an alone-measured net may appear twice)
-                steps.extend(power_steps)
+        for line in power.get("on") or []:
+            steps.append(IctStep(name="MessageGoStop: " + str(line),
+                                 kind=KIND_MESSAGE_GO_STOP))
+        psu = bool(power.get("psu"))
+        if psu:
+            steps.append(_power_on_step())
+        steps += power_steps
         if rails_enabled:
             steps.append(_daq_end_step())
         steps += clock_steps
-        steps.append(_power_off_step())
+        if psu:
+            steps.append(_power_off_step())
+        else:
+            for line in power.get("off") or []:
+                steps.append(IctStep(name="MessageGoStop: " + str(line),
+                                     kind=KIND_MESSAGE_GO_STOP))
         steps.append(_reset_step(instruments))
         return steps
     if rails_enabled:
@@ -228,7 +220,8 @@ def generate_sequence(power_nets, clock_nets, rails_enabled: bool,
 # ---------------------------------------------------------------------------
 # Validation (§8)
 # ---------------------------------------------------------------------------
-def validate_sequence(steps: list[IctStep]) -> tuple[bool, str]:
+def validate_sequence(steps: list[IctStep],
+                      psu: bool = True) -> tuple[bool, str]:
     if not steps:
         return False, "no test rows left - nothing to run"
 
@@ -246,16 +239,25 @@ def validate_sequence(steps: list[IctStep]) -> tuple[bool, str]:
     power_off = [s for s in steps if s.op_type == OP_POWER
                  and s.power_state == POWER_OFF]
 
-    # rule 1: exactly one power-on
-    if len(power_on) != 1:
-        return False, "one power-on per sequence - a re-power needs its own YAML"
-    # rule 2: exactly one power-off
-    if len(power_off) != 1:
-        return False, ("one power-off per sequence - the board must be left "
-                       "unpowered")
+    # rule 1 / 2: exactly one power-on / power-off (PSU mode only)
+    # M179: an adaptor run has no power steps - the prompts are the block
+    if psu:
+        if len(power_on) != 1:
+            return False, ("one power-on per sequence - a re-power needs its "
+                           "own YAML")
+        if len(power_off) != 1:
+            return False, ("one power-off per sequence - the board must be "
+                           "left unpowered")
 
     # rule 6: power-on after every R-GND and before every voltage/clock
-    power_idx = steps.index(power_on[0])
+    if psu:
+        power_idx = steps.index(power_on[0])
+    else:
+        go_stops = [i for i, s in enumerate(steps)
+                    if s.kind == KIND_MESSAGE_GO_STOP]
+        if not go_stops:
+            return False, "adapter power needs a power-up prompt"
+        power_idx = go_stops[0]
     for i, s in enumerate(steps):
         if s.kind == KIND_RGND and i > power_idx:
             return False, f"{s.name} runs on the wrong side of the power step"
@@ -276,11 +278,11 @@ def validate_sequence(steps: list[IctStep]) -> tuple[bool, str]:
                        "step")
     if starts:
         s0, e0 = starts[0], ends[0]
-        # M176: a plan interleaves the operator GoStop rows between the
-        # capture start and end - the pair still wraps the power block
-        plan_rows = any(s.kind == KIND_MESSAGE_GO_STOP
-                        for s in steps[s0:e0])
-        if not plan_rows and (
+        # M179: the operator GoStop rows sit between the capture start and
+        # end - the pair still wraps the power block
+        prompt_rows = any(s.kind == KIND_MESSAGE_GO_STOP
+                          for s in steps[s0:e0])
+        if not prompt_rows and (
                 e0 - s0 != 2 or steps[s0 + 1].op_type != OP_POWER):
             return False, ("Rails capture window may only contain the power "
                            "step")

@@ -181,7 +181,8 @@ class BuildIctSequencePanel(QWidget):
         #: v2-11b C: the last seed args, so Reset / refresh regenerate
         self._seed: dict = {"power_nets": [], "clock_nets": [],
                             "rails_enabled": False, "fixture_type": "ate",
-                            "instruments": [], "plan": []}
+                            "instruments": [], "power": None,
+                            "psu": True}
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -237,21 +238,25 @@ class BuildIctSequencePanel(QWidget):
     def generate(self, power_nets, clock_nets, rails_enabled: bool,
                  fixture_type: str = "ate",
                  instruments: list[str] | None = None,
-                 plan: list | None = None) -> None:
+                 power: dict | None = None) -> None:
         self._seed = {"power_nets": list(power_nets),
                       "clock_nets": list(clock_nets),
                       "rails_enabled": bool(rails_enabled),
                       "fixture_type": fixture_type,
                       "instruments": list(instruments or []),
-                      "plan": list(plan or [])}
-        self._steps = generate_sequence(**self._seed)
+                      "power": dict(power) if power else None,
+                      "psu": bool((power or {}).get("psu", True))}
+        self._steps = generate_sequence(
+            self._seed["power_nets"], self._seed["clock_nets"],
+            self._seed["rails_enabled"], self._seed["fixture_type"],
+            self._seed["instruments"], self._seed["power"])
         self._render()
 
     def refresh(self, power_nets=None, clock_nets=None,
                 rails_enabled: bool | None = None,
                 fixture_type: str | None = None,
                 instruments: list[str] | None = None,
-                plan: list | None = None) -> None:
+                power: dict | None = None) -> None:
         """Re-seed from the latest node 02/04 facts (wizard revisit).
 
         Stored seed args are reused; the wizard may push fresh ones."""
@@ -266,9 +271,12 @@ class BuildIctSequencePanel(QWidget):
             seed["fixture_type"] = fixture_type
         if instruments is not None:
             seed["instruments"] = list(instruments)
-        if plan is not None:
-            seed["plan"] = list(plan)
-        self.generate(**seed)
+        if power is not None:
+            seed["power"] = dict(power)
+            seed["psu"] = bool(power.get("psu", True))
+        self.generate(seed["power_nets"], seed["clock_nets"],
+                      seed["rails_enabled"], seed["fixture_type"],
+                      seed["instruments"], seed["power"])
         # keep the model in step with the re-seeded sequence
         self.content_changed.emit()
 
@@ -291,7 +299,8 @@ class BuildIctSequencePanel(QWidget):
 
     # ------------------------------------------------------------- gate
     def validate(self) -> tuple[bool, str]:
-        ok, msg = validate_sequence(self._steps)
+        ok, msg = validate_sequence(
+            self._steps, psu=bool(self._seed.get("psu", True)))
         if not ok:
             return False, f"Not complete: {msg}"
         return True, ""
@@ -404,7 +413,10 @@ class BuildIctSequencePanel(QWidget):
 
     def _on_reset(self) -> None:
         """Reset to generated order: re-run the generator with the seed."""
-        self.generate(**self._seed)
+        seed = self._seed
+        self.generate(seed["power_nets"], seed["clock_nets"],
+                      seed["rails_enabled"], seed["fixture_type"],
+                      seed["instruments"], seed["power"])
         self.content_changed.emit()
 
     # ------------------------------------------------------------- edit

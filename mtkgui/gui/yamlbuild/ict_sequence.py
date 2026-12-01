@@ -74,11 +74,12 @@ def standard_ict_sequence(tests: list, rail_count: int = 0,
     (the number of U2355A AI power rails allocated in Channel
     Allocation).
 
-    M176: with a ``plan`` (``power_paths.ict_plan``) the mid block
-    follows it row for row - one supply applied at a time, every
-    non-last input measured alone and unplugged, the last input carrying
-    every Power Voltage row.  No plan keeps the historical sequence
-    byte-identical.
+    M176: with a ``plan`` (an interleaved GoStop / voltage row list) the
+    mid block follows it row for row - one supply applied at a time,
+    every non-last input measured alone and unplugged, the last input
+    carrying every Power Voltage row.  No plan keeps the historical
+    sequence byte-identical.  M179 no longer builds plans; the v2
+    generator owns the prompt rows.
     """
     from mtkgui.engine.steps import op_step
 

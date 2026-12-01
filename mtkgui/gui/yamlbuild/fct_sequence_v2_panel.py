@@ -359,20 +359,23 @@ class BuildFctSequencePanel(QWidget):
         """The edited sequence (a deep copy)."""
         return copy.deepcopy(self._sequence)
 
-    def insert_power_steps(self, steps: list) -> None:
-        """M176: prepend the node-04 power steps (idempotent).
+    def insert_power_steps(self, head: list, tail: list) -> None:
+        """M179: re-apply the node-04 power steps on every entry.
 
-        Any previous ``power_source == "node04"`` step is dropped first,
-        so re-applying the same plan never duplicates a row.
+        Every existing ``power_source == "node04"`` step is dropped from
+        anywhere in the list first, then the head goes before the spine
+        and the tail after it - re-entering node 06 never duplicates a
+        row and a source change always wins.
         """
-        steps = list(steps or [])
+        head = list(head or [])
+        tail = list(tail or [])
         current = list(self._sequence.steps or [])
         kept = [step for step in current
                 if str((step.params or {}).get("power_source") or "")
                 != "node04"]
-        if not steps and len(kept) == len(current):
+        if not head and not tail and len(kept) == len(current):
             return
-        self._sequence.steps = [*steps, *kept]
+        self._sequence.steps = [*head, *kept, *tail]
         self._render()
 
     # --------------------------------------------------- console capture
