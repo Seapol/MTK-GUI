@@ -12,11 +12,13 @@ ICT-only demo (no FCT), Virtual mode (no physical instruments):
     channels;
   * node 04 authors the one net the sheet cannot derive: ``DMIC_CLK``
     has no number + unit in its name, so the operator-visible Nominal
-    cell gets the IMXRT DMIC MCLK nominal 3072 kHz (see
+    cell gets the IMXRT DMIC MCLK nominal 3072 kHz and the Test Point
+    cell gets ``TP_C2`` (the counter routing token) (see
     ``.trae/documents/m9-dio-autoappend-clock-nominal.md``);
-  * the canonical ICT sequence (R-GND -> rails capture -> Power On DUT ->
-    voltage -> clock -> Power Off DUT) is written to the Test Work Flow
-    page exactly like "Load current yaml";
+  * node 05 (Build ICT) owns the sequence - its prompt rows and the
+    clock test point are written to the Test Work Flow page through the
+    same ``_ict_step_from_yaml`` converter as "Load current yaml"
+    (one ICT sequence source);
   * the YAML is written to
     ``projects/96317/FRDM-IMXRT700_96317_ICT_virtual_v1.yaml``, verified
     through ``project_config.load_config`` and run end to end headless in
@@ -61,23 +63,24 @@ LOG_PATH = ROOT / ".trae" / "documents" / "m180-96317-ict-virtual.log"
 NET_NAME = "NET-96317_A.net"
 SPF_NAME = "SPF-96317_a.pdf"
 BOM_NAME = "BOM-750-96317.xlsx"
+#: the stored design paths are repo-relative (never this machine's
+#: absolute path and never a worktree) so the YAML opens from any checkout
+NET_REL = f"projects/{CORE}/{NET_NAME}"
+SPF_REL = f"projects/{CORE}/{SPF_NAME}"
+BOM_REL = f"projects/{CORE}/{BOM_NAME}"
 
 #: 96317 input rail: DC_5V_IN -> N5747A setpoints
 DEMO_PSU_VOLTAGE_V = 5.0
 DEMO_PSU_CURRENT_A = 3.0
 
 #: DMIC_CLK carries no "number + unit" in its name: the IMXRT DMIC MCLK
-#: nominal (3.072 MHz) is authored like an operator would type it
+#: nominal (3.072 MHz) is authored like an operator would type it, and
+#: the counter routing token (TP_C2 -> U2355A CTR0) has no source in the
+#: sheet either - node 04 authors both.
 CLOCK_NET = "DMIC_CLK"
 CLOCK_KHZ = 3072.0
-CLOCK_TOL_PPM = 50.0
+CLOCK_TP = "TP_C2"
 _CLOCK_HZ = CLOCK_KHZ * 1000.0
-_CLOCK_LO = f"{_CLOCK_HZ * (1 - CLOCK_TOL_PPM * 1e-6):.1f}"
-_CLOCK_HI = f"{_CLOCK_HZ * (1 + CLOCK_TOL_PPM * 1e-6):.1f}"
-_CLOCK_EXP = f"{_CLOCK_HZ:.1f}"
-#: the row name carries the counter routing token (TP_C2 -> U2355A CTR0);
-#: the virtual rack and the project's own ICT fixtures route by it
-CLOCK_ROW_NAME = f"Clock Hz - {CLOCK_NET} (TP_C2)"
 
 MAX_GPIO_ROWS = 24          # U2355A DIO pool (Control IO)
 
@@ -160,9 +163,9 @@ def build_model() -> tuple[YamlBuildModel, YamlBuildWizard]:
         "sw_version": "1.0.0", "hw_version": "1.0.0",
         "batch": BATCH,
         "ict_route": "files",
-        "net_file": str(OUT_DIR / NET_NAME),
-        "spf_file": str(OUT_DIR / SPF_NAME),
-        "bom_file": str(OUT_DIR / BOM_NAME),
+        "net_file": NET_REL,
+        "spf_file": SPF_REL,
+        "bom_file": BOM_REL,
         "fct_block_enabled": "false",
     }
     wizard._panels["design_input"].set_values(design)
@@ -207,7 +210,8 @@ def build_model() -> tuple[YamlBuildModel, YamlBuildWizard]:
     # ICT-only plan: the FCT build stays disabled
     model.set_enabled("fct_build", False)
 
-    # node 04: the sheet cannot derive DMIC_CLK - the operator types it
+    # node 04: the sheet cannot derive DMIC_CLK - the operator types its
+    # Nominal and its Test Point (the counter routing token TP_C2)
     wizard.goto("equipment")
     panel = wizard._panels["equipment"]
     clock_index = next((i for i, row in
@@ -215,33 +219,23 @@ def build_model() -> tuple[YamlBuildModel, YamlBuildWizard]:
                         if row.net == CLOCK_NET), None)
     if clock_index is None:
         raise SystemExit(f"[FAIL] {CLOCK_NET} missing from node 04")
+    panel.clock_table.item(clock_index, 1).setText(CLOCK_TP)
     panel.clock_table.item(clock_index, 2).setText(f"{CLOCK_KHZ:g}")
     row = panel._config.clock_rows[clock_index]
     if not row.nominal_hz or not row.resource:
         raise SystemExit(
             f"[FAIL] {CLOCK_NET} nominal/resource stayed empty: "
             f"{row.nominal_hz} / {row.resource!r}")
+    if str(row.tp or "").strip() != CLOCK_TP:
+        raise SystemExit(
+            f"[FAIL] {CLOCK_NET} test point stayed {row.tp!r}, "
+            f"expected {CLOCK_TP}")
     model.set_equipment_config(panel.values())
+    # node 05: the Build ICT sequence is seeded from node 04 facts; its
+    # engine cases (prompt rows + the clock test point) are the one ICT
+    # sequence source the workflow page runs
+    wizard.goto("build_ict")
     return model, wizard
-
-
-def build_sequence(model: YamlBuildModel) -> list[tuple]:
-    """The canonical ICT rows, with the authored DMIC_CLK limits."""
-    from mtkgui.gui.yamlbuild.ict_sequence import (
-        auto_fill_limits,
-        generate_sequence,
-    )
-    rows = auto_fill_limits(generate_sequence(model.allocated_testable()),
-                            model.imported.get("testable_nets") or {})
-    out = []
-    for step in rows:
-        kind, name, unit, _exp, _lo, _hi = step
-        if name == f"Clock Hz - {CLOCK_NET}":
-            out.append((kind, CLOCK_ROW_NAME, unit,
-                        _CLOCK_EXP, _CLOCK_LO, _CLOCK_HI))
-        else:
-            out.append(step)
-    return out
 
 
 def make_window():
@@ -253,31 +247,7 @@ def make_window():
     return MainWindow(role=ROLE_SUPERVISOR, mode="Virtual")
 
 
-def mark_limitless_rows(page) -> list[str]:
-    """Rows with no sourced limit are disabled with a reason comment."""
-    comments = list(getattr(page, "ict_comments", None) or [])
-    steps = list(getattr(page, "ict_steps", None) or [])
-    if len(comments) < len(steps):
-        comments += [""] * (len(steps) - len(comments))
-    disabled = []
-    for i, step in enumerate(steps):
-        if step[0] != "test":
-            continue
-        if str(step[2]).strip() == "Ω":
-            continue
-        lo = str(step[4]).strip()
-        hi = str(step[5]).strip()
-        if lo in ("", "—", "TBD", "None") or hi in ("", "—", "TBD", "None"):
-            page.ict_enables[i] = False
-            comments[i] = ("No limit sourced for this net (the SPF and the "
-                           "engineer sheet gave none) - disabled until a "
-                           "limit is authored")
-            disabled.append(step[1])
-    page.ict_comments = comments
-    return disabled
-
-
-def apply_to_window(window, model) -> None:
+def apply_to_window(window, model, wizard) -> None:
     """Push the wizard model into the real pages (Load-current-yaml path)."""
     page = window.workflow_page
     window.yaml_build_page.model.apply_state(model.to_dict())
@@ -292,18 +262,14 @@ def apply_to_window(window, model) -> None:
         "Voltage set (V)": DEMO_PSU_VOLTAGE_V,
         "Current limit (A)": DEMO_PSU_CURRENT_A})
 
-    from mtkgui.gui.yamlbuild.ict_sequence import (
-        daq_ai_rail_count,
-        standard_ict_sequence,
-    )
+    # M182: the sequence comes from node 05 (Build ICT), not the legacy
+    # builder - write its engine cases into the workflow page through the
+    # same converter Load-current-yaml uses (one ICT sequence source).
+    from mtkgui.project_config import _ict_step_from_yaml
+    build_panel = wizard._panels["build_ict"]
+    cases = build_panel.engine_cases(model.get_equipment_config())
     window._sync_rails_to_workflow()
-    window._fill_ict_sequence(standard_ict_sequence(
-        build_sequence(window.yaml_build_page.model),
-        daq_ai_rail_count(window.yaml_build_page.model.channel_allocation)))
-    disabled = mark_limitless_rows(page)
-    if disabled:
-        print(f"[OK] disabled {len(disabled)} limit-less row(s): "
-              + ", ".join(disabled))
+    window._fill_ict_sequence([_ict_step_from_yaml(c) for c in cases])
     # ICT-only: no FCT cases + ICT on / Overall Flow FCT stage off
     page.load_fct_cases([])
     page._overall_en[0] = True
@@ -349,7 +315,7 @@ def main() -> int:
         return 1
 
     window = make_window()
-    apply_to_window(window, model)
+    apply_to_window(window, model, wizard)
 
     from mtkgui import project_config
     config = project_config.build_config(
@@ -397,6 +363,32 @@ def main() -> int:
     op_rows = [row for row in rows if row[1] == "op"]
     passed = sum(1 for row in test_rows if row[4] == "PASS")
     failed = [row for row in rows if row[4] in ("FAIL", "Error")]
+
+    # M182 gate 1: the sequence carries the node-05 operator prompt
+    if not any(str(c.get("name", "")).startswith("MessageGoStop")
+               for c in cases):
+        print("[FAIL] no MessageGoStop prompt row in the ICT cases")
+        return 1
+    # M182 gate 2: the three design files are inside the repo and exist
+    design_params = (state.get("modules") or {}).get(
+        "design_input", {}).get("params", {})
+    for key in ("spf_file", "net_file", "bom_file"):
+        stored = str(design_params.get(key) or "")
+        if "/tmp/" in stored:
+            print(f"[FAIL] {key} points into a temp dir: {stored}")
+            return 1
+        p = Path(stored)
+        resolved = p if p.is_absolute() else (ROOT / p)
+        if not resolved.is_file():
+            print(f"[FAIL] {key} is not a readable repo file: {stored}")
+            return 1
+        if ROOT.resolve() not in resolved.resolve().parents:
+            print(f"[FAIL] {key} escapes the repo: {stored}")
+            return 1
+    # M182 gate 3: every enabled row ran with a name (no blank row)
+    if any(not str(name).strip() for _r, _k, name, _m, _res in rows):
+        print("[FAIL] an enabled row is blank")
+        return 1
     log_lines.append("")
     log_lines.append(f"# Overall Result: {verdict}")
     log_lines.append(f"# test rows PASS: {passed}/{len(test_rows)}; "
