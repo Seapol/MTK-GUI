@@ -28,5 +28,5 @@ Node 04 is the rack map: seven module cards assign instrument channels - R-GND /
 
 - `Not complete: instrument check not run` - open `Instruments` and press `Check availability`.
 - `Not complete: power-on source not selected` - open `Power On/Off DUT` and pick the source.
-- `Not complete: <n> power nets not allocated` / `Not complete: <n> clock nets not allocated` - assign the missing channels or mark those rows not tested.
+- `Not complete: <n> power nets not allocated` / `Not complete: <n> clock nets have no nominal frequency` - assign the missing channels, type the clock nominal or mark those rows not tested.
 - `Not complete: adapter power needs the fixture relay or a prompt` - set the relay channel or both prompts.

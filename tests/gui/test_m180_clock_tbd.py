@@ -1,0 +1,84 @@
+# -*- coding: utf-8 -*-
+"""M180: a clock net without a derivable nominal is visibly flagged."""
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+    ClockRow,
+    EquipmentConfig,
+    validate,
+)
+from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
+    EquipmentConfigPanel,
+)
+
+TBD_TOOLTIP = "nominal not derivable from the net name - type the value"
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return QApplication.instance() or QApplication([])
+
+
+def _panel() -> EquipmentConfigPanel:
+    panel = EquipmentConfigPanel()
+    panel.apply_parsed_nets({
+        "route": "excel", "gate_ok": True,
+        "power_nets": [], "clock_nets": ["DMIC_CLK"],
+        "net_details": {"DMIC_CLK": {"test_point": "TP1.1"}},
+    })
+    return panel
+
+
+def test_a_clock_net_without_a_number_is_flaggable(qapp):
+    panel = _panel()
+    try:
+        row = panel._config.clock_rows[0]
+        assert row.net == "DMIC_CLK"
+        assert row.nominal_hz == 0
+        assert row.not_tested is False
+        # the whole data row carries the warning background
+        for col in range(5):
+            item = panel.clock_table.item(0, col)
+            assert item.background().color().name() == "#fef3c7", col
+        nominal = panel.clock_table.item(0, 2)
+        assert nominal.toolTip() == TBD_TOOLTIP
+        # and the footer names the net the operator must fill in
+        assert "type a nominal for: DMIC_CLK" in \
+            panel.lbl_clock_footer.text()
+    finally:
+        panel.deleteLater()
+
+
+def test_typing_a_nominal_derives_limits_and_resource(qapp):
+    panel = _panel()
+    try:
+        row = panel._config.clock_rows[0]
+        panel.clock_table.item(0, 2).setText("12.288")
+        assert row.nominal_hz == pytest.approx(12_288.0)
+        assert row.min_hz == pytest.approx(12_288.0 * (1 - row.ppm * 1e-6))
+        assert row.max_hz == pytest.approx(12_288.0 * (1 + row.ppm * 1e-6))
+        assert row.resource == "daqm907a:totalizer"
+        # the warning paint is gone once the row carries a nominal
+        for col in range(5):
+            item = panel.clock_table.item(0, col)
+            assert item.background().style() == Qt.BrushStyle.NoBrush, col
+        assert panel.clock_table.item(0, 2).toolTip() == ""
+        assert "DMIC_CLK" not in panel._tbd_clock
+    finally:
+        panel.deleteLater()
+
+
+def test_validate_names_the_missing_nominal(qapp):
+    config = EquipmentConfig(check_run=True)
+    config.clock_rows = [ClockRow(net="DMIC_CLK")]
+    ok, message = validate(config)
+    assert ok is False
+    assert message == ("1 clock nets have no nominal frequency - type "
+                       "Nominal (kHz) or tick Not tested")

@@ -70,6 +70,8 @@ AI_CHANNELS: tuple[str, ...] = tuple(
 
 #: M167: edit-error paint
 _ERROR_BRUSH = QBrush(QColor("#fdecea"))
+#: M180: the project's warning background (same amber as the timeline)
+_WARN_BRUSH = QBrush(QColor("#fef3c7"))
 
 
 def _ai_number(channel) -> int | None:
@@ -1289,10 +1291,11 @@ class EquipmentConfigPanel(QWidget):
         if tbd:
             note += "; nominal (TBD): " + ", ".join(tbd)
         self._set_footer(self.lbl_rgnd_footer, note)
-        note = f"Seeded {clock} clock nets from 02: nominal and resource"
+        note = (f"Seeded {clock} clock nets from 02 - nominal and resource "
+                "are derived only when the net name carries a number + unit")
         tbd = sorted(self._tbd_clock)
         if tbd:
-            note += "; nominal (TBD): " + ", ".join(tbd)
+            note += "; type a nominal for: " + ", ".join(tbd)
         self._set_footer(self.lbl_clock_footer, note)
         self._set_footer(
             self.lbl_rails_footer,
@@ -1852,6 +1855,9 @@ class EquipmentConfigPanel(QWidget):
                     net.setToolTip(
                         f"Source line: {r.source_text or '(none)'}")
                 table.setItem(i, 0, net)
+                # M180: a net whose name carries no number + unit cannot
+                # derive a nominal - the whole row says so, not a tooltip
+                warn = bool(not r.nominal_hz and not r.not_tested)
                 for col, text in ((1, r.tp),
                                   (2, self._fmt(r.nominal_hz / 1000.0)),
                                   (3, self._fmt(r.min_hz / 1000.0)),
@@ -1859,8 +1865,14 @@ class EquipmentConfigPanel(QWidget):
                     item = QTableWidgetItem(text)
                     item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
                     if col == 2 and not r.nominal_hz:
-                        item.setToolTip("nominal (TBD)")
+                        item.setToolTip(
+                            "nominal not derivable from the net name - "
+                            "type the value")
+                    if warn:
+                        item.setBackground(_WARN_BRUSH)
                     table.setItem(i, col, item)
+                if warn:
+                    net.setBackground(_WARN_BRUSH)
                 combo = QComboBox(table)
                 for choice in ("", RESOURCE_TOTALIZER, RESOURCE_COUNTER):
                     combo.addItem(choice)
@@ -1930,11 +1942,18 @@ class EquipmentConfigPanel(QWidget):
         row = self._config.clock_rows[index]
         table.blockSignals(True)
         try:
+            # M180: a typed nominal clears the whole-row warning paint
+            for col in (0, 1, 2, 3, 4):
+                item = table.item(index, col)
+                if item is not None:
+                    item.setBackground(QBrush())
+            nominal_item = table.item(index, 2)
+            if nominal_item is not None:
+                nominal_item.setToolTip("")
             for col, value in ((3, row.min_hz), (4, row.max_hz)):
                 item = table.item(index, col)
                 if item is not None:
                     item.setText(self._fmt(value / 1000.0))
-                    item.setBackground(QBrush())
         finally:
             table.blockSignals(False)
         combo = table.cellWidget(index, 5)

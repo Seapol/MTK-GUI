@@ -816,7 +816,8 @@ def validate(config: EquipmentConfig) -> tuple[bool, str]:
         1 for r in config.clock_rows
         if not r.not_tested and not r.resource)
     if missing_clock:
-        return False, f"{missing_clock} clock nets not allocated"
+        return False, (f"{missing_clock} clock nets have no nominal "
+                       "frequency - type Nominal (kHz) or tick Not tested")
 
     # 4. adapter requires the relay channel or both prompts
     if config.source == SOURCE_ADAPTER:
