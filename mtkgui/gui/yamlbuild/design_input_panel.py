@@ -69,6 +69,42 @@ MAX_DRQ_NUMBERS = 3
 MTK_ROUTE_NOTE = ("Nets are parsed on import - node 02 is skipped "
                   "(read-only).")
 
+#: M177: what each Route-A file does in the Yaml Build (button tooltips).
+#: Every sentence is a behaviour of the current code - keep it that way.
+SPF_TOOLTIP = (
+    "Schematic evidence - Allegro Smart PDF, or a concept-HDL text SPF.\n"
+    "Text SPF: net names, components and pin attributes. Smart PDF: a name "
+    "index only (the structure is never guessed from drawing text).\n"
+    "Do Not Test: a net 02 carries that the drawing does not name is locked "
+    "not_tested (override with 'Keep auto-generated nets testable').\n"
+    "Warnings: nets the drawing has and the netlist does not - the NET "
+    "export may be stale; the drawing title is checked against the Core ID; "
+    "a text SPF is compared with the BOM, on 01 and again on 07.\n"
+    "Only the path is recorded in the YAML (design_input.spf_file); the "
+    "drawing's verdicts land as not_tested on the channel rows."
+)
+NET_TOOLTIP = (
+    "The netlist - Allegro report, one line per net (Net Name, Net Pins).\n"
+    "Gives the member tokens behind every net: the inlet refdes and the test "
+    "point of a main power input, the evidence words (fuse / PWR PLUG / "
+    "current-limited PWR SW) and the ranking that says which nets may feed "
+    "the DUT.\n"
+    "Without it the input ways carry no inlet refdes and no ranking: 04 "
+    "then holds only what you set by hand.\n"
+    "Only the path is recorded in the YAML (design_input.net_file)."
+)
+BOM_TOOLTIP = (
+    "The part library - refdes -> part number and description.\n"
+    "04 reads the description text: FUSE / PWR PLUG / PWR JACK / "
+    "CURRENT LIMITED together with USB PD or PWR SW become the evidence of "
+    "a main power input, and a rating written in the description (6A, 5A) "
+    "becomes the amp estimate - 1.0 A when nothing matches.\n"
+    "With a text SPF it also yields the component counts shown on 01 and 07: "
+    "on the schematic but not in the BOM, in the BOM but not on the "
+    "schematic, part number mismatch.\n"
+    "Only the path is recorded in the YAML (design_input.bom_file)."
+)
+
 #: M126: revision dropdown shared by FSW / 700 HW (Rev A..H + custom).
 REVISION_CHOICES = tuple(f"Rev {c}" for c in "ABCDEFGH")
 #: the dropdown entry that asks for free text (User Guide / legacy YAML)
@@ -279,6 +315,9 @@ class DesignInputPanel(QWidget):
         self.btn_import_spf.clicked.connect(self._import_spf)
         self.btn_import_net.clicked.connect(self._import_net)
         self.btn_import_bom.clicked.connect(self._import_bom)
+        self.btn_import_spf.setToolTip(SPF_TOOLTIP)
+        self.btn_import_net.setToolTip(NET_TOOLTIP)
+        self.btn_import_bom.setToolTip(BOM_TOOLTIP)
         self._route_group.buttonClicked.connect(self._on_route_changed)
 
     # --------------------------------------------------------- block 1
