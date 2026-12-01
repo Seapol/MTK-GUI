@@ -447,10 +447,7 @@ class YamlBuildWizard(QWidget):
             # M179: node 06 recomputes its power steps on every entry -
             # GoStop per FCT prompt line at the head, PSU On / Off (or
             # the power-off prompts) around the spine
-            from mtkgui.gui.yamlbuild import power_paths
-            eq = self.model.get_equipment_config()
-            panel.insert_power_steps(power_paths.fct_head_steps(eq),
-                                     power_paths.fct_tail_steps(eq))
+            self._seed_build_fct(panel)
             panel.content_changed.connect(
                 lambda: self.model.set_fct_test_cases(
                     to_project_fct_cases(panel.sequence())))
@@ -757,6 +754,18 @@ class YamlBuildWizard(QWidget):
         spf = self.model.imported.get("spf") or {}
         for line in classification_conflicts(names, pin_type_by_net(spf)):
             self.task_log.emit("INFO", line)
+
+    def _seed_build_fct(self, panel) -> None:
+        """M179: node 06 re-derives its node-04 power rows on every entry.
+
+        Only the ``power_source == "node04"`` rows are replaced, so the
+        operator's FCT spine survives.
+        """
+        from mtkgui.gui.yamlbuild import power_paths
+
+        eq = self.model.get_equipment_config()
+        panel.insert_power_steps(power_paths.fct_head_steps(eq),
+                                 power_paths.fct_tail_steps(eq))
 
     def _seed_build_ict(self, panel) -> None:
         """Seed node 05 from the latest node 04 equipment facts."""
@@ -1260,6 +1269,8 @@ class YamlBuildWizard(QWidget):
             self._refresh_equipment_nets()
         elif key == "build_ict":
             self._seed_build_ict(panel)
+        elif key == "build_fct":
+            self._seed_build_fct(panel)
         elif key == "apply_save":
             panel.refresh()
         skipped = self._is_skipped(key)
@@ -1965,6 +1976,11 @@ class YamlBuildWizard(QWidget):
             panel = self._panels.get("build_ict")
             if panel is not None:
                 self._seed_build_ict(panel)
+        # M179: revisiting node 06 re-derives its node-04 power rows
+        if self.current == "build_fct":
+            panel = self._panels.get("build_fct")
+            if panel is not None:
+                self._seed_build_fct(panel)
         # v2-17: node 07 always previews the latest model state
         if self.current == "apply_save":
             panel = self._panels.get("apply_save")
