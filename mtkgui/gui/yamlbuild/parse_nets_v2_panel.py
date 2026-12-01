@@ -38,8 +38,9 @@ from mtkgui.ict.netparse.model import (CATEGORY_GND, CATEGORY_OTHER,
 from mtkgui.ict.netparse.route_b import parse_results_sheet
 from mtkgui.ict.netparse.route_c import parse_mtk_sheet
 from mtkgui.gui.yamlbuild.parse_nets_v2 import (
-    NA, ROUTE_A, ROUTE_B, ROUTE_C, V2_COLUMNS, V2_CATEGORIES, V2ParseState,
-    collapse_route_a, collapse_route_b, collapse_route_c)
+    NA, PRIMARY_INPUT_CHOICES, PRIMARY_INPUT_LABELS, ROUTE_A, ROUTE_B,
+    ROUTE_C, V2_COLUMNS, V2_CATEGORIES, V2ParseState, collapse_route_a,
+    collapse_route_b, collapse_route_c)
 
 #: categories shown in the LEFT table (Parsed Nets)
 _LEFT_CATEGORIES = (CATEGORY_POWER, CATEGORY_SE_CLOCK, CATEGORY_GND)
@@ -112,13 +113,15 @@ class ParseNetsV2Panel(QWidget):
     spf_override_changed = Signal(bool)
 
     #: M169: the two-table window (default) and its floor; the wizard
-    #: clamps both to 90 % of the available screen
-    PREFERRED_DIALOG_SIZE = (1500, 900)
-    MINIMUM_DIALOG_SIZE = (1380, 780)
+    #: clamps both to 90 % of the available screen.  M175: the eighth
+    #: column raises the readable minimum to 738 px per table + the
+    #: 132 px rail, so 1500 would raise a horizontal bar.
+    PREFERRED_DIALOG_SIZE = (1700, 900)
+    MINIMUM_DIALOG_SIZE = (1560, 780)
 
     #: M169 §2: per-column readable minimums (header + 10 is enforced
     #: on top of these); only the net name stretches
-    COLUMN_MINIMUMS = (150, 96, 96, 84, 66, 70, 76)
+    COLUMN_MINIMUMS = (150, 96, 96, 84, 66, 70, 76, 100)
 
     #: M169 §3: rail / button geometry
     RAIL_WIDTH = 132
@@ -134,6 +137,10 @@ class ParseNetsV2Panel(QWidget):
         self._overrides: dict[str, str] = {}
         #: M172: the SPF-check summary suffix ("" before a check ran)
         self._spf_note = ""
+        #: M175: suggestions are hints only - never assigned to a row
+        self._primary_suggestions: list[dict] = []
+        #: M175: the last exclusivity move ("Primary Input 1 moved ...")
+        self._primary_move = ""
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -195,6 +202,12 @@ class ParseNetsV2Panel(QWidget):
         self.splitter.splitterMoved.connect(
             lambda *_args: self._fit_columns())
         lay.addWidget(self.splitter, 1)
+
+        # M175: the declaration / suggestion status line, under the tables
+        self.lbl_primary = QLabel("Primary inputs: n/a")
+        self.lbl_primary.setObjectName("muted")
+        self.lbl_primary.setWordWrap(True)
+        lay.addWidget(self.lbl_primary)
 
         # ------------------------------------------ import summary
         self.lbl_summary = QLabel("no parse yet")
@@ -262,6 +275,15 @@ class ParseNetsV2Panel(QWidget):
             total = sum(widths)
             if viewport > total:
                 widths[0] += viewport - total      # only the net name grows
+            elif viewport < total:
+                # M175: a font whose headers are a few px wider than the
+                # plan must not raise a scrollbar at the default window -
+                # the net name absorbs the deficit while its own header
+                # still fits; below that the tables keep scrolling (M169)
+                deficit = total - viewport
+                floor = metrics.horizontalAdvance(V2_COLUMNS[0]) + 10
+                if widths[0] - deficit >= floor:
+                    widths[0] -= deficit
             for column, width in enumerate(widths):
                 table.setColumnWidth(column, width)
 
@@ -501,6 +523,7 @@ class ParseNetsV2Panel(QWidget):
             self.lbl_summary.setText(self._state.summary() + self._spf_note)
         else:
             self.lbl_summary.setText("no parse yet")
+        self._refresh_primary_label()
         self._update_selection_state()
         self._fit_columns()
         # and once more after the layout settled, when the row count and
@@ -565,10 +588,18 @@ class ParseNetsV2Panel(QWidget):
         for row_index, row in enumerate(rows):
             category = self._effective(row)
             values = (row.name, category, row.sub_type, row.test_point,
-                      row.nominal, row.limits, row.confidence)
+                      row.nominal, row.limits, row.confidence,
+                      PRIMARY_INPUT_LABELS.get(
+                          int(getattr(row, "primary_input", 0) or 0),
+                          "n/a"))
             for col, value in enumerate(values):
                 if col == 1 and not read_only:
                     self._category_cell(table, row_index, row, category)
+                    continue
+                if col == 7:
+                    # M175: the declaration is the operator's on every
+                    # route (only the category is route read-only)
+                    self._primary_cell(table, row_index, row)
                     continue
                 item = QTableWidgetItem(self._display(value))
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -601,6 +632,111 @@ class ParseNetsV2Panel(QWidget):
         self._overrides[name] = category
         self.content_changed.emit()
         self._render()
+
+    # ------------------------------------------- M175 primary inputs
+    def _primary_cell(self, table, row_index, row) -> None:
+        """One row's ``Primary Input 1/2/3, n/a`` declaration combo."""
+        combo = QComboBox()
+        combo.setInsertPolicy(QComboBox.NoInsert)
+        combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToContents)
+        combo.setStyleSheet(
+            "QComboBox { padding: 0px 2px; }"
+            "QComboBox::drop-down { width: 14px; }")
+        for label, slot in PRIMARY_INPUT_CHOICES:
+            combo.addItem(label, slot)
+        current = int(getattr(row, "primary_input", 0) or 0)
+        combo.setCurrentIndex(max(0, combo.findData(current)))
+        hint = self._primary_hint(row.name)
+        if hint:
+            combo.setToolTip(hint)
+        combo.currentIndexChanged.connect(
+            lambda _index, name=row.name, box=combo:
+                self._on_primary(name, int(box.currentData() or 0)))
+        table.setCellWidget(row_index, 7, combo)
+
+    def _primary_hint(self, name: str) -> str:
+        """The suggestion tooltip for one net ("" when none)."""
+        for suggestion in self._primary_suggestions:
+            if str(suggestion.get("net") or "") != name:
+                continue
+            slot = int(suggestion.get("slot") or 0)
+            label = PRIMARY_INPUT_LABELS.get(slot, "n/a")
+            tier = suggestion.get("tier")
+            reason = str(suggestion.get("reason") or "")
+            if tier is None:
+                return (f"algorithm suggests {label} ({reason})"
+                        if reason else f"algorithm suggests {label}")
+            return (f"algorithm suggests {label} "
+                    f"(netlist tier {int(tier)}: {reason})")
+        return ""
+
+    def _on_primary(self, name: str, slot: int) -> None:
+        """Assign one declaration; the slots are mutually exclusive."""
+        slot = int(slot or 0)
+        move = ""
+        for row in self._state.rows:
+            if row.name != name and int(row.primary_input or 0) == slot \
+                    and slot != 0:
+                row.primary_input = 0
+                move = (f"Primary Input {slot} moved from {row.name} "
+                        f"to {name}")
+        for row in self._state.rows:
+            if row.name == name:
+                row.primary_input = slot
+                break
+        self._primary_move = move
+        self.content_changed.emit()
+        self._render()
+
+    def set_primary_suggestions(self, suggestions) -> None:
+        """Show the algorithm's hints (never assigns a value)."""
+        self._primary_suggestions = [dict(item) for item in suggestions or []
+                                     if isinstance(item, dict)]
+        self._refresh_primary_label()
+        self._render()
+
+    def apply_primary_inputs(self, mapping) -> None:
+        """Restore the operator's declaration after a table rebuild.
+
+        Accepts both ``{slot: net}`` and ``{net: slot}``; no signals.
+        """
+        from mtkgui.gui.yamlbuild.primary_inputs import (
+            normalize_primary_inputs)
+
+        declared = normalize_primary_inputs(mapping)
+        by_net = {net: slot for slot, net in declared.items()}
+        for row in self._state.rows:
+            row.primary_input = int(by_net.get(row.name, 0) or 0)
+        self._render()
+
+    def declared_primary_inputs(self) -> dict[int, str]:
+        """The current declaration as ``{slot: net}`` (1..3 only)."""
+        return {int(row.primary_input): row.name
+                for row in self._state.rows
+                if int(getattr(row, "primary_input", 0) or 0) in (1, 2, 3)}
+
+    def _refresh_primary_label(self) -> None:
+        """Move line + suggestion line + the standing assignment line."""
+        lines = [line for line in (
+            self._primary_move, self._suggestion_line(),
+            self._assignment_line()) if line]
+        self.lbl_primary.setText("\n".join(lines) or "Primary inputs: n/a")
+
+    def _suggestion_line(self) -> str:
+        if not self._primary_suggestions:
+            return ""
+        parts = [f"{item.get('net')} → {int(item.get('slot') or 0)}"
+                 for item in self._primary_suggestions]
+        return ("Primary inputs suggested: " + ", ".join(parts)
+                + " (review the dropdowns)")
+
+    def _assignment_line(self) -> str:
+        declared = self.declared_primary_inputs()
+        if not declared:
+            return ""
+        return " · ".join(f"Primary Input {slot}: {declared[slot]}"
+                          for slot in sorted(declared))
 
     def _move(self, delta: int) -> None:
         """Move the selected LEFT-table row up (-1) / down (+1)."""

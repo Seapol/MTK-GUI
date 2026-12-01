@@ -46,7 +46,9 @@ def _owner_state() -> V2ParseState:
     return V2ParseState(rows=rows)
 
 
-def _panel(state=None, width: int = 1500, height: int = 900):
+def _panel(state=None,
+           width: int = ParseNetsV2Panel.PREFERRED_DIALOG_SIZE[0],
+           height: int = ParseNetsV2Panel.PREFERRED_DIALOG_SIZE[1]):
     panel = ParseNetsV2Panel()
     panel.resize(width, height)
     if state is not None:

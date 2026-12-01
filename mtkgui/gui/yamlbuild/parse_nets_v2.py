@@ -33,9 +33,16 @@ NA = "NA"
 V2_CATEGORIES = (CATEGORY_POWER, CATEGORY_SE_CLOCK, CATEGORY_GND,
                  CATEGORY_OTHER)
 
-#: columns shared by both tables (§3.2)
+#: columns shared by both tables (§3.2); M175 appends the operator's
+#: primary-input declaration as index 7 so 0..6 stay positionally valid
 V2_COLUMNS = ("Net Name", "Category", "Sub-type", "Test Point",
-              "Nominal", "Limits", "Confidence")
+              "Nominal", "Limits", "Confidence", "Primary Input")
+
+#: M175: the per-row declaration - n/a by default, at most one net per slot
+PRIMARY_INPUT_CHOICES = (("n/a", 0), ("Primary Input 1", 1),
+                         ("Primary Input 2", 2), ("Primary Input 3", 3))
+PRIMARY_INPUT_LABELS = {0: "n/a", 1: "Primary Input 1",
+                        2: "Primary Input 2", 3: "Primary Input 3"}
 
 ROUTE_A = "files"
 ROUTE_B = "excel"
@@ -62,6 +69,9 @@ class V2NetRow:
     #: merge); empty when unknown - node 04's input-rail evidence reads
     #: them
     members: list[str] = field(default_factory=list)
+    #: M175: the operator's primary-input declaration (0 = n/a, 1..3 =
+    #: the slot); the algorithm only suggests, it never sets this
+    primary_input: int = 0
 
 
 @dataclass

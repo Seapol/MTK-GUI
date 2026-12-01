@@ -172,10 +172,18 @@ def _parsed_nets_dict(state) -> dict:
                   for r in power_rows],
         "clock": [{"net": r.name, "test_point": _clean(r.test_point)}
                   for r in clock_rows],
+        # M175: the operator's declaration, persisted with the parse
+        # result ({slot: net}; n/a slots are absent)
+        "primary_inputs": {
+            str(int(r.primary_input)): r.name
+            for r in state.rows
+            if int(getattr(r, "primary_input", 0) or 0) in (1, 2, 3)},
         "net_details": {
             r.name: {"test_point": _clean(r.test_point),
                      "nominal": _clean(r.nominal),
-                     "limits": _clean(r.limits)}
+                     "limits": _clean(r.limits),
+                     "primary_input": int(
+                         getattr(r, "primary_input", 0) or 0)}
             for r in state.rows},
     }
 
@@ -269,6 +277,8 @@ class YamlBuildWizard(QWidget):
         self.equipment_provider = None
         #: M159: console capture buffer (None until the main window wires it)
         self._capture_buffer = None
+        #: M175: the node-01 BOM library cache for the slot suggestions
+        self._primary_bom_cache = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -360,6 +370,8 @@ class YamlBuildWizard(QWidget):
                 lambda checked, p=panel: self._on_spf_override(p, checked))
             if loaded:
                 # an unreadable file must never wipe the applied nets
+                # M175: a loaded project re-applies its declarations
+                self._keep_primary_inputs(panel)
                 self.model.set_parsed_nets(
                     _parsed_nets_dict(panel.state()))
             return panel
@@ -768,7 +780,14 @@ class YamlBuildWizard(QWidget):
         from mtkgui.gui.yamlbuild.channel_allocation import (
             UNSET, AllocatedRow)
 
-        self.model.set_parsed_nets(result.to_parsed_nets())
+        # M175: the sheet import rebuilds the parse result - the
+        # operator's declarations travel with it
+        previous_primary = (self.model.get_parsed_nets() or {}).get(
+            "primary_inputs") or {}
+        parsed = result.to_parsed_nets()
+        if previous_primary:
+            parsed["primary_inputs"] = dict(previous_primary)
+        self.model.set_parsed_nets(parsed)
         self._refresh_equipment_nets()
         fresh = result.to_allocation_rows()
         existing = self.model.get_channel_allocation() or {}
@@ -800,6 +819,8 @@ class YamlBuildWizard(QWidget):
         if panel is not None and path and hasattr(panel, "load_route_c"):
             loaded, _error = panel.load_route_c(path)
         if loaded:
+            # M175: keep the operator's declarations on the rebuilt rows
+            self._keep_primary_inputs(panel)
             # M165: the same successful parse also feeds the allocation
             # tables; a failed load leaves them untouched (M102 rule)
             self._sync_allocation_nets(panel.state())
@@ -890,6 +911,8 @@ class YamlBuildWizard(QWidget):
         panel.lbl_summary.setText(
             f"Parsed {len(result.nets)} nets from {RESULTS_SHEET} "
             f"({result.summary()})")
+        # M175: a re-parse rebuilds the rows - keep the declaration
+        self._keep_primary_inputs(panel)
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
         # M174: the Excel route's own parse publishes the drawing evidence
         # (and fills the NET member cache) before node 04 refreshes
@@ -898,6 +921,8 @@ class YamlBuildWizard(QWidget):
         # (M174: before node 04 refreshes - its power-input context reads
         # the testable_nets + net_members this call writes)
         self._sync_allocation_nets(panel.state())
+        # M175: the inlet hints (a suggestion, never a pre-selected slot)
+        self._refresh_primary_suggestions(panel)
         self._refresh_equipment_nets()
 
     def _parse_route_c(self, panel, notify: bool = True) -> None:
@@ -935,10 +960,13 @@ class YamlBuildWizard(QWidget):
             # the rejection must keep the previously applied nets
             self._report_parse_failure(panel, error, notify)
             return
+        self._keep_primary_inputs(panel)
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
         self._refresh_equipment_nets()
         # M165: the same successful parse also feeds the allocation tables
         self._sync_allocation_nets(panel.state())
+        # M175: the inlet hints (a suggestion, never a pre-selected slot)
+        self._refresh_primary_suggestions(panel)
 
     def _route_a_net_file(self) -> str:
         """The NET path node 01 shows right now.
@@ -1002,6 +1030,51 @@ class YamlBuildWizard(QWidget):
         self.model.imported["net_members"] = mapping
         self.model.imported["net_members_file"] = path
         return mapping
+
+    # ------------------------------------------------- M175 primary inputs
+    def _keep_primary_inputs(self, panel) -> None:
+        """Re-apply the operator's declaration after a table rebuild.
+
+        The parse collapse starts every row at ``n/a``; the declaration
+        lives on ``parsed_nets["primary_inputs"]`` and must survive the
+        same way the M167 test points do.
+        """
+        previous = (self.model.get_parsed_nets() or {}).get(
+            "primary_inputs") or {}
+        if previous:
+            panel.apply_primary_inputs(previous)
+
+    def _primary_bom_library(self):
+        """The node-01 BOM as a library for the suggestion ranking."""
+        path = str(self._design_values().get("bom_file") or "").strip()
+        if not path:
+            return None
+        resolved = str(self._resolved(path))
+        cache = getattr(self, "_primary_bom_cache", None)
+        if cache is not None and cache[0] == resolved:
+            return cache[1]
+        try:
+            from mtkgui.ict.netparse.bom import load_bom_library
+            library, _report, _bom = load_bom_library(resolved)
+        except (OSError, ValueError):
+            return None
+        self._primary_bom_cache = (resolved, library)
+        return library
+
+    def _refresh_primary_suggestions(self, panel) -> None:
+        """Show the algorithm's hints on node 02 (never assigns a slot)."""
+        from mtkgui.gui.yamlbuild.primary_inputs import (
+            suggest_primary_inputs)
+
+        setter = getattr(panel, "set_primary_suggestions", None)
+        if not callable(setter):
+            return
+        state = panel.state() if callable(getattr(panel, "state", None)) \
+            else None
+        setter(suggest_primary_inputs(
+            getattr(state, "rows", None) or [],
+            self._primary_bom_library(),
+            self.model.imported.get("net_members") or {}))
 
     def _parse_route_a(self, panel, notify: bool = True) -> None:
         """Run a Route A parse from the raw NET text recorded on node 01.
@@ -1069,6 +1142,9 @@ class YamlBuildWizard(QWidget):
         self._log_spf_pin_conflicts([row.name for row in panel.state().rows])
         # M172 §2.2: Task 6 - the nets the drawing does not carry
         auto = self._apply_spf_check(panel)
+        # M175: the declaration lives on the previous parse result - a
+        # re-parse rebuilds the rows, so re-apply it before persisting
+        self._keep_primary_inputs(panel)
         # a Route A parse is not a signal-emitter (like a Route B load):
         # persist it immediately rather than waiting for a category edit
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
@@ -1076,6 +1152,8 @@ class YamlBuildWizard(QWidget):
         # (M172: before node 04 refreshes - its power-input evidence reads
         # the testable_nets entries this call writes)
         self._sync_allocation_nets(panel.state(), auto_generated=auto)
+        # M175: the inlet hints (a suggestion, never a pre-selected slot)
+        self._refresh_primary_suggestions(panel)
         self._refresh_equipment_nets()
 
     # ------------------------------------------------------------- state
@@ -1729,6 +1807,8 @@ class YamlBuildWizard(QWidget):
             self._dispatch_parse(parse, notify=False)
         except Exception:      # noqa: BLE001 - a parse must never block a lock
             pass
+        # M175: the hints follow the auto-parse (route C included)
+        self._refresh_primary_suggestions(parse)
         panel_state = getattr(parse, "state", None)
         state = panel_state() if callable(panel_state) else None
         rows = getattr(state, "rows", None) or []
