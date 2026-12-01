@@ -94,11 +94,12 @@ def test_part_number_autofilled_no_popup(panel, monkeypatch):
 # ------------------------------------------------------------- schema
 def test_schema_design_input_fields():
     """The design_input schema carries the v2 field set: five Product
-    Information keys, six block/route keys, then the three file keys."""
+    Information keys, seven block/route keys, then the three file keys."""
     names = [f.name for f in MODULE_FIELDS["design_input"]]
     assert names == [
         "part_number", "product_id", "sw_version", "hw_version", "batch",
         "ict_block_enabled", "ict_route", "ict_excel_file",
+        "ict_mtk_sheet_file",
         "fct_block_enabled", "dut_board_software", "fct_supported_tests",
         "spf_file", "net_file", "bom_file",
     ]

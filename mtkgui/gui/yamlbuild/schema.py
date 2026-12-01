@@ -157,9 +157,13 @@ MODULE_FIELDS: dict[str, tuple[FieldSpec, ...]] = {
         _f("ict_block_enabled", "Design Files for ICT", ftype=T_BOOL,
            default="true"),
         _f("ict_route", "ICT Input Route", ftype=T_CHOICE,
-           choices=("files", "excel"), default="files"),
+           choices=("files", "excel", "mtk_sheet"), default="files"),
         _f("ict_excel_file", "ICT Excel Spreadsheet",
            remarks="one workbook, sheet RESULTS (Route B)"),
+        _f("ict_mtk_sheet_file", "MTK ICT Excel Sheet",
+           remarks="the derived four-sheet workbook - Export MTK ICT "
+                   "Excel Sheet writes it and its import reads limits "
+                   "and test points back (Route C)"),
         _f("fct_block_enabled", "Pre-Configure for FCT", ftype=T_BOOL,
            default="true"),
         _f("dut_board_software", "DUT Board Software", ftype=T_CHOICE,
