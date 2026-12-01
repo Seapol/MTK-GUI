@@ -166,7 +166,7 @@ def test_clock_resource_keeps_its_colon_and_follows_the_frequency_rule(qapp):
         wizard.deleteLater()
 
 
-def test_rail_order_and_ai_channel_stay_in_step(qapp):
+def test_rail_row_position_is_the_sequence(qapp):
     wizard = _wizard()
     try:
         panel = _open(wizard)
@@ -176,17 +176,15 @@ def test_rail_order_and_ai_channel_stay_in_step(qapp):
             assert row.ai_channel == f"U2355A AI{index + 1:02d}"
         assert [row.order for row in rows[12:]] == list(range(13, 17))
         assert all(not row.ai_channel for row in rows[12:])
-        # moving the first rail to order 3 swaps the holder into slot 1
-        panel._on_rail_order(0, 3)
-        assert rows[0].order == 3
-        assert rows[0].ai_channel == "U2355A AI03"
-        assert rows[2].order == 1
-        assert rows[2].ai_channel == "U2355A AI01"
-        orders = [row.order for row in rows]
-        assert len(set(orders)) == len(orders)
-        channels = [row.ai_channel for row in rows if row.ai_channel]
-        assert len(set(channels)) == len(channels) == 12
-        assert "Saved" in panel.lbl_rails_footer.text()
+        # M180: moving the first rail down swaps the rows; the AI
+        # channels travel with their rails and the positions renumber
+        first, second = rows[0], rows[1]
+        panel._on_rail_move(0, 1)
+        assert rows[0] is second and rows[1] is first
+        assert [row.order for row in rows] == list(range(1, len(rows) + 1))
+        assert first.ai_channel == "U2355A AI01"
+        assert second.ai_channel == "U2355A AI02"
+        assert "Moved" in panel.lbl_rails_footer.text()
     finally:
         wizard.deleteLater()
 
@@ -257,14 +255,15 @@ def test_operator_edit_survives_a_reparse(qapp):
         assert rows["VDD_3V3"].tp == "TP99.9"
         assert rows["VDD_3V3"].nominal_v == pytest.approx(3.25)
         assert rows["VDD_3V3"].min_v == pytest.approx(3.247)
-        # a pre-M167 saved channel/order mismatch is normalised on open
+        # an old saved order is ignored: the row position is the sequence
+        # (M180), the AI channel stays with its rail
         config = wizard.model.get_equipment_config()
         config.rails.rows = [RailRow(rail="DC_5V_IN",
-                                     ai_channel="U2355A AI07", order=1)]
+                                     ai_channel="U2355A AI07", order=7)]
         wizard.model.set_equipment_config(config)
         wizard._refresh_equipment_nets()
         rails = {r.rail: r for r in panel._config.rails.rows}
-        assert rails["DC_5V_IN"].order == 7
+        assert rails["DC_5V_IN"].order == 1
         assert rails["DC_5V_IN"].ai_channel == "U2355A AI07"
     finally:
         wizard.deleteLater()

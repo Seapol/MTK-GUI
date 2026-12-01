@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -1089,7 +1090,7 @@ class EquipmentConfigPanel(QWidget):
         lay.addLayout(params)
 
         columns = ("Rail", "Nominal (V)", "Min (V)", "Max (V)",
-                   "AI channel (U2355A)", "Order", "Not tested")
+                   "AI channel (U2355A)", "Move", "Not tested")
         self.lbl_rails_caption = self._wrap_label(
             QLabel(self._rails_caption(), page), 1100)
         self.lbl_rails_caption.setObjectName("muted")
@@ -1295,8 +1296,8 @@ class EquipmentConfigPanel(QWidget):
         self._set_footer(self.lbl_clock_footer, note)
         self._set_footer(
             self.lbl_rails_footer,
-            "Seeded rails in up-sequence order: Order n <-> U2355A AI<n> "
-            "for the 12 captured rails")
+            "Seeded rails in up-sequence order: the row position is the "
+            "sequence (▲▼ move a rail)")
 
     def _merge_power_nets(self, names: list[str], details: dict) -> None:
         from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
@@ -1544,26 +1545,14 @@ class EquipmentConfigPanel(QWidget):
 
     @staticmethod
     def _normalize_rail_orders(rows: list) -> None:
-        """Order n <-> U2355A AI<n> for every captured rail (M167 §4).
+        """M180: ``order`` is the 1-based row position, always.
 
-        A captured rail takes its AI number as the up-sequence order, so
-        a re-parse can never leave an input rail on AI07 with Order 1;
-        the uncaptured rails continue after the captured orders.
+        The AI channel no longer dictates the sequence; moving a row is
+        the only way to change it.  The loader calls this so an old YAML
+        whose ``order`` disagrees with its row list is renumbered.
         """
-        used: set[int] = set()
-        for row in rows:
-            number = _ai_number(row.ai_channel)
-            if number is not None:
-                row.order = number
-                used.add(number)
-        nxt = 1
-        for row in rows:
-            if _ai_number(row.ai_channel) is not None:
-                continue
-            while nxt in used:
-                nxt += 1
-            row.order = nxt
-            used.add(nxt)
+        for position, row in enumerate(rows, start=1):
+            row.order = position
 
     # ------------------------------------------------- editable plan cells
     @staticmethod
@@ -1675,26 +1664,18 @@ class EquipmentConfigPanel(QWidget):
         return issues
 
     def _rail_issues(self) -> list[str]:
-        """Order n <-> U2355A AI<n>; unique channels and orders."""
+        """Unique AI channels across the rails and the power table."""
         issues: list[str] = []
         channels: dict[str, str] = {}
-        orders: dict[int, str] = {}
         power_channels = {str(r.channel or "").strip()
                           for r in self._config.power_rows}
         for row in self._config.rails.rows:
             channel = str(row.ai_channel or "").strip()
-            if channel:
-                number = _ai_number(channel)
-                if number is None or number != row.order:
-                    issues.append(
-                        f"rail {row.rail}: channel/order mismatch")
-                if channel in channels or channel in power_channels:
-                    issues.append(
-                        f"rail {row.rail}: channel/order mismatch")
-                channels[channel] = row.rail
-            if row.order in orders:
-                issues.append(f"rail {row.rail}: channel/order mismatch")
-            orders[row.order] = row.rail
+            if not channel:
+                continue
+            if channel in channels or channel in power_channels:
+                issues.append(f"rail {row.rail}: channel already in use")
+            channels[channel] = row.rail
         return issues
 
     # ---- power table (R-GND & Voltage)
@@ -2009,7 +1990,7 @@ class EquipmentConfigPanel(QWidget):
 
     # ---- rails table
     def _refresh_rails_table(self) -> None:
-        """Render the editable rail plan (nominal / window / AI / order)."""
+        """Render the editable rail plan (nominal / window / AI / move)."""
         rows = self._config.rails.rows
         table = self.rails_table
         table.blockSignals(True)
@@ -2035,12 +2016,7 @@ class EquipmentConfigPanel(QWidget):
                 combo.activated.connect(
                     lambda _index, row=i: self._on_rail_channel(row))
                 table.setCellWidget(i, 4, combo)
-                spin = QSpinBox(table)
-                spin.setRange(1, max(1, len(rows)))
-                spin.setValue(r.order)
-                spin.valueChanged.connect(
-                    lambda value, row=i: self._on_rail_order(row, value))
-                table.setCellWidget(i, 5, spin)
+                table.setCellWidget(i, 5, self._rail_move_cell(i, len(rows)))
                 box = QCheckBox(table)
                 box.setChecked(r.not_tested)
                 box.setEnabled(bool(r.ai_channel))
@@ -2054,6 +2030,47 @@ class EquipmentConfigPanel(QWidget):
         caption = getattr(self, "lbl_rails_caption", None)
         if caption is not None:
             caption.setText(self._rails_caption())
+
+    def _rail_move_cell(self, index: int, count: int) -> QWidget:
+        """M180: the ▲ / ▼ pair that owns the up-sequence (row position)."""
+        cell = QWidget(self.rails_table)
+        lay = QHBoxLayout(cell)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(2)
+        up = QToolButton(cell)
+        up.setText("▲")
+        up.setToolTip("Move up - earlier in the up-sequence")
+        up.setMinimumSize(24, 24)
+        up.setEnabled(index > 0)
+        up.clicked.connect(
+            lambda _checked=False, row=index: self._on_rail_move(row, -1))
+        down = QToolButton(cell)
+        down.setText("▼")
+        down.setToolTip("Move down - later in the up-sequence")
+        down.setMinimumSize(24, 24)
+        down.setEnabled(index < count - 1)
+        down.clicked.connect(
+            lambda _checked=False, row=index: self._on_rail_move(row, 1))
+        # the global sheet does not reach a cell widget (project layout rule)
+        cell.setStyleSheet(
+            "QToolButton { min-width: 24px; min-height: 24px; }")
+        lay.addWidget(up)
+        lay.addWidget(down)
+        return cell
+
+    def _on_rail_move(self, index: int, delta: int) -> None:
+        """M180: move one rail up / down; the row position is the order."""
+        rows = self._config.rails.rows
+        target = index + delta
+        if not (0 <= index < len(rows) and 0 <= target < len(rows)):
+            return
+        rows[index], rows[target] = rows[target], rows[index]
+        self._normalize_rail_orders(rows)
+        self._refresh_rails_table()
+        row = rows[target]
+        self._accept(
+            None, self.lbl_rails_footer,
+            f"Moved {row.rail} to position {row.order}")
 
     def _rail_snapshot(self) -> list[tuple]:
         return [(r.order, r.ai_channel, r.not_tested, r.note)
@@ -2070,11 +2087,8 @@ class EquipmentConfigPanel(QWidget):
     @staticmethod
     def _rail_set_channel(row, channel: str) -> None:
         row.ai_channel = channel
-        number = _ai_number(channel)
         row.not_tested = not channel
         row.note = "" if channel else "no U2355A AI channel (12 AI limit)"
-        if number is not None:
-            row.order = number
 
     def _on_rail_channel(self, index: int) -> None:
         rows = self._config.rails.rows
@@ -2087,13 +2101,14 @@ class EquipmentConfigPanel(QWidget):
             return
         snapshot = self._rail_snapshot()
         target = _ai_number(chosen)
-        old_order = row.order
+        old_channel = row.ai_channel
         self._rail_set_channel(row, chosen)
         if target is not None:
             other = next((r for r in rows
-                          if r is not row and r.order == target), None)
+                          if r is not row
+                          and _ai_number(r.ai_channel) == target), None)
             if other is not None:
-                self._rail_set_channel(other, rail_ai_channel(old_order))
+                self._rail_set_channel(other, old_channel)
         issues = self._rail_issues()
         if issues:
             self._rail_restore(snapshot)
@@ -2105,32 +2120,6 @@ class EquipmentConfigPanel(QWidget):
         self._accept(self.rails_table.cellWidget(index, 4),
                      self.lbl_rails_footer,
                      f"Saved {row.rail} AI channel {chosen or '(none)'}")
-
-    def _on_rail_order(self, index: int, value: int) -> None:
-        rows = self._config.rails.rows
-        if not (0 <= index < len(rows)):
-            return
-        row = rows[index]
-        if value == row.order:
-            return
-        snapshot = self._rail_snapshot()
-        old_order = row.order
-        other = next((r for r in rows
-                      if r is not row and r.order == value), None)
-        self._rail_set_channel(row, rail_ai_channel(value))
-        if other is not None:
-            self._rail_set_channel(other, rail_ai_channel(old_order))
-        issues = self._rail_issues()
-        if issues:
-            self._rail_restore(snapshot)
-            self._refresh_rails_table()
-            self._mark(self.rails_table.cellWidget(index, 5), True)
-            self._set_footer(self.lbl_rails_footer, issues[0])
-            return
-        self._refresh_rails_table()
-        self._accept(self.rails_table.cellWidget(index, 5),
-                     self.lbl_rails_footer,
-                     f"Saved {row.rail} order {value}")
 
     def _on_rail_item_changed(self, item) -> None:
         col = item.column()
