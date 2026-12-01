@@ -218,6 +218,12 @@ class ApplySavePanel(QWidget):
             lines.append(
                 f"SPF/netlist: {len(net_only)} nets on the schematic are "
                 "absent from the netlist - the NET export may be stale")
+        # M174: the drawing-evidence warnings the wizard recorded (e.g.
+        # "SPF evidence not loaded - import the drawing again...")
+        for line in imported.get("spf_audit") or []:
+            text = str(line or "").strip()
+            if text and text not in lines:
+                lines.append(text)
         self.lbl_spf_report.setText("\n".join(lines))
 
     def yaml_text(self) -> str:

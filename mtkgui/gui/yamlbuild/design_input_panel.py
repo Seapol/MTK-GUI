@@ -892,9 +892,30 @@ class DesignInputPanel(QWidget):
         else:
             summary = (f"text index, {int(page_count)} pages "
                        "(PDF - name checks only)")
+            self._cache_pdf_index(spf, page_count, path)
         _path_text(self.lbl_spf, "SPF:", _rel_path(path), f" - {summary}")
         self.task_log.emit("INFO", f"SPF drawing: {summary}")
         self._refresh_spf_derived()
+
+    def _cache_pdf_index(self, spf: dict, page_count: int,
+                         path: str) -> None:
+        """M174 B: cache the PDF name index for the next session.
+
+        A Smart PDF is extracted once; a reloaded project reads the
+        cached index instead of rasterizing the drawing again.
+        """
+        from mtkgui.gui.yamlbuild.spf_flow import write_spf_index
+
+        core = self.edit_product_id.text().strip() or \
+            core_id_from_filename(Path(path).name)
+        if not core:
+            return
+        try:
+            write_spf_index(core, page_count,
+                            spf.get("text_index") or set())
+        except OSError as exc:
+            self.task_log.emit(
+                "WARNING", f"SPF name index not cached: {exc}")
 
     def _refresh_spf_derived(self) -> None:
         """Rebuild spf_nets / NET-only nets / BOM diff / name warning.

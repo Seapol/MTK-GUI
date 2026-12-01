@@ -267,6 +267,9 @@ class PowerInputWay:
     amps: float = 1.0
     tier: int = -1                  # input_rail_tier
     evidence: str = ""
+    #: M174: where the way came from - "parse" (node 02 testable nets)
+    #: or "net" (netlist only - not in the test sheet)
+    evidence_source: str = "parse"
     prompt_on: str = ""
     prompt_off: str = ""
     override: str = ""              # reason when a tier -1 way is confirmed
@@ -372,7 +375,9 @@ def _pdf_presence_evidence(members, text_index) -> str:
 
 def detect_power_inputs(testable_nets: dict,
                         library: dict | None = None,
-                        spf: dict | None = None) -> list[PowerInputWay]:
+                        spf: dict | None = None,
+                        net_members: dict | None = None) \
+        -> list[PowerInputWay]:
     """M171 §2: every parsed Power net as a candidate input way.
 
     ``input_rail_tier`` ranks the nets; the evidence text names the fuse /
@@ -382,9 +387,12 @@ def detect_power_inputs(testable_nets: dict,
     M172: a text SPF supplies the structural member list (instead of the
     NET token list) plus the inlet pin attribute; a PDF-only SPF adds the
     refdes presence in the drawing.
+
+    M174: ``net_members`` adds the netlist-only inlets - nets the NET
+    carries and the test sheet does not.  They are evidence only and
+    never enter ``testable_nets`` (allocation counts stay put).
     """
     from mtkgui.ict.netparse.rules import input_rail_tier
-    from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
 
     spf = spf or {}
     text_spf = spf.get("source") == "text"
@@ -398,50 +406,74 @@ def detect_power_inputs(testable_nets: dict,
         info = info or {}
         if str(info.get("category") or "") != "Power":
             continue
-        net_members = list(info.get("members") or [])
-        members = list(spf_nets.get(net) or net_members) if text_spf \
-            else net_members
+        sheet_members = list(info.get("members") or [])
+        members = list(spf_nets.get(net) or sheet_members) if text_spf \
+            else sheet_members
         tier = input_rail_tier(members, library)
         evidence = _way_evidence(members, library)
         if text_spf:
             pin_evidence = _connector_pin_evidence(
                 net, members, pin_types_by_net.get(net) or {})
         elif spf.get("source") == "pdf":
-            pin_evidence = _pdf_presence_evidence(net_members, text_index)
+            pin_evidence = _pdf_presence_evidence(sheet_members, text_index)
         else:
             pin_evidence = ""
         if pin_evidence:
             evidence = f"{evidence} + {pin_evidence}" if evidence \
                 else pin_evidence
-        connector = ""
-        test_point = ""
-        for member in members:
-            member = str(member)
-            base = _base_refdes(member)
-            if not connector and _CONNECTOR_REF.match(base):
-                connector = base
-            if not test_point and _TP_REF.match(member):
-                test_point = member
-        upper = net.upper()
-        if "USB" in upper:
-            label = "USB Type-C"
-        elif "USB-PD" in evidence:
-            # a USB-PD power switch whose net name omits "USB"
-            label = "USB-PD inlet"
-        elif connector:
-            label = "DC jack"
-        else:
-            label = "Other"
-        volts = expected_voltage(net) or 0.0
-        ways.append(PowerInputWay(
-            key=f"way{index}", label=label, net=net,
-            connector=connector, test_point=test_point,
-            volts=volts, amps=_way_amps(members, library),
-            tier=tier, evidence=evidence,
-            prompt_on=f"Insert the {label} ({net}), then press Go.",
-            prompt_off=f"Remove the {label} ({net})."))
+        ways.append(_way_for(f"way{index}", net, members, library, tier,
+                             evidence, "parse"))
+    # M174: the inlets the test sheet does not carry (Excel / MTK routes)
+    known = set((testable_nets or {}).keys())
+    for index, (net, tokens) in enumerate((net_members or {}).items(),
+                                          start=1):
+        net = str(net)
+        if net in known:
+            continue
+        members = [str(token) for token in tokens or []]
+        if not members:
+            continue
+        tier = input_rail_tier(members, library)
+        if tier < 0:
+            continue
+        ways.append(_way_for(f"net{index}", net, members, library, tier,
+                             _way_evidence(members, library), "net"))
     ways.sort(key=lambda way: (way.tier, way.net))
     return ways
+
+
+def _way_for(key: str, net: str, members, library, tier: int,
+             evidence: str, evidence_source: str) -> PowerInputWay:
+    """Build one candidate way from its member tokens (M171/M174)."""
+    from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
+
+    connector = ""
+    test_point = ""
+    for member in members:
+        member = str(member)
+        base = _base_refdes(member)
+        if not connector and _CONNECTOR_REF.match(base):
+            connector = base
+        if not test_point and _TP_REF.match(member):
+            test_point = member
+    upper = net.upper()
+    if "USB" in upper:
+        label = "USB Type-C"
+    elif "USB-PD" in evidence:
+        # a USB-PD power switch whose net name omits "USB"
+        label = "USB-PD inlet"
+    elif connector:
+        label = "DC jack"
+    else:
+        label = "Other"
+    volts = expected_voltage(net) or 0.0
+    return PowerInputWay(
+        key=key, label=label, net=net,
+        connector=connector, test_point=test_point,
+        volts=volts, amps=_way_amps(members, library),
+        tier=tier, evidence=evidence, evidence_source=evidence_source,
+        prompt_on=f"Insert the {label} ({net}), then press Go.",
+        prompt_off=f"Remove the {label} ({net}).")
 
 
 def adapter_prompt(ways: list[PowerInputWay]) -> str:

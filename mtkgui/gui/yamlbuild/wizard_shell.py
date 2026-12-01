@@ -392,7 +392,8 @@ class YamlBuildWizard(QWidget):
             panel.set_power_input_context(
                 self.model.imported.get("testable_nets") or {},
                 str(self._design_values().get("bom_file") or ""),
-                self.model.imported.get("spf") or {})
+                self.model.imported.get("spf") or {},
+                self.model.imported.get("net_members") or {})
             panel.apply_parsed_nets(self.model.get_parsed_nets())
             self.model.set_equipment_config(panel.values())
             panel.content_changed.connect(
@@ -501,7 +502,8 @@ class YamlBuildWizard(QWidget):
         if callable(context):
             context(self.model.imported.get("testable_nets") or {},
                     str(self._design_values().get("bom_file") or ""),
-                    self.model.imported.get("spf") or {})
+                    self.model.imported.get("spf") or {},
+                    self.model.imported.get("net_members") or {})
         apply_nets(self.model.get_parsed_nets())
         self.model.set_equipment_config(panel.values())
 
@@ -567,17 +569,26 @@ class YamlBuildWizard(QWidget):
             payload.get("spf_bom_diff") or {})
         self.model.imported["spf_net_only"] = list(
             payload.get("spf_net_only") or [])
+        # a real payload proves the drawing is loaded - drop the stale
+        # "cache missing" line the reload path may have recorded (M174)
+        audit = [line for line in self.model.imported.get("spf_audit") or []
+                 if "SPF evidence not loaded" not in str(line)]
+        if audit:
+            self.model.imported["spf_audit"] = audit
+        else:
+            self.model.imported.pop("spf_audit", None)
         for entry in payload.get("audit") or []:
             self.task_log.emit(str(entry.get("level") or "INFO"),
                                str(entry.get("message") or ""))
 
     def _ensure_text_spf_model(self) -> None:
-        """M172: re-read a TEXT SPF recorded by a loaded project.
+        """M172/M174: re-read a TEXT SPF recorded by a loaded project.
 
         Node 01 ingests the drawing on import; a project that only
         restored the recorded path has no in-memory payload.  The text
-        format is cheap to re-parse (a Smart PDF is not - it stays
-        unextracted until the operator imports it again).
+        format is cheap to re-parse; the payload goes through the same
+        ``_apply_spf_import`` path as a manual ingest (M174: live
+        evidence, not just the two model keys).
         """
         if self.model.imported.get("spf"):
             return
@@ -596,12 +607,78 @@ class YamlBuildWizard(QWidget):
         except (OSError, ValueError, SpfParseError) as exc:
             self.task_log.emit("WARNING", f"SPF reload failed: {exc}")
             return
-        self.model.imported["spf"] = spf
-        self.model.imported["spf_nets"] = set(spf.get("nets") or {})
+        self._apply_spf_import({
+            "spf": spf,
+            "spf_nets": sorted(spf.get("nets") or {}),
+            "spf_net_only": [],
+            "spf_bom_diff": {},
+            "audit": [],
+        })
         self.task_log.emit(
             "INFO",
             f"SPF drawing reloaded: {len(spf.get('nets') or {})} nets · "
             f"{len(spf.get('components') or [])} components (text)")
+
+    def refresh_spf_payload(self) -> None:
+        """M174 B: publish the drawing evidence on every parse.
+
+        Node 01 ingests the drawing once (manual import); a reloaded
+        project or a restored route must not lose that evidence, so this
+        re-reads the recorded text SPF (through the node-01 ingest path,
+        so the BOM reconciliation / audit block run again) or rebuilds
+        the PDF payload from the cached name index.  No drawing recorded
+        clears the four model keys; a missing PDF cache is a warning,
+        never fabricated structure.
+        """
+        from pathlib import Path
+
+        path = self._design_file("spf_file")
+        if not path:
+            self._apply_spf_import({"cleared": True})
+            return
+        resolved = self._resolved(path)
+        if Path(path).suffix.lower() != ".pdf":
+            panel = self._panels.get("design_input")
+            ingest = getattr(panel, "_ingest_spf", None)
+            try:
+                from mtkgui.ict.netparse import read_text_any_encoding
+                text = read_text_any_encoding(str(resolved))
+            except (OSError, ValueError) as exc:
+                self.task_log.emit("WARNING", f"SPF reload failed: {exc}")
+                return
+            if callable(ingest):
+                ingest(text, str(resolved))
+                return
+            self._ensure_text_spf_model()
+            return
+        core = str(self._design_values().get("product_id") or "").strip()
+        if not core:
+            from mtkgui.gui.yamlbuild.parser import core_id_from_filename
+            core = core_id_from_filename(resolved.name)
+        from mtkgui.gui.yamlbuild.spf_flow import read_spf_index
+        cached = read_spf_index(core) if core else None
+        if cached is None:
+            line = ("SPF evidence not loaded - import the drawing again "
+                    "on 01 Design Input")
+            self.task_log.emit("WARNING", line)
+            audit = list(self.model.imported.get("spf_audit") or [])
+            if line not in audit:
+                audit.append(line)
+            self.model.imported["spf_audit"] = audit
+            return
+        page_count, names = cached
+        net_names = list(self._net_member_map().keys())
+        self._apply_spf_import({
+            "spf": {"source": "pdf", "drawing_title": "", "nets": {},
+                    "components": [], "pin_types": {},
+                    "text_index": set(names),
+                    "page_count": int(page_count)},
+            "spf_nets": sorted(name for name in net_names
+                               if name in names),
+            "spf_net_only": [],
+            "spf_bom_diff": {},
+            "audit": [],
+        })
 
     def _apply_spf_check(self, panel) -> set[str]:
         """M172 §2.2: lock the NET nets the drawing does not carry.
@@ -814,9 +891,14 @@ class YamlBuildWizard(QWidget):
             f"Parsed {len(result.nets)} nets from {RESULTS_SHEET} "
             f"({result.summary()})")
         self.model.set_parsed_nets(_parsed_nets_dict(panel.state()))
-        self._refresh_equipment_nets()
+        # M174: the Excel route's own parse publishes the drawing evidence
+        # (and fills the NET member cache) before node 04 refreshes
+        self.refresh_spf_payload()
         # M165: the same successful parse also feeds the allocation tables
+        # (M174: before node 04 refreshes - its power-input context reads
+        # the testable_nets + net_members this call writes)
         self._sync_allocation_nets(panel.state())
+        self._refresh_equipment_nets()
 
     def _parse_route_c(self, panel, notify: bool = True) -> None:
         """Route C: read the MTK ICT Excel Sheet (parse happened on 01).
@@ -963,7 +1045,9 @@ class YamlBuildWizard(QWidget):
             return
         # M172: a loaded project carries the SPF path only - a text SPF
         # is re-read here so the check / pin types work after reload
-        self._ensure_text_spf_model()
+        # M174: every parse re-publishes the drawing evidence (text
+        # re-ingest or the cached PDF name index)
+        self.refresh_spf_payload()
         pin_types = pin_type_by_net(self.model.imported.get("spf"))
         try:
             with busy_progress(panel.window(), "Parse nets",
@@ -1572,6 +1656,11 @@ class YamlBuildWizard(QWidget):
                 if ok and key == "apply_save":
                     ok, message = self._commit_apply_save(panel, stage)
                 elif ok and key == "design_input":
+                    stage(45, "Publishing the drawing evidence…")
+                    # M174: locking node 01 publishes the SPF payload the
+                    # downstream algorithms read (a reloaded project has
+                    # the recorded path only)
+                    self.refresh_spf_payload()
                     stage(50, "Parsing the netlist…")
                     self._auto_parse_after_lock()
                 if ok and key != "apply_save":

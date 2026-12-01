@@ -17,15 +17,22 @@ input-rail evidence, and node 07 reports the BOM reconciliation counts.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from mtkgui.ict.netparse.spf import SpfParseError, parse_spf
 
 __all__ = [
     "SpfParseError", "auto_generated_nets", "board_name_mismatch",
     "bom_spf_diff", "build_spf_model", "classification_conflicts",
-    "netlist_net_names", "pin_type_by_net", "spf_net_names",
-    "strongest_pin_type", "text_index_of", "schematic_only_nets",
+    "netlist_net_names", "pin_type_by_net", "read_spf_index",
+    "spf_index_path", "spf_net_names", "strongest_pin_type",
+    "text_index_of", "schematic_only_nets", "write_spf_index",
 ]
+
+#: M174: the PDF name-index cache - one drawing token per line, the
+#: first line carries ``#pages=<n>`` (a line count is NOT a page count)
+SPF_INDEX_FILE = "spf_index.txt"
+SPF_INDEX_PAGES = "#pages="
 
 #: a net / refdes / value token in drawing text (exact-string lookup)
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_$.\-\[\]/#]+")
@@ -43,6 +50,41 @@ _PIN_RANK = {
 def text_index_of(text: str) -> set[str]:
     """The exact tokens of a drawing text (the PDF name index)."""
     return set(_TOKEN_RE.findall(text or ""))
+
+
+def spf_index_path(core_id: str) -> Path:
+    """M174: ``<work>/<core id>/spf_index.txt`` for the PDF cache."""
+    from mtkgui.app_paths import work_dir
+    return work_dir() / str(core_id or "default") / SPF_INDEX_FILE
+
+
+def write_spf_index(core_id: str, page_count: int, names) -> Path:
+    """Cache a PDF's name index so a reload needs no re-extraction."""
+    path = spf_index_path(core_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [f"{SPF_INDEX_PAGES}{int(page_count or 0)}"]
+    lines.extend(sorted(str(name) for name in names or () if str(name)))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def read_spf_index(core_id: str) -> tuple[int, set[str]] | None:
+    """Read the cached PDF index (None when the cache is missing)."""
+    try:
+        text = spf_index_path(core_id).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    pages = 0
+    if lines and lines[0].startswith(SPF_INDEX_PAGES):
+        try:
+            pages = int(lines[0][len(SPF_INDEX_PAGES):])
+        except ValueError:
+            pages = 0
+        lines = lines[1:]
+    if not lines:
+        return None
+    return pages, set(lines)
 
 
 def build_spf_model(text: str, source: str, page_count: int = 0,

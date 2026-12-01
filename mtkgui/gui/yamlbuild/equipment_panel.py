@@ -277,6 +277,8 @@ class EquipmentConfigPanel(QWidget):
         #: M172: the ingested drawing (text SPF members / pin types, or
         #: the PDF name index) behind the input-rail evidence
         self._power_spf: dict = {}
+        #: M174: net -> NET member tokens (netlist-only inlets)
+        self._power_net_members: dict = {}
         self._bom_library_cache: dict | None = None
 
         root = QVBoxLayout(self)
@@ -879,11 +881,13 @@ class EquipmentConfigPanel(QWidget):
     # ------------------------------------------------- M171 power inputs
     def set_power_input_context(self, testable_nets: dict,
                                 bom_file: str = "",
-                                spf: dict | None = None) -> None:
-        """Give the Main power inputs card its node-02 / BOM / SPF
-        sources (M172 adds the drawing evidence)."""
+                                spf: dict | None = None,
+                                net_members: dict | None = None) -> None:
+        """Give the Main power inputs card its node-02 / BOM / SPF /
+        NET sources (M174 adds the netlist member tokens)."""
         self._power_testable = dict(testable_nets or {})
         self._power_spf = dict(spf or {})
+        self._power_net_members = dict(net_members or {})
         if str(bom_file or "") != self._power_bom_file:
             self._bom_library_cache = None
         self._power_bom_file = str(bom_file or "")
@@ -910,7 +914,7 @@ class EquipmentConfigPanel(QWidget):
         detected = detect_power_inputs(
             self._power_testable,
             library if library is not None else self._bom_library(),
-            self._power_spf)
+            self._power_spf, self._power_net_members)
         detected_nets = {way.net for way in detected}
         merged: list = []
         existing = {way.net: way for way in self._config.power_inputs
@@ -923,6 +927,7 @@ class EquipmentConfigPanel(QWidget):
             # a confirmed way keeps the operator's label / limits / prompts
             old.tier = way.tier
             old.evidence = way.evidence
+            old.evidence_source = way.evidence_source
             if not old.connector:
                 old.connector = way.connector
             if not old.test_point:
@@ -967,6 +972,10 @@ class EquipmentConfigPanel(QWidget):
                     choices.append(way.net)
                 net_combo.addItems(choices)
                 net_combo.setCurrentText(way.net or "")
+                # M174: a netlist-only inlet says the sheet does not carry it
+                if way.evidence_source == "net":
+                    net_combo.setToolTip(
+                        "netlist only - not in the test sheet")
                 net_combo.currentTextChanged.connect(
                     lambda text, w=way: self._on_way_field(w, "net", text))
                 table.setCellWidget(index, 2, net_combo)
