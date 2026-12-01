@@ -91,17 +91,24 @@ def test_roundtrip_keeps_row_order_and_names(loaded, project_doc):
 
 
 def test_stored_list_wins_over_derivable_config(loaded):
-    """The legacy config derives 38 rows - the stored 45 still win, and
-    exactly one WARNING reports the drift."""
+    """The stored 45 rows win verbatim, and M160's fast path keeps the
+    drift silent: with ``fct_steps_yaml`` empty the legacy rebuild is
+    skipped, so no "stored N rows vs config yields M rows" warning is
+    raised any more.  The drift itself is still there - clearing the
+    stored list derives 38 rows."""
     _workflow, page = loaded
     logs = []
     page.task_log.connect(
         lambda level, message: logs.append((level, message)))
-    cases, errors = page._emit_fct_sequence(
-        page.model.get_params("fct_build") or {})
+    params = page.model.get_params("fct_build") or {}
+    cases, errors = page._emit_fct_sequence(params)
     assert errors == []
     assert len(cases) == 45
-    warnings = [message for level, message in logs
-                if level == "WARNING"]
-    assert warnings == ["stored FCT list has 45 rows, config yields 38 "
-                        "rows - stored list wins"]
+    assert not [message for level, message in logs
+                if level == "WARNING" and "config yields" in message]
+    # the derived rebuild is still 38 rows - the drift is real, only the
+    # warning was retired by M160
+    page.model.set_fct_test_cases([])
+    derived, errors = page._emit_fct_sequence(params)
+    assert errors == []
+    assert len(derived) == 38
