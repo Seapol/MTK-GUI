@@ -276,6 +276,16 @@ class PowerInputWay:
     prompt_off: str = ""
     override: str = ""              # reason when a tier -1 way is confirmed
     confirmed: bool = False
+    #: M176: the operator's phase picks - ICT measures every input by
+    #: default, FCT energises the checked ones once
+    ict: bool = True
+    fct: bool = False
+    #: M176: "bom" (a BOM candidate answered), "spf" (the drawing
+    #: named it), "manual" (the operator typed it) or "" (unknown)
+    connector_source: str = ""
+    #: M176: the inlet pin from the NET member (``J45.1`` -> ``"1"``);
+    #: empty when the NET carries no pin
+    pin: str = ""
 
 
 #: M171: member refdes helpers for the evidence text
@@ -409,8 +419,8 @@ def detect_power_inputs(testable_nets: dict,
         if str(info.get("category") or "") != "Power":
             continue
         sheet_members = list(info.get("members") or [])
-        members = list(spf_nets.get(net) or sheet_members) if text_spf \
-            else sheet_members
+        drawing_members = list(spf_nets.get(net) or []) if text_spf else []
+        members = drawing_members or sheet_members
         tier = input_rail_tier(members, library)
         evidence = _way_evidence(members, library)
         if text_spf:
@@ -424,7 +434,8 @@ def detect_power_inputs(testable_nets: dict,
             evidence = f"{evidence} + {pin_evidence}" if evidence \
                 else pin_evidence
         ways.append(_way_for(f"way{index}", net, members, library, tier,
-                             evidence, "parse"))
+                             evidence, "parse",
+                             "spf" if drawing_members else "sheet"))
     # M174: the inlets the test sheet does not carry (Excel / MTK routes)
     known = set((testable_nets or {}).keys())
     for index, (net, tokens) in enumerate((net_members or {}).items(),
@@ -439,23 +450,33 @@ def detect_power_inputs(testable_nets: dict,
         if tier < 0:
             continue
         ways.append(_way_for(f"net{index}", net, members, library, tier,
-                             _way_evidence(members, library), "net"))
+                             _way_evidence(members, library), "net",
+                             "net"))
     ways.sort(key=lambda way: (way.tier, way.net))
     return ways
 
 
 def _way_for(key: str, net: str, members, library, tier: int,
-             evidence: str, evidence_source: str) -> PowerInputWay:
-    """Build one candidate way from its member tokens (M171/M174)."""
+             evidence: str, evidence_source: str,
+             member_source: str = "sheet") -> PowerInputWay:
+    """Build one candidate way from its member tokens (M171/M174/M176).
+
+    ``member_source`` names where the member list came from: ``spf``
+    (the text drawing), ``net`` (the netlist-only lookup) or ``sheet``
+    (the node-02 test sheet).  M176 fills ``connector_source`` / ``pin``
+    so the page can show where an inlet refdes came from.
+    """
     from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
 
     connector = ""
+    connector_member = ""
     test_point = ""
     for member in members:
         member = str(member)
         base = _base_refdes(member)
         if not connector and _CONNECTOR_REF.match(base):
             connector = base
+            connector_member = member
         if not test_point and _TP_REF.match(member):
             test_point = member
     upper = net.upper()
@@ -468,14 +489,47 @@ def _way_for(key: str, net: str, members, library, tier: int,
         label = "DC jack"
     else:
         label = "Other"
+    if connector and member_source == "spf":
+        connector_source = "spf"
+    elif connector and library and connector in library:
+        connector_source = "bom"
+    elif connector:
+        connector_source = "manual"
+    else:
+        connector_source = ""
+    pin = ""
+    if connector and "." in connector_member:
+        pin = connector_member.split(".", 1)[1]
     volts = expected_voltage(net) or 0.0
     return PowerInputWay(
         key=key, label=label, net=net,
         connector=connector, test_point=test_point,
         volts=volts, amps=_way_amps(members, library),
         tier=tier, evidence=evidence, evidence_source=evidence_source,
+        connector_source=connector_source, pin=pin,
         prompt_on=f"Insert the {label} ({net}), then press Go.",
         prompt_off=f"Remove the {label} ({net}).")
+
+
+def connector_candidates(library: dict | None) -> list[tuple[str, str]]:
+    """M176: the inlet refdes the BOM can offer (single source).
+
+    Returns ``(refdes, "refdes · description")`` for every library entry
+    whose description names a power plug / DC jack / USB-C inlet.
+    """
+    candidates: list[tuple[str, str]] = []
+    for refdes, entry in sorted((library or {}).items()):
+        info = entry if isinstance(entry, dict) else {
+            "part_number": str(entry), "description": ""}
+        description = str(info.get("description") or "").strip()
+        upper = description.upper()
+        if not any(kind in upper for kind in
+                   ("PWR PLUG", "DC JACK", "USB-C")):
+            continue
+        candidates.append(
+            (str(refdes), f"{refdes} · {description}" if description
+             else str(refdes)))
+    return candidates
 
 
 def adapter_prompt(ways: list[PowerInputWay]) -> str:
@@ -857,7 +911,10 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
              "evidence": way.evidence,
              "prompt_on": way.prompt_on, "prompt_off": way.prompt_off,
              "override": way.override, "confirmed": way.confirmed,
-             "primary_slot": int(way.primary_slot or 0)}
+             "primary_slot": int(way.primary_slot or 0),
+             "ict": bool(way.ict), "fct": bool(way.fct),
+             "connector_source": str(way.connector_source or ""),
+             "pin": str(way.pin or "")}
             for way in config.power_inputs],
         "dio_unused": 24,
     }
@@ -958,7 +1015,11 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
             prompt_off=str(way.get("prompt_off") or ""),
             override=str(way.get("override") or ""),
             confirmed=bool(way.get("confirmed", False)),
-            primary_slot=int(way.get("primary_slot", 0) or 0))
+            primary_slot=int(way.get("primary_slot", 0) or 0),
+            ict=bool(way.get("ict", True)),
+            fct=bool(way.get("fct", False)),
+            connector_source=str(way.get("connector_source") or ""),
+            pin=str(way.get("pin") or ""))
         for index, way in enumerate(
             (data.get("power_inputs") or []), start=1)
         if isinstance(way, dict)]

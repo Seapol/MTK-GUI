@@ -172,11 +172,11 @@ def test_power_input_card_shows_the_three_ways_after_a_parse(qapp):
         equipment = wizard._panels["equipment"]
         equipment._detect_power_inputs()
         table = equipment.inputs_table
-        nets = [table.cellWidget(row, 2).currentText()
+        nets = [table.cellWidget(row, 3).currentText()
                 for row in range(table.rowCount())]
         assert nets[:3] == ["DC_5V_IN", "5V_SDA_PSW", "5V_USB0_OTG"]
         for row in range(3):
-            assert table.item(row, 7).text() not in ("", "—")
+            assert table.item(row, 9).text() not in ("", "—")
     finally:
         wizard.deleteLater()
     # Route B: the workbook lacks the inlets; the recorded NET supplies them
@@ -184,12 +184,12 @@ def test_power_input_card_shows_the_three_ways_after_a_parse(qapp):
     try:
         equipment = _detect(wizard)
         table = equipment.inputs_table
-        nets = [table.cellWidget(row, 2).currentText()
+        nets = [table.cellWidget(row, 3).currentText()
                 for row in range(table.rowCount())]
         assert nets[:3] == ["DC_5V_IN", "5V_SDA_PSW", "5V_USB0_OTG"]
         for row in range(3):
-            assert table.item(row, 7).text() not in ("", "—")
-            assert table.cellWidget(row, 2).toolTip() == \
+            assert table.item(row, 9).text() not in ("", "—")
+            assert table.cellWidget(row, 3).toolTip() == \
                 "netlist only - not in the test sheet"
     finally:
         wizard.deleteLater()

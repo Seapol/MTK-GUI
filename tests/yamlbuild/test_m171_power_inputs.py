@@ -73,12 +73,17 @@ def _panel(testable=None) -> EquipmentConfigPanel:
 
 def _row_nets(panel) -> list[str]:
     table = panel.inputs_table
-    return [table.cellWidget(row, 2).currentText()
+    # M176: the Net column moved to index 3 (ICT / FCT / Way precede it)
+    return [table.cellWidget(row, 3).currentText()
             for row in range(table.rowCount())]
 
 
 def _row(panel, net: str) -> int:
     return _row_nets(panel).index(net)
+
+
+def _way(panel, net: str):
+    return next(way for way in panel._config.power_inputs if way.net == net)
 
 
 # ------------------------------------------------------------- the card
@@ -89,16 +94,16 @@ def test_main_power_inputs_card_lists_the_three_net_ways(qapp):
         assert _row_nets(panel)[:3] == \
             ["DC_5V_IN", "5V_SDA_PSW", "5V_USB0_OTG"]
         dc = _row(panel, "DC_5V_IN")
-        assert panel.inputs_table.item(dc, 6).text() == "0"
-        assert "fuse F1" in panel.inputs_table.item(dc, 7).text()
-        assert "PWR PLUG J45" in panel.inputs_table.item(dc, 7).text()
+        assert _way(panel, "DC_5V_IN").tier == 0
+        assert "fuse F1" in panel.inputs_table.item(dc, 9).text()
+        assert "PWR PLUG J45" in panel.inputs_table.item(dc, 9).text()
         usb = _row(panel, "5V_SDA_PSW")
-        assert panel.inputs_table.item(usb, 6).text() == "1"
+        assert _way(panel, "5V_SDA_PSW").tier == 1
         assert "USB-PD current-limited PWR SW U17" in \
-            panel.inputs_table.item(usb, 7).text()
+            panel.inputs_table.item(usb, 9).text()
         otg = _row(panel, "5V_USB0_OTG")
-        assert panel.inputs_table.item(otg, 6).text() == "1"
-        evidence = panel.inputs_table.item(otg, 7).text()
+        assert _way(panel, "5V_USB0_OTG").tier == 1
+        evidence = panel.inputs_table.item(otg, 9).text()
         assert "U45" in evidence and "TP89" in evidence
     finally:
         panel.deleteLater()
@@ -113,7 +118,7 @@ def test_detect_without_bom_drops_the_two_usb_inlets(qapp):
         nets = _row_nets(panel)
         assert "5V_SDA_PSW" in nets and "5V_USB0_OTG" in nets
         for net in ("5V_SDA_PSW", "5V_USB0_OTG"):
-            assert panel.inputs_table.item(_row(panel, net), 6).text() == "-1"
+            assert _way(panel, net).tier == -1
     finally:
         panel.deleteLater()
 

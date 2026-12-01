@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
     QFrame,
@@ -154,7 +155,7 @@ MODULES: tuple[tuple[str, str, str, int, int], ...] = (
      "whether every instrument answers.", 760, 470),
     ("power", "Power On/Off DUT",
      "Main input source, current limit, fixture relay and the two operator "
-     "prompts.", 700, 560),
+     "prompts.", 1180, 880),
     ("rgnd", "R-GND & Voltage",
      "80-point two-wire R-GND, then the rail voltage window per net.", 1180, 620),
     ("clock", "Clock",
@@ -355,7 +356,9 @@ class EquipmentConfigPanel(QWidget):
             tile.set_status(text, tile.lbl_sub.text(), tone)
 
     def refresh_tiles(self) -> None:
-        """Keep each tile's badge and one-line status in step with the config."""
+        """Refresh tile text / capacity / the M176 PSU availability gate."""
+        if hasattr(self, "src_psu"):
+            self._apply_psu_availability()
         cfg = self._config
         if not self.tiles:
             return
@@ -573,11 +576,9 @@ class EquipmentConfigPanel(QWidget):
             for child in ("daqm908a_1", "daqm908a_2", "daqm907a"):
                 self._inst_boxes[child].setChecked(False)
                 self._config.instruments[child] = False
-        # adapter forces the PSU off
-        if (key == "n5747a" and self._config.source == SOURCE_ADAPTER
-                and self._config.instruments["n5747a"]):
-            self._inst_boxes["n5747a"].setChecked(False)
-            self._config.instruments["n5747a"] = False
+        # M176: the adapter no longer forces the PSU checkbox off - the
+        # availability flag drives the source gate instead (removing the
+        # two-way coupling let the adapter be a dead end).
         self.lbl_capacity.setText(capacity_line(self._config.instruments))
         self._changed()
 
@@ -699,6 +700,18 @@ class EquipmentConfigPanel(QWidget):
         src = QGroupBox("Main input source", page)
         src_lay = QVBoxLayout(src)
         src_lay.setSpacing(6)
+        # M176: the rack PSU is optional - say it right at the group
+        chip_row = QHBoxLayout()
+        self.lbl_psu_unavailable = QLabel("PSU unavailable", src)
+        self.lbl_psu_unavailable.setProperty("tone", "warning")
+        self.lbl_psu_unavailable.setVisible(False)
+        chip_row.addWidget(self.lbl_psu_unavailable)
+        chip_row.addStretch(1)
+        src_lay.addLayout(chip_row)
+        self.lbl_psu_gate = self._hint(
+            "Disabled — N5747A PSU not available on this station.", 640)
+        self.lbl_psu_gate.setVisible(False)
+        src_lay.addWidget(self.lbl_psu_gate)
         self.src_psu = QRadioButton("PSU N5747A", src)
         self.src_adapter = QRadioButton("External DC power adaptor", src)
         self.src_psu.toggled.connect(self._on_source)
@@ -732,13 +745,15 @@ class EquipmentConfigPanel(QWidget):
         inputs_lay = QVBoxLayout(self.card_inputs)
         inputs_lay.setSpacing(6)
         inputs_top = QHBoxLayout()
-        self.btn_detect_inputs = QPushButton("Detect again")
+        self.btn_detect_inputs = QPushButton("Detect from BOM")
         self.btn_detect_inputs.setToolTip(
             "Re-read node 02's nets + the BOM library and refresh the "
             "candidate input ways")
         self.btn_detect_inputs.clicked.connect(self._detect_power_inputs)
-        self.btn_add_way = QPushButton("Add way")
-        self.btn_add_way.clicked.connect(self._on_add_way)
+        self.btn_add_way = QPushButton("Add connector…")
+        self.btn_add_way.setToolTip(
+            "Pick an inlet refdes from the BOM for the selected way")
+        self.btn_add_way.clicked.connect(self._on_add_connector)
         self.btn_remove_way = QPushButton("Remove")
         self.btn_remove_way.clicked.connect(self._on_remove_way)
         self.chk_unranked = QCheckBox("Show unranked nets")
@@ -751,20 +766,25 @@ class EquipmentConfigPanel(QWidget):
             inputs_top.addWidget(widget)
         inputs_top.addStretch(1)
         inputs_lay.addLayout(inputs_top)
-        self.inputs_table = QTableWidget(0, 9, self.card_inputs)
+        # M176 §2.3: ICT / FCT picks, the connector origin and the pin
+        self.inputs_table = QTableWidget(0, 10, self.card_inputs)
         self.inputs_table.setHorizontalHeaderLabels(
-            ("", "Way", "Net", "Inlet", "Volts", "Amps", "Tier",
-             "Evidence", "Override"))
+            ("ICT", "FCT", "Way", "Net", "Connector", "From", "Pin",
+             "Volts", "Amps", "Evidence"))
         self.inputs_table.setEditTriggers(
             QAbstractItemView.EditTrigger.NoEditTriggers)
         self.inputs_table.verticalHeader().setVisible(False)
         header = self.inputs_table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         # the evidence column owns the slack - the reasons are the point
-        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(9, QHeaderView.ResizeMode.Stretch)
         header.setStretchLastSection(False)
         self.inputs_table.setMinimumHeight(150)
         inputs_lay.addWidget(self.inputs_table)
+        self.lbl_connector_hint = self._hint(
+            "No BOM and no SPF match → type the refdes, or use Add "
+            "connector… to pick one from the BOM.", 640)
+        inputs_lay.addWidget(self.lbl_connector_hint)
         self.lbl_power_drive = self._wrap_label(QLabel("", page), 420)
         self.lbl_power_drive.setProperty("tone", "muted")
         inputs_lay.addWidget(self.lbl_power_drive)
@@ -840,19 +860,55 @@ class EquipmentConfigPanel(QWidget):
         lay.addWidget(self._hint(
             "rails are derived by the DUT (LDO / DCDC / PMIC), not set here",
             660))
+        # M176 §2.4: the two footer lines say what the flow will generate
+        self.lbl_ict_footer = self._hint(
+            "ICT: every checked input gets one GoStop row and one voltage "
+            "row; the rails stay energised.", 640)
+        lay.addWidget(self.lbl_ict_footer)
+        self.lbl_fct_footer = self._hint(
+            "FCT: the checked inputs are energised once, then the FCT "
+            "steps run.", 640)
+        lay.addWidget(self.lbl_fct_footer)
+        self._apply_psu_availability()
         return page
 
     def _on_source(self) -> None:
         self._config.source = (
             SOURCE_PSU if self.src_psu.isChecked() else SOURCE_ADAPTER)
-        if self._config.source == SOURCE_ADAPTER:
-            self._inst_boxes["n5747a"].setChecked(False)
-            self._config.instruments["n5747a"] = False
+        # M176: the source choice no longer mutates the Instruments
+        # section - the PSU radio is gated on the n5747a availability
+        # flag, and clearing that flag here made the adapter a dead end
+        # (the gate re-forced the adapter and disabled the radio).
         self.src_note.setVisible(self._config.source == SOURCE_ADAPTER)
         self.psu_group.setEnabled(self._config.source == SOURCE_PSU)
         self._psu_restyle()
         self._after_way_change()
         self._changed()
+
+    def psu_available(self) -> bool:
+        """M176: 04 Instruments says whether the rack PSU exists."""
+        return bool(self._config.instruments.get("n5747a", True))
+
+    def _apply_psu_availability(self) -> None:
+        """M176 §2.2: gate the PSU radio + block on the instrument flag."""
+        available = self.psu_available()
+        self.lbl_psu_unavailable.setVisible(not available)
+        self.lbl_psu_gate.setVisible(not available)
+        self.src_psu.setEnabled(available)
+        self.src_psu.setToolTip(
+            "" if available
+            else "N5747A PSU is not enabled on 04 Instruments")
+        if not available:
+            self._config.source = SOURCE_ADAPTER
+            for radio, checked in ((self.src_adapter, True),
+                                   (self.src_psu, False)):
+                blocker = QSignalBlocker(radio)
+                radio.setChecked(checked)
+                del blocker
+        self.psu_group.setEnabled(
+            available and self._config.source == SOURCE_PSU)
+        self.src_note.setVisible(self._config.source == SOURCE_ADAPTER)
+        self._psu_restyle()
 
     def _psu_restyle(self) -> None:
         """Grey the PSU block explicitly when the adapter owns the power.
@@ -950,29 +1006,48 @@ class EquipmentConfigPanel(QWidget):
         self._after_way_change()
 
     def _visible_ways(self) -> list:
+        """M176: declared slots first (1, 2, 3), then by tier."""
         show_all = self.chk_unranked.isChecked()
-        return [way for way in self._config.power_inputs
+        ways = [way for way in self._config.power_inputs
                 if way.confirmed or way.tier >= 0 or show_all]
+        ways.sort(key=lambda way: (
+            0 if way.primary_slot else 1, way.primary_slot or 0,
+            way.tier, way.net))
+        return ways
 
     def _refresh_power_inputs(self) -> None:
-        """Render the candidate / confirmed ways (M171 §2-§3)."""
+        """Render the ways (M176 §2.3).
+
+        ICT / FCT phase picks, the connector (editable combo over the
+        BOM's inlet refdes), its origin (BOM / SPF / manual) and the
+        inlet pin from the NET member.
+        """
         table = self.inputs_table
+        ways = self._visible_ways()
+        candidates = self._connector_candidates()
         table.blockSignals(True)
         try:
-            table.setRowCount(len(self._visible_ways()))
-            for index, way in enumerate(self._visible_ways()):
-                box = QCheckBox(table)
-                box.setChecked(way.confirmed)
-                box.toggled.connect(
-                    lambda checked, w=way: self._on_way_confirmed(w, checked))
-                table.setCellWidget(index, 0, box)
+            table.setRowCount(len(ways))
+            for index, way in enumerate(ways):
+                ict_box = QCheckBox(table)
+                ict_box.setChecked(bool(way.ict))
+                ict_box.toggled.connect(
+                    lambda checked, w=way: self._on_way_phase(
+                        w, "ict", checked))
+                table.setCellWidget(index, 0, ict_box)
+                fct_box = QCheckBox(table)
+                fct_box.setChecked(bool(way.fct))
+                fct_box.toggled.connect(
+                    lambda checked, w=way: self._on_way_phase(
+                        w, "fct", checked))
+                table.setCellWidget(index, 1, fct_box)
                 combo = QComboBox(table)
                 combo.addItems(POWER_INPUT_LABELS)
                 combo.setCurrentText(way.label)
                 combo.currentTextChanged.connect(
                     lambda text, w=way: self._on_way_field(
                         w, "label", text))
-                table.setCellWidget(index, 1, combo)
+                table.setCellWidget(index, 2, combo)
                 net_combo = QComboBox(table)
                 choices = ["", *self._parsed_power_nets()]
                 if way.net and way.net not in choices:
@@ -985,44 +1060,79 @@ class EquipmentConfigPanel(QWidget):
                         "netlist only - not in the test sheet")
                 net_combo.currentTextChanged.connect(
                     lambda text, w=way: self._on_way_field(w, "net", text))
-                table.setCellWidget(index, 2, net_combo)
-                inlet = QLabel(" / ".join(
-                    value for value in (way.connector, way.test_point)
-                    if value) or "—", table)
-                table.setCellWidget(index, 3, inlet)
+                table.setCellWidget(index, 3, net_combo)
+                connector = QComboBox(table)
+                connector.setEditable(True)
+                connector.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+                connector.setSizeAdjustPolicy(
+                    QComboBox.SizeAdjustPolicy.AdjustToContents)
+                connector.addItem("")
+                for ref, text in candidates:
+                    connector.addItem(text, ref)
+                current = next((text for ref, text in candidates
+                                if ref == way.connector), "")
+                connector.setEditText(current or way.connector or "")
+                line_edit = connector.lineEdit()
+                if line_edit is not None:
+                    line_edit.setPlaceholderText("type a refdes…")
+                connector.currentTextChanged.connect(
+                    lambda text, w=way: self._on_way_connector(w, text))
+                table.setCellWidget(index, 4, connector)
+                source = {"bom": "BOM", "spf": "SPF",
+                          "manual": "manual"}.get(
+                              str(way.connector_source or ""), "—")
+                source_item = QTableWidgetItem(source)
+                source_item.setFlags(
+                    source_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                table.setItem(index, 5, source_item)
+                pin_item = QTableWidgetItem(way.pin or "—")
+                pin_item.setFlags(
+                    pin_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                table.setItem(index, 6, pin_item)
                 for column, field, value, limit in (
-                        (4, "volts", way.volts, 60.0),
-                        (5, "amps", way.amps, 12.5)):
+                        (7, "volts", way.volts, 60.0),
+                        (8, "amps", way.amps, 12.5)):
                     spin = QDoubleSpinBox(table)
                     spin.setRange(0.0, limit)
                     spin.setDecimals(3)
-                    spin.setSuffix(" V" if column == 4 else " A")
+                    spin.setSuffix(" V" if column == 7 else " A")
                     spin.setValue(value)
                     spin.valueChanged.connect(
                         lambda number, w=way, f=field: self._on_way_field(
                             w, f, number))
                     table.setCellWidget(index, column, spin)
-                tier = QTableWidgetItem(str(way.tier))
-                tier.setFlags(tier.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                table.setItem(index, 6, tier)
                 evidence = QTableWidgetItem(way.evidence or "—")
                 evidence.setFlags(
                     evidence.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 evidence.setToolTip(way.evidence)
-                table.setItem(index, 7, evidence)
-                override = QLineEdit(way.override, table)
-                override.setPlaceholderText("reason required when tier -1")
-                override.textChanged.connect(
-                    lambda text, w=way: self._on_way_field(
-                        w, "override", text))
-                table.setCellWidget(index, 8, override)
+                table.setItem(index, 9, evidence)
         finally:
             table.blockSignals(False)
-        table.setColumnWidth(7, max(220, table.columnWidth(7)))
+        table.setColumnWidth(9, max(220, table.columnWidth(9)))
 
-    def _on_way_confirmed(self, way, checked: bool) -> None:
-        way.confirmed = bool(checked)
-        self._after_way_change()
+    def _connector_candidates(self) -> list[tuple[str, str]]:
+        """M176: the BOM's inlet refdes (one shared helper)."""
+        from mtkgui.gui.yamlbuild.equipment_config import (
+            connector_candidates)
+        return connector_candidates(self._bom_library())
+
+    def _on_way_phase(self, way, field: str, checked: bool) -> None:
+        """The ICT / FCT picks; ICT is also the way's participation flag."""
+        setattr(way, field, bool(checked))
+        if field == "ict":
+            way.confirmed = bool(checked)
+        self._changed()
+
+    def _on_way_connector(self, way, text: str) -> None:
+        """The operator's connector pick / typing (M176 §2.3)."""
+        token = str(text or "").split("·")[0].replace(" ", "").upper()
+        way.connector = token
+        if not token:
+            way.connector_source = ""
+        else:
+            refs = {ref for ref, _label in self._connector_candidates()}
+            way.connector_source = "bom" if token in refs else "manual"
+        self._changed()
 
     def _on_way_field(self, way, field: str, value) -> None:
         if field in ("volts", "amps"):
@@ -1035,11 +1145,38 @@ class EquipmentConfigPanel(QWidget):
             way.prompt_off = f"Remove the {way.label} ({way.net})."
         self._after_way_change()
 
-    def _on_add_way(self) -> None:
-        key = f"way{len(self._config.power_inputs) + 1}"
-        self._config.power_inputs.append(
-            PowerInputWay(key=key, label="Other"))
+    def _on_add_connector(self) -> None:
+        """M176: pick an inlet refdes from the BOM for the selected way."""
+        candidates = self._connector_candidates()
+        if not candidates:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Add connector")
+        lay = QVBoxLayout(dialog)
+        combo = QComboBox(dialog)
+        for ref, text in candidates:
+            combo.addItem(text, ref)
+        lay.addWidget(combo)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel, dialog)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        lay.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        ways = self._visible_ways()
+        row = self.inputs_table.currentRow()
+        target = ways[row] if 0 <= row < len(ways) else None
+        if target is None:
+            target = PowerInputWay(
+                key=f"way{len(self._config.power_inputs) + 1}",
+                label="Other")
+            self._config.power_inputs.append(target)
+        target.connector = str(combo.currentData() or "")
+        target.connector_source = "bom"
         self._refresh_power_inputs()
+        self._changed()
 
     def _on_remove_way(self) -> None:
         ways = self._visible_ways()
