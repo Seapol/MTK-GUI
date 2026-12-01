@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import QRect, QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QEvent, QRect, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -72,6 +72,25 @@ AI_CHANNELS: tuple[str, ...] = tuple(
 _ERROR_BRUSH = QBrush(QColor("#fdecea"))
 #: M180: the project's warning background (same amber as the timeline)
 _WARN_BRUSH = QBrush(QColor("#fef3c7"))
+
+
+class _DataTable(QTableWidget):
+    """M180: the row height follows the widget font.
+
+    A theme / QSS font change re-polishes the table but leaves the row
+    section size at its construction value, so the first row (and every
+    row) clips the text of a larger UI font.  ``FontChange`` re-applies
+    the height from the current metrics.
+    """
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self._sync_row_height()
+
+    def _sync_row_height(self) -> None:
+        self.verticalHeader().setDefaultSectionSize(
+            self.fontMetrics().height() + 12)
 
 
 def _ai_number(channel) -> int | None:
@@ -988,7 +1007,9 @@ class EquipmentConfigPanel(QWidget):
         return page
 
     def _table(self, parent: QWidget, columns: tuple[str, ...]) -> QTableWidget:
-        table = QTableWidget(0, len(columns), parent)
+        table = _DataTable(0, len(columns), parent)
+        table.verticalHeader().setDefaultSectionSize(
+            table.fontMetrics().height() + 12)
         table.setHorizontalHeaderLabels(columns)
         # M167: the parse owns the net name only - every other cell is an
         # operator-editable plan value (double-click / selected-key edit)
