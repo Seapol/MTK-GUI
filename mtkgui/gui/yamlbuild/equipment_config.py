@@ -773,6 +773,16 @@ def validate(config: EquipmentConfig) -> tuple[bool, str]:
     if config.source not in (SOURCE_PSU, SOURCE_ADAPTER):
         return False, "power-on source not selected"
 
+    # 1a. M184: the operator prompt follows the source - a PSU run that
+    #     still mentions the adapter is contradictory, and an adapter run
+    #     without a power-up prompt is never complete.
+    lines = " ".join([config.prompt_on or "", config.prompt_off or ""]).lower()
+    if config.source == SOURCE_PSU and ("adapter" in lines or "adaptor" in lines):
+        return False, ("ICT power-up prompt mentions the adapter "
+                       "but the N5747A owns the power")
+    if config.source == SOURCE_ADAPTER and not (config.prompt_on or "").strip():
+        return False, "adapter source needs a power-up prompt"
+
     # 1b. M165: a project whose node 02 parsed nets must have allocated
     #     them - an empty plan with a known net count is never complete
     if config.parsed_power_nets and not config.power_rows:
