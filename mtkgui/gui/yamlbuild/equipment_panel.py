@@ -768,6 +768,13 @@ class EquipmentConfigPanel(QWidget):
         self.lbl_power_drive = self._wrap_label(QLabel("", page), 420)
         self.lbl_power_drive.setProperty("tone", "muted")
         inputs_lay.addWidget(self.lbl_power_drive)
+        # M175: a declared slot pointing at a net node 02 does not carry as
+        # Power is a non-blocking warning
+        self.lbl_primary_warning = QLabel("")
+        self.lbl_primary_warning.setObjectName("muted")
+        self.lbl_primary_warning.setWordWrap(True)
+        self.lbl_primary_warning.setVisible(False)
+        inputs_lay.addWidget(self.lbl_primary_warning)
         lay.addWidget(self.card_inputs)
 
         psu = QGroupBox("PSU settings", page)
@@ -1407,6 +1414,8 @@ class EquipmentConfigPanel(QWidget):
         self._merge_power_nets(power, details)
         self._merge_clock_nets(clock, details)
         self._merge_rail_nets(power, details)
+        # M175: node 02's declaration drives the card's primary slots
+        self._seed_primary_ways(parsed.get("primary_inputs"))
         self._refresh_rgnd_table()
         self._refresh_clock_table()
         self._refresh_rails_table()
@@ -1698,6 +1707,51 @@ class EquipmentConfigPanel(QWidget):
                 nxt += 1
             row.order = nxt
             used.add(nxt)
+
+    # ------------------------------------------- M175 primary declarations
+    def _seed_primary_ways(self, mapping) -> None:
+        """Turn node 02's declarations into confirmed card ways.
+
+        The dropdown IS the declaration: a declared slot creates (or
+        reuses) one way labelled ``Primary Input <slot>`` and confirms it.
+        The operator can still clear the checkbox to skip an inlet; a
+        declared net node 02 does not carry as Power only warns
+        (Primary Input 2 points at J45 which node 02 does not classify
+        as Power).
+        """
+        from mtkgui.gui.yamlbuild.primary_inputs import (
+            normalize_primary_inputs)
+
+        declared = normalize_primary_inputs(mapping)
+        ways = self._config.power_inputs
+        # drop the previous declarations first - a net removed from node
+        # 02 must not keep a Primary Input label
+        for way in ways:
+            if way.primary_slot:
+                way.primary_slot = 0
+                if str(way.label or "").startswith("Primary Input"):
+                    way.label = "Other"
+        warnings: list[str] = []
+        for slot in sorted(declared):
+            net = declared[slot]
+            way = next((item for item in ways if item.net == net), None)
+            if way is None:
+                way = PowerInputWay(key=f"primary{slot}", net=net)
+                ways.append(way)
+            way.net = net
+            way.label = f"Primary Input {slot}"
+            way.primary_slot = slot
+            way.confirmed = True
+            info = (self._power_testable or {}).get(net) or {}
+            if str(info.get("category") or "") != "Power":
+                warnings.append(
+                    f"Primary Input {slot} points at {net} which node 02 "
+                    "does not classify as Power")
+        text = "\n".join(warnings)
+        self.lbl_primary_warning.setText(text)
+        self.lbl_primary_warning.setVisible(bool(text))
+        self._refresh_power_inputs()
+        self._refresh_power_drive()
 
     # ------------------------------------------------- editable plan cells
     @staticmethod

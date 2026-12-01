@@ -270,6 +270,8 @@ class PowerInputWay:
     #: M174: where the way came from - "parse" (node 02 testable nets)
     #: or "net" (netlist only - not in the test sheet)
     evidence_source: str = "parse"
+    #: M175: node 02's operator declaration (0 = none, 1..3 = the slot)
+    primary_slot: int = 0
     prompt_on: str = ""
     prompt_off: str = ""
     override: str = ""              # reason when a tier -1 way is confirmed
@@ -488,15 +490,18 @@ def adapter_prompt(ways: list[PowerInputWay]) -> str:
 
 
 def strongest_way(ways: list[PowerInputWay]) -> PowerInputWay | None:
-    """M171 §5: the PSU drives the strongest confirmed way.
+    """M171 §5 / M175: the PSU drives Primary Input 1 when declared.
 
-    Tier 0 (fuse + inlet) is stronger than tier 1 (input power device),
-    so the LOWEST tier number wins.
+    Slot 1 wins; otherwise the M171 rule applies (tier 0 fuse + inlet
+    beats tier 1 input power device, so the LOWEST tier number wins).
     """
     confirmed = [way for way in ways if way.confirmed]
     if not confirmed:
         return None
-    return sorted(confirmed, key=lambda way: (way.tier, way.net))[0]
+    return sorted(
+        confirmed,
+        key=lambda way: (0 if way.primary_slot == 1 else 1,
+                         way.tier, way.net))[0]
 
 
 @dataclass
@@ -851,7 +856,8 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
              "volts": way.volts, "amps": way.amps, "tier": way.tier,
              "evidence": way.evidence,
              "prompt_on": way.prompt_on, "prompt_off": way.prompt_off,
-             "override": way.override, "confirmed": way.confirmed}
+             "override": way.override, "confirmed": way.confirmed,
+             "primary_slot": int(way.primary_slot or 0)}
             for way in config.power_inputs],
         "dio_unused": 24,
     }
@@ -951,7 +957,8 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
             prompt_on=str(way.get("prompt_on") or ""),
             prompt_off=str(way.get("prompt_off") or ""),
             override=str(way.get("override") or ""),
-            confirmed=bool(way.get("confirmed", False)))
+            confirmed=bool(way.get("confirmed", False)),
+            primary_slot=int(way.get("primary_slot", 0) or 0))
         for index, way in enumerate(
             (data.get("power_inputs") or []), start=1)
         if isinstance(way, dict)]
