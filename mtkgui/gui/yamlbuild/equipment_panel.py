@@ -48,7 +48,8 @@ from PySide6.QtWidgets import (
 
 from mtkgui.gui.yamlbuild.dialog_layout import hint
 from mtkgui.gui.yamlbuild.equipment_config import (
-    COUNTER_MAX_HZ, DEFAULT_PROMPT_OFF, DEFAULT_PROMPT_ON, FIXTURE_SIGNALS,
+    COUNTER_MAX_HZ, DEFAULT_PROMPT_FCT_ON, DEFAULT_PROMPT_OFF,
+    DEFAULT_PROMPT_ON, FIXTURE_SIGNALS,
     FIXTURE_TYPE_ATE, INSTRUMENT_KEYS, INSTRUMENT_LABEL,
     INSTRUMENT_PARENT, RESOURCE_COUNTER,
     RESOURCE_TOTALIZER, SOURCE_ADAPTER, SOURCE_PSU, VOLTAGE_TOLERANCE_PCT,
@@ -864,15 +865,33 @@ class EquipmentConfigPanel(QWidget):
         outer.addWidget(scroll)
         return page
 
+    def _prompt_defaults(self, source: str) -> tuple[str, str, str]:
+        """The (on, fct_on, off) prompt triple a source starts with."""
+        if source == SOURCE_ADAPTER:
+            return DEFAULT_PROMPT_ON, DEFAULT_PROMPT_FCT_ON, DEFAULT_PROMPT_OFF
+        return "", "", ""
+
     def _on_source(self) -> None:
-        self._config.source = (
+        old_source = self._config.source
+        new_source = (
             SOURCE_PSU if self.src_psu.isChecked() else SOURCE_ADAPTER)
+        # M184: swap a prompt box only when it still holds the default of
+        # the mode being left, so operator-typed text is never overwritten.
+        old_on, old_fct, old_off = self._prompt_defaults(old_source)
+        new_on, new_fct, new_off = self._prompt_defaults(new_source)
+        for box, old_text, new_text in (
+                (self.prompt_on, old_on, new_on),
+                (self.prompt_fct_on, old_fct, new_fct),
+                (self.prompt_off, old_off, new_off)):
+            if box.toPlainText() == old_text:
+                box.setPlainText(new_text)
+        self._config.source = new_source
         # M176: the source choice no longer mutates the Instruments
         # section - the PSU radio is gated on the n5747a availability
         # flag, and clearing that flag here made the adapter a dead end
         # (the gate re-forced the adapter and disabled the radio).
-        self.src_note.setVisible(self._config.source == SOURCE_ADAPTER)
-        self.psu_group.setEnabled(self._config.source == SOURCE_PSU)
+        self.src_note.setVisible(new_source == SOURCE_ADAPTER)
+        self.psu_group.setEnabled(new_source == SOURCE_PSU)
         self._psu_restyle()
         self._changed()
 

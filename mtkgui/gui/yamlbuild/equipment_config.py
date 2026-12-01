@@ -571,10 +571,10 @@ class EquipmentConfig:
     #: M176: whether the readback is tagged in the Event log
     record_psu_to_event_log: bool = True
     release_delay_ms: int = 200
-    prompt_on: str = DEFAULT_PROMPT_ON
-    prompt_off: str = DEFAULT_PROMPT_OFF
+    prompt_on: str | None = None
+    prompt_off: str | None = None
     #: M179: the FCT power-up prompt (one line = one GoStop)
-    prompt_fct_on: str = DEFAULT_PROMPT_FCT_ON
+    prompt_fct_on: str | None = None
     power_rows: list[PowerRow] = field(default_factory=list)
     clock_rows: list[ClockRow] = field(default_factory=list)
     rails: RailsConfig = field(default_factory=RailsConfig)
@@ -593,6 +593,18 @@ class EquipmentConfig:
     def __post_init__(self) -> None:
         if not self.instruments:
             self.instruments = {k: True for k in INSTRUMENT_KEYS}
+        # M184: the operator prompt follows the power source.  A None
+        # sentinel means "not yet set" - fill it from the chosen source;
+        # an explicitly loaded value is never overwritten.
+        if self.prompt_on is None:
+            self.prompt_on = (
+                DEFAULT_PROMPT_ON if self.source == SOURCE_ADAPTER else "")
+        if self.prompt_fct_on is None:
+            self.prompt_fct_on = (
+                DEFAULT_PROMPT_FCT_ON if self.source == SOURCE_ADAPTER else "")
+        if self.prompt_off is None:
+            self.prompt_off = (
+                DEFAULT_PROMPT_OFF if self.source == SOURCE_ADAPTER else "")
 
 
 def default_config() -> EquipmentConfig:
