@@ -96,9 +96,15 @@ def test_validate_adapter_needs_relay_or_prompt():
     cfg.fixture.relay_channel = ""
     ok, item = validate(cfg)
     assert not ok
+    # M184: an empty power-up prompt is the specific refusal now
+    assert item == "adapter source needs a power-up prompt"
+    # a power-up prompt alone is still not enough: the off prompt / relay
+    # is required (the original "relay or both prompts" gate)
+    cfg.prompt_on = "Insert the DUT power adapter, then press Go."
+    ok, item = validate(cfg)
+    assert not ok
     assert item == "adapter power needs the fixture relay or a prompt"
     # both prompts non-empty satisfies it (default prompt_off stays set)
-    cfg.prompt_on = "Insert the DUT power adapter, then press Go."
     cfg.prompt_off = "Remove the DUT power adapter, then press Go."
     assert validate(cfg)[0] is True
 

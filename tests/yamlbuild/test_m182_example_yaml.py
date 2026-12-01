@@ -41,9 +41,10 @@ def test_example_yaml_design_files_are_inside_the_repo():
             f"{key} escapes the repo: {stored}"
 
 
-def test_example_yaml_carries_the_prompt_rows():
-    """The example's ICT test cases carry the node-05 operator prompt."""
+def test_example_yaml_carries_no_adapter_prompt():
+    """The 96317 example is a PSU station: its ICT cases carry no
+    adapter MessageGoStop (M184 - the prompt follows the source)."""
     config = _load()
     cases = config.get("test_workflow", {}).get("ict_test_cases", [])
-    assert any(str(c.get("name", "")).startswith("MessageGoStop")
-               for c in cases)
+    assert not any(str(c.get("name", "")).startswith("MessageGoStop")
+                   for c in cases)

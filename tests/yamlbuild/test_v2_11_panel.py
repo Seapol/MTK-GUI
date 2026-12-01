@@ -69,11 +69,11 @@ def test_wizard_build_ict_panel_generates():
     try:
         panel = wizard._panels["build_ict"]
         assert panel is not None
-        # no power/clock nets yet -> a minimal, still-valid sequence; M179
-        # adds the node-04 power-up prompt (one GoStop per prompt line)
+        # no power/clock nets yet -> a minimal, still-valid sequence; M184
+        # the default source is the PSU, whose deterministic run carries
+        # no adapter GoStop prompt (one Power On / one Power Off only)
         assert [s.name for s in panel.sequence()] == [
             "Init Instruments", "Fixture Ready",
-            "MessageGoStop: Insert the DUT power adapter, then press Go.",
             "Power On DUT", "Power Off DUT", "Reset Instruments"]
     finally:
         wizard.deleteLater()

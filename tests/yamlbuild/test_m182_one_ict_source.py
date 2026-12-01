@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from mtkgui.gui.yamlbuild import power_paths  # noqa: E402
 from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+    SOURCE_ADAPTER,
     ClockRow,
     EquipmentConfig,
     PowerRow,
@@ -65,9 +66,9 @@ def window(qapp):
 
 
 def _equipment_config() -> EquipmentConfig:
-    """A PSU-source node-04 config (the default prompt + one clock row
+    """An adapter-source node-04 config (its prompt rows + one clock row
     that carries its test point ``TP_C2``)."""
-    config = EquipmentConfig()          # source = "psu", prompt_on default
+    config = EquipmentConfig(source=SOURCE_ADAPTER)
     config.power_rows = [
         PowerRow(net=POWER_NET, tp="U1.5", nominal_v=3.3,
                  min_v=3.297, max_v=3.303, channel="daqm908a_1:1"),
@@ -105,9 +106,8 @@ def _make_ready(window) -> None:
 
 
 def test_load_current_yaml_keeps_the_node05_prompt_rows(window):
-    """A PSU-source model with the default prompt -> Load current yaml
-    keeps the node-05 ``MessageGoStop`` rows (the legacy builder had
-    none)."""
+    """An adapter-source model -> Load current yaml keeps the node-05
+    ``MessageGoStop`` rows (the legacy builder had none)."""
     _make_ready(window)
     window._load_current_yaml()
     names = [s[1] for s in window.workflow_page.ict_steps]

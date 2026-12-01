@@ -364,10 +364,17 @@ def main() -> int:
     passed = sum(1 for row in test_rows if row[4] == "PASS")
     failed = [row for row in rows if row[4] in ("FAIL", "Error")]
 
-    # M182 gate 1: the sequence carries the node-05 operator prompt
-    if not any(str(c.get("name", "")).startswith("MessageGoStop")
-               for c in cases):
-        print("[FAIL] no MessageGoStop prompt row in the ICT cases")
+    # M184 gate 1: a PSU station carries no adapter GoStop, and exactly
+    # one Power On DUT (the prompt follows the source, so the old
+    # MessageGoStop row is gone).
+    if any(str(c.get("name", "")).startswith("MessageGoStop")
+           for c in cases):
+        print("[FAIL] a PSU project must not carry the adapter prompt")
+        return 1
+    power_on = sum(1 for c in cases
+                   if str(c.get("name", "")) == "Power On DUT")
+    if power_on != 1:
+        print("[FAIL] a PSU project needs exactly one Power On DUT")
         return 1
     # M182 gate 2: the three design files are inside the repo and exist
     design_params = (state.get("modules") or {}).get(
