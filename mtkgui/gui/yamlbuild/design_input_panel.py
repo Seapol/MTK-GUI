@@ -55,6 +55,7 @@ from PySide6.QtWidgets import (
 from mtkgui.ict.netparse import read_text_any_encoding
 from mtkgui.gui.dialog_sizing import (apply_scroll_to_dialog,
                                       enable_dialog_controls)
+from mtkgui.gui.yamlbuild.design_input_rules import missing_route_file
 from mtkgui.gui.yamlbuild.parser import core_id_from_filename
 from mtkgui.gui.yamlbuild.schema import (
     BATCH_CUSTOMIZED_PREFIX,
@@ -1359,16 +1360,9 @@ class DesignInputPanel(QWidget):
         if not self.batch_value().strip():
             return False, "Batch # is required"
         if self.chk_ict.isChecked():
-            if self.radio_mtk.isChecked():
-                if not self._mtk_sheet_path.strip():
-                    return False, "MTK ICT Excel Sheet is required"
-            elif self.radio_excel.isChecked():
-                if not self._ict_excel_path.strip():
-                    return False, "ICT Excel Spreadsheet is required"
-            else:
-                if not (self.spf_path.strip() and self.net_path.strip()
-                        and self.bom_path.strip()):
-                    return False, "SPF, NET and BoM are all required"
+            reason = missing_route_file(self.values())
+            if reason:
+                return False, reason
         return True, ""
 
     def _reload_bom_label(self) -> None:

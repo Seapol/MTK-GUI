@@ -984,11 +984,14 @@ class YamlBuildPage(QWidget):
 
     # ------------------------------------------------------ M45b gating
     def _design_input_complete(self) -> bool:
-        """M45b: module 01 owns three design files (SPF / NET / BOM) -
-        with ANY of them missing only module 01 may be opened."""
-        params = self.model.get_params("design_input") or {}
-        return all(str(params.get(name, "") or "").strip()
-                   for name in DESIGN_INPUT_FILES)
+        """M178: module 01 is complete when the CHOSEN route's file(s)
+        are recorded - ``files`` needs SPF/NET/BOM, ``excel`` the ICT
+        Excel, ``mtk_sheet`` the MTK ICT Excel Sheet (the same rule
+        node 01 validates, one implementation)."""
+        from mtkgui.gui.yamlbuild.design_input_rules import \
+            missing_route_file
+        return not missing_route_file(
+            self.model.get_params("design_input") or {})
 
     def _module_starred(self, level: str) -> bool:
         """True when one chain level carries the validated star mark."""
@@ -1021,9 +1024,13 @@ class YamlBuildPage(QWidget):
             return ""                     # M45c: independent module
         index = GATING_CHAIN.index(level)
         if not self._design_input_complete():
-            return ("Complete module 01 - Design Input first: load the "
-                    "SPF, NET and BOM files and Apply_Save yaml, then "
-                    "open " + GATING_LEVEL_TITLE[level] + ".")
+            from mtkgui.gui.yamlbuild.design_input_rules import \
+                missing_route_file
+            reason = (missing_route_file(
+                self.model.get_params("design_input") or {})
+                or "its design input files")
+            return (f"Complete module 01 - Design Input first: {reason}, "
+                    f"then open {GATING_LEVEL_TITLE[level]}.")
         previous = GATING_CHAIN[index - 1]
         return (f"Complete module 0{index} - "
                 f"{GATING_LEVEL_TITLE[previous]} first "
