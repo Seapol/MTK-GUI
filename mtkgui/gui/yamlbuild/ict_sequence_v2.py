@@ -390,6 +390,14 @@ def to_engine_cases(steps: list[IctStep], equipment_config) -> list[dict]:
             row["op_params"] = dict(step.params)
         elif step.is_test():
             row.update(_test_limits(step, equipment_config))
+            # M182: the clock test point (the counter routing token, e.g.
+            # "TP_C2") is part of the row name - carry it through the
+            # engine case so Load-current-yaml and the example YAML both
+            # keep it (one ICT sequence source).
+            if step.kind == KIND_CLOCK_HZ:
+                clock_row = _clock_row(equipment_config, step.net)
+                if clock_row is not None and str(clock_row.tp or "").strip():
+                    row["name"] = f"{step.name} ({clock_row.tp})"
         cases.append(row)
     return cases
 

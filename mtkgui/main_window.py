@@ -2556,6 +2556,39 @@ class MainWindow(QMainWindow):
                 self.workflow_page.load_fct_cases(cases)
         self.yaml_build_page.refresh_all()
 
+    def _ict_rows_from_model(self, model, previous) -> list:
+        """One ICT sequence source: the node-05 v2 generator.
+
+        Falls back to the legacy canonical builder only when the project
+        carries no node-04 rows (nothing to join limits or prompts
+        against).
+        """
+        from mtkgui.gui.yamlbuild import power_paths
+        from mtkgui.gui.yamlbuild.ict_sequence import (
+            canonical_ict_sequence,
+            daq_ai_rail_count,
+        )
+        from mtkgui.gui.yamlbuild.ict_sequence_v2 import (
+            generate_sequence as generate_v2,
+            to_engine_cases,
+        )
+        from mtkgui.project_config import _ict_step_from_yaml
+
+        cfg = model.get_equipment_config()
+        if not (cfg.power_rows or cfg.clock_rows or cfg.rails.rows):
+            return canonical_ict_sequence(
+                model.imported.get("testable_nets") or {}, previous,
+                daq_ai_rail_count(model.channel_allocation),
+                allocation=model.channel_allocation)
+        steps = generate_v2(
+            [r.net for r in cfg.power_rows],
+            [r.net for r in cfg.clock_rows],
+            rails_enabled=bool(cfg.rails.rows),
+            fixture_type=cfg.fixture.type,
+            instruments=[k for k, on in cfg.instruments.items() if on],
+            power=power_paths.ict_power(cfg))
+        return [_ict_step_from_yaml(c) for c in to_engine_cases(steps, cfg)]
+
     def _load_current_yaml(self):
         """Load current yaml (user direction 2026-10-13): derive the
         ICT / FCT sequences from the CURRENT Yaml Build model and push
@@ -2592,28 +2625,17 @@ class MainWindow(QMainWindow):
                 stage(0, "Load current yaml: syncing rails")
                 self._sync_rails_to_workflow()
                 if ict_ready:
-                    from mtkgui.gui.yamlbuild.ict_sequence import (
-                        canonical_ict_sequence,
-                        daq_ai_rail_count,
-                    )
                     # user direction 2026-10-14: the regeneration only
                     # re-derives what Auto can - previously filled
                     # Expected / Min / Max cells (manual corrections)
                     # win over the fresh derivation
                     previous = list(page.ict_steps)
-                    # M8: the parsed nominal (nominal_v / nominal_khz)
-                    # carried in imported.testable_nets wins over the
-                    # net-name heuristic
-                    testable = model.imported.get("testable_nets") or {}
-                    # M9: the Build ICT dialog is the single EDIT source
-                    # - this Load path runs the SAME canonical pipeline
-                    # (auto-filled tests + the DIO operations when GPIO
-                    # nets exist + the standard-operation skeleton)
+                    # M182: one ICT sequence source - Load current yaml
+                    # builds through the same node-05 v2 generator (with
+                    # its prompt rows and the clock test point), keeping
+                    # the legacy builder only as the no-config fallback
                     stage(25, "Load current yaml: building ICT tests")
-                    rows = canonical_ict_sequence(
-                        testable, previous,
-                        daq_ai_rail_count(model.channel_allocation),
-                        allocation=model.channel_allocation)
+                    rows = self._ict_rows_from_model(model, previous)
                     self._fill_ict_sequence(rows)
                     loaded.append(f"ICT {len(rows)} tests")
                 if fct_ready:
