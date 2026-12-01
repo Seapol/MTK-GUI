@@ -195,7 +195,9 @@ class _TestableNetRecord:
     def __init__(self, row) -> None:
         self.name = row.name
         point = str(getattr(row, "test_point", "") or "")
-        self.members = [] if point in ("", "NA", "—") else [point]
+        # M174: the NET member tokens win over the test-point fallback
+        self.members = list(getattr(row, "members", None) or []) or (
+            [] if point in ("", "NA", "—") else [point])
         self.isolated = None
         confidence = str(getattr(row, "confidence", "") or "")
         self.confidence = "" if confidence == "NA" else confidence
@@ -520,19 +522,27 @@ class YamlBuildWizard(QWidget):
 
         M172: a net the SPF drawing does not carry is tagged
         ``auto_generated`` (Do Not Test) unless the operator overrode it.
+        M174: the NET member tokens fill what the row does not carry, so
+        node 04's input-rail ranking sees the inlet pins, not the test
+        point alone.
         """
         from mtkgui.yaml_build_page import testable_net_entry
 
         auto = {str(name) for name in (auto_generated or ())}
+        net_members = self._net_member_map()
         testable: dict = {}
         for row in getattr(state, "rows", None) or []:
             category = self._ALLOCATION_CATEGORY.get(
                 str(getattr(row, "category", "")))
             if category is None:
                 continue
+            record = _TestableNetRecord(row)
+            # row members > NET tokens > the test-point fallback
+            record.members = (list(getattr(row, "members", None) or [])
+                              or list(net_members.get(row.name) or [])
+                              or record.members)
             testable[row.name] = testable_net_entry(
-                _TestableNetRecord(row), category,
-                auto_generated=row.name in auto)
+                record, category, auto_generated=row.name in auto)
         self.model.imported["testable_nets"] = testable
 
     # ------------------------------------------------------ M172 SPF flow
@@ -874,6 +884,42 @@ class YamlBuildWizard(QWidget):
         """
         from mtkgui.gui.yamlbuild.design_input_panel import stored_file_path
         return stored_file_path(value).strip()
+
+    def _net_member_map(self) -> dict:
+        """M174: ``net -> NET member tokens`` from the recorded NET file.
+
+        A workbook parse (Route B / C) carries no member tokens, so node
+        04's input-rail ranking reads them from the netlist here.  The
+        result is cached on the model; a missing / unreadable NET stays
+        silent (a Route B parse must never fail because of it).
+        """
+        path = self._route_a_net_file()
+        if not path:
+            return {}
+        cached = self.model.imported.get("net_members")
+        if (isinstance(cached, dict) and cached
+                and self.model.imported.get("net_members_file") == path):
+            return cached
+        from mtkgui.ict.netparse import read_text_any_encoding
+        from mtkgui.ict.netparse.parser import parse_testable_nets
+
+        try:
+            text = read_text_any_encoding(str(self._resolved(path)))
+            result = parse_testable_nets(text)
+        except (OSError, ValueError):
+            return {}
+        mapping: dict[str, list[str]] = {}
+        for rec in (*result.power, *result.clock, *result.gnd,
+                    *result.control_io, *result.others,
+                    *result.filtered_records):
+            if rec.name in mapping:
+                continue
+            members = [str(token) for token in rec.members or []]
+            if members:
+                mapping[rec.name] = members
+        self.model.imported["net_members"] = mapping
+        self.model.imported["net_members_file"] = path
+        return mapping
 
     def _parse_route_a(self, panel, notify: bool = True) -> None:
         """Run a Route A parse from the raw NET text recorded on node 01.

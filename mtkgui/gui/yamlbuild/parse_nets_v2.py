@@ -58,6 +58,10 @@ class V2NetRow:
     #: M173: the workbook's expected R-GND value in ohms (0 = none) -
     #: evidence for node 04, never the ICT threshold itself
     impedance_expect: float = 0.0
+    #: M174: the NET member tokens behind this net (route A / NET
+    #: merge); empty when unknown - node 04's input-rail evidence reads
+    #: them
+    members: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -98,6 +102,9 @@ def collapse_route_a(result: ParseNetsResult) -> V2ParseState:
     ``Diff Pair`` and ``Signal`` (plus control IO / others / every
     filtered record) become **Other**; the pair partner stays recorded
     inside the record for a later pairing node.
+
+    M174: every row keeps the record's NET member tokens
+    (``rec.members``) so node 04 sees the inlet pins behind a rail.
     """
     state = V2ParseState(route=ROUTE_A, gate_ok=True)
     for rec in result.power:
@@ -105,26 +112,42 @@ def collapse_route_a(result: ParseNetsResult) -> V2ParseState:
             name=rec.name, category=CATEGORY_POWER,
             sub_type=NET_TYPE_POWER,
             nominal=rec.nominal or NA,
-            confidence=rec.confidence or NA))
+            confidence=rec.confidence or NA,
+            members=_members_of(rec)))
     for rec in result.clock:
         state.rows.append(V2NetRow(
             name=rec.name, category=CATEGORY_SE_CLOCK,
             sub_type="clock_single",
             nominal=rec.nominal or NA,
-            confidence=rec.confidence or NA))
+            confidence=rec.confidence or NA,
+            members=_members_of(rec)))
     for rec in result.gnd:
         state.rows.append(V2NetRow(
             name=rec.name, category=CATEGORY_GND,
             sub_type=NET_TYPE_GND_REF,
-            confidence=rec.confidence or NA))
+            confidence=rec.confidence or NA,
+            members=_members_of(rec)))
     # control IO / others / filtered (diff pair + signal) -> Other
     for rec in (*result.control_io, *result.others,
                 *result.filtered_records):
         state.rows.append(V2NetRow(
             name=rec.name, category=CATEGORY_OTHER,
             sub_type=_other_sub_type(rec),
-            confidence=rec.confidence or NA))
+            confidence=rec.confidence or NA,
+            members=_members_of(rec)))
     return state
+
+
+def _members_of(rec) -> list[str]:
+    """The record's NET member tokens, order preserved, de-duplicated."""
+    members: list[str] = []
+    seen: set[str] = set()
+    for token in getattr(rec, "members", None) or []:
+        text = str(token)
+        if text and text not in seen:
+            seen.add(text)
+            members.append(text)
+    return members
 
 
 def collapse_route_b(result: RouteBResult) -> V2ParseState:
