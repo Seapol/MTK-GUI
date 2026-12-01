@@ -96,6 +96,8 @@ MECHANISM_MANUAL = "manual"
 
 DEFAULT_PROMPT_ON = "Insert the DUT power adapter, then press Go."
 DEFAULT_PROMPT_OFF = "Remove the DUT power adapter, then press Go."
+#: M179: the FCT block gets its own power-up prompt
+DEFAULT_PROMPT_FCT_ON = "Apply the DUT main supply, then press Go to continue."
 
 # ---------------------------------------------------------------------------
 # Clock (tab 4)
@@ -245,7 +247,7 @@ class PeripheralsConfig:
     dut_console: bool = False
 
 
-#: M171: the operator-facing way names on the Main power inputs card
+#: M171: the operator-facing way names of the power-input ways
 POWER_INPUT_LABELS = ("DC jack", "USB Type-C", "USB-PD inlet", "Bench PSU",
                       "Other")
 
@@ -573,6 +575,8 @@ class EquipmentConfig:
     release_delay_ms: int = 200
     prompt_on: str = DEFAULT_PROMPT_ON
     prompt_off: str = DEFAULT_PROMPT_OFF
+    #: M179: the FCT power-up prompt (one line = one GoStop)
+    prompt_fct_on: str = DEFAULT_PROMPT_FCT_ON
     power_rows: list[PowerRow] = field(default_factory=list)
     clock_rows: list[ClockRow] = field(default_factory=list)
     rails: RailsConfig = field(default_factory=RailsConfig)
@@ -769,7 +773,7 @@ def validate(config: EquipmentConfig) -> tuple[bool, str]:
         return False, ("node 04 has no clock allocation - node 02 parsed "
                        f"{nets} clock net" + ("s" if nets != 1 else ""))
 
-    # 1c. M171: the Main power inputs ways.  Only checked when the parse
+    # 1c. M171: the power-input ways.  Only checked when the parse
     #     produced candidates (a project without them keeps the old gate).
     if config.power_inputs:
         confirmed = [way for way in config.power_inputs if way.confirmed]
@@ -866,7 +870,8 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
                     "record_to_event_log":
                         bool(config.record_psu_to_event_log)},
             "release_delay_ms": config.release_delay_ms,
-            "prompts": {"on": config.prompt_on, "off": config.prompt_off},
+            "prompts": {"on": config.prompt_on, "off": config.prompt_off,
+                        "fct_on": config.prompt_fct_on},
         },
         "channels": {
             "power": [
@@ -949,6 +954,7 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
     prompts = power.get("prompts") or {}
     config.prompt_on = prompts.get("on", DEFAULT_PROMPT_ON)
     config.prompt_off = prompts.get("off", DEFAULT_PROMPT_OFF)
+    config.prompt_fct_on = prompts.get("fct_on", DEFAULT_PROMPT_FCT_ON)
 
     channels = data.get("channels") or {}
     config.power_rows = [

@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
     QFrame,
@@ -34,9 +33,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
+    QPlainTextEdit,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSizePolicy,
     QSpinBox,
     QTableWidget,
@@ -52,8 +52,6 @@ from mtkgui.gui.yamlbuild.equipment_config import (
     INSTRUMENT_PARENT, RESOURCE_COUNTER,
     RESOURCE_TOTALIZER, SOURCE_ADAPTER, SOURCE_PSU, VOLTAGE_TOLERANCE_PCT,
     ClockRow, EquipmentConfig, PowerRow,
-    POWER_INPUT_LABELS, PowerInputWay, adapter_prompt, detect_power_inputs,
-    strongest_way,
     RailRow, capacity_line, clock_limits_hz, map_clock_resource,
     looks_like_component_description, power_point_channel,
     power_voltage_window, r_gnd_threshold,
@@ -504,10 +502,15 @@ class EquipmentConfigPanel(QWidget):
         # M168: size from the BUILT layout - reading the detached page
         # missed wrapped text and the grid, and the old min(..., 480)
         # cap let a dialog open 9 px short of its own minimum.
+        # M179 §1.5: the height is capped at 90 % of the screen (the
+        # prompts page no longer forces a 1180-high dialog).
         lay.activate()
+        cap = int(self._screen_geometry().height() * 0.9)
         hint_h = max(lay.sizeHint().height(), lay.minimumSize().height())
-        dlg.resize(width, hint_h)
-        dlg.setMinimumSize(min(width, 680), lay.minimumSize().height())
+        height = min(hint_h, cap)
+        dlg.resize(width, height)
+        dlg.setMinimumSize(min(width, 680),
+                           min(lay.minimumSize().height(), cap))
         return dlg
 
     # ------------------------------------------------------------- page 1
@@ -692,8 +695,19 @@ class EquipmentConfigPanel(QWidget):
 
     # ------------------------------------------------------------- page 2
     def _build_power_page(self) -> QWidget:
+        # M179 §1.5: the dialog height is capped at 90 % of the screen, so
+        # the page itself scrolls when the screen is short (the M168
+        # clipping helper treats scroll-area internals as viewport content)
         page = QWidget()
-        lay = QVBoxLayout(page)
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea(page)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        content = QWidget()
+        lay = QVBoxLayout(content)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
 
@@ -736,66 +750,6 @@ class EquipmentConfigPanel(QWidget):
             radio.setChecked(is_on)
             del blocker
         lay.addWidget(src)
-
-        # ------------------------------------------------ M171 main inputs
-        # directly under Main input source and above PSU settings: the
-        # parse names the candidate ways (DC jack / USB-C inlets), the
-        # operator confirms which ones the flow may use
-        self.card_inputs = QGroupBox("Main power inputs", page)
-        inputs_lay = QVBoxLayout(self.card_inputs)
-        inputs_lay.setSpacing(6)
-        inputs_top = QHBoxLayout()
-        self.btn_detect_inputs = QPushButton("Detect from BOM")
-        self.btn_detect_inputs.setToolTip(
-            "Re-read node 02's nets + the BOM library and refresh the "
-            "candidate input ways")
-        self.btn_detect_inputs.clicked.connect(self._detect_power_inputs)
-        self.btn_add_way = QPushButton("Add connector…")
-        self.btn_add_way.setToolTip(
-            "Pick an inlet refdes from the BOM for the selected way")
-        self.btn_add_way.clicked.connect(self._on_add_connector)
-        self.btn_remove_way = QPushButton("Remove")
-        self.btn_remove_way.clicked.connect(self._on_remove_way)
-        self.chk_unranked = QCheckBox("Show unranked nets")
-        self.chk_unranked.setToolTip(
-            "Nets the netlist ranks below an input rail (tier -1)")
-        self.chk_unranked.toggled.connect(
-            lambda _checked: self._refresh_power_inputs())
-        for widget in (self.btn_detect_inputs, self.btn_add_way,
-                       self.btn_remove_way, self.chk_unranked):
-            inputs_top.addWidget(widget)
-        inputs_top.addStretch(1)
-        inputs_lay.addLayout(inputs_top)
-        # M176 §2.3: ICT / FCT picks, the connector origin and the pin
-        self.inputs_table = QTableWidget(0, 10, self.card_inputs)
-        self.inputs_table.setHorizontalHeaderLabels(
-            ("ICT", "FCT", "Way", "Net", "Connector", "From", "Pin",
-             "Volts", "Amps", "Evidence"))
-        self.inputs_table.setEditTriggers(
-            QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.inputs_table.verticalHeader().setVisible(False)
-        header = self.inputs_table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        # the evidence column owns the slack - the reasons are the point
-        header.setSectionResizeMode(9, QHeaderView.ResizeMode.Stretch)
-        header.setStretchLastSection(False)
-        self.inputs_table.setMinimumHeight(150)
-        inputs_lay.addWidget(self.inputs_table)
-        self.lbl_connector_hint = self._hint(
-            "No BOM and no SPF match → type the refdes, or use Add "
-            "connector… to pick one from the BOM.", 640)
-        inputs_lay.addWidget(self.lbl_connector_hint)
-        self.lbl_power_drive = self._wrap_label(QLabel("", page), 420)
-        self.lbl_power_drive.setProperty("tone", "muted")
-        inputs_lay.addWidget(self.lbl_power_drive)
-        # M175: a declared slot pointing at a net node 02 does not carry as
-        # Power is a non-blocking warning
-        self.lbl_primary_warning = QLabel("")
-        self.lbl_primary_warning.setObjectName("muted")
-        self.lbl_primary_warning.setWordWrap(True)
-        self.lbl_primary_warning.setVisible(False)
-        inputs_lay.addWidget(self.lbl_primary_warning)
-        lay.addWidget(self.card_inputs)
 
         psu = QGroupBox("PSU settings", page)
         psu_lay = QVBoxLayout(psu)
@@ -854,34 +808,44 @@ class EquipmentConfigPanel(QWidget):
         relay_lay.addWidget(self.relay_box)
         lay.addWidget(relay)
 
+        # M179: one GoStop per prompt line, per flow
         prompts = QGroupBox("Operator prompts", page)
-        prom_form = QFormLayout(prompts)
-        prom_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
-        prom_form.setHorizontalSpacing(14)
-        prom_form.setVerticalSpacing(8)
-        self.prompt_on = QLineEdit(self._config.prompt_on, prompts)
-        self.prompt_on.setMaximumWidth(420)
-        self.prompt_on.textChanged.connect(self._on_prompt)
-        prom_form.addRow("Power-on prompt", self.prompt_on)
-        self.prompt_off = QLineEdit(self._config.prompt_off, prompts)
-        self.prompt_off.setMaximumWidth(420)
-        self.prompt_off.textChanged.connect(self._on_prompt)
-        prom_form.addRow("Power-off prompt", self.prompt_off)
+        prom_lay = QVBoxLayout(prompts)
+        prom_lay.setSpacing(8)
+        self.prompt_on = self._prompt_box(prompts, self._config.prompt_on)
+        self.prompt_fct_on = self._prompt_box(
+            prompts, self._config.prompt_fct_on)
+        self.prompt_off = self._prompt_box(prompts,
+                                           self._config.prompt_off)
+        for label, box in (
+                ("ICT power-up prompt · one line = one GoStop",
+                 self.prompt_on),
+                ("FCT power-up prompt · one line = one GoStop",
+                 self.prompt_fct_on),
+                ("Power-off prompt · used when MTK does not control "
+                 "the DUT supply", self.prompt_off)):
+            prom_lay.addWidget(QLabel(label, prompts))
+            prom_lay.addWidget(box)
+        prom_lay.addWidget(self._hint(
+            "Greyed blocks are disabled in node 01 — the flow will not "
+            "run them.", 660))
         lay.addWidget(prompts)
 
         lay.addWidget(self._hint(
             "rails are derived by the DUT (LDO / DCDC / PMIC), not set here",
             660))
-        # M176 §2.4: the two footer lines say what the flow will generate
+        # M179 §1.4: the two footer lines say what the flow will generate
         self.lbl_ict_footer = self._hint(
-            "ICT: every checked input gets one GoStop row and one voltage "
-            "row; the rails stay energised.", 640)
+            "ICT: the prompt runs as GoStop rows before the DUT is "
+            "energised.", 640)
         lay.addWidget(self.lbl_ict_footer)
         self.lbl_fct_footer = self._hint(
-            "FCT: the checked inputs are energised once, then the FCT "
-            "steps run.", 640)
+            "FCT: the prompt runs as GoStop rows before the FCT steps; "
+            "MTK does not power the DUT.", 640)
         lay.addWidget(self.lbl_fct_footer)
         self._apply_psu_availability()
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
         return page
 
     def _on_source(self) -> None:
@@ -894,7 +858,6 @@ class EquipmentConfigPanel(QWidget):
         self.src_note.setVisible(self._config.source == SOURCE_ADAPTER)
         self.psu_group.setEnabled(self._config.source == SOURCE_PSU)
         self._psu_restyle()
-        self._after_way_change()
         self._changed()
 
     def psu_available(self) -> bool:
@@ -956,17 +919,37 @@ class EquipmentConfigPanel(QWidget):
         self._changed()
 
     def _on_prompt(self) -> None:
-        self._config.prompt_on = self.prompt_on.text()
-        self._config.prompt_off = self.prompt_off.text()
+        self._config.prompt_on = self.prompt_on.toPlainText()
+        self._config.prompt_fct_on = self.prompt_fct_on.toPlainText()
+        self._config.prompt_off = self.prompt_off.toPlainText()
         self._changed()
+
+    def _prompt_box(self, parent, text: str) -> QPlainTextEdit:
+        """M179: a four-line prompt editor (one line = one GoStop)."""
+        box = QPlainTextEdit(parent)
+        box.setMaximumWidth(700)
+        box.setPlainText(text)
+        box.setFixedHeight(box.fontMetrics().lineSpacing() * 4 + 14)
+        box.textChanged.connect(self._on_prompt)
+        return box
+
+    def set_flow_flags(self, ict_on: bool, fct_on: bool) -> None:
+        """M179: grey a prompt whose block node 01 disabled."""
+        self._flow_ict_on = bool(ict_on)
+        self._flow_fct_on = bool(fct_on)
+        self.prompt_on.setEnabled(self._flow_ict_on)
+        self.prompt_fct_on.setEnabled(self._flow_fct_on)
 
     # ------------------------------------------------- M171 power inputs
     def set_power_input_context(self, testable_nets: dict,
                                 bom_file: str = "",
                                 spf: dict | None = None,
                                 net_members: dict | None = None) -> None:
-        """Give the Main power inputs card its node-02 / BOM / SPF /
-        NET sources (M174 adds the netlist member tokens)."""
+        """Give node 04 its node-02 / BOM / SPF / NET sources.
+
+        M179: the input card is gone; the net map still feeds the clock
+        candidates and the old-YAML way validation.  M174 adds the
+        netlist member tokens."""
         self._power_testable = dict(testable_nets or {})
         self._power_spf = dict(spf or {})
         self._power_net_members = dict(net_members or {})
@@ -986,277 +969,6 @@ class EquipmentConfigPanel(QWidget):
             return None
         self._bom_library_cache = library
         return library
-
-    def _parsed_power_nets(self) -> list[str]:
-        return [net for net, info in self._power_testable.items()
-                if str((info or {}).get("category") or "") == "Power"]
-
-    def _detect_power_inputs(self, library: dict | None = None) -> None:
-        """M171 §2: re-read the parse + BOM and refresh the candidates."""
-        detected = detect_power_inputs(
-            self._power_testable,
-            library if library is not None else self._bom_library(),
-            self._power_spf, self._power_net_members)
-        detected_nets = {way.net for way in detected}
-        merged: list = []
-        existing = {way.net: way for way in self._config.power_inputs
-                    if way.net}
-        for way in detected:
-            old = existing.get(way.net)
-            if old is None:
-                merged.append(way)
-                continue
-            # a confirmed way keeps the operator's label / limits / prompts
-            old.tier = way.tier
-            old.evidence = way.evidence
-            old.evidence_source = way.evidence_source
-            if not old.connector:
-                old.connector = way.connector
-            if not old.test_point:
-                old.test_point = way.test_point
-            if old.volts <= 0:
-                old.volts = way.volts
-            merged.append(old)
-        # manual ways (no net, or a net the parse did not produce) stay
-        merged += [way for way in self._config.power_inputs
-                   if not way.net or way.net not in detected_nets]
-        self._config.power_inputs = merged
-        self._refresh_power_inputs()
-        self._after_way_change()
-
-    def _visible_ways(self) -> list:
-        """M176: declared slots first (1, 2, 3), then by tier."""
-        show_all = self.chk_unranked.isChecked()
-        ways = [way for way in self._config.power_inputs
-                if way.confirmed or way.tier >= 0 or show_all]
-        ways.sort(key=lambda way: (
-            0 if way.primary_slot else 1, way.primary_slot or 0,
-            way.tier, way.net))
-        return ways
-
-    def _refresh_power_inputs(self) -> None:
-        """Render the ways (M176 §2.3).
-
-        ICT / FCT phase picks, the connector (editable combo over the
-        BOM's inlet refdes), its origin (BOM / SPF / manual) and the
-        inlet pin from the NET member.
-        """
-        table = self.inputs_table
-        ways = self._visible_ways()
-        candidates = self._connector_candidates()
-        table.blockSignals(True)
-        try:
-            table.setRowCount(len(ways))
-            for index, way in enumerate(ways):
-                ict_box = QCheckBox(table)
-                ict_box.setChecked(bool(way.ict))
-                ict_box.toggled.connect(
-                    lambda checked, w=way: self._on_way_phase(
-                        w, "ict", checked))
-                table.setCellWidget(index, 0, ict_box)
-                fct_box = QCheckBox(table)
-                fct_box.setChecked(bool(way.fct))
-                fct_box.toggled.connect(
-                    lambda checked, w=way: self._on_way_phase(
-                        w, "fct", checked))
-                table.setCellWidget(index, 1, fct_box)
-                combo = QComboBox(table)
-                combo.addItems(POWER_INPUT_LABELS)
-                combo.setCurrentText(way.label)
-                combo.currentTextChanged.connect(
-                    lambda text, w=way: self._on_way_field(
-                        w, "label", text))
-                table.setCellWidget(index, 2, combo)
-                net_combo = QComboBox(table)
-                choices = ["", *self._parsed_power_nets()]
-                if way.net and way.net not in choices:
-                    choices.append(way.net)
-                net_combo.addItems(choices)
-                net_combo.setCurrentText(way.net or "")
-                # M174: a netlist-only inlet says the sheet does not carry it
-                if way.evidence_source == "net":
-                    net_combo.setToolTip(
-                        "netlist only - not in the test sheet")
-                net_combo.currentTextChanged.connect(
-                    lambda text, w=way: self._on_way_field(w, "net", text))
-                table.setCellWidget(index, 3, net_combo)
-                connector = QComboBox(table)
-                connector.setEditable(True)
-                connector.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-                connector.setSizeAdjustPolicy(
-                    QComboBox.SizeAdjustPolicy.AdjustToContents)
-                connector.addItem("")
-                for ref, text in candidates:
-                    connector.addItem(text, ref)
-                current = next((text for ref, text in candidates
-                                if ref == way.connector), "")
-                connector.setEditText(current or way.connector or "")
-                line_edit = connector.lineEdit()
-                if line_edit is not None:
-                    line_edit.setPlaceholderText("type a refdes…")
-                connector.currentTextChanged.connect(
-                    lambda text, w=way: self._on_way_connector(w, text))
-                table.setCellWidget(index, 4, connector)
-                source = {"bom": "BOM", "spf": "SPF",
-                          "manual": "manual"}.get(
-                              str(way.connector_source or ""), "—")
-                source_item = QTableWidgetItem(source)
-                source_item.setFlags(
-                    source_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                table.setItem(index, 5, source_item)
-                pin_item = QTableWidgetItem(way.pin or "—")
-                pin_item.setFlags(
-                    pin_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                table.setItem(index, 6, pin_item)
-                for column, field, value, limit in (
-                        (7, "volts", way.volts, 60.0),
-                        (8, "amps", way.amps, 12.5)):
-                    spin = QDoubleSpinBox(table)
-                    spin.setRange(0.0, limit)
-                    spin.setDecimals(3)
-                    spin.setSuffix(" V" if column == 7 else " A")
-                    spin.setValue(value)
-                    spin.valueChanged.connect(
-                        lambda number, w=way, f=field: self._on_way_field(
-                            w, f, number))
-                    table.setCellWidget(index, column, spin)
-                evidence = QTableWidgetItem(way.evidence or "—")
-                evidence.setFlags(
-                    evidence.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                evidence.setToolTip(way.evidence)
-                table.setItem(index, 9, evidence)
-        finally:
-            table.blockSignals(False)
-        table.setColumnWidth(9, max(220, table.columnWidth(9)))
-
-    def _connector_candidates(self) -> list[tuple[str, str]]:
-        """M176: the BOM's inlet refdes (one shared helper)."""
-        from mtkgui.gui.yamlbuild.equipment_config import (
-            connector_candidates)
-        return connector_candidates(self._bom_library())
-
-    def _on_way_phase(self, way, field: str, checked: bool) -> None:
-        """The ICT / FCT picks; ICT is also the way's participation flag."""
-        setattr(way, field, bool(checked))
-        if field == "ict":
-            way.confirmed = bool(checked)
-        self._changed()
-
-    def _on_way_connector(self, way, text: str) -> None:
-        """The operator's connector pick / typing (M176 §2.3)."""
-        token = str(text or "").split("·")[0].replace(" ", "").upper()
-        way.connector = token
-        if not token:
-            way.connector_source = ""
-        else:
-            refs = {ref for ref, _label in self._connector_candidates()}
-            way.connector_source = "bom" if token in refs else "manual"
-        self._changed()
-
-    def _on_way_field(self, way, field: str, value) -> None:
-        if field in ("volts", "amps"):
-            setattr(way, field, float(value))
-        else:
-            setattr(way, field, str(value))
-        if field == "net":
-            way.prompt_on = (f"Insert the {way.label} ({way.net}), "
-                             "then press Go.")
-            way.prompt_off = f"Remove the {way.label} ({way.net})."
-        self._after_way_change()
-
-    def _on_add_connector(self) -> None:
-        """M176: pick an inlet refdes from the BOM for the selected way."""
-        candidates = self._connector_candidates()
-        if not candidates:
-            return
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Add connector")
-        lay = QVBoxLayout(dialog)
-        combo = QComboBox(dialog)
-        for ref, text in candidates:
-            combo.addItem(text, ref)
-        lay.addWidget(combo)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok
-            | QDialogButtonBox.StandardButton.Cancel, dialog)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        lay.addWidget(buttons)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-        ways = self._visible_ways()
-        row = self.inputs_table.currentRow()
-        target = ways[row] if 0 <= row < len(ways) else None
-        if target is None:
-            target = PowerInputWay(
-                key=f"way{len(self._config.power_inputs) + 1}",
-                label="Other")
-            self._config.power_inputs.append(target)
-        target.connector = str(combo.currentData() or "")
-        target.connector_source = "bom"
-        self._refresh_power_inputs()
-        self._changed()
-
-    def _on_remove_way(self) -> None:
-        ways = self._visible_ways()
-        row = self.inputs_table.currentRow()
-        if not ways:
-            return
-        target = ways[row] if 0 <= row < len(ways) else ways[-1]
-        if target in self._config.power_inputs:
-            self._config.power_inputs.remove(target)
-        self._refresh_power_inputs()
-        self._after_way_change()
-
-    def _after_way_change(self) -> None:
-        """Keep the prompt / PSU line / rails footer in step (M171 §5)."""
-        self._refresh_power_drive()
-        if self._config.source == SOURCE_ADAPTER:
-            confirmed = [way for way in self._config.power_inputs
-                         if way.confirmed]
-            if confirmed:
-                self.prompt_on.setText(
-                    adapter_prompt(self._config.power_inputs))
-                self._config.prompt_on = self.prompt_on.text()
-        self._refresh_rails_orphans()
-        self.content_changed.emit()
-        self.refresh_tiles()
-
-    def _refresh_power_drive(self) -> None:
-        label = ""
-        if self._config.source == SOURCE_PSU:
-            way = strongest_way(self._config.power_inputs)
-            if way is not None:
-                label = f"PSU drives {way.net} ({way.label})"
-        self.lbl_power_drive.setText(label)
-
-    def _refresh_rails_orphans(self) -> None:
-        """Name the rails that are input ways the operator left unconfirmed."""
-        if not self._config.power_inputs:
-            return
-        from mtkgui.ict.netparse.rules import input_rail_tier
-
-        confirmed = {way.net for way in self._config.power_inputs
-                     if way.confirmed}
-        library = self._bom_library()
-        orphans: list[str] = []
-        for row in self._config.rails.rows:
-            info = self._power_testable.get(row.rail) or {}
-            members = list(info.get("members") or [])
-            if not members:
-                continue
-            if row.rail in confirmed:
-                continue
-            if input_rail_tier(members, library) >= 0:
-                orphans.append(row.rail)
-        base = self.lbl_rails_footer.text().split(" · orphan rail:")[0]
-        if not orphans:
-            self.lbl_rails_footer.setText(base)
-            return
-        note = "orphan rail: " + ", ".join(orphans[:3])
-        if len(orphans) > 3:
-            note += f" (+{len(orphans) - 3} more)"
-        self.lbl_rails_footer.setText(f"{base} · {note}")
 
     # ------------------------------------------------------------- page 3
     def _build_rgnd_page(self) -> QWidget:
@@ -1570,14 +1282,11 @@ class EquipmentConfigPanel(QWidget):
         self._merge_power_nets(power, details)
         self._merge_clock_nets(clock, details)
         self._merge_rail_nets(power, details)
-        # M175: node 02's declaration drives the card's primary slots
-        self._seed_primary_ways(parsed.get("primary_inputs"))
         self._refresh_rgnd_table()
         self._refresh_clock_table()
         self._refresh_rails_table()
         self.refresh_tiles()
         self._seed_footer(len(power), len(clock))
-        self._refresh_rails_orphans()
 
     def _seed_footer(self, power: int, clock: int) -> None:
         """Name where the seeded values came from and what is still TBD."""
@@ -1863,51 +1572,6 @@ class EquipmentConfigPanel(QWidget):
                 nxt += 1
             row.order = nxt
             used.add(nxt)
-
-    # ------------------------------------------- M175 primary declarations
-    def _seed_primary_ways(self, mapping) -> None:
-        """Turn node 02's declarations into confirmed card ways.
-
-        The dropdown IS the declaration: a declared slot creates (or
-        reuses) one way labelled ``Primary Input <slot>`` and confirms it.
-        The operator can still clear the checkbox to skip an inlet; a
-        declared net node 02 does not carry as Power only warns
-        (Primary Input 2 points at J45 which node 02 does not classify
-        as Power).
-        """
-        from mtkgui.gui.yamlbuild.primary_inputs import (
-            normalize_primary_inputs)
-
-        declared = normalize_primary_inputs(mapping)
-        ways = self._config.power_inputs
-        # drop the previous declarations first - a net removed from node
-        # 02 must not keep a Primary Input label
-        for way in ways:
-            if way.primary_slot:
-                way.primary_slot = 0
-                if str(way.label or "").startswith("Primary Input"):
-                    way.label = "Other"
-        warnings: list[str] = []
-        for slot in sorted(declared):
-            net = declared[slot]
-            way = next((item for item in ways if item.net == net), None)
-            if way is None:
-                way = PowerInputWay(key=f"primary{slot}", net=net)
-                ways.append(way)
-            way.net = net
-            way.label = f"Primary Input {slot}"
-            way.primary_slot = slot
-            way.confirmed = True
-            info = (self._power_testable or {}).get(net) or {}
-            if str(info.get("category") or "") != "Power":
-                warnings.append(
-                    f"Primary Input {slot} points at {net} which node 02 "
-                    "does not classify as Power")
-        text = "\n".join(warnings)
-        self.lbl_primary_warning.setText(text)
-        self.lbl_primary_warning.setVisible(bool(text))
-        self._refresh_power_inputs()
-        self._refresh_power_drive()
 
     # ------------------------------------------------- editable plan cells
     @staticmethod
@@ -2562,14 +2226,13 @@ class EquipmentConfigPanel(QWidget):
         self.relay_box.setChecked(config.fixture.signals["relay"].enabled)
         self.psu_voltage.setValue(config.psu_voltage)
         self.psu_current.setValue(config.psu_current_limit)
-        self.prompt_on.setText(config.prompt_on)
-        self.prompt_off.setText(config.prompt_off)
+        self.prompt_on.setPlainText(config.prompt_on)
+        self.prompt_fct_on.setPlainText(config.prompt_fct_on)
+        self.prompt_off.setPlainText(config.prompt_off)
         self.lbl_capacity.setText(capacity_line(config.instruments))
         self._refresh_rgnd_table()
         self._refresh_clock_table()
         self._refresh_rails_table()
-        self._refresh_power_inputs()
-        self._refresh_power_drive()
         self._sync_gating()
         self.refresh_tiles()
 
@@ -2580,8 +2243,10 @@ class EquipmentConfigPanel(QWidget):
         ok, item = validate(self._config)
         if not ok:
             return False, f"Not complete: {item}"
-        # M171 §3: a manually added way must exist in node 02's parse
-        parsed = set(self._parsed_power_nets())
+        # M171 §3: a loaded way must exist in node 02's parse (M179: the
+        # page no longer creates ways, old YAML may still carry them)
+        parsed = {str(net) for net, info in self._power_testable.items()
+                  if str((info or {}).get("category") or "") == "Power"}
         if parsed:
             for way in self._config.power_inputs:
                 if way.confirmed and way.net and way.net not in parsed:

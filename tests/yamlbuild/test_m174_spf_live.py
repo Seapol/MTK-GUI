@@ -151,55 +151,22 @@ def test_missing_spf_cache_is_a_warning_not_silence(
 
 
 # -------------------------------------------------- netlist-only inlets
-def _detect(wizard):
-    panel = wizard._panels["parse_ict"]
-    wizard._parse_route_b(panel, notify=False)
-    wizard.goto("equipment")
-    equipment = wizard._panels["equipment"]
-    equipment._detect_power_inputs()
-    return equipment
+def test_excel_route_lists_the_netlist_only_inlets(qapp):
+    """M179: the card is gone, the pure detection still ranks the inlets
+    the workbook does not carry."""
+    from mtkgui.gui.yamlbuild.equipment_config import detect_power_inputs
+    from mtkgui.ict.netparse.bom import load_bom_library
 
-
-def test_power_input_card_shows_the_three_ways_after_a_parse(qapp):
-    """Route A carries the inlets in its own rows; the Excel route reaches
-    the same three through the netlist-only path (B.3)."""
-    # Route A: the NET parse itself carries the inlet members
-    wizard = _wizard(bom_file=str(BOM))
+    wizard = _route_b_wizard()
     try:
         panel = wizard._panels["parse_ict"]
-        wizard._parse_route_a(panel, notify=False)
-        wizard.goto("equipment")
-        equipment = wizard._panels["equipment"]
-        equipment._detect_power_inputs()
-        table = equipment.inputs_table
-        nets = [table.cellWidget(row, 3).currentText()
-                for row in range(table.rowCount())]
-        assert nets[:3] == ["DC_5V_IN", "5V_SDA_PSW", "5V_USB0_OTG"]
-        for row in range(3):
-            assert table.item(row, 9).text() not in ("", "—")
-    finally:
-        wizard.deleteLater()
-    # Route B: the workbook lacks the inlets; the recorded NET supplies them
-    wizard = _route_b_wizard()
-    try:
-        equipment = _detect(wizard)
-        table = equipment.inputs_table
-        nets = [table.cellWidget(row, 3).currentText()
-                for row in range(table.rowCount())]
-        assert nets[:3] == ["DC_5V_IN", "5V_SDA_PSW", "5V_USB0_OTG"]
-        for row in range(3):
-            assert table.item(row, 9).text() not in ("", "—")
-            assert table.cellWidget(row, 3).toolTip() == \
-                "netlist only - not in the test sheet"
-    finally:
-        wizard.deleteLater()
-
-
-def test_excel_route_lists_the_netlist_only_inlets(qapp):
-    wizard = _route_b_wizard()
-    try:
-        equipment = _detect(wizard)
-        by_net = {way.net: way for way in equipment._config.power_inputs}
+        wizard._parse_route_b(panel, notify=False)
+        library, _report, _bom = load_bom_library(str(BOM))
+        ways = detect_power_inputs(
+            wizard.model.imported["testable_nets"], library,
+            wizard.model.imported.get("spf") or {},
+            wizard.model.imported.get("net_members") or {})
+        by_net = {way.net: way for way in ways}
         for net in ("DC_5V_IN", "5V_SDA_PSW", "5V_USB0_OTG"):
             assert by_net[net].evidence_source == "net"
             assert by_net[net].tier >= 0
@@ -209,13 +176,15 @@ def test_excel_route_lists_the_netlist_only_inlets(qapp):
         assert by_net["5V_USB0_OTG"].tier == 1
         # a workbook rail that ranks is still a parse-driven way
         assert not any(way.evidence_source == "net"
-                       for way in equipment._config.power_inputs
-                       if way.net == "SYS_5V0")
+                       for way in ways if way.net == "SYS_5V0")
     finally:
         wizard.deleteLater()
 
 
 def test_netlist_only_ways_do_not_add_allocation_rows(qapp):
+    from mtkgui.gui.yamlbuild.equipment_config import detect_power_inputs
+    from mtkgui.ict.netparse.bom import load_bom_library
+
     wizard = _route_b_wizard()
     try:
         panel = wizard._panels["parse_ict"]
@@ -224,9 +193,11 @@ def test_netlist_only_ways_do_not_add_allocation_rows(qapp):
                             sort_keys=True, default=str)
         count_before = len(wizard.model.imported["testable_nets"])
         pack_before = wizard.model.get_parsed_nets()
-        wizard.goto("equipment")
-        equipment = wizard._panels["equipment"]
-        equipment._detect_power_inputs()
+        library, _report, _bom = load_bom_library(str(BOM))
+        detect_power_inputs(
+            wizard.model.imported["testable_nets"], library,
+            wizard.model.imported.get("spf") or {},
+            wizard.model.imported.get("net_members") or {})
         after = json.dumps(wizard.model.imported["testable_nets"],
                            sort_keys=True, default=str)
         assert after == before
