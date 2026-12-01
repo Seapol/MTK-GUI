@@ -165,23 +165,61 @@ def _reset_step(instruments: list[str] | None = None) -> IctStep:
 
 def generate_sequence(power_nets, clock_nets, rails_enabled: bool,
                       fixture_type: str = "ate",
-                      instruments: list[str] | None = None) -> list[IctStep]:
-    """Build the generated order from node 02 + 04 facts (§3)."""
+                      instruments: list[str] | None = None,
+                      plan: list | None = None) -> list[IctStep]:
+    """Build the generated order from node 02 + 04 facts (§3).
+
+    M176: a ``plan`` (``power_paths.ict_plan``) interleaves the GoStop /
+    unplug prompts with the voltage rows - one supply applied at a time,
+    the last input carrying every Power Voltage row.  Without a plan the
+    output is unchanged.
+    """
     steps = [_init_step(instruments)]
     if fixture_type == "ate":
         steps.append(_fixture_ready_step())
     steps += [IctStep(name=f"R-GND - {n}", kind=KIND_RGND, net=n)
               for n in power_nets]
+    power_steps = [IctStep(name=f"Power Voltage - {n}",
+                           kind=KIND_POWER_VOLTAGE, net=n)
+                   for n in power_nets]
+    clock_steps = [IctStep(name=f"Clock Hz - {n}", kind=KIND_CLOCK_HZ, net=n)
+                   for n in clock_nets]
+    if plan:
+        if rails_enabled:
+            steps.append(_daq_start_step({}))
+        steps.append(_power_on_step())
+        emitted: set[str] = set()
+        for entry in plan:
+            kind = str(entry.get("kind") or "")
+            if kind in ("gostop", "unplug"):
+                steps.append(IctStep(
+                    name=str(entry.get("name") or ""),
+                    kind=KIND_MESSAGE_GO_STOP))
+            elif kind == "voltage":
+                label = str(entry.get("label") or
+                            "Power Voltage - " + str(entry.get("net") or ""))
+                for step in power_steps:
+                    if step.name == label and step.net not in emitted:
+                        emitted.add(step.net)
+                        steps.append(step)
+                        break
+            elif kind == "voltage_all":
+                # the sweep re-measures every power net under the last
+                # supply (an alone-measured net may appear twice)
+                steps.extend(power_steps)
+        if rails_enabled:
+            steps.append(_daq_end_step())
+        steps += clock_steps
+        steps.append(_power_off_step())
+        steps.append(_reset_step(instruments))
+        return steps
     if rails_enabled:
         steps.append(_daq_start_step({}))
     steps.append(_power_on_step())
     if rails_enabled:
         steps.append(_daq_end_step())
-    steps += [IctStep(name=f"Power Voltage - {n}",
-                      kind=KIND_POWER_VOLTAGE, net=n)
-              for n in power_nets]
-    steps += [IctStep(name=f"Clock Hz - {n}", kind=KIND_CLOCK_HZ, net=n)
-              for n in clock_nets]
+    steps += power_steps
+    steps += clock_steps
     steps.append(_power_off_step())
     steps.append(_reset_step(instruments))
     return steps
@@ -238,7 +276,12 @@ def validate_sequence(steps: list[IctStep]) -> tuple[bool, str]:
                        "step")
     if starts:
         s0, e0 = starts[0], ends[0]
-        if e0 - s0 != 2 or steps[s0 + 1].op_type != OP_POWER:
+        # M176: a plan interleaves the operator GoStop rows between the
+        # capture start and end - the pair still wraps the power block
+        plan_rows = any(s.kind == KIND_MESSAGE_GO_STOP
+                        for s in steps[s0:e0])
+        if not plan_rows and (
+                e0 - s0 != 2 or steps[s0 + 1].op_type != OP_POWER):
             return False, ("Rails capture window may only contain the power "
                            "step")
 
@@ -334,6 +377,15 @@ def to_engine_cases(steps: list[IctStep], equipment_config) -> list[dict]:
             if step.power_state:
                 params["state"] = step.power_state
             row["op_params"] = params
+        elif step.kind in (KIND_MESSAGE_OK, KIND_MESSAGE_YES_NO,
+                           KIND_MESSAGE_GO_STOP):
+            # M176: the engine knows these rows by their hud-style name
+            row["kind"] = {
+                KIND_MESSAGE_OK: "MessageOK",
+                KIND_MESSAGE_YES_NO: "MessageYesNo",
+                KIND_MESSAGE_GO_STOP: "MessageGoStop",
+            }[step.kind]
+            row["op_params"] = dict(step.params)
         elif step.is_test():
             row.update(_test_limits(step, equipment_config))
         cases.append(row)

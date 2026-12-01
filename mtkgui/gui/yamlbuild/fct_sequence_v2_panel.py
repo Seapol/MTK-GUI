@@ -359,6 +359,22 @@ class BuildFctSequencePanel(QWidget):
         """The edited sequence (a deep copy)."""
         return copy.deepcopy(self._sequence)
 
+    def insert_power_steps(self, steps: list) -> None:
+        """M176: prepend the node-04 power steps (idempotent).
+
+        Any previous ``power_source == "node04"`` step is dropped first,
+        so re-applying the same plan never duplicates a row.
+        """
+        steps = list(steps or [])
+        current = list(self._sequence.steps or [])
+        kept = [step for step in current
+                if str((step.params or {}).get("power_source") or "")
+                != "node04"]
+        if not steps and len(kept) == len(current):
+            return
+        self._sequence.steps = [*steps, *kept]
+        self._render()
+
     # --------------------------------------------------- console capture
     def set_capture_buffer(self, buffer) -> None:
         """Bind the application CaptureBuffer (main window owns it)."""

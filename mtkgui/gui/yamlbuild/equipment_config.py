@@ -566,6 +566,10 @@ class EquipmentConfig:
     source: str = SOURCE_PSU
     psu_voltage: float = 12.0
     psu_current_limit: float = 3.0
+    #: M176: the optional GoStop after the PSU current readout, and
+    #: whether the readback is tagged in the Event log
+    psu_confirm_after_readout: bool = True
+    record_psu_to_event_log: bool = True
     release_delay_ms: int = 200
     prompt_on: str = DEFAULT_PROMPT_ON
     prompt_off: str = DEFAULT_PROMPT_OFF
@@ -856,7 +860,11 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
         "power_on_off": {
             "source": config.source,
             "psu": {"voltage": config.psu_voltage,
-                    "current_limit": config.psu_current_limit},
+                    "current_limit": config.psu_current_limit,
+                    "confirm_after_readout":
+                        bool(config.psu_confirm_after_readout),
+                    "record_to_event_log":
+                        bool(config.record_psu_to_event_log)},
             "release_delay_ms": config.release_delay_ms,
             "prompts": {"on": config.prompt_on, "off": config.prompt_off},
         },
@@ -933,6 +941,10 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
     psu = power.get("psu") or {}
     config.psu_voltage = float(psu.get("voltage", 12.0))
     config.psu_current_limit = float(psu.get("current_limit", 3.0))
+    config.psu_confirm_after_readout = bool(
+        psu.get("confirm_after_readout", True))
+    config.record_psu_to_event_log = bool(
+        psu.get("record_to_event_log", True))
     config.release_delay_ms = int(power.get("release_delay_ms", 200))
     prompts = power.get("prompts") or {}
     config.prompt_on = prompts.get("on", DEFAULT_PROMPT_ON)

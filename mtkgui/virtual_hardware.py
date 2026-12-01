@@ -231,6 +231,12 @@ class VirtualPSU:
             return self.rng.gauss(0, 0.001)
         return self.v_set * (1 + self.rng.gauss(0, 0.0015))
 
+    def read_current(self):
+        # M176: mirror read_voltage - 5 % gauss when the output is on
+        if not self.output_on:
+            return 0.001
+        return self.i_set * (1 + self.rng.gauss(0, 0.05))
+
 
 # ---------------------------------------------------------------------------
 # pneumatic fixture

@@ -181,7 +181,7 @@ class BuildIctSequencePanel(QWidget):
         #: v2-11b C: the last seed args, so Reset / refresh regenerate
         self._seed: dict = {"power_nets": [], "clock_nets": [],
                             "rails_enabled": False, "fixture_type": "ate",
-                            "instruments": []}
+                            "instruments": [], "plan": []}
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -236,19 +236,22 @@ class BuildIctSequencePanel(QWidget):
     # ------------------------------------------------------------- loading
     def generate(self, power_nets, clock_nets, rails_enabled: bool,
                  fixture_type: str = "ate",
-                 instruments: list[str] | None = None) -> None:
+                 instruments: list[str] | None = None,
+                 plan: list | None = None) -> None:
         self._seed = {"power_nets": list(power_nets),
                       "clock_nets": list(clock_nets),
                       "rails_enabled": bool(rails_enabled),
                       "fixture_type": fixture_type,
-                      "instruments": list(instruments or [])}
+                      "instruments": list(instruments or []),
+                      "plan": list(plan or [])}
         self._steps = generate_sequence(**self._seed)
         self._render()
 
     def refresh(self, power_nets=None, clock_nets=None,
                 rails_enabled: bool | None = None,
                 fixture_type: str | None = None,
-                instruments: list[str] | None = None) -> None:
+                instruments: list[str] | None = None,
+                plan: list | None = None) -> None:
         """Re-seed from the latest node 02/04 facts (wizard revisit).
 
         Stored seed args are reused; the wizard may push fresh ones."""
@@ -263,6 +266,8 @@ class BuildIctSequencePanel(QWidget):
             seed["fixture_type"] = fixture_type
         if instruments is not None:
             seed["instruments"] = list(instruments)
+        if plan is not None:
+            seed["plan"] = list(plan)
         self.generate(**seed)
         # keep the model in step with the re-seeded sequence
         self.content_changed.emit()

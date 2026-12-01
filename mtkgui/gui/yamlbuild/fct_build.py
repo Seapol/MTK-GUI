@@ -572,7 +572,8 @@ def _flash_step(slot: str, flash_mode: str, channel: str,
 def build_fct_sequence(name: str, flash_mode: str = "gui",
                        channel: str = "", cli_command: str = "",
                        cli_done_keyword: str = "done",
-                       body_steps: list | None = None) -> FctSequence:
+                       body_steps: list | None = None,
+                       power_steps: list | None = None) -> FctSequence:
     """Generate the fixed production spine (spec §5.4):
 
     flash stage (GUI_CONFIRM or CLI_RUN per flash_mode) -> FCT body
@@ -587,6 +588,8 @@ def build_fct_sequence(name: str, flash_mode: str = "gui",
         cli_done_keyword: positive keyword marking flash completion.
         body_steps:       optional extra FctStep list between the flash
                           stages (default: one MESSAGE_CHECK).
+        power_steps:      M176: optional node-04 power steps prepended to
+                          the spine (None keeps the historical output).
     """
     body = list(body_steps) if body_steps else [
         FctStep(name="All Tests done.", category=CATEGORY_MESSAGE, type="ok",
@@ -605,6 +608,8 @@ def build_fct_sequence(name: str, flash_mode: str = "gui",
                 type="reset_instruments", timeout_s=0.0,
                 params={"op": OP_RESET_INSTRUMENTS}),
     ]
+    if power_steps is not None:
+        steps = [*power_steps, *steps]
     return FctSequence(name=name, flash_mode=flash_mode, steps=steps)
 
 

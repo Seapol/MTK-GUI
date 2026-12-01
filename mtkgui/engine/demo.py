@@ -249,6 +249,10 @@ def _install_scripted_drivers(force: bool = True):
         def output_off(self):
             pass
 
+        def measure_current(self):
+            # M176: the PSU current readback (the demo rack defaults 1 A)
+            return MeasurementResult(getattr(self, "_i", 1.0), "A")
+
         def measure_voltage(self):
             return MeasurementResult(getattr(self, "_v", 5.0), "V")
 

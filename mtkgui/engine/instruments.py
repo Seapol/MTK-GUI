@@ -640,9 +640,25 @@ class RealGateway:
         drv.set_current(curr)
         drv.output_on()
         readback = drv.measure_voltage()
-        lines.append(f"N5747A set {volt:.2f} V / {curr:.2f} A "
-                     f"(equipment.psu.params) -> output ON, "
-                     f"readback {readback.value:g} V")
+        # M176: current readback when the driver offers it (Equipment
+        # over-limit is an Error, never a FAIL - owner ruling 2026-11-24)
+        read_current = getattr(drv, "measure_current", None)
+        curr_rd = read_current().value if callable(read_current) else None
+        if curr_rd is None:
+            lines.append(
+                f"N5747A set {volt:.2f} V / {curr:.2f} A "
+                f"(equipment.psu.params) -> output ON, "
+                f"readback {readback.value:g} V "
+                "(current readback unavailable)")
+        else:
+            lines.append(
+                f"N5747A set {volt:.2f} V / {curr:.2f} A "
+                f"(equipment.psu.params) -> output ON, "
+                f"readback {readback.value:g} V / {curr_rd:g} A")
+            if float(curr_rd) > float(curr):
+                return GatewayOutcome("Error", lines=[
+                    f"N5747A current {curr_rd:.2f} A over the "
+                    f"{curr:.2f} A limit -> Error (Equipment)"])
         return GatewayOutcome("Done", value=readback.value, lines=lines)
 
     # ------------------------------------------------- measurement rows

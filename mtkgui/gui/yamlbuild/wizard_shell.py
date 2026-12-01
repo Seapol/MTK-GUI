@@ -442,11 +442,26 @@ class YamlBuildWizard(QWidget):
             # back on every change.
             cases = self.model.get_fct_test_cases()
             panel.set_sequence(from_project_fct_cases(cases))
+            # M176: one power-up before the flash spine when the project
+            # does not carry node-04 power steps yet (idempotent)
+            from mtkgui.gui.yamlbuild import power_paths
+            from mtkgui.gui.yamlbuild.equipment_config import SOURCE_ADAPTER
+            eq = self.model.get_equipment_config()
+            if not any(str((step.params or {}).get("power_source") or "")
+                       == "node04" for step in panel.sequence().steps):
+                panel.insert_power_steps(power_paths.fct_power_steps(
+                    eq, adapter=eq.source == SOURCE_ADAPTER))
             panel.content_changed.connect(
                 lambda: self.model.set_fct_test_cases(
                     to_project_fct_cases(panel.sequence())))
-            self.model.set_fct_test_cases(
-                to_project_fct_cases(panel.sequence()))
+            # M176: the generated power steps stay in the panel until the
+            # project actually carries a node-06 sequence - seeding an
+            # empty / legacy-yaml-only project would make the stored list
+            # win over fct_test_config_yaml at save time (M160 rule) and
+            # silently drop its rows.
+            if cases:
+                self.model.set_fct_test_cases(
+                    to_project_fct_cases(panel.sequence()))
             # the v1 dialog remains reachable through the Advanced button
             panel.advanced_requested.connect(self.build_fct_requested.emit)
             return panel
@@ -742,13 +757,17 @@ class YamlBuildWizard(QWidget):
 
     def _seed_build_ict(self, panel) -> None:
         """Seed node 05 from the latest node 04 equipment facts."""
+        from mtkgui.gui.yamlbuild import power_paths
+
         eq = self.model.get_equipment_config()
         panel.refresh(
             [r.net for r in eq.power_rows],
             [r.net for r in eq.clock_rows],
             rails_enabled=bool(eq.rails.rows),
             fixture_type=eq.fixture.type,
-            instruments=[k for k, on in eq.instruments.items() if on])
+            instruments=[k for k, on in eq.instruments.items() if on],
+            # M176: the declared inputs become GoStop / voltage rows
+            plan=power_paths.ict_plan(eq))
 
     def _design_values(self) -> dict:
         """The LIVE node 01 values (fallback: the persisted params).

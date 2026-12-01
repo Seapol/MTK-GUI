@@ -62,7 +62,8 @@ RAILS_START_OP = "DAQ AI Start"
 RAILS_END_OP = "DAQ AI End"
 
 
-def standard_ict_sequence(tests: list, rail_count: int = 0) -> list[tuple]:
+def standard_ict_sequence(tests: list, rail_count: int = 0,
+                          plan: list | None = None) -> list[tuple]:
     """The canonical ICT sequence: the standard-operation skeleton
     around the test rows, with the derived DAQ AI power-rails capture
     (Start / End op pair) wrapping Power On DUT, right BEFORE the
@@ -72,6 +73,12 @@ def standard_ict_sequence(tests: list, rail_count: int = 0) -> list[tuple]:
     parameters win); the rails capture is derived from ``rail_count``
     (the number of U2355A AI power rails allocated in Channel
     Allocation).
+
+    M176: with a ``plan`` (``power_paths.ict_plan``) the mid block
+    follows it row for row - one supply applied at a time, every
+    non-last input measured alone and unplugged, the last input carrying
+    every Power Voltage row.  No plan keeps the historical sequence
+    byte-identical.
     """
     from mtkgui.engine.steps import op_step
 
@@ -87,6 +94,37 @@ def standard_ict_sequence(tests: list, rail_count: int = 0) -> list[tuple]:
              if "R-GND" in str(t[1]) or "Impedance" in str(t[1])]
     rest = [t for t in rows
             if "R-GND" not in str(t[1]) and "Impedance" not in str(t[1])]
+    if plan:
+        power_rows = [t for t in rest
+                      if "Power Voltage - " in str(t[1])]
+        remaining = [t for t in rest
+                     if "Power Voltage - " not in str(t[1])]
+        mid: list[tuple] = []
+        if rail_count:
+            mid.append(op(RAILS_START_OP))
+        emitted: set[int] = set()
+        for entry in plan:
+            kind = str(entry.get("kind") or "")
+            if kind in ("gostop", "unplug"):
+                mid.append(("test", str(entry.get("name") or ""),
+                            "—", "—", "—", "—"))
+            elif kind == "voltage":
+                label = str(entry.get("label") or
+                            "Power Voltage - " + str(entry.get("net") or ""))
+                for index, row in enumerate(power_rows):
+                    if str(row[1]) == label and index not in emitted:
+                        emitted.add(index)
+                        mid.append(row)
+                        break
+            elif kind == "voltage_all":
+                # the sweep re-measures every power net under the last
+                # supply (a net measured alone may legitimately appear
+                # twice across the block - that is the point)
+                mid.extend(power_rows)
+        if rail_count:
+            mid.append(op(RAILS_END_OP))
+        return ([op(n) for n in ICT_OPS_BEFORE_TEST] + r_gnd + mid
+                + remaining + [op(n) for n in ICT_OPS_AFTER_TEST])
     mid = [op(n) for n in ICT_OPS_MID]
     if rail_count:
         mid.insert(0, op(RAILS_START_OP))
