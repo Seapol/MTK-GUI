@@ -88,13 +88,14 @@ def build_config(workflow_page, equipment_page,
     return config
 
 
-def equipment_to_yaml(configs):
+def equipment_to_yaml(configs, include_identified=False):
     """Public wrapper around :func:`_equipment_to_yaml` (M186 B/C need
     it without importing a private name)."""
-    return _equipment_to_yaml(configs)
+    return _equipment_to_yaml(
+        configs, include_identified=include_identified)
 
 
-def _equipment_to_yaml(configs):
+def _equipment_to_yaml(configs, include_identified=False):
     """Equipment page configs -> plain YAML-safe structure.  The
     instrument connection (interface / address) and the parameter
     values are carried so a saved project reconnects directly (user
@@ -108,6 +109,10 @@ def _equipment_to_yaml(configs):
             entry["params"] = dict(cfg["params"])
         if "connection" in cfg:
             entry["connection"] = dict(cfg["connection"])
+        # M186-FIX A: station identities travel only when the caller opts
+        # in (the station save), never in a project YAML.
+        if include_identified and cfg.get("identified"):
+            entry["identified"] = dict(cfg["identified"])
         if "table" in cfg:
             entry["table"] = [
                 {"item": item, "role": role, "status": status}
@@ -619,10 +624,14 @@ def _equipment_from_yaml(data):
             cfg["device_params"] = {
                 device: dict(opts)
                 for device, opts in entry["device_params"].items()}
+        # M186-FIX A: the station identity is restored as its own key, never
+        # as an arbitrary group (a group would lose / misplace it).
+        if entry.get("identified"):
+            cfg["identified"] = dict(entry["identified"])
         # M49a §5: nested group keys (dut.ssh / peripherals.router / ...)
         # and the ATE control-board DIO map are restored as groups.
         reserved = {"title", "fields", "params", "connection", "table",
-                    "device_params"}
+                    "device_params", "identified"}
         groups = {key: dict(value)
                   for key, value in entry.items()
                   if key not in reserved and isinstance(value, dict)

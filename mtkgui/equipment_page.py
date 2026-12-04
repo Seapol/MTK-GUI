@@ -2911,6 +2911,11 @@ class EquipmentPage(QWidget):
         for role, key in (("daq973a", "daq973a"), ("u2355a", "u2355a"),
                           ("n5747a", "psu")):
             entry = result.get(role) or {}
+            # M186-FIX A: persist the identity into the page config so the
+            # station save writes it into capabilities (not just the UI).
+            cfg = self.configs.get(key)
+            if cfg is not None:
+                cfg["identified"] = dict(entry)
             if entry.get("present"):
                 model = str(entry.get("model") or "").strip()
                 serial = str(entry.get("serial") or "").strip()

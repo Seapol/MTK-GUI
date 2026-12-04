@@ -738,7 +738,7 @@ class MainWindow(QMainWindow):
 
         try:
             equipment = project_config.equipment_to_yaml(
-                self.equipment_page.configs)
+                self.equipment_page.configs, include_identified=True)
             console = self.workflow_page.multi_console.station_channels()
             station_id = None
             if self._station_config:
