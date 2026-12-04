@@ -1257,10 +1257,12 @@ class YamlBuildWizard(QWidget):
         # downstream locks - snapshot both the params and the lock set.
         before_locks = tuple(self.model.locked_keys())
         before_nets = repr(self.model.get_parsed_nets())
-        before_values = self._panel_values(key)
-        # M158g: Exit discards the dialog's edits - node 04 writes through
-        # by itself, so its config needs a snapshot of its own.
-        before_equipment = copy.deepcopy(self.model.get_equipment_config())
+        # M185 B: one mutable snapshot - Save Draft refreshes it so Exit
+        # discards edits since the LAST SAVE, not since the window opened.
+        snap = {
+            "values": self._panel_values(key),
+            "equipment": copy.deepcopy(self.model.get_equipment_config()),
+        }
         # clicking a node selects it (the flow view + goto rely on current)
         self.current = key
         self.visited.add(key)
@@ -1347,10 +1349,10 @@ class YamlBuildWizard(QWidget):
         status.setProperty("tone", "info")
         btn_draft = QPushButton("Save Draft")
         btn_draft.setToolTip(
-            "Write the current node values into the project draft YAML "
-            "(no validation, no file is deleted). Closing this window "
-            "keeps the values in the configuration either way.")
-        btn_draft.clicked.connect(lambda: self._save_node_draft(key, status))
+            "Write this node into the project draft YAML. Edits made after "
+            "this save are what Exit would discard.")
+        btn_draft.clicked.connect(
+            lambda: self._save_node_draft(key, status, snap))
         next_step = self._next_node_key(key)
         # M156: one page backwards, leftmost - only when there IS one
         prev_step = self._prev_node_key(key)
@@ -1394,7 +1396,7 @@ class YamlBuildWizard(QWidget):
                 "Check this module, lock it, then open the next step")
             btn_next.clicked.connect(
                 lambda: self._advance_node(key, next_step, dlg, panel,
-                                           sync_actions, status))
+                                           sync_actions, status, snap))
         if btn_back is not None:
             actions.addWidget(btn_back)
         actions.addWidget(btn_lock)
@@ -1449,12 +1451,11 @@ class YamlBuildWizard(QWidget):
         cancel = btns.button(QDialogButtonBox.Cancel)
         cancel.setText("Exit")
         cancel.setToolTip(
-            "Close this node, discarding any edits you just made")
+            "Close this node and discard edits made since the last Save Draft")
 
         def on_exit() -> None:
-            """M158g: Exit really discards - ask once when it would."""
-            if (self._node_changed(key, before_values, before_equipment)
-                    and not self._confirm_discard(dlg)):
+            """M158g/M185 B: Exit discards edits since the last Save Draft."""
+            if self._node_changed(key, snap) and not self._confirm_discard(dlg):
                 return                # Cancel keeps the dialog open
             dlg.reject()
 
@@ -1520,13 +1521,12 @@ class YamlBuildWizard(QWidget):
                 # panel values reach the model on that close.
                 self._collect_panel_values(key)
             else:
-                # M158g: Exit = discard - restore the snapshot instead of
-                # collecting the edits.
-                self._restore_node(key, panel, before_values,
-                                   before_equipment)
+                # M158g/M185 B: Exit = discard - restore the last-saved
+                # snapshot instead of collecting the edits.
+                self._restore_node(key, panel, snap)
             nets_unchanged = repr(self.model.get_parsed_nets()) == before_nets
             if (key in before_locks and not self.model.is_locked(key)
-                    and self._panel_values(key) == before_values
+                    and self._panel_values(key) == snap["values"]
                     and nets_unchanged):
                 # read-only inspection: restore every lock the Unlock released
                 for target in before_locks:
@@ -1656,47 +1656,48 @@ class YamlBuildWizard(QWidget):
             self.model.set_params(key, payload)
 
     # ---------------------------------------------------- M158g discard
-    def _node_changed(self, key: str, before_values: dict,
-                      before_equipment) -> bool:
-        """True when the dialog changed anything since it was opened."""
+    def _node_changed(self, key: str, snap: dict) -> bool:
+        """True when the dialog changed anything since the last save."""
         if key == "equipment":
-            return self.model.get_equipment_config() != before_equipment
-        return self._panel_values(key) != before_values
+            return self.model.get_equipment_config() != snap["equipment"]
+        return self._panel_values(key) != snap["values"]
 
     def _confirm_discard(self, dlg: QDialog) -> bool:
-        """Ask once before Exit throws the dialog's edits away."""
+        """Ask once before Exit throws away edits since the last Save Draft."""
         box = QMessageBox(dlg)
         box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle("Discard changes")
-        box.setText("Discard changes to this node?")
+        box.setWindowTitle("Discard changes to this node?")
+        box.setText("Unsaved changes since the last Save Draft will be lost.")
         discard = box.addButton("Discard",
                                 QMessageBox.ButtonRole.DestructiveRole)
         box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
         box.exec()
         return box.clickedButton() is discard
 
-    def _restore_node(self, key: str, panel: QWidget, before_values: dict,
-                      before_equipment) -> None:
-        """M158g: put the pre-dialog snapshot back (Exit = discard)."""
+    def _restore_node(self, key: str, panel: QWidget, snap: dict) -> None:
+        """M158g/M185 B: put the last-saved snapshot back (Exit = discard)."""
         if key == "equipment":
-            self.model.set_equipment_config(before_equipment)
+            self.model.set_equipment_config(snap["equipment"])
             setter = getattr(panel, "set_values", None)
             if callable(setter):
                 setter(self.model.get_equipment_config())
             return
-        if not before_values:
+        if not snap["values"]:
             return
-        self.model.set_params(key, copy.deepcopy(before_values))
+        self.model.set_params(key, copy.deepcopy(snap["values"]))
         setter = getattr(panel, "set_values", None)
         if callable(setter):
-            setter(copy.deepcopy(before_values))
+            setter(copy.deepcopy(snap["values"]))
 
-    def _save_node_draft(self, key: str, status: QLabel | None = None) -> None:
-        """``Save Draft`` inside a node window (M127).
+    def _save_node_draft(self, key: str, status: QLabel | None = None,
+                         snap: dict | None = None):
+        """``Save Draft`` inside a node window (M127 / M185 B).
 
         Writes the current (possibly incomplete) configuration to the
         project draft YAML - drafts bypass validation on purpose - and
-        reports the destination inside the window.
+        reports the destination inside the window.  Returns the written
+        path, or ``None`` on failure; on success the discard snapshot is
+        refreshed so Exit compares against the last save.
         """
         self._collect_panel_values(key)
         if key == "design_input":
@@ -1710,18 +1711,26 @@ class YamlBuildWizard(QWidget):
         except Exception as exc:   # pragma: no cover - disk failure
             if status is not None:
                 status.setText(f"Draft NOT saved: {exc}")
-            return
+            return None
+        if snap is not None:
+            snap["values"] = self._panel_values(key)
+            snap["equipment"] = copy.deepcopy(
+                self.model.get_equipment_config())
         if status is not None:
             status.setText(f"Draft saved: {path}")
+        return path
 
     def _advance_node(self, key: str, next_key: str, dlg: QDialog, panel,
-                      sync, status: QLabel) -> None:
+                      sync, status: QLabel, snap: dict | None = None) -> None:
         """``Lock & Next``: check + lock this node, then open the next.
 
         M139: the padlock and Next used to be two different clicks for
         one intent ("this node is done, move on").  Next now performs the
-        check itself when the node is still unlocked.
+        check itself when the node is still unlocked.  M185 B: a failed
+        draft write keeps the window open and undoes the lock this call
+        just set.
         """
+        locked_here = False
         if not self.model.is_locked(key):
             ok, message = self._check_and_lock(key, panel)
             if not ok:
@@ -1730,8 +1739,14 @@ class YamlBuildWizard(QWidget):
                 sync()
                 return
             status.setText(f"{sv.step_label(key)} locked - Completed")
+            locked_here = True
             sync()
-        self._save_node_draft(key)
+        path = self._save_node_draft(key, status, snap)
+        if path is None:
+            if locked_here:
+                self.model.set_locked(key, False)
+            sync()
+            return
         dlg.accept()
         QTimer.singleShot(0, lambda target=next_key:
                           self._open_step_dialog(target))

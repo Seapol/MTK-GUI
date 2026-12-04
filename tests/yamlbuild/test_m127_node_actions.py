@@ -172,7 +172,10 @@ def test_next_saves_and_opens_the_successor(qapp, monkeypatch):
     wizard = _wizard(qapp)
     try:
         saved: list = []
-        monkeypatch.setattr(sv, "save_draft", lambda model: saved.append(model))
+        # M185 B: save_draft returns the written Path; return a non-None
+        # path so the draft write reads as success (Next then advances).
+        monkeypatch.setattr(sv, "save_draft",
+                            lambda model: saved.append(model) or "draft.yaml")
         monkeypatch.setattr(sv, "ensure_project_tree", lambda core: None)
 
         wizard._panels["design_input"].set_values({
