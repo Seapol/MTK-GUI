@@ -463,6 +463,17 @@ class EquipmentConfigPanel(QWidget):
         # emphasis the old launcher tile carried via the ``gate`` property)
         self.match_strip.setProperty("gate", True)
         lay.addWidget(self.match_strip)
+
+        # M188 C: the plan-vs-station requirements diff (red strip)
+        self.red_strip = QLabel("", strip)
+        self.red_strip.setObjectName("redStrip")
+        self.red_strip.setWordWrap(True)
+        self.red_strip.setStyleSheet(
+            "QLabel#redStrip { background-color: #fdecea; color: #b91c1c; "
+            "border: 1px solid #b91c1c; padding: 6px; }")
+        self.red_strip.setVisible(False)
+        lay.addWidget(self.red_strip)
+
         lay.addWidget(self._pages["instruments"])
 
         actions = QHBoxLayout()
@@ -657,6 +668,32 @@ class EquipmentConfigPanel(QWidget):
         if lbl_status is not None:
             lbl_status.setText(self._check_status or "Not checked yet")
         self._refresh_mirrors()
+        self._refresh_requirements()
+
+    def _refresh_requirements(self) -> None:
+        """M188 C: re-run the plan-vs-station diff and paint the red strip.
+
+        Saving is never blocked - the strip is informational (FV-63)."""
+        from mtkgui import station_config
+        station = None
+        if callable(self.station_provider):
+            try:
+                station = self.station_provider()
+            except Exception:                     # noqa: BLE001 - never crash
+                station = None
+        if not isinstance(station, dict):
+            self._station_issues = []
+        else:
+            self._station_issues = station_config.check_plan(
+                self._config, [], station)
+        errors = [i for i in self._station_issues if i.severity == "error"]
+        if errors:
+            self.red_strip.setText(
+                "\n".join(f"{i.code}: {i.message}" for i in errors))
+            self.red_strip.setVisible(True)
+        else:
+            self.red_strip.setText("")
+            self.red_strip.setVisible(False)
 
     def _plan_identity_line(self) -> str:
         """The mono plan / station / config-time line (best effort)."""

@@ -650,6 +650,9 @@ class TestWorkFlowPage(QWidget):
         self.gateway = None
         # callable -> the Equipment page configs (set by MainWindow)
         self.equipment_configs_provider = None
+        # M188 C: callable -> the stored plan-vs-station issues (set by
+        # MainWindow); the Run preflight refuses on any error issue.
+        self.station_issues_provider = None
         self.cycle_times = []
         # production statistics: per PRODUCT (one complete test cycle),
         # not per individual test item
@@ -3022,6 +3025,23 @@ class TestWorkFlowPage(QWidget):
         """True while at least one DUT report is still being generated."""
         return self._report_jobs_running > 0
 
+    def _station_issues(self) -> list:
+        """The stored plan-vs-station issues, or [] when not wired."""
+        provider = getattr(self, "station_issues_provider", None)
+        if not callable(provider):
+            return []
+        try:
+            return list(provider() or [])
+        except Exception:                     # noqa: BLE001 - never crash
+            return []
+
+    def _station_requirement_errors(self) -> list[str]:
+        """The blocking ``code: message`` lines (errors only - warnings
+        never block a Run, FV-63)."""
+        return [f"{i.code}: {i.message}"
+                for i in self._station_issues()
+                if getattr(i, "severity", None) == "error"]
+
     def start_run(self, no_debug=False):
         """Run button: pre-test, then step through every test case.
         Long Run > 1 repeats the whole cycle with a pause in between.
@@ -3030,6 +3050,12 @@ class TestWorkFlowPage(QWidget):
         no_debug=True (Ctrl+F5, Run Without Debug): breakpoints are
         ignored for this run (GUI-layer flag only)."""
         if self.run_state == "running":
+            return
+        blocked = self._station_requirement_errors()
+        if blocked:
+            QMessageBox.warning(self, "Station Requirements",
+                                "\n".join(blocked))
+            self._log("Run blocked: " + "; ".join(blocked))
             return
         if self.report_busy:
             QMessageBox.information(

@@ -244,6 +244,20 @@ class YamlBuildWizard(QWidget):
             panel.equipment_provider = provider
 
     @property
+    def station_provider(self):
+        """M188 C: callable returning the full station dict, or None."""
+        return self._station_provider
+
+    @station_provider.setter
+    def station_provider(self, provider) -> None:
+        """Late-bind the station source into the node 04 panel (no second
+        station file path)."""
+        self._station_provider = provider
+        panel = getattr(self, "_panels", {}).get("equipment")
+        if panel is not None:
+            panel.station_provider = provider
+
+    @property
     def capture_buffer(self):
         """M159: the application CaptureBuffer wired by the main window."""
         return getattr(self, "_capture_buffer", None)
@@ -1957,7 +1971,20 @@ class YamlBuildWizard(QWidget):
                 or self._is_skipped(key),
                 locked=self.model.is_locked(key),
                 edited=(self.model.module_has_content(key)
-                        or self._panel_has_content(key)))
+                        or self._panel_has_content(key)),
+                missing=self._equipment_missing_count() if key == "equipment"
+                else 0)
+
+    def _equipment_missing_count(self) -> int:
+        """M188 C: the number of plan-vs-station errors (0 = no badge)."""
+        station = self.station_provider() \
+            if callable(self.station_provider) else None
+        if not isinstance(station, dict):
+            return 0
+        from mtkgui import station_config
+        issues = station_config.check_plan(
+            self.model.get_equipment_config(), [], station)
+        return sum(1 for i in issues if i.severity == "error")
 
     def rebuild_panels(self) -> None:
         """Throw away every live panel and build fresh ones (M140).

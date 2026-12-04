@@ -799,6 +799,9 @@ class MainWindow(QMainWindow):
         # M83/C14: the Run press opens the instrument rack itself
         self.workflow_page.equipment_configs_provider = (
             lambda: self.equipment_page.configs)
+        # M188 C: the Run preflight refuses on a plan-vs-station error
+        self.workflow_page.station_issues_provider = (
+            lambda: getattr(self, "_yaml_station_issues", []) or [])
         _startup_mark("ui: TestWorkFlowPage built")
         self.tabs.addTab(self.workflow_page, "Test Work Flow")
 

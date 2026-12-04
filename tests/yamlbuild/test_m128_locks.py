@@ -102,7 +102,8 @@ def test_visuals_follow_the_lock_and_the_badge_text(wizard):
     assert locked["edited"] is True
 
     todo = wizard.flow.step_visual("parse_ict")
-    assert todo == {"unused": False, "locked": False, "edited": False}
+    assert todo == {"unused": False, "locked": False, "edited": False,
+                    "missing": 0}
 
 
 def test_flow_view_paints_three_colours():

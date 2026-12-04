@@ -153,6 +153,8 @@ _LOCKED = {
 }
 #: badge caption for "never edited" in the yellow state
 _EMPTY_BADGE = (QColor("#8a9099"), QColor("#ffffff"))
+#: M188 C: the red missing-items badge (plan-vs-station errors)
+_MISSING_BADGE = (QColor("#c0392b"), QColor("#ffffff"))
 
 
 class YamlBuildFlowView(QWidget):
@@ -208,26 +210,51 @@ class YamlBuildFlowView(QWidget):
 
     # ------------------------------------------------------ M128 visual
     def set_step_visual(self, key: str, *, unused: bool = False,
-                        locked: bool = False, edited: bool = False) -> None:
+                        locked: bool = False, edited: bool = False,
+                        missing: int = 0) -> None:
         """Set the module colour family and the status badge.
 
         Args:
-            key:    Step key.
-            unused: True when the ICT/FCT selection does not use it
-                    (grey card, no configuration needed).
-            locked: True when the module is locked (green card, badge
-                    ``Completed``).
-            edited: True when the module carries content but is still
-                    open (badge ``Edited``; else ``Empty``).
+            key:     Step key.
+            unused:  True when the ICT/FCT selection does not use it
+                     (grey card, no configuration needed).
+            locked:  True when the module is locked (green card, badge
+                     ``Completed``).
+            edited:  True when the module carries content but is still
+                     open (badge ``Edited``; else ``Empty``).
+            missing: M188 C - the number of plan-vs-station error issues;
+                     > 0 overrides the badge with a red ``N missing``.
         """
         self._visual[key] = {"unused": bool(unused),
                              "locked": bool(locked),
-                             "edited": bool(edited)}
+                             "edited": bool(edited),
+                             "missing": int(missing)}
         self.update()
 
     def step_visual(self, key: str) -> dict:
         """The visual flags of *key* (all False when never set)."""
         return dict(self._visual.get(key) or {})
+
+    def badge_text(self, key: str) -> str:
+        """The status badge caption for *key* (M188 C: red ``N missing``
+        wins over Completed / Edited / Empty when errors exist)."""
+        flags = self._visual.get(key) or {}
+        state = self.step_state(key)
+        unused = bool(flags.get("unused")) or state in ("disabled", "skipped")
+        locked = bool(flags.get("locked")) and not unused
+        edited = bool(flags.get("edited", True))
+        missing = int(flags.get("missing", 0))
+        if locked:
+            text = "Completed"
+        elif unused:
+            text = "Unused"
+        elif edited:
+            text = "Edited"
+        else:
+            text = "Empty"
+        if missing > 0 and not unused:
+            text = f"{missing} missing"
+        return text
 
     # ------------------------------------------------------------ paint
     def paintEvent(self, _event) -> None:
@@ -292,15 +319,9 @@ class YamlBuildFlowView(QWidget):
         unused = bool(flags.get("unused")) or state in ("disabled", "skipped")
         locked = bool(flags.get("locked")) and not unused
         edited = bool(flags.get("edited", True))
+        missing = int(flags.get("missing", 0))
         palette = _UNUSED if unused else (_LOCKED if locked else _TODO)
-        if locked:
-            badge_text = "Completed"
-        elif unused:
-            badge_text = "Unused"
-        elif edited:
-            badge_text = "Edited"
-        else:
-            badge_text = "Empty"
+        badge_text = self.badge_text(key)
 
         painter.save()
         painter.setBrush(palette["fill"])
@@ -346,7 +367,9 @@ class YamlBuildFlowView(QWidget):
         badge_h = 16.0
         badge = QRectF(rect.right() - 7.0 - badge_w,
                        rect.bottom() - 6.0 - badge_h, badge_w, badge_h)
-        if unused:
+        if missing > 0 and not unused:
+            bg, fg = _MISSING_BADGE
+        elif unused:
             bg, fg = _UNUSED["badge_bg"], _UNUSED["badge_text"]
         elif locked:
             bg, fg = _LOCKED["badge_bg"], _LOCKED["badge_text"]
