@@ -1,4 +1,4 @@
-## 07 · Apply & Save Yaml
+## 07 · Apply & Save
 
 The end of the chain. This node shows the generated YAML read-only plus a
 chosen target file - there is nothing to edit here. The padlock is the only

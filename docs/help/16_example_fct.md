@@ -65,7 +65,7 @@ Go to **Yaml Build**. The flow shows seven nodes; for this plan five are
 | 04 Station Resources | Completed | instruments + peripherals |
 | 05 Build ICT Test Sequence | Unused | ICT is disabled |
 | 06 Build FCT Test Sequence | Completed | the 41-row sequence |
-| 07 Apply & Save Yaml | Completed | validation OK, draft/final files |
+| 07 Apply & Save | Completed | validation OK, draft/final files |
 
 Clicking an **Unused** node does not open a dialog — the step is out of
 scope for an FCT-only plan, and that is the expected behaviour.

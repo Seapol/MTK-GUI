@@ -50,7 +50,7 @@ opens the per-channel settings:
 
 - **Serial Connection Settings**: `Port` (dropdown + `Refresh`),
   `Baud` (editable), `Data bits` (default 8), `Parity` (default None),
-  `Stop bits` (default 1) and `HW flow control (RTS/CTS)`.
+  `Stop bits` (default 1).
 - **SSH Connection Settings**: `Host`, `Port`, `User`, `Password`
   (masked).
 - Changes while a channel is online are applied on the next `Open`.

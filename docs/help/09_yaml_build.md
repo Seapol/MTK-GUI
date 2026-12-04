@@ -8,7 +8,7 @@ its own dialog:
 01 Design Input -> (02 Parse nets for ICT  ||  03 Firmware Config)
 -> 04 Station Resources
 -> (05 Build ICT Test Sequence  || 06 Build FCT Test Sequence)
--> 07 Apply & Save Yaml
+-> 07 Apply & Save
 ```
 
 The bar is linear because a bar can only run left to right: the two
@@ -18,8 +18,8 @@ node opens. Nodes the project's ICT / FCT selection switches off stay
 grey and open read-only, so what they hold can still be audited.
 
 The page carries the flowchart only. There is no YAML preview pane, no
-in-page footer and no export strip: the YAML is written by
-`Apply & Save Yaml` on node 07 and by the File menu.
+in-page footer and no export strip: the YAML is written by the padlock on
+node 07 and by the File menu.
 
 ![The seven-node Yaml Build flow](images/04_yaml_build.png)
 
@@ -62,13 +62,12 @@ quietly.
   later node, so a changed upstream fact always re-opens the modules it
   feeds.  The cascade only sticks when the node really changes (M139): an
   `Unlock` you close without editing restores every lock it released.
-- **`Apply_Save yaml` exists on node 07 only** (M135): nodes 01-06 write
-  what you type straight into the model and close with `Exit`, so there is
-  no per-node write button to press - the YAML file is written once, on
-  node 07.  Both node 07 entries write (M139): the in-panel
-  `Apply & Save Yaml` and the footer `Apply_Save yaml` run the same
-  validation and write; the footer closes only after a successful write,
-  and a failed one keeps the window open with the findings.
+- **The padlock on node 07 is the only YAML write** (M135): nodes 01-06
+  write what you type straight into the model and close with `Exit`, so
+  there is no per-node write button to press - the YAML file is written
+  once, on node 07, by the padlock.  The padlock validates, writes
+  atomically and locks; a failed write keeps the window open with the
+  findings.
 - **`Next` and `Save Draft` live inside the dialog** (M124 / M127). Node 01
   hands over to 02, 02 and 03 both hand over to 04, and 04 to 05. Node 07
   is the end of the chain and shows no `Next`; `Save Draft` is on every
@@ -355,13 +354,15 @@ fail`); a row without a judge cannot pass, and the save is blocked with
 that reason.
 
 
-## Node 07 - Apply & Save Yaml
+## Node 07 - Apply & Save
 
 The end of the chain. It shows the generated YAML read-only and the
-validation state, then offers exactly two buttons in a fixed order:
+validation state, then offers two independent outputs in a fixed order:
 
-- **`Apply & Save Yaml`** - validate, write the project YAML in place.
-- **`Save as new yaml`** - write a new file instead of overwriting.
+- **The padlock** - validate and write the project YAML in place. It is
+  the only YAML write action.
+- **`YAML → MTK Excel`** - write the four-sheet MTK ICT workbook. It
+  never writes the YAML.
 
 Node 07 shows no `Next`. If validation fails, the findings are listed and
 nothing is written. A run in progress puts the panel read-only with a
@@ -369,8 +370,8 @@ notice, so configuration cannot change under a running test.
 
 ## Saving, validating, exporting
 
-- **`Apply & Save Yaml`** on node 07: validate, apply to the model, write
-  the project YAML in place (see node 07 above).
+- **The padlock** on node 07: validate, apply to the model, write the
+  project YAML in place (see node 07 above).
 - **`Save Draft`** in every node dialog (M127): snapshot the current node
   values - no validation, no file is deleted - and the window reports the
   draft path. An unfinished node can be parked this way and finished later.

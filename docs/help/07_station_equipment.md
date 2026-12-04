@@ -44,9 +44,9 @@ shows up on the Equipment page as soon as the file is loaded.
   It collects the Equipment-page configs, the console channels and the
   current fixture type, then writes `Station_Equipment_config.yaml`
   atomically. It **never** writes the project YAML.
-- The **project YAML** (`Apply & Save Yaml` on node 07, or the File
-  menu) keeps the per-project equipment snapshot and the console channel
-  **names only** - no ports or credentials.
+- The **project YAML** (the node 07 padlock, or the File menu) keeps the
+  per-project equipment snapshot and the console channel **names only** -
+  no ports or credentials.
 
 The single-source rule: **the station owns the ports and credentials;
 the project stores the channel names.**

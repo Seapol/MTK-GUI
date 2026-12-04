@@ -10,7 +10,7 @@ The Yaml Build page has seven nodes in one flow band:
 
 ```text
 01 Design Input -> (02 Parse nets for ICT || 03 Firmware Config)
--> 04 Station Resources -> (05 Build ICT || 06 Build FCT) -> 07 Apply & Save Yaml
+-> 04 Station Resources -> (05 Build ICT || 06 Build FCT) -> 07 Apply & Save
 ```
 
 The gates are what make this chapter's order mandatory: 01 unlocks 02 and
@@ -188,10 +188,10 @@ stays visible in the model so the gap is auditable.
 
 ## Step 7 - Save the YAML (node 07)
 
-**07 - Apply & Save Yaml** is the only write path: it previews the generated
-YAML read-only, then `Apply & Save Yaml` writes it in place. For a named
-copy use **File → Save as Yaml...**; the proposed name comes from the product
-metadata:
+**07 - Apply & Save** is the only YAML write path: it previews the
+generated YAML read-only, then the padlock writes it in place. For a named
+copy use **File → Save Yaml As...**; the proposed name comes from the
+product metadata:
 
 ```text
 S32N79-RDB-S_96624_EVT-(Proto-1)_rev_1.0.0_Draft.yaml

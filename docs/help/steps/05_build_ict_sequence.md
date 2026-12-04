@@ -14,7 +14,7 @@ This node authors the ICT test sequence: one row per test or operation, in the c
 3. Keep the run order with `Move Up` / `Move Down`.
 4. Press `Reset to generated order` to return to the canonical sequence.
 5. Work through both tables until every row carries its limit.
-6. Press `Lock & Next: 07 · Apply & Save Yaml`.
+6. Press `Lock & Next: 07 · Apply & Save`.
 
 ### Check before you lock
 
