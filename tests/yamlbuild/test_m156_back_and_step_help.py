@@ -85,7 +85,7 @@ def test_every_node_but_the_first_names_the_previous_step(qapp):
             dialog = _open_dialog(wizard, key)
             back = _button(dialog, BACK_BUTTON_NAME)
             assert back is not None, key
-            assert back.text() == f"← Back: {sv.step_label(previous)}"
+            assert back.text() == "← Back"
             draft = next(b for b in dialog.findChildren(QPushButton)
                          if b.text() == "Save Draft")
             # same footer row: one layout holds both widgets
@@ -140,7 +140,7 @@ def test_back_skips_the_route_c_gap(qapp):
         assert wizard._prev_node_key("equipment") == "design_input"
         dialog = _open_dialog(wizard, "equipment")
         back = _button(dialog, BACK_BUTTON_NAME)
-        assert back.text() == f"← Back: {sv.step_label('design_input')}"
+        assert back.text() == "← Back"
     finally:
         wizard.deleteLater()
 

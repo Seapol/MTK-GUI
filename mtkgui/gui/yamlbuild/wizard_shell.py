@@ -49,6 +49,7 @@ LOCK_BUTTON_NAME = "nodeLockButton"
 #: M156: footer helpers - one node backwards, and this node's own step page.
 BACK_BUTTON_NAME = "nodeBackButton"
 HELP_BUTTON_NAME = "nodeHelpButton"
+MAXIMIZE_BUTTON_NAME = "nodeMaximizeButton"
 
 
 def lock_icon(locked: bool, color: str = "#ffffff", size: int = 20) -> QIcon:
@@ -1355,10 +1356,10 @@ class YamlBuildWizard(QWidget):
         prev_step = self._prev_node_key(key)
         btn_back = None
         if prev_step is not None:
-            btn_back = QPushButton(f"← Back: {sv.step_label(prev_step)}")
+            btn_back = QPushButton("← Back")
             btn_back.setObjectName(BACK_BUTTON_NAME)
             btn_back.setToolTip(
-                f"Go back to {sv.step_label(prev_step)} - nothing is written, "
+                "Go back to the previous node - nothing is written, "
                 "your values stay in this configuration.")
             btn_back.clicked.connect(
                 lambda: self._back_node(key, prev_step, dlg))
@@ -1375,12 +1376,22 @@ class YamlBuildWizard(QWidget):
         btn_help.setMaximumWidth(44)
         btn_help.setIcon(help_icon())
         btn_help.clicked.connect(lambda: self._open_node_help(key))
+        # M185 A: Maximize fills the screen with this node and restores the
+        # previous size - the same plain-button family as Save Draft.
+        btn_maximize = QPushButton("⤢ Maximize")
+        btn_maximize.setObjectName(MAXIMIZE_BUTTON_NAME)
+        btn_maximize.setMinimumSize(96, 30)
+        btn_maximize.setMaximumWidth(96)
+        btn_maximize.setToolTip(
+            "Fill the screen with this node; click again to restore the "
+            "previous size")
+        btn_maximize.clicked.connect(
+            lambda: self._toggle_maximize(dlg, btn_maximize))
         btn_next = None
         if next_step:
-            btn_next = QPushButton(f"Lock & Next: {sv.step_label(next_step)} →")
+            btn_next = QPushButton("Lock & Next  →")
             btn_next.setToolTip(
-                f"Check this module, lock it, then open "
-                f"{sv.step_label(next_step)}")
+                "Check this module, lock it, then open the next step")
             btn_next.clicked.connect(
                 lambda: self._advance_node(key, next_step, dlg, panel,
                                            sync_actions, status))
@@ -1388,6 +1399,7 @@ class YamlBuildWizard(QWidget):
             actions.addWidget(btn_back)
         actions.addWidget(btn_lock)
         actions.addWidget(btn_help)
+        actions.addWidget(btn_maximize)
         actions.addWidget(btn_draft)
         actions.addWidget(status, 1)
         if btn_next is not None:
@@ -1422,11 +1434,10 @@ class YamlBuildWizard(QWidget):
                 btn_next.setEnabled(editable)
                 btn_next.setText(
                     f"Next: {sv.step_label(next_step)} →" if locked_now
-                    else f"Lock & Next: {sv.step_label(next_step)} →")
+                    else "Lock & Next  →")
                 btn_next.setToolTip(
                     f"Open {sv.step_label(next_step)}" if locked_now
-                    else ("Check this module, lock it, then open "
-                          f"{sv.step_label(next_step)}"))
+                    else "Check this module, lock it, then open the next step")
 
         btn_lock.clicked.connect(
             lambda: self._toggle_lock(key, panel, sync_actions, status))
@@ -1602,6 +1613,20 @@ class YamlBuildWizard(QWidget):
         """Open the step-by-step page of THIS node (M156)."""
         from mtkgui.gui.help_content import open_step_help
         open_step_help(key)
+
+    def _toggle_maximize(self, dlg: QDialog, button: QPushButton) -> None:
+        """Maximize this node's window, or restore its previous size (M185 A).
+
+        Never touches ``setWindowFlags`` and never adds a title-bar
+        maximize hint: the control must look identical on Windows and
+        macOS.
+        """
+        if dlg.isMaximized():
+            dlg.showNormal()
+            button.setText("⤢ Maximize")
+        else:
+            dlg.showMaximized()
+            button.setText("⤢ Restore")
 
     def _panel_values(self, key: str) -> dict:
         """Snapshot of what the node panel currently shows (M139)."""
