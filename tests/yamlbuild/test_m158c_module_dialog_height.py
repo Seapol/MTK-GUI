@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-"""M158c -> M168: node 04 module dialogs size to their page content.
+"""M158c -> M188: node 04 cards keep their fixed single-screen geometry.
 
-The power dialog's natural hint was 374x746, but the app-wide dialog
-centerer enlarged every dialog to 1.5x on first show (561x1119), leaving
-~400 px of dead space under ``PSU settings``.  M168 moved the height to
-the BUILT dialog layout (wrapped labels + grids counted), so this test
-now measures against that layout instead of the old ``content + 130``
-formula.
+M158c originally sized the per-module dialogs from the built page layout
+(no 1.5x enlargement, no 480 px minimum).  M188 removed the launcher, so
+the retained property is the fixed FV-57 geometry: ATE FIXTURE / POWER at
+250 px, ICT at 354 px, and the folded CONSOLE / NETWORKING bars at 38 px.
 """
 from __future__ import annotations
 
@@ -26,41 +24,20 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def _layout_h(dialog) -> int:
-    layout = dialog.layout()
-    return max(layout.sizeHint().height(),
-               layout.minimumSize().height())
-
-
-def test_module_dialog_height_tracks_page_content(qapp):
+def test_cards_keep_the_fv57_fixed_heights(qapp):
     panel = EquipmentConfigPanel()
     try:
-        panel.btn_check.click()
-        for key in ("power", "fixture", "periph"):
-            dialog = panel.open_module(key)
-            hint = _layout_h(dialog)
-            # M168: the built layout drives the height - no 1.5x
-            # enlargement, no 480 px minimum cap
-            assert dialog.height() >= hint, (key, dialog.height(), hint)
-            assert dialog.height() <= hint + 8, (key, dialog.height(), hint)
-            dialog.close()
+        assert panel.ate_fixture_card.height() == 250
+        assert panel.power_card.height() == 250
+        assert panel.ict_card.height() == 354
     finally:
         panel.deleteLater()
 
 
-def test_module_dialogs_are_not_enlarged_by_the_centerer(qapp):
-    from mtkgui.main_window import DialogCenterer
-    centerer = DialogCenterer(qapp)
-    qapp.installEventFilter(centerer)
+def test_folded_bars_are_38_px_high(qapp):
     panel = EquipmentConfigPanel()
     try:
-        panel.btn_check.click()
-        dialog = panel.open_module("power")
-        hint = _layout_h(dialog)
-        qapp.processEvents()
-        assert dialog.height() <= hint + 8
-        assert dialog.property("_dlg_enlarged") is None
-        dialog.close()
+        assert panel.console_bar.header.height() == 38
+        assert panel.networking_bar.header.height() == 38
     finally:
-        qapp.removeEventFilter(centerer)
         panel.deleteLater()

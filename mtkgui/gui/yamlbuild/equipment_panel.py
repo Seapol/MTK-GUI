@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""v2 node 04 Station Resources — Qt panel (launcher + seven module dialogs).
+"""v2 node 04 Station Resources — Qt panel (single-screen grid).
 
-M131: the old seven-tab strip packed six checkbox rows and a wide table
-into one page and left most of the node dialog empty, so the module pages
-now live behind seven large tiles.  ``Instruments`` gates the other six:
-until the availability check has run the remaining tiles stay grey and
-cannot be opened.
+M188: the seven-card launcher is replaced by one fixed grid that fits a
+1408 x 876 node window: a sticky top strip (plan/station line + match
+strip + Check availability / Acquire), an ATE FIXTURE / POWER row, a
+full-width ICT card with Power nets / Clocks / Rails tabs, and two folded
+CONSOLE / NETWORKING bars.  Capability is read-only, assignment is
+editable (FV-34).
 
 The panel still exposes ``validate()`` so the wizard can block
 ``[Next: 05 >]`` on the completeness gate (§9).
@@ -41,6 +42,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -59,7 +61,7 @@ from mtkgui.gui.yamlbuild.equipment_config import (
     power_voltage_window, r_gnd_threshold,
     rail_ai_channel, validate)
 
-TABS_LOCKED_TEXT = "Run an instrument check first (Instruments)"
+TABS_LOCKED_TEXT = "Run Check availability first"
 
 #: M167: the 80 offered DAQM908A points (node-04 spelling)
 POWER_CHANNELS: tuple[str, ...] = tuple(
@@ -169,31 +171,164 @@ def dialog_clipping(dlg) -> list:
     return clipped
 
 
-#: key, tile title, one-line purpose, dialog width, dialog height
-MODULES: tuple[tuple[str, str, str, int, int], ...] = (
-    ("instruments", "Instruments",
-     "Rack inventory: what is installed, how much capacity is left and "
-     "whether every instrument answers.", 760, 470),
-    ("power", "Power On/Off DUT",
-     "Main input source, current limit, fixture relay and the two operator "
-     "prompts.", 1180, 880),
-    ("rgnd", "R-GND & Voltage",
-     "80-point two-wire R-GND, then the rail voltage window per net.", 1180, 620),
-    ("clock", "Clock",
-     "Single-ended clock nets with ppm tolerance and counter resource.", 1180, 600),
-    ("rails", "Power Rails",
-     "Up-sequence capture: sample rate, window and arm lead (record-only).",
-     1180, 520),
-    ("fixture", "Fixture (ATE)",
-     "Probe ports and the control signals the fixture exposes.", 720, 450),
-    ("periph", "Peripherals",
-     "Bench peripherals the flow may use: Wi-Fi, Bluetooth, router, console.",
-     700, 440),
-)
+#: the seven module keys node 04 still manages (page order, not display)
+_MODULE_KEYS: tuple[str, ...] = (
+    "instruments", "power", "rgnd", "clock", "rails", "fixture", "periph")
 
 
-_TILE_QSS = "QPushButton#moduleTile {{ min-height: {h}px; }}"
-_TILE_DIM_QSS = (" #tileTitle, #tileSub, #tileBadge {{ color: #6b7280; }}")
+def _apply_tone(label: QLabel, tone: str) -> None:
+    """Re-apply a QSS tone property (child labels ignore the parent state)."""
+    label.setProperty("tone", tone)
+    label.style().unpolish(label)
+    label.style().polish(label)
+
+
+class _ModuleHeader(QWidget):
+    """A compact status row: badge + muted subtitle (the per-module tile)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+        self.badge = QLabel("", self)
+        self.badge.setObjectName("moduleBadge")
+        self.badge.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.lbl_sub = QLabel("", self)
+        self.lbl_sub.setObjectName("muted")
+        self.lbl_sub.setWordWrap(True)
+        lay.addWidget(self.badge)
+        lay.addWidget(self.lbl_sub, 1)
+
+    def set_status(self, badge: str, subtitle: str,
+                   tone: str = "muted") -> None:
+        self.badge.setText(badge)
+        _apply_tone(self.badge, tone)
+        self.lbl_sub.setText(subtitle)
+
+
+class _SectionCard(QFrame):
+    """A titled card: title + Use-in-this-plan + right badge, then a muted
+    subtitle and a body.  ``badge`` / ``lbl_sub`` mirror the old tile
+    surface so the node-04 status text stays reachable."""
+
+    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("sectionCard")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 8, 12, 10)
+        lay.setSpacing(5)
+        bar = QHBoxLayout()
+        bar.setSpacing(8)
+        self.lbl_title = QLabel(title, self)
+        self.lbl_title.setObjectName("cardTitle")
+        self.chk_use = QCheckBox("Use in this plan", self)
+        self.chk_use.setChecked(True)
+        self.badge = QLabel("", self)
+        self.badge.setObjectName("moduleBadge")
+        self.badge.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        bar.addWidget(self.lbl_title)
+        bar.addSpacing(10)
+        bar.addWidget(self.chk_use)
+        bar.addStretch(1)
+        bar.addWidget(self.badge)
+        lay.addLayout(bar)
+        self.lbl_sub = QLabel("", self)
+        self.lbl_sub.setObjectName("muted")
+        self.lbl_sub.setWordWrap(True)
+        lay.addWidget(self.lbl_sub)
+        self._body = QVBoxLayout()
+        self._body.setContentsMargins(0, 0, 0, 0)
+        lay.addLayout(self._body, 1)
+
+    def set_body(self, widget: QWidget) -> None:
+        self._body.addWidget(widget, 1)
+
+    def set_status(self, badge: str, subtitle: str,
+                   tone: str = "muted") -> None:
+        self.badge.setText(badge)
+        _apply_tone(self.badge, tone)
+        self.lbl_sub.setText(subtitle)
+
+
+class _FoldedBar(QFrame):
+    """A 38 px bar that expands in place to reveal its body; the count and
+    state stay visible while folded."""
+
+    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("foldedBar")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.header = QPushButton(self)
+        self.header.setObjectName("foldedBarHeader")
+        self.header.setCheckable(True)
+        self.header.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.header.setFixedHeight(38)
+        hl = QHBoxLayout(self.header)
+        hl.setContentsMargins(12, 0, 12, 0)
+        hl.setSpacing(8)
+        self.lbl_title = QLabel(title, self.header)
+        self.lbl_title.setObjectName("cardTitle")
+        self.chk_use = QCheckBox("Use in this plan", self.header)
+        self.chk_use.setChecked(True)
+        self.lbl_sub = QLabel("", self.header)
+        self.lbl_sub.setObjectName("muted")
+        self.badge = QLabel("", self.header)
+        self.badge.setObjectName("moduleBadge")
+        self.badge.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        for widget in (self.lbl_title, self.lbl_sub, self.badge):
+            widget.setAttribute(
+                Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        hl.addWidget(self.lbl_title)
+        hl.addSpacing(10)
+        hl.addWidget(self.chk_use)
+        hl.addWidget(self.lbl_sub, 1)
+        hl.addWidget(self.badge)
+        self.body = QWidget(self)
+        self._body = QVBoxLayout(self.body)
+        self._body.setContentsMargins(12, 6, 12, 6)
+        self.body.setVisible(False)
+        outer.addWidget(self.header)
+        outer.addWidget(self.body)
+        self.header.toggled.connect(self.body.setVisible)
+
+    def set_body(self, widget: QWidget) -> None:
+        self._body.addWidget(widget, 1)
+
+    def set_status(self, badge: str, subtitle: str,
+                   tone: str = "muted") -> None:
+        self.badge.setText(badge)
+        _apply_tone(self.badge, tone)
+        self.lbl_sub.setText(subtitle)
+
+
+class _MatchStrip(QFrame):
+    """The 26 px green match strip under the plan/station line."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("matchStrip")
+        self.setFixedHeight(26)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 2, 10, 2)
+        lay.setSpacing(10)
+        self.badge = QLabel("NOT CHECKED", self)
+        self.badge.setObjectName("moduleBadge")
+        self.lbl_sub = QLabel("availability check still pending", self)
+        self.lbl_sub.setObjectName("muted")
+        lay.addWidget(self.badge)
+        lay.addWidget(self.lbl_sub, 1)
+
+    def set_status(self, badge: str, subtitle: str,
+                   tone: str = "muted") -> None:
+        self.badge.setText(badge)
+        _apply_tone(self.badge, tone)
+        self.lbl_sub.setText(subtitle)
 
 #: M158b: the four station peripherals node 04 mirrors (exact labels).
 PERIPHERAL_LABELS = (
@@ -207,85 +342,22 @@ _PERIPHERAL_SHORT = {"wifi": "Wi-Fi", "bt": "Bluetooth",
                      "router": "Router", "dut_console": "Console"}
 
 
-class ModuleTile(QPushButton):
-    """A large clickable card: bold title, badge, muted two-line status."""
-
-    TILE_HEIGHT = 104
-
-    def __init__(self, title: str, subtitle: str,
-                 parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("moduleTile")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(self.TILE_HEIGHT)
-        # a widget-level min-height wins over an app-level button style
-        # (the legacy Light QSS pins QPushButton to 26 px + padding)
-        self._restyle(False)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding,
-                           QSizePolicy.Policy.Fixed)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(18, 14, 18, 14)
-        lay.setSpacing(6)
-
-        row = QHBoxLayout()
-        row.setSpacing(10)
-        self.lbl_title = QLabel(title, self)
-        self.lbl_title.setObjectName("tileTitle")
-        self.badge = QLabel("", self)
-        self.badge.setObjectName("tileBadge")
-        self.badge.setAlignment(
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        for child in (self.lbl_title, self.badge):
-            child.setAttribute(
-                Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        row.addWidget(self.lbl_title, 1)
-        row.addWidget(self.badge, 0)
-        lay.addLayout(row)
-
-        self.lbl_sub = QLabel(subtitle, self)
-        self.lbl_sub.setObjectName("tileSub")
-        self.lbl_sub.setWordWrap(True)
-        self.lbl_sub.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        lay.addWidget(self.lbl_sub)
-        lay.addStretch(1)
-
-    def set_status(self, badge: str, subtitle: str,
-                   tone: str = "muted") -> None:
-        """Badge text carries the state; the subtitle carries the numbers."""
-        self.badge.setText(badge)
-        self.badge.setProperty("tone", tone)
-        self.badge.style().unpolish(self.badge)
-        self.badge.style().polish(self.badge)
-        self.lbl_sub.setText(subtitle)
-
-    def _restyle(self, dim: bool) -> None:
-        sheet = _TILE_QSS.format(h=self.TILE_HEIGHT)
-        if dim:
-            sheet += _TILE_DIM_QSS
-        self.setStyleSheet(sheet)
-
-    def setEnabled(self, enabled: bool) -> None:  # noqa: N802 (Qt naming)
-        super().setEnabled(enabled)
-        # child labels do not inherit the disabled palette - dim them here
-        self._restyle(not enabled)
-
-
 class EquipmentConfigPanel(QWidget):
-    """Node 04: tile launcher, Instruments gates the rest."""
+    """Node 04: single-screen Station Resources grid."""
 
     content_changed = Signal()
     #: M158b: the fixture / peripheral pages ask for the Equipment tab.
     equipment_page_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None,
-                 equipment_provider=None) -> None:
+                 equipment_provider=None, station_provider=None) -> None:
         super().__init__(parent)
         self._config = EquipmentConfig()
-        self._dialogs: dict[str, QDialog] = {}
         #: M158a: callable returning the Equipment-page node (None = the
         #: panel runs standalone and falls back to its own config).
         self.equipment_provider = equipment_provider
+        #: M188 C: callable returning the full station dict, or None.
+        self.station_provider = station_provider
         #: M158a: the last Check availability result (read-only text).
         self._check_status: str = ""
         #: M167: seed provenance and the TBD lists shown in the footers
@@ -302,31 +374,11 @@ class EquipmentConfigPanel(QWidget):
         #: M174: net -> NET member tokens (netlist-only inlets)
         self._power_net_members: dict = {}
         self._bom_library_cache: dict | None = None
+        #: M188 C: the plan-vs-station requirements diff (StationIssue list)
+        self._station_issues: list = []
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(10)
-
-        self.lbl_intro = QLabel(
-            "Plan view: assign instrument channels here. Physical ports, "
-            "addresses and connection status live on the Equipment page - "
-            "click a card to configure that module.")
-        self.lbl_intro.setObjectName("muted")
-        self.lbl_intro.setWordWrap(True)
-        root.addWidget(self.lbl_intro)
-
-        self.setMinimumWidth(980)   # two comfortable card columns
-        self.setMinimumHeight(540)  # four card rows, no inner scrollbar
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(12)
-        grid.setVerticalSpacing(12)
-        # tiles first: a page handler may call refresh_tiles() while the
-        # pages are still being built (M131 regression)
-        self.tiles: dict[str, ModuleTile] = {}
-        for key, title, blurb, _w, _h in MODULES:
-            tile = ModuleTile(title, blurb, self)
-            tile.clicked.connect(lambda _=False, k=key: self.open_module(k))
-            self.tiles[key] = tile
+        # build the seven pages first (they set the self.* widgets the
+        # grid and the status refreshers read)
         self._pages: dict[str, QWidget] = {
             "instruments": self._build_instruments_page(),
             "power": self._build_power_page(),
@@ -336,23 +388,177 @@ class EquipmentConfigPanel(QWidget):
             "fixture": self._build_fixture_page(),
             "periph": self._build_peripherals_page(),
         }
-        for index, (key, _title, _blurb, _w, _h) in enumerate(MODULES):
-            tile = self.tiles[key]
-            tile.setMinimumWidth(640 if key == "instruments" else 320)
-            # Instruments is the wide banner, the rest form a 2 x 3 grid
-            if key == "instruments":
-                grid.addWidget(tile, 0, 0, 1, 2)
-            else:
-                slot = index - 1
-                grid.addWidget(tile, 1 + slot // 2, slot % 2)
-        # M157: Instruments gates the other six - keep that visible now
-        # that a tile is a card (no accent fill), via the `gate` property.
-        self.tiles["instruments"].setProperty("gate", True)
-        root.addLayout(grid)
-        root.addStretch(1)
+
+        # M188: one fixed grid sized for a 1408 x 876 node window
+        self.PREFERRED_DIALOG_SIZE = (1408, 876)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 8, 12, 8)
+        root.setSpacing(8)
+
+        root.addWidget(self._build_top_strip())
+
+        row1 = QHBoxLayout()
+        row1.setSpacing(12)
+        self.ate_fixture_card = _SectionCard("ATE FIXTURE")
+        self.ate_fixture_card.set_body(self._scroll_host(self._pages["fixture"]))
+        self.power_card = _SectionCard("POWER")
+        self.power_card.set_body(self._pages["power"])
+        for card in (self.ate_fixture_card, self.power_card):
+            card.setFixedHeight(250)
+            row1.addWidget(card, 1)
+        root.addLayout(row1)
+
+        self.ict_card, self.ict_headers = self._build_ict_card()
+        self.ict_card.setFixedHeight(354)
+        root.addWidget(self.ict_card)
+
+        row3 = QHBoxLayout()
+        row3.setSpacing(12)
+        self.console_bar = _FoldedBar("CONSOLE")
+        self.console_bar.set_body(self._build_console_body())
+        self.networking_bar = _FoldedBar("NETWORKING")
+        self.networking_bar.set_body(self._pages["periph"])
+        row3.addWidget(self.console_bar, 1)
+        row3.addWidget(self.networking_bar, 1)
+        root.addLayout(row3)
+
+        root.addWidget(self._build_bottom_bar())
+
+        # the per-module status surface (badge + subtitle) keeps the old
+        # tile keys so the node-04 status text stays reachable
+        self.tiles: dict[str, QWidget] = {
+            "instruments": self.match_strip,
+            "power": self.power_card,
+            "rgnd": self.ict_headers["rgnd"],
+            "clock": self.ict_headers["clock"],
+            "rails": self.ict_headers["rails"],
+            "fixture": self.ate_fixture_card,
+            "periph": self.networking_bar,
+        }
+
+        for card in (self.ate_fixture_card, self.power_card, self.ict_card,
+                     self.console_bar, self.networking_bar):
+            card.chk_use.toggled.connect(
+                lambda _checked=False: self.content_changed.emit())
 
         self._sync_gating()
         self.refresh_tiles()
+
+    # ------------------------------------------------------------- layout
+    def _build_top_strip(self) -> QWidget:
+        """The sticky header: mono plan/station line, match strip,
+        capacity line and the two actions."""
+        strip = QWidget()
+        lay = QVBoxLayout(strip)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+
+        self.lbl_plan_line = QLabel("", strip)
+        self.lbl_plan_line.setObjectName("mono")
+        self.lbl_plan_line.setTextFormat(Qt.TextFormat.PlainText)
+        lay.addWidget(self.lbl_plan_line)
+
+        self.match_strip = _MatchStrip(strip)
+        # M157: the match strip is the gate of the node (keeps the QSS
+        # emphasis the old launcher tile carried via the ``gate`` property)
+        self.match_strip.setProperty("gate", True)
+        lay.addWidget(self.match_strip)
+        lay.addWidget(self._pages["instruments"])
+
+        actions = QHBoxLayout()
+        actions.setSpacing(8)
+        self.btn_details = QPushButton("Details", strip)
+        self.btn_details.setObjectName("flat")
+        self.btn_check = QPushButton("Check availability", strip)
+        self.btn_check.setObjectName("primary")
+        self.btn_check.setMinimumHeight(30)
+        self.btn_check.clicked.connect(self._on_check)
+        self.btn_acquire = QPushButton(
+            "Acquire configuration from Station", strip)
+        self.btn_acquire.setMinimumHeight(30)
+        actions.addWidget(self.btn_details)
+        actions.addStretch(1)
+        actions.addWidget(self.btn_check)
+        actions.addWidget(self.btn_acquire)
+        lay.addLayout(actions)
+        return strip
+
+    def _build_ict_card(self):
+        """The full-width ICT card: Power nets / Clocks / Rails tabs."""
+        card = _SectionCard("ICT")
+        self.ict_tabs = QTabWidget()
+        self.ict_editor_buttons: dict[str, QPushButton] = {}
+        headers: dict[str, _ModuleHeader] = {}
+        for key, tab_title in (("rgnd", "Power nets"),
+                               ("clock", "Clocks"),
+                               ("rails", "Rails")):
+            tab = QWidget()
+            lay = QVBoxLayout(tab)
+            lay.setContentsMargins(0, 4, 0, 0)
+            lay.setSpacing(4)
+            header = _ModuleHeader(tab)
+            headers[key] = header
+            row = QHBoxLayout()
+            row.setSpacing(8)
+            btn = QPushButton("Open editor", tab)
+            btn.setObjectName("flat")
+            btn.clicked.connect(
+                lambda _checked=False, k=key: self._open_editor(k))
+            self.ict_editor_buttons[key] = btn
+            row.addWidget(header, 1)
+            row.addWidget(btn)
+            lay.addLayout(row)
+            lay.addWidget(self._pages[key], 1)
+            self.ict_tabs.addTab(tab, tab_title)
+        card.set_body(self.ict_tabs)
+        return card, headers
+
+    def _open_editor(self, key: str) -> None:
+        """Focus the inline table behind one ICT tab (the full editor)."""
+        attr = {"rgnd": "rgnd_table", "clock": "clock_table",
+                "rails": "rails_table"}.get(key)
+        if attr and hasattr(self, attr):
+            getattr(self, attr).setFocus()
+
+    def _build_console_body(self) -> QWidget:
+        """The read-only CONSOLE bar body (FV-43/44: channels live on the
+        Equipment page)."""
+        body = QWidget()
+        lay = QVBoxLayout(body)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        self.lbl_console_note = self._wrap_label(QLabel(
+            "Serial / SSH console channels are configured on the "
+            "Equipment page (station file).", body), 640)
+        self.lbl_console_note.setObjectName("muted")
+        lay.addWidget(self.lbl_console_note)
+        btn = QPushButton("Open Equipment page", body)
+        btn.clicked.connect(lambda: self.equipment_page_requested.emit())
+        lay.addWidget(btn, 0, Qt.AlignmentFlag.AlignLeft)
+        return body
+
+    @staticmethod
+    def _scroll_host(widget: QWidget) -> QScrollArea:
+        """Host a tall page so only the card body scrolls (FV-53)."""
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(widget)
+        return scroll
+
+    def _build_bottom_bar(self) -> QWidget:
+        """The sticky bottom bar: the plan-parameter summary only."""
+        bar = QWidget()
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(0, 4, 0, 0)
+        lay.setSpacing(8)
+        self.lbl_plan_summary = QLabel("", bar)
+        self.lbl_plan_summary.setObjectName("muted")
+        self.lbl_plan_summary.setWordWrap(True)
+        lay.addWidget(self.lbl_plan_summary, 1)
+        return bar
 
     # ------------------------------------------------------------- helpers
     def _changed(self) -> None:
@@ -364,10 +570,9 @@ class EquipmentConfigPanel(QWidget):
         self._sync_gating()
 
     def _sync_gating(self) -> None:
-        """Every module but Instruments unlocks after the availability check."""
-        for key, tile in self.tiles.items():
-            if key == "instruments":
-                continue
+        """The editable assignment sections unlock after the check; the
+        read-only mirrors (instruments / fixture / peripherals) stay on."""
+        for tile in (self.power_card, self.ict_card):
             tile.setEnabled(self._config.check_run)
             tile.setToolTip("" if self._config.check_run else TABS_LOCKED_TEXT)
 
@@ -435,41 +640,48 @@ class EquipmentConfigPanel(QWidget):
             "muted")
 
         if not cfg.check_run:
-            # a locked module says so instead of showing stale numbers
-            for key in self.tiles:
-                if key == "instruments":
-                    continue
-                self.tiles[key].set_status(
-                    "LOCKED", "Run the availability check in Instruments first",
-                    "muted")
+            # a locked assignment says so instead of showing stale numbers
+            for key in ("power", "rgnd", "clock", "rails"):
+                self.tiles[key].set_status("LOCKED", TABS_LOCKED_TEXT, "muted")
+
+        self.console_bar.set_status(
+            "—", "serial / SSH channels configured on the Equipment page",
+            "muted")
+
+        self.lbl_plan_line.setText(self._plan_identity_line())
+        self.lbl_plan_summary.setText(
+            f"DUT power {src} · {len(cfg.power_rows)} power nets · "
+            f"{len(cfg.clock_rows)} clocks · {self._rails_caption()}")
+
         lbl_status = getattr(self, "lbl_psu_status", None)
         if lbl_status is not None:
             lbl_status.setText(self._check_status or "Not checked yet")
         self._refresh_mirrors()
 
+    def _plan_identity_line(self) -> str:
+        """The mono plan / station / config-time line (best effort)."""
+        station = None
+        if callable(self.station_provider):
+            try:
+                station = self.station_provider()
+            except Exception:                     # noqa: BLE001 - never crash
+                station = None
+        if not isinstance(station, dict):
+            return "station: not loaded"
+        info = station.get("station") or {}
+        parts = []
+        if str(info.get("id") or "").strip():
+            parts.append(f"station {info['id']}")
+        if str(info.get("host") or "").strip():
+            parts.append(f"host {info['host']}")
+        if str(info.get("saved_at") or "").strip():
+            parts.append(f"config {info['saved_at']}")
+        return " · ".join(parts)
 
-    # ------------------------------------------------------------- dialogs
+
+    # ------------------------------------------------------------- pages
     def page(self, key: str) -> QWidget:
         return self._pages[key]
-
-    def open_module(self, key: str) -> QDialog | None:
-        """Open (or raise) the standalone dialog for one module."""
-        if key != "instruments" and not self._config.check_run:
-            return None
-        dlg = self._dialogs.get(key)
-        if dlg is None:
-            dlg = self._make_dialog(key)
-            self._dialogs[key] = dlg
-        dlg.show()
-        dlg.raise_()
-        dlg.activateWindow()
-        return dlg
-
-    def _screen_geometry(self):
-        """The screen the dialog opens on (tests replace this)."""
-        screen = self.screen() or QApplication.primaryScreen()
-        return screen.availableGeometry() if screen is not None \
-            else QRect(0, 0, 1920, 1080)
 
     @staticmethod
     def _wrap_label(label: QLabel, width: int) -> QLabel:
@@ -487,126 +699,20 @@ class EquipmentConfigPanel(QWidget):
         """A node-04 hint label with the wrapped minimum height (M168)."""
         return self._wrap_label(hint(text, width), width - 32)
 
-    def _make_dialog(self, key: str) -> QDialog:
-        spec = next(m for m in MODULES if m[0] == key)
-        _key, title, blurb, width, _height = spec
-        # M168: a 1180 px table must still open on a 1280 px laptop
-        width = min(int(width), int(self._screen_geometry().width() * 0.9))
-        dlg = QDialog(self)
-        dlg.setObjectName("moduleDialog")
-        dlg.setWindowTitle(f"04 · Station Resources · {title}")
-        dlg.setSizeGripEnabled(True)
-
-        lay = QVBoxLayout(dlg)
-        lay.setContentsMargins(20, 18, 20, 16)
-        lay.setSpacing(10)
-
-        lbl_title = QLabel(title, dlg)
-        lbl_title.setObjectName("dialogTitle")
-        lay.addWidget(lbl_title)
-        lay.addWidget(self._wrap_label(hint(blurb, width), width - 40))
-
-        line = QFrame(dlg)
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setObjectName("dialogRule")
-        lay.addWidget(line)
-
-        lay.addWidget(self.page(key), 1)
-
-        foot = QHBoxLayout()
-        foot.addStretch(1)
-        btn_close = QPushButton("Close", dlg)
-        btn_close.setMinimumWidth(110)
-        btn_close.setMinimumHeight(32)
-        btn_close.clicked.connect(dlg.accept)
-        foot.addWidget(btn_close)
-        lay.addLayout(foot)
-
-        # M168: size from the BUILT layout - reading the detached page
-        # missed wrapped text and the grid, and the old min(..., 480)
-        # cap let a dialog open 9 px short of its own minimum.
-        # M179 §1.5: the height is capped at 90 % of the screen (the
-        # prompts page no longer forces a 1180-high dialog).
-        lay.activate()
-        cap = int(self._screen_geometry().height() * 0.9)
-        hint_h = max(lay.sizeHint().height(), lay.minimumSize().height())
-        height = min(hint_h, cap)
-        dlg.resize(width, height)
-        dlg.setMinimumSize(min(width, 680),
-                           min(lay.minimumSize().height(), cap))
-        return dlg
-
     # ------------------------------------------------------------- page 1
     def _build_instruments_page(self) -> QWidget:
+        """Read-only capability line (FV-34).  The enable boxes are gone;
+        Check availability / Acquire live in the top strip."""
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(12)
-
-        self._inst_boxes: dict[str, QCheckBox] = {}
-        main = QGroupBox("DAQ973A mainframe", page)
-        main_lay = QVBoxLayout(main)
-        main_lay.setSpacing(6)
-        for key, label, parent_key in (
-                ("daq973a", "DAQ973A  mainframe", None),
-                ("daqm908a_1", "DAQM908A #1  40 V/Ohm", "daq973a"),
-                ("daqm908a_2", "DAQM908A #2  40 V/Ohm", "daq973a"),
-                ("daqm907a", "DAQM907A  totalizer + 16 DIO", "daq973a")):
-            box = QCheckBox(label, main)
-            box.setChecked(self._config.instruments.get(key, True))
-            if parent_key:
-                box.setContentsMargins(26, 0, 0, 0)
-            box.toggled.connect(
-                lambda _=False, k=key: self._on_instrument(k))
-            self._inst_boxes[key] = box
-            main_lay.addWidget(box)
-        lay.addWidget(main)
-
-        other = QGroupBox("Other instruments", page)
-        other_lay = QVBoxLayout(other)
-        other_lay.setSpacing(6)
-        for key, label in (("u2355a", INSTRUMENT_LABEL["u2355a"]),
-                           ("n5747a", "N5747A  PSU 60 V / 12.5 A")):
-            box = QCheckBox(label, other)
-            box.setChecked(self._config.instruments.get(key, True))
-            box.toggled.connect(
-                lambda _=False, k=key: self._on_instrument(k))
-            self._inst_boxes[key] = box
-            other_lay.addWidget(box)
-        lay.addWidget(other)
-
-        card = QFrame(page)
-        card.setObjectName("infoCard")
-        card_lay = QVBoxLayout(card)
-        card_lay.setContentsMargins(14, 10, 14, 10)
-        lbl_cap_title = QLabel("Capacity", card)
-        lbl_cap_title.setObjectName("muted")
-        card_lay.addWidget(lbl_cap_title)
+        lay.setSpacing(4)
         self.lbl_capacity = self._wrap_label(
-            QLabel(capacity_line(self._config.instruments), card), 640)
-        card_lay.addWidget(self.lbl_capacity)
-        lay.addWidget(card)
-
+            QLabel(capacity_line(self._config.instruments), page), 1200)
+        self.lbl_capacity.setObjectName("muted")
+        lay.addWidget(self.lbl_capacity)
         lay.addStretch(1)
-        self.btn_check = QPushButton("Check availability", page)
-        self.btn_check.setObjectName("primary")
-        self.btn_check.setMinimumHeight(44)
-        self.btn_check.clicked.connect(self._on_check)
-        lay.addWidget(self.btn_check)
         return page
-
-    def _on_instrument(self, key: str) -> None:
-        self._config.instruments[key] = self._inst_boxes[key].isChecked()
-        # cascade: mainframe off -> children off and grey out
-        if key == "daq973a" and not self._config.instruments["daq973a"]:
-            for child in ("daqm908a_1", "daqm908a_2", "daqm907a"):
-                self._inst_boxes[child].setChecked(False)
-                self._config.instruments[child] = False
-        # M176: the adapter no longer forces the PSU checkbox off - the
-        # availability flag drives the source gate instead (removing the
-        # two-way coupling let the adapter be a dead end).
-        self.lbl_capacity.setText(capacity_line(self._config.instruments))
-        self._changed()
 
     def _on_check(self) -> None:
         self._config.check_run = True
@@ -2256,8 +2362,6 @@ class EquipmentConfigPanel(QWidget):
     # ------------------------------------------------------------- model io
     def set_values(self, config: EquipmentConfig) -> None:
         self._config = config
-        for key, box in self._inst_boxes.items():
-            box.setChecked(config.instruments.get(key, True))
         self.src_psu.setChecked(config.source == SOURCE_PSU)
         self.src_adapter.setChecked(config.source == SOURCE_ADAPTER)
         self.src_note.setVisible(config.source == SOURCE_ADAPTER)

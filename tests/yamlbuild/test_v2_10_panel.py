@@ -16,12 +16,13 @@ from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
 def test_instruments_gate_other_tiles():
     panel = EquipmentConfigPanel()
     try:
-        # M131: every tile but Instruments is locked until the check runs
+        # M188: the read-only mirrors stay on; the assignment sections
+        # (POWER / ICT) are locked until the check runs
         assert panel.tiles["instruments"].isEnabled() is True
-        for key, tile in panel.tiles.items():
-            if key == "instruments":
-                continue
-            assert tile.isEnabled() is False
+        assert panel.tiles["fixture"].isEnabled() is True
+        assert panel.tiles["periph"].isEnabled() is True
+        for key in ("power", "rgnd", "clock", "rails"):
+            assert panel.tiles[key].isEnabled() is False
         panel.btn_check.click()
         for key, tile in panel.tiles.items():
             assert tile.isEnabled() is True

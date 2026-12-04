@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""M168: the node-04 dialogs size from the real layout.
+"""M168 -> M188: node 04 pages are hosted inline, never clipped.
 
-Every module dialog used to be sized from the DETACHED page before it was
-placed in the dialog layout (wrapped text + grids did not count) and the
-minimum was capped at 480 px, so Peripherals opened at 274 px - 9 px
-below its own minimum - with the Benched-peripherals card cut mid-row.
+M168 originally sized seven per-module dialogs from the built layout.
+M188 replaced the launcher with one fixed single-screen grid, so the pages
+now reach the node through the inline host (cards / tabs / folded bars).
+The retained property is the same: every page's content stays visible and
+the peripheral rows are never squeezed below their own minimum.
 """
 from __future__ import annotations
 
@@ -12,26 +13,16 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QPoint, QRect, Qt  # noqa: E402
+from PySide6.QtCore import QPoint  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QTableWidget,
 )
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
-    EquipmentConfig,
-)
 from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
     EquipmentConfigPanel,
-    MODULES,
     PERIPHERAL_LABELS,
-    dialog_clipping,
 )
-from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
-
-KEYS = tuple(module[0] for module in MODULES)
-POWER = ["DC_5V_IN", "VDD_3V3", "VDDN", "PMIC_LDO3_1V2_OUT",
-         "VDD1", "VDD2"] + [f"VDD_RAIL_{i:02d}" for i in range(1, 11)]
 
 
 @pytest.fixture(scope="module")
@@ -39,53 +30,36 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def _wizard() -> YamlBuildWizard:
-    """A wizard whose node 04 carries a seeded 96317-shape plan."""
-    wizard = YamlBuildWizard()
-    config = EquipmentConfig()
-    config.check_run = True
-    wizard.model.set_equipment_config(config)
-    details = {net: {"test_point": f"TP{i}.1",
-                     "nominal": "", "limits": "> 10"}
-               for i, net in enumerate(POWER, start=1)}
-    details["CLK_32K"] = {"test_point": "TP20.1", "nominal": "32kHz",
-                          "limits": ""}
-    wizard.model.set_parsed_nets({
+def _panel(qapp) -> EquipmentConfigPanel:
+    panel = EquipmentConfigPanel()
+    panel.apply_parsed_nets({
         "route": "excel", "gate_ok": True, "gate_error": "",
-        "power_nets": POWER, "clock_nets": ["CLK_32K"],
-        "gnd_nets": [], "other_nets": [], "net_details": details})
-    wizard.goto("equipment")
-    return wizard
-
-
-def _open(panel, key: str, qapp):
-    dialog = panel.open_module(key)
-    assert dialog is not None, key
-    dialog.show()
+        "power_nets": [f"VDD_{i}" for i in range(1, 17)],
+        "clock_nets": ["CLK_24M"],
+        "gnd_nets": [], "other_nets": [],
+    })
+    panel.show()
     qapp.processEvents()
-    return dialog
+    return panel
 
 
-# ------------------------------------------------------------- the clipping
-def test_node04_dialogs_open_without_clipping(qapp):
-    wizard = _wizard()
+def test_ict_tabs_host_the_three_tables(qapp):
+    panel = _panel(qapp)
     try:
-        panel = wizard._panels["equipment"]
-        for key in KEYS:
-            dialog = _open(panel, key, qapp)
-            assert dialog_clipping(dialog) == [], key
-            assert dialog.height() >= \
-                dialog.layout().minimumSize().height(), key
-            dialog.close()
+        assert panel.ict_tabs.count() == 3
+        for attr in ("rgnd_table", "clock_table", "rails_table"):
+            table = getattr(panel, attr)
+            assert isinstance(table, QTableWidget), attr
+            assert table.rowCount() > 0, attr
     finally:
-        wizard.deleteLater()
+        panel.deleteLater()
 
 
 def test_peripheral_rows_show_all_four_entries(qapp):
-    wizard = _wizard()
+    panel = _panel(qapp)
     try:
-        panel = wizard._panels["equipment"]
-        dialog = _open(panel, "periph", qapp)
+        panel.networking_bar.header.setChecked(True)
+        qapp.processEvents()
         labels = [panel.periph_labels[key]
                   for key, _label in PERIPHERAL_LABELS]
         states = [panel.periph_states[key]
@@ -105,42 +79,20 @@ def test_peripheral_rows_show_all_four_entries(qapp):
         for index in (0, 1):
             top = labels[index]
             below = labels[index + 2]
-            y_top = top.mapTo(dialog, QPoint(0, 0)).y()
-            y_below = below.mapTo(dialog, QPoint(0, 0)).y()
+            y_top = top.mapTo(panel, QPoint(0, 0)).y()
+            y_below = below.mapTo(panel, QPoint(0, 0)).y()
             assert y_top + top.height() <= y_below
-        dialog.close()
     finally:
-        wizard.deleteLater()
+        panel.deleteLater()
 
 
-def test_dialog_width_is_clamped_to_the_available_screen(qapp):
-    wizard = _wizard()
+def test_tables_scroll_inside_the_ict_card(qapp):
+    panel = _panel(qapp)
     try:
-        panel = wizard._panels["equipment"]
-        panel._screen_geometry = lambda: QRect(0, 0, 800, 800)
-        for key in ("rgnd", "clock", "rails"):
-            dialog = _open(panel, key, qapp)
-            assert dialog.width() <= 720, (key, dialog.width())
-            assert dialog.width() <= 800, key
-            tables = dialog.findChildren(QTableWidget)
-            assert tables, key
-            for table in tables:
-                assert table.horizontalScrollBarPolicy() == \
-                    Qt.ScrollBarPolicy.ScrollBarAsNeeded
-            dialog.close()
+        for attr in ("rgnd_table", "clock_table", "rails_table"):
+            table = getattr(panel, attr)
+            # the table is hosted inside the 354 px ICT card, never an
+            # inline full-height dump of every row
+            assert table.height() <= panel.ict_card.height()
     finally:
-        wizard.deleteLater()
-
-
-def test_dialog_height_is_content_driven(qapp):
-    wizard = _wizard()
-    try:
-        panel = wizard._panels["equipment"]
-        dialog = _open(panel, "periph", qapp)
-        hint = max(dialog.layout().sizeHint().height(),
-                   dialog.layout().minimumSize().height())
-        assert dialog.height() >= hint
-        assert dialog.height() > 274        # the measured clipped height
-        dialog.close()
-    finally:
-        wizard.deleteLater()
+        panel.deleteLater()

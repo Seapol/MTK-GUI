@@ -78,8 +78,6 @@ def test_u2355a_inventory_label_and_capacity_line_report_ai_dio_counters(
         "12 AI + 24 DIO + 2 counters (U2355A) | 1 PSU")
     panel = EquipmentConfigPanel()
     try:
-        assert panel._inst_boxes["u2355a"].text() == \
-            "U2355A  12 AI / 2 counters / 24 DIO"
         assert panel.lbl_capacity.text() == \
             capacity_line(default_config().instruments)
     finally:
@@ -98,7 +96,10 @@ def test_unchecking_u2355a_zeroes_ai_dio_and_rail_channels(qapp):
         assert "12 AI + 24 DIO + 2 counters (U2355A)" in \
             panel.lbl_capacity.text()
         assert panel.lbl_rails_caption.text() == "12 rails waveform-captured"
-        panel._inst_boxes["u2355a"].setChecked(False)
+        # M188: instruments are read-only now - the U2355A flag is driven
+        # by the config, not a node-04 checkbox
+        config.instruments["u2355a"] = False
+        panel.set_values(config)
         cap = capacity_components(config.instruments)
         assert (cap["ai"], cap["dio_u2355a"], cap["counters"]) == (0, 0, 0)
         assert "0 AI + 0 DIO + 0 counters (U2355A)" in \

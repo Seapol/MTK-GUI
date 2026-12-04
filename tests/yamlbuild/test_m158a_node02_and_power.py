@@ -56,6 +56,8 @@ def test_power_page_uses_new_labels(qapp):
 def test_adapter_shows_note_and_grays_psu_settings(qapp):
     panel = EquipmentConfigPanel()
     try:
+        # M188: the POWER assignment is gated until the check runs
+        panel.btn_check.click()
         assert panel.src_note.isHidden()
         assert panel.psu_group.isEnabled()
 
