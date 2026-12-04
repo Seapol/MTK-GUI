@@ -207,7 +207,10 @@ def _audit_one(root: QWidget, w: QWidget, tol: int) -> list[LayoutIssue]:
                     f"right={right}px")
         hint = w.sizeHint().width()
         if hint >= 40:
-            if w.width() > hint * 2.5 + 50:
+            # a read-only path / URL field is stretched by design to show
+            # its full content - that is not an oversized input (M185 E)
+            if (not (isinstance(w, QLineEdit) and w.isReadOnly())
+                    and w.width() > hint * 2.5 + 50):
                 add("input_oversized", "low",
                     f"width={w.width()}px sizeHint={hint}px "
                     f"content-length={_content_length(w)}")

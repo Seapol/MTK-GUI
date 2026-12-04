@@ -133,6 +133,28 @@ KNOWN_ISSUES: dict[str, list[str]] = {
         "input_oversized|QLineEdit|width=692px sizeHint=140px "
         "content-length=15",
     ],
+    # node dialogs (M185 E first audited the seven wizard nodes) ------------
+    # QFormLayout / row layouts stretch short fields to the dialog body
+    # width (cosmetic, same accepted stretch as the dialogs above)
+    "QDialog / QScrollArea / QWidget#qt_scrollarea_viewport / "
+    "FirmwareConfigPanel": [
+        "input_oversized|QComboBox|width=609px sizeHint=93px content-length=3",
+        "input_oversized|QLineEdit|width=525px sizeHint=108px "
+        "content-length=0",
+        "input_oversized|QLineEdit|width=609px sizeHint=108px "
+        "content-length=0",
+        "input_oversized|QLineEdit|width=624px sizeHint=108px "
+        "content-length=0",
+    ],
+    "QDialog / QScrollArea / QWidget#qt_scrollarea_viewport / "
+    "BuildFctSequencePanel": [
+        "input_oversized|QComboBox|width=299px sizeHint=76px content-length=0",
+        "input_oversized|QComboBox|width=299px sizeHint=82px content-length=5",
+        "input_oversized|QComboBox|width=299px sizeHint=97px content-length=9",
+        "input_oversized|QDoubleSpinBox|width=299px sizeHint=86px "
+        "content-length=1",
+        "input_oversized|QSpinBox|width=299px sizeHint=45px content-length=1",
+    ],
 }
 
 #: windows the sweep cannot build with ``None`` service deps (elaborate
