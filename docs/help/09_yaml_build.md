@@ -118,6 +118,17 @@ quietly.
 
 If the draft write fails the window stays open and the status line reads `Draft NOT saved: <reason>.`
 
+### Resume a saved draft (M187)
+
+`Save Draft` is the only action that survives a restart; `Exit` only
+discards edits made after the last `Save Draft`. When a draft for this
+project is newer than the last session state, the page shows the inline
+`Draft found for this project` strip (not a pop-up) with `Continue draft`,
+`Open folder`, `Start new`, and `×`. `Continue draft` loads the draft,
+restores its marks / locks / visited and selects the next unlocked node.
+`Start new` and `×` leave the draft on disk and ignore it until a newer
+draft appears. The strip is 66 px tall and never blocks the page.
+
 ## One project at a time (M140)
 
 The Yaml Build nodes always belong to exactly ONE project. Two rules make
@@ -130,8 +141,10 @@ that safe:
   from the empty model, so node 02 cannot show the previous project's nets
   and node 05 cannot keep its steps.
 - **The draft on disk is forgotten too.** The nodes keep a restart-safe
-  draft in `config/yamlbuild_state.json`; Close Yaml removes this project's
-  entry (M141), so a relaunch cannot reload the project you closed.
+  draft in `state/yamlbuild_state.json` under the work directory (the
+  package config is never written by this store); Close Yaml removes this
+  project's entry (M141), so a relaunch cannot reload the project you
+  closed.
 - **Loading a YAML replaces the state, it never merges.** A file that
   carries no netlist (an FCT-only project, for example) therefore starts
   with an empty netlist instead of inheriting the last ICT project's.
