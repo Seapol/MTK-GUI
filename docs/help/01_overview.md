@@ -250,7 +250,7 @@ be performed manually by the user.
 - **Chapter 8 - Hardware BoM**: the fixture / probe-board BoM, the star
   ground topology and the rack wiring the plan assumes.
 - **Chapter 9 - Yaml Build Page**: the seven-node flow (Design Input,
-  Parse nets for ICT, Firmware Config, Equipment Config, Build ICT,
+  Parse nets for ICT, Firmware Config, Station Resources, Build ICT,
   Build FCT, Apply & Save), the gate order, the per-node dialogs and the
   read-only YAML preview.
 - **Chapter 10 - Console**: the serial / SSH console panel, the pop-out

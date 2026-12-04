@@ -120,7 +120,7 @@ def _source_note(design: dict) -> str:
 
 
 def _power_on_steps(model) -> list[str]:
-    """The Equipment Config power-on steps, when the model carries them.
+    """The Station Resources power-on steps, when the model carries them.
 
     M103 finding: :class:`~mtkgui.gui.yamlbuild.equipment_config.
     EquipmentConfig` holds ``prompt_on`` / ``prompt_off`` but **no**
@@ -275,7 +275,7 @@ _TRAILING_DOCUMENTATION = (
 )
 
 _POWER_ON_NOTE = (
-    "Mirrored from Equipment Config -> Power On/Off DUT "
+    "Mirrored from Station Resources -> Power On/Off DUT "
     "(equipment_config.power_on_off.steps) and shown at the top of the "
     "Voltage sheet. Read-only here: edit them in the GUI. Route C import "
     "ignores this block. May be empty: the step lines are then omitted "

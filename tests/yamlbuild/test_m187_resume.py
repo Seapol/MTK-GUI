@@ -70,7 +70,7 @@ def test_m187_find_newer_draft_reports_checks_and_next(tmp_path, monkeypatch):
                         "firmware": True})
     result = find_newer_draft(model)
     assert result["checks"] == 3
-    assert result["next_label"] == "04 · Equipment Config"
+    assert result["next_label"] == "04 · Station Resources"
 
 
 def test_m187_find_newer_draft_ignores_unrelated_plan(tmp_path, monkeypatch):

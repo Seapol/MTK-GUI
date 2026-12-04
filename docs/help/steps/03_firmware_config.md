@@ -14,7 +14,7 @@ This node configures **how** the FAT and OOBE images are flashed - it only confi
 3. For `CLI command`, fill `Terminal`, `Command` and `Pass keyword`; `Fail keyword` is optional.
 4. For `3rd-party GUI tool`, fill `Tool path`, `Arguments` and `Prompt`.
 5. Repeat for the other slot when both images are flashed.
-6. Press `Lock & Next: 04 · Equipment Config`.
+6. Press `Lock & Next: 04 · Station Resources`.
 
 ### Check before you lock
 

@@ -133,9 +133,9 @@ sub-timeout it wraps, and watch the Event Log for the advisory
 ### 16. Every powered row reading ~0 V means the supply, not the board
 
 `Power On DUT` sets no voltage - it is a passive state row. The N5747A
-output and current limit live in **04 · Equipment Config**. Left empty, the
+output and current limit live in **04 · Station Resources**. Left empty, the
 supply stays off and the whole powered column fails together
 (`DCV = 0.001 V but PSU output is OFF`), clocks included (`0 Hz (DUT
-unpowered)`). Fill the Equipment Config card before blaming the DUT.
+unpowered)`). Fill the Station Resources card before blaming the DUT.
 
 **More:** chapter 15 (Example Build of ICT Test Case), under "Before you run".

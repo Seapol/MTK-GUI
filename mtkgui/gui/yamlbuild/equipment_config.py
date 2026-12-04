@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v2 node 04 Equipment Config — headless data model (Qt-free).
+"""v2 node 04 Station Resources — headless data model (Qt-free).
 
 Encodes the seven-tab equipment configuration as data and pure
 functions: instrument enables + capacity, power source + derived

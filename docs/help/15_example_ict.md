@@ -10,7 +10,7 @@ The Yaml Build page has seven nodes in one flow band:
 
 ```text
 01 Design Input -> (02 Parse nets for ICT || 03 Firmware Config)
--> 04 Equipment Config -> (05 Build ICT || 06 Build FCT) -> 07 Apply & Save Yaml
+-> 04 Station Resources -> (05 Build ICT || 06 Build FCT) -> 07 Apply & Save Yaml
 ```
 
 The gates are what make this chapter's order mandatory: 01 unlocks 02 and

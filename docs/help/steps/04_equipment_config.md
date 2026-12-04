@@ -1,4 +1,4 @@
-## 04 · Equipment Config
+## 04 · Station Resources
 
 Node 04 is the rack map: seven module cards assign instrument channels - R-GND / voltage to the DAQ, clocks to the counter, the DUT to the console - and configure the production peripherals.
 

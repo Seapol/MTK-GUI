@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v2 node 04 Equipment Config — Qt panel (launcher + seven module dialogs).
+"""v2 node 04 Station Resources — Qt panel (launcher + seven module dialogs).
 
 M131: the old seven-tab strip packed six checkbox rows and a wide table
 into one page and left most of the node dialog empty, so the module pages
@@ -494,7 +494,7 @@ class EquipmentConfigPanel(QWidget):
         width = min(int(width), int(self._screen_geometry().width() * 0.9))
         dlg = QDialog(self)
         dlg.setObjectName("moduleDialog")
-        dlg.setWindowTitle(f"04 · Equipment Config · {title}")
+        dlg.setWindowTitle(f"04 · Station Resources · {title}")
         dlg.setSizeGripEnabled(True)
 
         lay = QVBoxLayout(dlg)

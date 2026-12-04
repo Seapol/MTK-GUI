@@ -62,7 +62,7 @@ Go to **Yaml Build**. The flow shows seven nodes; for this plan five are
 | 01 Design Input | Completed | product info + FCT test types |
 | 02 Parse nets for ICT | Unused | ICT is disabled |
 | 03 Firmware Config | Completed | FAT / OOBE both disabled (no flash) |
-| 04 Equipment Config | Completed | instruments + peripherals |
+| 04 Station Resources | Completed | instruments + peripherals |
 | 05 Build ICT Test Sequence | Unused | ICT is disabled |
 | 06 Build FCT Test Sequence | Completed | the 41-row sequence |
 | 07 Apply & Save Yaml | Completed | validation OK, draft/final files |

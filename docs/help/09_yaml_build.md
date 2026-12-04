@@ -6,8 +6,8 @@ its own dialog:
 
 ```text
 01 Design Input -> (02 Parse nets for ICT  ||  03 Firmware Config)
--> 04 Equipment Config
--> (05 Build ICT Test Sequence  ||  06 Build FCT Test Sequence)
+-> 04 Station Resources
+-> (05 Build ICT Test Sequence  || 06 Build FCT Test Sequence)
 -> 07 Apply & Save Yaml
 ```
 
@@ -54,7 +54,7 @@ quietly.
   one click; once locked it reads `Next: <target>`.
 - **Gating follows the padlocks, not the clock**: node 01 unlocks both
   02 and 03; either branch (02 parse or 03 firmware) unlocks 04
-  Equipment Config; 04 unlocks 05 and 06 together; 05 or 06 unlocks 07.
+  Station Resources; 04 unlocks 05 and 06 together; 05 or 06 unlocks 07.
   An FCT-only project is still legal - the ICT nodes grey out instead of
   blocking the chain, and an ICT-only project greys 03 and 06 the same
   way.
@@ -82,7 +82,7 @@ quietly.
   to be configured, green = locked and complete. The bottom-right badge
   reads `Empty`, `Edited` or `Completed` / `Unused` to match. Lock states
   travel with the project - reopening a YAML restores the padlocks.
-- **Node 04 Equipment Config is a launcher, not a tab strip** (M131): the seven modules -
+- **Node 04 Station Resources is a launcher, not a tab strip** (M131): the seven modules -
   `Instruments`, `Power On/Off DUT`, `R-GND & Voltage`, `Clock`,
   `Power Rails`, `Fixture (ATE)` and `Peripherals` - are large cards; each
   opens its own dialog with its own layout. `Instruments` is the wide
@@ -293,7 +293,7 @@ configuration; changing a terminal or a path here changes the run. With
 both slots disabled, the sequence has no flashing stage at all (this is
 the FRDM-IMX93 example's state).
 
-## Node 04 - Equipment Config
+## Node 04 - Station Resources
 
 Node 04 is the rack map: seven modules, each a large card, each opening
 its own dialog with a layout built for that module (M131) - no shared
