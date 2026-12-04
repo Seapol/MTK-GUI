@@ -711,6 +711,12 @@ class MainWindow(QMainWindow):
                     f"Station config not found - created at {saved}")
             except station_config.StationConfigError:
                 self._station_config = None
+            except Exception as exc:      # noqa: BLE001 - never crash startup
+                self._station_config = None
+                self._station_readonly = True
+                self._station_startup_logs.append(
+                    f"Station config could not be created: {exc}")
+                return
             return
         except station_config.StationConfigError as exc:
             self._station_config = None

@@ -127,3 +127,24 @@ def test_load_recomputes_stale_capabilities(tmp_path, monkeypatch):
     loaded = sc.load_station()
     assert loaded["_capabilities_stale"] is True
     assert loaded["capabilities"]["resources"]["rails"] == 12
+
+
+def test_load_rejects_too_many_serial_channels(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    data = _station(console=[
+        {"name": f"SER{i}", "kind": "serial", "params": {}}
+        for i in range(1, 6)])
+    _write(tmp_path, data)
+    with pytest.raises(sc.StationConfigError, match="SER1..SER4"):
+        sc.load_station()
+
+
+def test_load_rejects_too_many_ssh_channels(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    data = _station(console=[
+        {"name": "SSH1", "kind": "ssh", "params": {}},
+        {"name": "SSH2", "kind": "ssh", "params": {}},
+    ])
+    _write(tmp_path, data)
+    with pytest.raises(sc.StationConfigError, match="SSH supports at most SSH1"):
+        sc.load_station()

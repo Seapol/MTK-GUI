@@ -157,3 +157,22 @@ def test_station_file_is_not_in_package_config():
     assert path == app_paths.work_dir() / station_config.STATION_FILE_NAME
     assert "config" not in path.parts
     assert "mtkgui" not in path.parts
+
+
+def test_template_save_failure_does_not_crash_startup(qapp, tmp_path,
+                                                     monkeypatch):
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("mtkgui.station_config.save_station", boom)
+    w = _make_window(monkeypatch, tmp_path)
+    try:
+        assert w is not None
+        assert w._station_config is None
+        assert w._station_readonly is True
+        assert "Station config could not be created:" in \
+            w.event_log.toPlainText()
+    finally:
+        w._run_active = False
+        w.close()
+        w.deleteLater()

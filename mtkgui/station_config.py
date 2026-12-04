@@ -226,6 +226,9 @@ def load_station(path: str | Path | None = None) -> dict:
     if stored != recomputed:
         data["_capabilities_stale"] = True
     data["capabilities"] = recomputed
+    errors = validate_station(data)
+    if errors:
+        raise StationConfigError(errors[0])
     return data
 
 
