@@ -87,6 +87,12 @@ def build_config(workflow_page, equipment_page,
     return config
 
 
+def equipment_to_yaml(configs):
+    """Public wrapper around :func:`_equipment_to_yaml` (M186 B/C need
+    it without importing a private name)."""
+    return _equipment_to_yaml(configs)
+
+
 def _equipment_to_yaml(configs):
     """Equipment page configs -> plain YAML-safe structure.  The
     instrument connection (interface / address) and the parameter

@@ -1,0 +1,498 @@
+# -*- coding: utf-8 -*-
+"""M186: the station equipment configuration file (Qt-free).
+
+``Station_Equipment_config.yaml`` lives in the station work folder (never
+under ``config/`` or the package tree) and is the single source of truth
+for the station hardware: instrument identities, resources, fixture type,
+peripheral presence and console channel names + connection parameters.
+
+The project YAML keeps only an import snapshot; ports and credentials stay
+here.  This module only ever reads/writes the station file - it never
+writes a project YAML.
+"""
+from __future__ import annotations
+
+import os
+import re
+import socket
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Callable
+
+import yaml
+
+from mtkgui import app_paths
+
+#: the fixed file name under ``app_paths.work_dir()``
+STATION_FILE_NAME = "Station_Equipment_config.yaml"
+SCHEMA_VERSION = 1
+
+#: the three instrument roles reported in ``capabilities.instruments``
+INSTRUMENT_ROLES = ("daq973a", "u2355a", "n5747a")
+
+#: station equipment key each instrument role maps onto
+_ROLE_EQUIPMENT_KEY = {
+    "daq973a": "daq973a",
+    "u2355a": "u2355a",
+    "n5747a": "psu",
+}
+
+
+class StationConfigError(ValueError):
+    """The station file is missing, malformed or failed validation."""
+
+
+@dataclass(frozen=True)
+class StationIssue:
+    """One station-compatibility finding (never raised, only reported)."""
+
+    severity: str    # "warn" | "error"
+    code: str
+    message: str
+
+
+# ---------------------------------------------------------------------------
+# path
+# ---------------------------------------------------------------------------
+def station_path() -> Path:
+    """The station file path: ``work_dir()/Station_Equipment_config.yaml``."""
+    return app_paths.work_dir() / STATION_FILE_NAME
+
+
+# ---------------------------------------------------------------------------
+# default / derive
+# ---------------------------------------------------------------------------
+def default_station(equipment: dict, console_channels: list[dict],
+                    fixture_type: str, station_id: str | None = None,
+                    host: str | None = None) -> dict:
+    """The full station file dict for a fresh template.
+
+    ``saved_at`` / ``revision`` are filled by :func:`save_station`.
+    """
+    host = host or socket.gethostname()
+    station_id = station_id or f"STN-{host}"
+    channels = list(console_channels) if console_channels else [
+        {"name": "SER1", "kind": "serial", "params": {}}]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "station": {
+            "id": station_id,
+            "host": host,
+            "saved_at": "",
+            "revision": 0,
+        },
+        "equipment": equipment,
+        "console": channels,
+        "capabilities": derive_capabilities(
+            equipment, channels, fixture_type),
+    }
+
+
+def _instrument_snapshot(entry) -> dict:
+    """One instrument role -> ``capabilities.instruments`` snapshot."""
+    if not isinstance(entry, dict) or not entry:
+        return {"present": False, "model": "", "serial": "",
+                "firmware": "", "interface": "", "address": ""}
+    conn = entry.get("connection") or {}
+    identified = entry.get("identified") or {}
+    return {
+        "present": True,
+        "model": str(identified.get("model") or ""),
+        "serial": str(identified.get("serial") or ""),
+        "firmware": str(identified.get("firmware") or ""),
+        "interface": str(conn.get("interface") or ""),
+        "address": str(conn.get("address") or ""),
+    }
+
+
+def _derive_resources(equipment: dict) -> dict:
+    """Resource counts derived from the equipment keys present."""
+    m908a_1 = 40 if equipment.get("m908a_1") else 0
+    m908a_2 = 40 if equipment.get("m908a_2") else 0
+    has_u2355a = bool(equipment.get("u2355a"))
+    has_m907a = bool(equipment.get("m907a"))
+    return {
+        "r_gnd_points": m908a_1 + m908a_2,
+        "voltage_points": m908a_1 + m908a_2,
+        "rails": 12 if has_u2355a else 0,
+        "counters": 2 if has_u2355a else 0,
+        "dio_lines": 24 if has_u2355a else 0,
+        "ai_channels": 12 if has_u2355a else 0,
+        "fixture_signals": 8 if has_m907a else 0,
+    }
+
+
+def _derive_fixture(equipment: dict, fixture_type: str) -> dict:
+    """Fixture capability block (probe pins + control signals)."""
+    control_board = equipment.get("control_board") or {}
+    groups = control_board.get("groups") or {}
+    signals = groups.get("signals") or {}
+    return {
+        "type": fixture_type,
+        "probe_pins": 96,
+        "control_signals": len(signals) if signals else 8,
+    }
+
+
+def _derive_peripherals(equipment: dict) -> dict:
+    """Flat ``group.item -> bool`` presence map (FV-16 / FV-67)."""
+    host_pc = (equipment.get("host_pc") or {}).get("groups") or {}
+    router = (equipment.get("router") or {}).get("groups") or {}
+    return {
+        "console.serial": bool(host_pc.get("serial")),
+        "console.ssh_ethernet": bool(host_pc.get("ssh")),
+        "console.ssh_wifi": False,
+        "networking.ethernet": bool(host_pc.get("rj45")),
+        "networking.wifi": bool(host_pc.get("wifi")),
+        "networking.bluetooth": bool(host_pc.get("bluetooth")),
+        "networking.router": bool((router.get("enabled") or {}).get("enabled")),
+    }
+
+
+def derive_capabilities(equipment: dict, console_channels: list[dict],
+                        fixture_type: str) -> dict:
+    """Recompute the human-readable capability snapshot.
+
+    This is never the write source - it is rebuilt from ``equipment`` +
+    ``console`` + ``fixture_type`` on every save / load.
+    """
+    return {
+        "instruments": {
+            role: _instrument_snapshot(equipment.get(_ROLE_EQUIPMENT_KEY[role]))
+            for role in INSTRUMENT_ROLES
+        },
+        "resources": _derive_resources(equipment),
+        "fixture": _derive_fixture(equipment, fixture_type),
+        "console": [str(ch.get("name") or "") for ch in console_channels],
+        "peripherals": _derive_peripherals(equipment),
+    }
+
+
+# ---------------------------------------------------------------------------
+# load / save
+# ---------------------------------------------------------------------------
+def _read_revision(path: Path) -> int | None:
+    """The stored revision, or None when the file is absent / unreadable."""
+    try:
+        if not path.is_file():
+            return None
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        return int((data.get("station") or {}).get("revision") or 0)
+    except Exception:                 # noqa: BLE001 - a bad file -> start at 1
+        return None
+
+
+def load_station(path: str | Path | None = None) -> dict:
+    """Load + validate the station file; recompute ``capabilities``.
+
+    Raises:
+        FileNotFoundError: the file does not exist (caller builds the
+            template).
+        StationConfigError: malformed YAML, wrong schema version, or a
+            missing required field.
+    """
+    p = Path(path) if path is not None else station_path()
+    if not p.is_file():
+        raise FileNotFoundError(str(p))
+    try:
+        data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise StationConfigError(
+            f"station config is not valid YAML: {exc}") from exc
+    if not isinstance(data, dict):
+        raise StationConfigError("station config must be a mapping")
+    if data.get("schema_version") != SCHEMA_VERSION:
+        raise StationConfigError("schema_version must be 1")
+    station = data.get("station") or {}
+    if not station.get("id"):
+        raise StationConfigError("station.id is required")
+    if not station.get("host"):
+        raise StationConfigError("station.host is required")
+    equipment = data.get("equipment")
+    if not isinstance(equipment, dict) or not equipment:
+        raise StationConfigError(
+            "equipment must be a mapping with at least one entry")
+    console = data.get("console") or []
+    names = [str(ch.get("name") or "") for ch in console
+             if isinstance(ch, dict)]
+    if len(names) != len(set(names)):
+        raise StationConfigError("console channel names must be unique")
+
+    stored = data.get("capabilities") or {}
+    fixture_type = str((stored.get("fixture") or {}).get("type") or "")
+    recomputed = derive_capabilities(
+        equipment, data.get("console") or [], fixture_type)
+    if stored != recomputed:
+        data["_capabilities_stale"] = True
+    data["capabilities"] = recomputed
+    return data
+
+
+def save_station(data: dict, path: str | Path | None = None) -> Path:
+    """Validate, stamp, refresh capabilities and atomically write.
+
+    Raises:
+        StationConfigError: the data failed :func:`validate_station`.
+    """
+    errors = validate_station(data)
+    if errors:
+        raise StationConfigError(errors[0])
+    p = Path(path) if path is not None else station_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+
+    station = data.setdefault("station", {})
+    station["saved_at"] = datetime.now().astimezone().isoformat(
+        timespec="seconds")
+    previous = _read_revision(p)
+    station["revision"] = (previous + 1) if previous is not None else 1
+
+    fixture = (data.get("capabilities") or {}).get("fixture") or {}
+    fixture_type = str(fixture.get("type") or "")
+    data["capabilities"] = derive_capabilities(
+        data.get("equipment") or {}, data.get("console") or [],
+        fixture_type)
+
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+        encoding="utf-8")
+    os.replace(tmp, p)
+    return p
+
+
+# ---------------------------------------------------------------------------
+# validation
+# ---------------------------------------------------------------------------
+def validate_station(data: dict) -> list[str]:
+    """Human-readable errors; ``[]`` when valid."""
+    errors: list[str] = []
+    if data.get("schema_version") != SCHEMA_VERSION:
+        errors.append("schema_version must be 1")
+    station = data.get("station") or {}
+    if not station.get("id"):
+        errors.append("station.id is required")
+    if not station.get("host"):
+        errors.append("station.host is required")
+    equipment = data.get("equipment")
+    if not isinstance(equipment, dict) or not equipment:
+        errors.append("equipment must be a mapping with at least one entry")
+
+    console = data.get("console") or []
+    names = [str(ch.get("name") or "") for ch in console
+             if isinstance(ch, dict)]
+    if len(names) != len(set(names)):
+        errors.append("console channel names must be unique")
+    serial = sum(1 for ch in console if ch.get("kind") == "serial")
+    ssh = sum(1 for ch in console if ch.get("kind") == "ssh")
+    if serial > 4:
+        errors.append("serial console supports at most SER1..SER4")
+    if ssh > 1:
+        errors.append("SSH supports at most SSH1")
+
+    caps = data.get("capabilities") or {}
+    instruments = caps.get("instruments") or {}
+    for role in instruments:
+        if role not in INSTRUMENT_ROLES:
+            errors.append(
+                "capabilities.instruments may contain only "
+                "daq973a, u2355a, n5747a")
+    resources = caps.get("resources") or {}
+    for value in resources.values():
+        if not isinstance(value, int) or isinstance(value, bool) \
+                or value < 0:
+            errors.append(
+                "capabilities.resources values must be non-negative "
+                "integers")
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# accessors
+# ---------------------------------------------------------------------------
+def station_fixture_type(data: dict) -> str:
+    """The station's fixture type (``capabilities.fixture.type``)."""
+    caps = data.get("capabilities") or {}
+    return str((caps.get("fixture") or {}).get("type") or "")
+
+
+def station_channel_names(data: dict) -> list[str]:
+    """Console channel names in file order."""
+    return [str(ch.get("name") or "") for ch in (data.get("console") or [])
+            if ch.get("name")]
+
+
+def station_channel_params(data: dict, name: str) -> dict | None:
+    """The params of one channel by name, or None when absent."""
+    for ch in (data.get("console") or []):
+        if ch.get("name") == name:
+            return dict(ch.get("params") or {})
+    return None
+
+
+def station_instrument(data: dict, role: str) -> dict | None:
+    """One instrument role snapshot from ``capabilities.instruments``."""
+    caps = data.get("capabilities") or {}
+    instruments = caps.get("instruments") or {}
+    return instruments.get(role)
+
+
+# ---------------------------------------------------------------------------
+# identify
+# ---------------------------------------------------------------------------
+def parse_idn(reply: str) -> dict:
+    """Split a raw ``*IDN?`` reply into model / serial / firmware.
+
+    A 3-part reply leaves ``firmware`` empty; surrounding whitespace is
+    stripped.
+    """
+    parts = [str(p).strip() for p in str(reply or "").split(",")]
+    return {
+        "model": parts[1] if len(parts) > 1 else "",
+        "serial": parts[2] if len(parts) > 2 else "",
+        "firmware": parts[3] if len(parts) > 3 else "",
+    }
+
+
+def identify_instruments(query_fn: Callable[[str], str]) -> dict:
+    """Query the three roles in order via ``query_fn``.
+
+    ``query_fn(role)`` returns the raw ``*IDN?`` string.  A role that
+    raises becomes ``{"present": False, "error": ...}`` and the remaining
+    roles are still queried.
+    """
+    result: dict = {}
+    for role in INSTRUMENT_ROLES:
+        try:
+            parsed = parse_idn(query_fn(role))
+            result[role] = {"present": True, **parsed}
+        except Exception as exc:      # noqa: BLE001 - one role never stops the sweep
+            result[role] = {"present": False, "error": str(exc)}
+    return result
+
+
+# ---------------------------------------------------------------------------
+# plan compatibility
+# ---------------------------------------------------------------------------
+def _get(obj, name: str, default=None):
+    """Read one field from a dataclass OR a plain dict (duck-typed)."""
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+def _plan_rows(plan, name: str) -> list:
+    rows = _get(plan, name, None)
+    return list(rows) if rows else []
+
+
+def _plan_rails_rows(plan) -> list:
+    rails = _get(plan, "rails", None)
+    if rails is None:
+        return []
+    rows = _get(rails, "rows", None)
+    return list(rows) if rows else []
+
+
+def _plan_source(plan) -> str:
+    return str(_get(plan, "source", "") or "")
+
+
+def _plan_fixture_type(plan) -> str:
+    fixture = _get(plan, "fixture", None)
+    if fixture is None:
+        return ""
+    return str(_get(fixture, "type", "") or "")
+
+
+def _plan_peripheral_flags(plan) -> dict:
+    periph = _get(plan, "peripherals", None)
+    if periph is None:
+        return {}
+    return {
+        "wifi": bool(_get(periph, "wifi", False)),
+        "bt": bool(_get(periph, "bt", False)),
+        "router": bool(_get(periph, "router", False)),
+        "dut_console": bool(_get(periph, "dut_console", False)),
+    }
+
+
+def _present(instruments: dict, role: str) -> bool:
+    entry = instruments.get(role) or {}
+    return bool(entry.get("present"))
+
+
+def check_plan(plan_equipment, console_names: list[str],
+               station: dict) -> list[StationIssue]:
+    """Diff a plan against the station; deterministic, never raises."""
+    issues: list[StationIssue] = []
+
+    power_rows = _plan_rows(plan_equipment, "power_rows")
+    clock_rows = _plan_rows(plan_equipment, "clock_rows")
+    rails_rows = _plan_rails_rows(plan_equipment)
+    ict_required = bool(power_rows or clock_rows or rails_rows)
+
+    caps = station.get("capabilities") or {}
+    instruments = caps.get("instruments") or {}
+    resources = caps.get("resources") or {}
+    fixture_cap = caps.get("fixture") or {}
+    peripherals_cap = caps.get("peripherals") or {}
+
+    if ict_required:
+        if not _present(instruments, "daq973a"):
+            issues.append(StationIssue(
+                "error", "instrument.missing.daq973a",
+                "the DAQ973A mainframe is not present on this station"))
+        if rails_rows and not _present(instruments, "u2355a"):
+            issues.append(StationIssue(
+                "error", "instrument.missing.u2355a",
+                "the U2355A is not present but the plan carries rails"))
+        if _plan_source(plan_equipment) == "psu" \
+                and not _present(instruments, "n5747a"):
+            issues.append(StationIssue(
+                "error", "instrument.missing.n5747a",
+                "the N5747A PSU is not present but the plan uses a PSU"))
+
+        if len(power_rows) > int(resources.get("r_gnd_points", 0)):
+            issues.append(StationIssue(
+                "error", "resource.short.r_gnd_points",
+                f"{len(power_rows)} power nets need more R-GND points"))
+        if len(power_rows) > int(resources.get("voltage_points", 0)):
+            issues.append(StationIssue(
+                "error", "resource.short.voltage_points",
+                f"{len(power_rows)} power nets need more voltage points"))
+        if len(rails_rows) > int(resources.get("rails", 0)):
+            issues.append(StationIssue(
+                "error", "resource.short.rails",
+                f"{len(rails_rows)} rails need more rail channels"))
+
+    plan_fixture = _plan_fixture_type(plan_equipment)
+    station_fixture = str(fixture_cap.get("type") or "")
+    if plan_fixture and station_fixture \
+            and plan_fixture.lower() != station_fixture.lower():
+        issues.append(StationIssue(
+            "error", "fixture.type.mismatch",
+            f"plan fixture {plan_fixture} != station {station_fixture}"))
+
+    periph_map = {
+        "wifi": "networking.wifi",
+        "bt": "networking.bluetooth",
+        "router": "networking.router",
+        "dut_console": "console.serial",
+    }
+    for flag, station_key in periph_map.items():
+        if _plan_peripheral_flags(plan_equipment).get(flag) \
+                and not peripherals_cap.get(station_key):
+            issues.append(StationIssue(
+                "error", f"peripheral.missing.{station_key}",
+                f"the plan needs {station_key} but the station lacks it"))
+
+    station_names = set(station_channel_names(station))
+    for name in console_names:
+        if name not in station_names:
+            issues.append(StationIssue(
+                "warn", f"console.missing.{name}",
+                f"console channel {name} is not defined on this station"))
+
+    issues.sort(key=lambda i: (0 if i.severity == "error" else 1, i.code))
+    return issues

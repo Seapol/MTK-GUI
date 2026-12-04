@@ -1184,9 +1184,23 @@ class MultiConsoleWidget(QGroupBox):
         self.channels_changed.emit()
 
     # ------------------------------------------------------- YAML channels
-    def yaml_channels(self):
+    def station_channels(self):
+        """Every channel in row order -> the station 'console' entries
+        (name + kind + connection parameters)."""
+        return [
+            {"name": ch["label"], "kind": ch["kind"],
+             "params": dict(ch["params"])}
+            for ch in self.channels.values()
+        ]
+
+    def yaml_channels(self, names_only=False):
         """Every channel in row order -> the 'console' section of the
-        project YAML (kind + connection parameters)."""
+        project YAML (kind + connection parameters).  ``names_only``
+        emits name + kind only - ports/credentials stay in the station
+        file (M186 C)."""
+        if names_only:
+            return [{"name": ch["label"], "kind": ch["kind"]}
+                    for ch in self.channels.values()]
         entries = []
         for key, ch in self.channels.items():
             entries.append({"kind": ch["kind"],
