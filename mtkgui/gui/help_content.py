@@ -67,6 +67,17 @@ CHAPTERS = [
      "18_windows_deployment.md"),
     ("sharepoint_bitbucket", "19. SharePoint & Bitbucket",
      "19_sharepoint_and_bitbucket.md"),
+    ("standard_operations", "20. Standard Operations",
+     "ref/20_standard_operations.md"),
+    ("ict_step_types", "21. ICT Step Types", "ref/21_ict_step_types.md"),
+    ("fct_operation", "22. FCT Operation", "ref/22_fct_operation.md"),
+    ("fct_console", "23. FCT Console", "ref/23_fct_console.md"),
+    ("fct_message", "24. FCT Message", "ref/24_fct_message.md"),
+    ("fct_transfer", "25. FCT Transfer", "ref/25_fct_transfer.md"),
+    ("fct_external_gui", "26. FCT External GUI",
+     "ref/26_fct_external_gui.md"),
+    ("fct_wifi", "27. FCT WiFi", "ref/27_fct_wifi.md"),
+    ("fct_bluetooth", "28. FCT Bluetooth", "ref/28_fct_bluetooth.md"),
 ]
 
 #: menu key -> section file (kept for direct lookups by key)
