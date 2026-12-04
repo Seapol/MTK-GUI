@@ -227,6 +227,8 @@ class YamlBuildWizard(QWidget):
     equipment_page_requested = Signal()
     #: M172: (level, message) Event-Log mirror for the node panels
     task_log = Signal(str, str)
+    #: M187: the operator chose to continue a saved draft (carries its path)
+    resume_continue_requested = Signal(str)
 
     @property
     def equipment_provider(self):
@@ -278,6 +280,9 @@ class YamlBuildWizard(QWidget):
         #: (``equipment:`` dict); wired by the main window.  None = the
         #: node-04 panel runs standalone (tests / layout audit).
         self.equipment_provider = None
+        #: M187: zero-argument callable returning the station dict, or None
+        self.station_provider = None
+        self._resume_suppressed: bool = False
         #: M159: console capture buffer (None until the main window wires it)
         self._capture_buffer = None
         #: M175: the node-01 BOM library cache for the slot suggestions
@@ -293,6 +298,14 @@ class YamlBuildWizard(QWidget):
         self._panel_host.setVisible(False)
         self._panel_host_lay = QVBoxLayout(self._panel_host)
         self._panel_host_lay.setContentsMargins(0, 0, 0, 0)
+
+        # ------------------------------------------------ resume strip
+        from mtkgui.gui.yamlbuild.resume_strip import ResumeStrip
+        self.resume_strip = ResumeStrip()
+        self.resume_strip.continue_requested.connect(self._resume_continue)
+        self.resume_strip.start_new_requested.connect(self._ignore_resume)
+        self.resume_strip.dismissed.connect(self._ignore_resume)
+        root.addWidget(self.resume_strip, 0)
 
         # ------------------------------------------------ body: flowchart
         self.flow = flow_view.YamlBuildFlowView()
@@ -1966,6 +1979,7 @@ class YamlBuildWizard(QWidget):
         project clears the previous values, fills the nodes from the
         file and restores the file's lock state.
         """
+        self._resume_suppressed = False
         self.rebuild_panels()
         design = self.model.get_params("design_input") or {}
         design_panel = self._panels.get("design_input")
@@ -1992,6 +2006,7 @@ class YamlBuildWizard(QWidget):
         self.tree_created = False
         self._refresh()
         self._sync_visuals()
+        self.refresh_resume_strip()
 
     def _refresh(self) -> None:
         """Paint the flowchart state."""
@@ -2030,6 +2045,8 @@ class YamlBuildWizard(QWidget):
             panel = self._panels.get("apply_save")
             if panel is not None:
                 panel.refresh()
+        # M187: the resume strip follows the current model / store state.
+        self.refresh_resume_strip()
 
     # --------------------------------------------------------- test hook
     def _mark_visited(self, key: str) -> None:
@@ -2046,6 +2063,54 @@ class YamlBuildWizard(QWidget):
             # M164: navigation is the same door as opening the dialog
             self._refresh_equipment_nets()
         self._refresh()
+
+    # ------------------------------------------------- M187 resume strip
+    def _resume_continue(self, path: str) -> None:
+        """Continue a saved draft: ignore it, then ask the owner to load."""
+        self._resume_suppressed = True
+        self.resume_strip.set_candidate(None)
+        try:
+            from mtkgui.gui.yamlbuild import store
+            store.set_resume_ignored(
+                self.model.project_key(), path, Path(path).stat().st_mtime)
+        except (OSError, ValueError):
+            pass
+        self.resume_continue_requested.emit(path)
+
+    def _ignore_resume(self) -> None:
+        """Start new / dismiss: hide the strip and ignore the draft."""
+        self._resume_suppressed = True
+        candidate = self.resume_strip.candidate()
+        if candidate:
+            path = str(candidate.get("path") or "")
+            if path:
+                try:
+                    from mtkgui.gui.yamlbuild import store
+                    store.set_resume_ignored(
+                        self.model.project_key(), path,
+                        Path(path).stat().st_mtime)
+                except (OSError, ValueError):
+                    pass
+        self.resume_strip.set_candidate(None)
+
+    def refresh_resume_strip(self) -> None:
+        """Re-evaluate the resume candidate and repaint the strip."""
+        from mtkgui.gui.yamlbuild import store
+        from mtkgui.gui.yamlbuild.resume import find_newer_draft
+        state = store.load_project_state(self.model.project_key())
+        station = self.station_provider() \
+            if callable(self.station_provider) else None
+        candidate = find_newer_draft(self.model, state, station)
+        self.resume_strip.set_candidate(
+            None if self._resume_suppressed else candidate)
+
+    def goto_next_unlocked(self):
+        """Select the first enabled-but-unlocked node (no modal)."""
+        for key in sv.enabled_step_keys(self.ict_on(), self.fct_on()):
+            if not self.model.is_locked(key):
+                self.goto(key)
+                return key
+        return None
 
     # ------------------------------------------------- public entry points
     def open_step(self, key: str) -> None:

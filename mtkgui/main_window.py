@@ -565,6 +565,7 @@ class MainWindow(QMainWindow):
         self._station_config = None
         self._station_readonly = False
         self._yaml_station_issues: list = []
+        self._resume_after_load = False
         self._load_station_config()
 
         self._build_ui()
@@ -1221,6 +1222,9 @@ class MainWindow(QMainWindow):
         # M158b: node 04 mirrors the live Equipment node and its
         # "Open Equipment page" button switches tabs
         self._yaml_wizard.equipment_provider = yb.equipment_provider
+        # M187: the resume strip reads the station through this provider.
+        self._yaml_wizard.station_provider = lambda: self._station_config
+        self._yaml_wizard.refresh_resume_strip()
         # M159: node 06 imports the steps captured in the console
         self._yaml_wizard.capture_buffer = self.capture_buffer
         self._yaml_wizard.equipment_page_requested.connect(
@@ -1248,6 +1252,10 @@ class MainWindow(QMainWindow):
 
         # the FCT launcher node opens the v1 page's dialog owner
         self._yaml_wizard.build_fct_requested.connect(yb.open_fct_sequence)
+        # M187: continuing a saved draft reloads it and jumps to the next
+        # unlocked node once the load finishes.
+        self._yaml_wizard.resume_continue_requested.connect(
+            self._resume_yaml_draft)
 
         # M103: mounting the wizard seeds derived sequences into the
         # model - that is initialisation, not a user edit
@@ -2246,6 +2254,15 @@ class MainWindow(QMainWindow):
             self._append_event_log(issue.as_line())
         self._begin_yaml_load(path, prompt_product_info=True)
 
+    def _resume_yaml_draft(self, path: str) -> None:
+        """Continue a saved draft: reload it and jump to the next unlocked
+        node once the load finishes (M187)."""
+        if getattr(self, "_yaml_loading", False):
+            self._resume_after_load = False
+            return
+        self._resume_after_load = True
+        self._begin_yaml_load(path)
+
     # ------------------------------------------------- staged yaml load
     def _begin_yaml_load(self, path: str,
                          prompt_product_info: bool = False) -> None:
@@ -2367,6 +2384,11 @@ class MainWindow(QMainWindow):
         # levels get their star (and unlock the next one), the first
         # failing level stops the chain
         self.yaml_build_page.apply_load_gating()
+        # M187: continuing a saved draft lands on the next unlocked node.
+        if getattr(self, "_resume_after_load", False):
+            self._resume_after_load = False
+            if wizard is not None:
+                wizard.goto_next_unlocked()
         self._project_path = path
         from mtkgui import report_paths
         report_paths.set_current_project(
