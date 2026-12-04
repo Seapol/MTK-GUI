@@ -286,6 +286,11 @@ Node 04 is the rack map: seven modules, each a large card, each opening
 its own dialog with a layout built for that module (M131) - no shared
 seven-tab strip any more.
 
+Node 04's values come from the station file
+(`Station_Equipment_config.yaml`, chapter `07_station_equipment.md`);
+the project YAML stores only an import snapshot and the console channel
+names.
+
 | Card | What it configures |
 |---|---|
 | `Instruments` (wide banner) | the DAQ973A mainframe, its DAQM908A / DAQM907A modules and the other rack instruments; the `Check availability` button |

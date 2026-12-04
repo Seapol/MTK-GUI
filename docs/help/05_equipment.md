@@ -81,7 +81,7 @@ are configuring the right resource before changing anything.
 
 ### Parameter Configuration
 
-Editable instrument parameters, persisted with the project:
+Editable instrument parameters, persisted with the station file:
 
 ```
 DAQ973A   Scan speed (ch/s) = 450   Timeout (ms) = 2000   NPLC = 1.0
@@ -117,8 +117,10 @@ N5747A    Voltage set (V) = 12.0    Current limit (A) = 2.0
   `Error: no hardware (demo)`.
 
 **Note:** the edited connection (interface, address) and parameter
-values are saved with the project YAML and restored the next time
-the window opens, so a saved project reconnects directly. The
+values are saved with the station file
+(`Station_Equipment_config.yaml`, chapter `07_station_equipment.md`)
+via the page's `Apply Save Station Config` button and restored on the
+next launch. The project YAML keeps only an import snapshot. The
 connect state itself lives on the page: closing and reopening the
 window keeps `Connected`.
 
@@ -185,10 +187,10 @@ has its own configuration window that edits only that mode's fields:
 
 Click a card to select the mode, double-click it (or press `Edit`) to
 open its configuration. The fields of one mode are never mixed into
-another mode's window, and the values are saved with the project
-YAML. The station-side Wi-Fi values are the same four values the DUT
-script reads - see chapter `07_station_equipment.md`, "Wi-Fi Network
-Modes".
+another mode's window, and the values are saved with the station file
+(`Station_Equipment_config.yaml`) via `Apply Save Station Config`. The
+station-side Wi-Fi values are the same four values the DUT script reads
+- see chapter `07_station_equipment.md`.
 
 ## Connection Status Indicators
 
@@ -214,7 +216,7 @@ Modes".
 - **U2355A** - 12-ch power-rails capture, counters, DIO - USB.
 - **N5747A** - DC power supply (DUT power) - LAN (also USB / GPIB).
 
-**Note:** instrument addresses come ONLY from the project YAML /
+**Note:** instrument addresses come ONLY from the station file /
 Equipment page - never hard-coded in test steps.
 
 ## Hardware Configuration List
@@ -277,7 +279,8 @@ not exist yet, so the list does not advertise it.
 5. Click **Test Connection** and confirm the `*IDN?` reply in the
    `Test Log`.
 6. Optionally run a simple test (e.g. `Measure DCV`).
-7. Close the window - the parameters persist with the project.
+7. Close the window, then `Apply Save Station Config` to persist the
+   parameters with the station file.
 
 ## Common Issues
 
