@@ -79,7 +79,8 @@ def build_config(workflow_page, equipment_page,
             # serial number is per-unit -> excluded on purpose
         },
         "equipment": _equipment_to_yaml(equipment_page.configs),
-        "console": workflow_page.multi_console.yaml_channels(),
+        "console": workflow_page.multi_console.yaml_channels(
+            names_only=True),
         "test_workflow": _workflow_to_yaml(workflow_page),
     }
     if yaml_build_state:
@@ -344,7 +345,7 @@ def _ict_step_from_yaml(c):
 
 
 def apply_config(config, workflow_page, equipment_page,
-                 yaml_build_model=None):
+                 yaml_build_model=None, station_channels=None):
     """Restore a loaded configuration into the pages.
 
     Args:
@@ -353,6 +354,9 @@ def apply_config(config, workflow_page, equipment_page,
         equipment_page: The Equipment page.
         yaml_build_model: Optional YamlBuildModel - a stored
             ``yaml_build_state`` section (saved by build_config) is
+        station_channels: Optional station console channels (name + kind
+            + params) - project console entries carrying a ``name``
+            resolve through them (M186 C).
             restored into it (parse result, channel allocation, power
             tree draft, ...).
     """
@@ -528,7 +532,8 @@ def apply_config(config, workflow_page, equipment_page,
     # files without the section keep whatever is currently configured.
     mc = workflow_page.multi_console
     if "console" in config:
-        keys = mc.apply_yaml_channels(config["console"] or [])
+        keys = mc.apply_yaml_channels(config["console"] or [],
+                                      station_channels=station_channels)
         for key in list(mc.channels):
             if key not in keys:
                 mc.remove_channel(key)

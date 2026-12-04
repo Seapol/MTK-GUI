@@ -60,24 +60,29 @@ def console_settings():
 
 # ------------------------------------------------------- T1 console YAML
 def test_console_section_round_trip(page, equipment):
-    """SER/SSH parameters are written into the project 'console'
-    section and restored into channel params on load."""
+    """M186 C: the project 'console' section stores channel names only;
+    ports / credentials live in the station file and resolve by name."""
     mc = page.multi_console
     mc.apply_yaml_channels([
-        {"kind": "serial",
-         "params": {"port": "/dev/ttyUSB0", "baudrate": 921600}},
-        {"kind": "ssh",
-         "params": {"host": "192.168.1.10", "port": 22,
-                    "username": "root", "password": "pw"}},
+        {"name": "SER1", "kind": "serial"},
+        {"name": "SSH1", "kind": "ssh"},
     ])
     config = build_config(page, equipment)
     assert [c["kind"] for c in config["console"]] == ["serial", "ssh"]
-    assert config["console"][0]["params"]["baudrate"] == 921600
-    assert config["console"][1]["params"]["host"] == "192.168.1.10"
+    assert [c["name"] for c in config["console"]] == ["SER1", "SSH1"]
+    for entry in config["console"]:
+        assert "params" not in entry
 
+    station = [
+        {"name": "SER1", "kind": "serial",
+         "params": {"port": "/dev/ttyUSB0", "baudrate": 921600}},
+        {"name": "SSH1", "kind": "ssh",
+         "params": {"host": "192.168.1.10", "port": 22,
+                    "username": "root", "password": "pw"}},
+    ]
     fresh = TestWorkFlowPage()
     try:
-        apply_config(config, fresh, equipment)
+        apply_config(config, fresh, equipment, station_channels=station)
         keys = fresh.multi_console.yaml_channel_keys()
         assert keys == ["ser1", "ssh1"]
         assert fresh.multi_console.channels["ser1"]["params"][

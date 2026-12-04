@@ -1236,17 +1236,63 @@ class MultiConsoleWidget(QGroupBox):
                 continue
             self.set_channel_params(key, params)
 
-    def apply_yaml_channels(self, entries):
-        """Apply the YAML 'console' section: reuse existing channels of
-        the same kind in order (add the missing ones), update their
-        parameters and remember the channel keys for the pre-FCT auto
-        connect. Returns the YAML channel keys."""
+    def _channel_key_by_name(self, name):
+        """The key of a channel whose label equals ``name``, else None."""
+        for key, ch in self.channels.items():
+            if ch["label"] == name:
+                return key
+        return None
+
+    def _channel_key(self, name, kind):
+        """An existing channel by name, else a new one of ``kind``."""
+        key = self._channel_key_by_name(name)
+        if key is not None:
+            return key
+        if kind == "serial":
+            return self.add_serial()
+        if kind == "ssh":
+            return self.add_ssh()
+        return None
+
+    def apply_yaml_channels(self, entries, station_channels=None):
+        """Apply the YAML 'console' section and remember the channel keys
+        for the pre-FCT auto connect.  Returns the YAML channel keys.
+
+        When an entry carries a ``name`` (and ``station_channels`` is
+        supplied) the channel resolves through the station by name - a
+        name missing from the station keeps the local defaults and emits
+        a ``console.missing.<NAME>`` warning.  Legacy entries without a
+        ``name`` keep the original kind-order reuse path, byte-for-byte.
+        """
         reuse = {"serial": [], "ssh": []}
         for key, ch in self.channels.items():
             reuse[ch["kind"]].append(key)
         keys = []
         si = ss = 0
         for entry in entries or []:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name") or "")
+            if name and station_channels is not None:
+                station = next(
+                    (c for c in station_channels
+                     if isinstance(c, dict) and c.get("name") == name),
+                    None)
+                kind = str(entry.get("kind")
+                           or (station or {}).get("kind")
+                           or "serial")
+                key = self._channel_key(name, kind)
+                if key is None:
+                    continue
+                if station is None:
+                    self.console_log.emit(
+                        f"console.missing.{name}: console channel {name} "
+                        "is not defined on this station")
+                else:
+                    self.set_channel_params(
+                        key, station.get("params") or {})
+                keys.append(key)
+                continue
             kind = str(entry.get("kind", "serial"))
             key = None
             if kind == "serial":

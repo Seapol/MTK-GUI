@@ -2280,6 +2280,7 @@ class MainWindow(QMainWindow):
              if (self._project_path or self._model_has_content()) else None),
             ("Reading file", 25, lambda: self._yaml_parse(path)),
             ("Applying project", 45, lambda: self._yaml_apply(path)),
+            ("Station compatibility", 70, lambda: self._yaml_station_check()),
             ("Yaml Build refresh", 95, lambda: self._yaml_finish(path)),
             ("Done", 100, lambda: self._yaml_done()),
         ]
@@ -2340,9 +2341,13 @@ class MainWindow(QMainWindow):
                 apply_yaml_dict(config, validate_no_ui=False)
         else:
             self._yaml_plan_errors = None
+            from . import station_config
             project_config.apply_config(
                 config, self.workflow_page, self.equipment_page,
-                self.yaml_build_page.model)
+                self.yaml_build_page.model,
+                station_channels=(
+                    station_config.station_channels(self._station_config)
+                    if self._station_config else None))
 
     def _yaml_finish(self, path: str) -> None:
         self._sync_rails_to_workflow()
@@ -2372,6 +2377,49 @@ class MainWindow(QMainWindow):
             self._append_event_log(
                 f"[{datetime.now():%H:%M:%S}] Yaml loaded: {path}")
 
+    def _yaml_station_check(self) -> None:
+        """M186 C: diff the loaded plan against the station file (FV-21).
+
+        Only reports and stores the findings; M188 owns the Run preflight
+        refusal, so M186 never blocks Run here.
+        """
+        if self._station_config is None:
+            self._yaml_station_issues = []
+            self._append_event_log(
+                "Station compat: skipped (no station config)")
+            return
+        from . import station_config
+        plan = self.yaml_build_page.model.get_equipment_config()
+        config = self._yaml_config or {}
+        console_names = [
+            str(entry.get("name") or "")
+            for entry in (config.get("console") or [])
+            if isinstance(entry, dict) and entry.get("name")]
+        issues = station_config.check_plan(
+            plan, console_names, self._station_config)
+        self._yaml_station_issues = issues
+        errors = sum(1 for i in issues if i.severity == "error")
+        warns = sum(1 for i in issues if i.severity == "warn")
+        station_names = set(
+            station_config.station_channel_names(self._station_config))
+        ok = sum(1 for name in console_names if name in station_names)
+        self._append_event_log(
+            f"Station compat: {ok} ok / {warns} warn / {errors} error")
+
+    def _station_issue_lines(self) -> list[str]:
+        """One human-readable line per stored station issue."""
+        return [f"{i.code}: {i.message}"
+                for i in (getattr(self, "_yaml_station_issues", []) or [])]
+
+    def _show_station_compat_box(self) -> None:
+        """One Station Compatibility box, errors only (warnings stay in
+        the Event Log)."""
+        issues = getattr(self, "_yaml_station_issues", []) or []
+        if any(i.severity == "error" for i in issues):
+            QMessageBox.warning(
+                self, "Station Compatibility",
+                "\n".join(self._station_issue_lines()))
+
     def _yaml_done(self) -> None:
         self._yaml_loading = False
         _startup_end("yaml load")
@@ -2386,10 +2434,16 @@ class MainWindow(QMainWindow):
                 self._yaml_config, self.workflow_page,
                 self.yaml_build_page.model)
             if self._yaml_plan_errors:
+                # the plan branch already opens a Load Warnings box - fold
+                # the station issues into it
+                self._yaml_plan_errors.extend(self._station_issue_lines())
                 QMessageBox.warning(self, "Load Warnings",
                                     "\n".join(self._yaml_plan_errors))
+            else:
+                self._show_station_compat_box()
         else:
             self._prompt_product_information()
+            self._show_station_compat_box()
         self.status_progress.setRange(0, 1)
         self.status_progress.setValue(0)
         self.status_progress.setFormat("Idle")
