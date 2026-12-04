@@ -85,6 +85,7 @@ class ApplySavePanel(QWidget):
         super().__init__(parent)
         self._model = None
         self._target: Path | None = None
+        self._sheet_path: Path | None = None
         template = yaml.safe_dump({}, sort_keys=False, allow_unicode=True)
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -128,6 +129,32 @@ class ApplySavePanel(QWidget):
         self.btn_browse.clicked.connect(self.browse_target)
         target_row.addWidget(self.btn_browse)
         root.addLayout(target_row)
+
+        # M185 C: the node-07 MTK ICT sheet export - a chosen read-only
+        # path plus one explicit "YAML → MTK Excel" button.  The YAML is
+        # still written by the padlock only; this button writes xlsx only.
+        sheet_box = QVBoxLayout()
+        sheet_box.addWidget(QLabel("MTK ICT sheet"))
+        sheet_row = QHBoxLayout()
+        self.edit_sheet = QLineEdit()
+        self.edit_sheet.setReadOnly(True)
+        self.edit_sheet.setObjectName("node07SheetPath")
+        self.edit_sheet.setPlaceholderText("MTK_ICT_<Core>_<Part>_<rev>.xlsx")
+        sheet_row.addWidget(self.edit_sheet, 1)
+        self.btn_sheet_browse = QPushButton("Browse…")
+        self.btn_sheet_browse.setObjectName("node07SheetBrowse")
+        self.btn_sheet_browse.setMinimumSize(*BROWSE_SIZE)
+        self.btn_sheet_browse.setToolTip(
+            "Choose where the MTK ICT Excel Sheet is written")
+        self.btn_sheet_browse.clicked.connect(self.browse_sheet)
+        sheet_row.addWidget(self.btn_sheet_browse)
+        self.btn_sheet_export = QPushButton("YAML → MTK Excel")
+        self.btn_sheet_export.setObjectName("node07SheetExport")
+        self.btn_sheet_export.clicked.connect(
+            lambda: self.export_sheet_to(self.sheet_path()))
+        sheet_box.addLayout(sheet_row)
+        sheet_box.addWidget(self.btn_sheet_export)
+        root.addLayout(sheet_box)
 
         self.lbl_saved = QLabel("")
         self.lbl_saved.setWordWrap(True)
@@ -187,6 +214,7 @@ class ApplySavePanel(QWidget):
                 f"color: {gui_theme_color('ok')};")
             self.lbl_errors.setText("")
         self._refresh_spf_report()
+        self._refresh_sheet_export()
         if self._target is not None:
             self.edit_target.setText(str(self._target))
             return
@@ -298,12 +326,112 @@ class ApplySavePanel(QWidget):
         return True, str(written)
 
     # ------------------------------------------------------------- export
-    def export_sheet_dialog(self) -> None:
-        """The node 07 export entry (only reachable from ``File ▸ Excel``).
+    def _default_sheet_path(self) -> Path:
+        """The default MTK ICT sheet path: the chosen YAML target's folder
+        joined with ``default_mtk_sheet_name``; the work folder when no
+        target is chosen (M185 C)."""
+        name = default_mtk_sheet_name(self._model)
+        if self._target is not None:
+            return self._target.parent / name
+        return _work_dir() / name
 
-        One implementation for the menu action (rule R14a): validate,
-        pick the R16 default filename, write the fresh four-sheet
-        workbook.
+    def sheet_path(self) -> Path | None:
+        """The path the export button writes (chosen, or the default)."""
+        if self._model is None:
+            return None
+        return self._sheet_path or self._default_sheet_path()
+
+    def browse_sheet(self) -> bool:
+        """``Browse…`` for the MTK ICT sheet: pick an ``.xlsx`` path."""
+        if self._model is None:
+            return False
+        picked, _filter = QFileDialog.getSaveFileName(
+            self, "Export MTK ICT Excel Sheet",
+            str(self._default_sheet_path()), "Excel (*.xlsx)")
+        if not picked:
+            return False
+        path = Path(picked)
+        if path.suffix.lower() != ".xlsx":
+            path = path.with_suffix(".xlsx")
+        self._sheet_path = path.expanduser().absolute()
+        self.edit_sheet.setText(str(self._sheet_path))
+        return True
+
+    def _sheet_export_gate(self) -> tuple[bool, str]:
+        """``(enabled, tooltip)`` for the MTK ICT sheet export (M185 C).
+
+        Enabled only when the model validates AND the plan carries an ICT
+        block.  The disabled tooltips are the exact operator strings.
+        """
+        if self._model is None:
+            return False, ""
+        errors = list(self._model.validate_all())
+        if errors:
+            return False, "Fix the validation findings before exporting"
+        design = self._model.get_params("design_input") or {}
+        ict_block = str(design.get("ict_block_enabled", "true")).lower() \
+            not in ("false", "0", "no")
+        if not ict_block:
+            return False, "no ICT block in this plan"
+        return True, ""
+
+    def _refresh_sheet_export(self) -> None:
+        """M185 C: repaint the sheet path and gate the export button."""
+        try:
+            self.edit_sheet.setText(str(self._default_sheet_path()))
+        except Exception:            # noqa: BLE001 - never block the page
+            self.edit_sheet.setText("")
+        enabled, reason = self._sheet_export_gate()
+        self.btn_sheet_export.setEnabled(enabled)
+        if not enabled:
+            self.btn_sheet_export.setToolTip(reason)
+        else:
+            self.btn_sheet_export.setToolTip("")
+
+    def export_sheet_to(self, path) -> int:
+        """Write the four-sheet workbook, report it and round-trip it
+        (M185 C).  Returns the data-row count, or ``0`` on failure."""
+        if self._model is None or path is None:
+            return 0
+        try:
+            rows = export_mtk_sheet(self._model, str(path))
+        except (ValueError, OSError) as exc:
+            QMessageBox.critical(self, "Export Failed", str(exc))
+            return 0
+        self.lbl_saved.setStyleSheet("")
+        self.lbl_saved.setText(f"Exported: {path} ({rows} data rows)")
+        self._append_round_trip(path)
+        return rows
+
+    def _append_round_trip(self, path) -> None:
+        """Re-import the exported sheet and report the Route C round trip."""
+        from mtkgui.ict.netparse.route_c import parse_mtk_sheet
+        try:
+            result = parse_mtk_sheet(str(path))
+        except ValueError as exc:
+            self.lbl_saved.setStyleSheet(
+                f"color: {gui_theme_color('warn')};")
+            self.lbl_saved.setText(
+                self.lbl_saved.text() + f"\nRoute C round-trip: {exc}")
+            return
+        nets = len(result.power) + len(result.clock) + len(result.gnd)
+        if result.gate_ok:
+            self.lbl_saved.setStyleSheet("")
+            self.lbl_saved.setText(
+                self.lbl_saved.text()
+                + f"\nRoute C round-trip: re-imported OK · {nets} nets")
+        else:
+            self.lbl_saved.setStyleSheet(
+                f"color: {gui_theme_color('warn')};")
+            self.lbl_saved.setText(
+                self.lbl_saved.text()
+                + f"\nRoute C round-trip: {result.gate_error}")
+
+    def export_sheet_dialog(self) -> None:
+        """The node 07 export entry from ``File ▸ Excel`` (rule R14a).
+
+        Keeps its file picker for the main-window menu, then delegates to
+        :meth:`export_sheet_to`.
         """
         if self._model is None:
             return
@@ -323,10 +451,4 @@ class ApplySavePanel(QWidget):
         path = Path(picked)
         if path.suffix.lower() != ".xlsx":
             path = path.with_suffix(".xlsx")
-        try:
-            rows = export_mtk_sheet(self._model, str(path))
-        except (ValueError, OSError) as exc:
-            QMessageBox.critical(self, "Export Failed", str(exc))
-            return
-        self.lbl_saved.setStyleSheet("")
-        self.lbl_saved.setText(f"Exported: {path} ({rows} data rows)")
+        self.export_sheet_to(path)
