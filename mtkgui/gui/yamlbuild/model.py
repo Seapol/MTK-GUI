@@ -253,6 +253,9 @@ class YamlBuildModel:
         # card marks (user direction): module_key -> "star" (edited,
         # OK saved) / "check" (passed the block-09 full validation)
         self.marks: dict[str, str] = {}
+        # M187: the UI visit set travels with the model state (mirrored by
+        # the wizard) so a resumed draft restores the visited nodes too.
+        self.visited: set[str] = {"design_input"}
         # M128: per-module completion lock.  A locked module means
         # "input / configuration finished AND validated" and unlocks
         # ``Next``; unlocking a module unlocks every module after it.
@@ -409,6 +412,7 @@ class YamlBuildModel:
         # equipment config, so a new project inherited them.
         self._plan_version = "1.0.0"
         self.marks = {}
+        self.visited = {"design_input"}
         self.imported = {"net": {"file": "", "raw": ""},
                          "testable_nets": {}}
         self.channel_allocation = {}
@@ -949,6 +953,7 @@ class YamlBuildModel:
                 self.equipment_config),
             "marks": dict(self.marks),
             "locks": dict(self.locks),
+            "visited": sorted(self.visited & set(STEP_KEYS)),
             "modules": {
                 key: {
                     "enabled": self._enabled[key],
@@ -1022,6 +1027,12 @@ class YamlBuildModel:
         self.locks = ({k: True for k, v in locks.items()
                        if v and k in STEP_KEYS}
                       if isinstance(locks, dict) else {})
+        # M187: the UI visit set travels with the project state.
+        visited = state.get("visited")
+        self.visited = ({str(k) for k in visited if k in STEP_KEYS}
+                        if isinstance(visited, (list, tuple, set)) else set())
+        if not self.visited:
+            self.visited = {"design_input"}
         modules = state.get("modules") or {}
         # legacy (pre-M0) migration: the absorbed power_dut block
         # hands its retained parameters to the rails block (04)

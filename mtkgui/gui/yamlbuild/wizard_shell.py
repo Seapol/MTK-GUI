@@ -263,7 +263,9 @@ class YamlBuildWizard(QWidget):
         from mtkgui.gui.yamlbuild.command_snippet_helper import bind_model
         bind_model(self.model)
         self.current: str = "design_input"
-        self.visited: set[str] = {"design_input"}
+        # M187: the wizard's visited set is a mirror of the model's, so a
+        # resumed draft restores which nodes were already visited.
+        self.visited: set[str] = set(self.model.visited) or {"design_input"}
         self.tree_created: bool = False
         # M103: a live test run makes every node read-only (set by the
         # MainWindow's single _apply_yaml_guards()).
@@ -1265,7 +1267,7 @@ class YamlBuildWizard(QWidget):
         }
         # clicking a node selects it (the flow view + goto rely on current)
         self.current = key
-        self.visited.add(key)
+        self._mark_visited(key)
         # refresh the panels whose content is derived from earlier nodes
         if key == "equipment":
             # M164: opening node 04 re-applies the latest node-02 parse
@@ -1567,6 +1569,7 @@ class YamlBuildWizard(QWidget):
         earlier [Save Draft] / [Next] already created stays."""
         self.current = "design_input"
         self.visited = {"design_input"}
+        self.model.visited = {"design_input"}
         self.tree_created = False
         self.cancelled.emit()
         self._refresh()
@@ -1984,7 +1987,8 @@ class YamlBuildWizard(QWidget):
             if not (state.rows if state is not None else []):
                 parse.set_state(V2ParseState())
         self.current = "design_input"
-        self.visited = {"design_input"}
+        self.visited = set(self.model.visited) or {"design_input"}
+        self.model.visited = set(self.visited)
         self.tree_created = False
         self._refresh()
         self._sync_visuals()
@@ -2028,10 +2032,16 @@ class YamlBuildWizard(QWidget):
                 panel.refresh()
 
     # --------------------------------------------------------- test hook
+    def _mark_visited(self, key: str) -> None:
+        """Mirror a node visit into the wizard AND the model (M187)."""
+        if key in sv.STEP_KEYS:
+            self.visited.add(key)
+            self.model.visited.add(key)
+
     def goto(self, key: str) -> None:
         """Programmatic navigation (tests): visit *key* directly."""
         self.current = key
-        self.visited.add(key)
+        self._mark_visited(key)
         if key == "equipment":
             # M164: navigation is the same door as opening the dialog
             self._refresh_equipment_nets()

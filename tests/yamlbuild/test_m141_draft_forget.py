@@ -15,8 +15,9 @@ from mtkgui.gui.yamlbuild import store
 
 
 def test_close_forgets_only_that_project(tmp_path, monkeypatch):
-    monkeypatch.setattr(store, "STATE_DIR", tmp_path)
-    monkeypatch.setattr(store, "STATE_FILE", tmp_path / "state.json")
+    monkeypatch.setattr(store, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(store, "STATE_FILE",
+                        tmp_path / "state" / "state.json")
     store.save_project_state("96624", {"plan_version": "1.0.0",
                                        "parsed_nets": {"route": "A"}})
     store.save_project_state("FRDM-IMX93", {"plan_version": "1.0.0"})
@@ -27,10 +28,12 @@ def test_close_forgets_only_that_project(tmp_path, monkeypatch):
     kept = store.load_project_state("FRDM-IMX93")
     assert kept is not None and kept["plan_version"] == "1.0.0"
     # the entry is really gone from the file, not only from the return
-    assert "96624" not in (tmp_path / "state.json").read_text(encoding="utf-8")
+    assert "96624" not in (tmp_path / "state" / "state.json").read_text(
+        encoding="utf-8")
 
 
 def test_forget_on_a_missing_store_is_harmless(tmp_path, monkeypatch):
-    monkeypatch.setattr(store, "STATE_DIR", tmp_path)
-    monkeypatch.setattr(store, "STATE_FILE", tmp_path / "none.json")
+    monkeypatch.setattr(store, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(store, "STATE_FILE",
+                        tmp_path / "state" / "none.json")
     assert store.forget_project_state("anything") is True
