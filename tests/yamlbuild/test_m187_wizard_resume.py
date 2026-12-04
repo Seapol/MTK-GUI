@@ -73,3 +73,21 @@ def test_m187_wizard_goto_next_unlocked(qapp):
         assert wizard.current == "equipment"
     finally:
         wizard.deleteLater()
+
+
+def test_m187_wizard_persists_visited_state(qapp, tmp_path, monkeypatch):
+    """The mounted wizard is the visible editor: a node visit must reach
+    work/state, not only the in-memory model."""
+    monkeypatch.setattr(store, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(store, "STATE_FILE",
+                        tmp_path / "state" / "yamlbuild_state.json")
+    wizard = YamlBuildWizard()
+    try:
+        wizard.model.set_params("design_input", {
+            "product_id": "P001", "part_number": "MTK12345"})
+        wizard._mark_visited("firmware")
+        entry = store.load_project_state("P001_MTK12345")
+        assert entry is not None
+        assert "firmware" in entry["visited"]
+    finally:
+        wizard.deleteLater()

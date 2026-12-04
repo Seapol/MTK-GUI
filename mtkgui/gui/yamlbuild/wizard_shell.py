@@ -1575,7 +1575,11 @@ class YamlBuildWizard(QWidget):
                     return
 
     def _on_save_draft(self) -> None:
-        sv.save_draft(self.model)
+        try:
+            sv.save_draft(self.model)
+        except Exception:       # noqa: BLE001 - the node dialog owns the message
+            return
+        self._persist_state()
 
     def _on_cancel(self) -> None:
         """Stop the wizard.  Nothing on disk is deleted — whatever an
@@ -1584,6 +1588,7 @@ class YamlBuildWizard(QWidget):
         self.visited = {"design_input"}
         self.model.visited = {"design_input"}
         self.tree_created = False
+        self._persist_state()
         self.cancelled.emit()
         self._refresh()
 
@@ -1734,6 +1739,7 @@ class YamlBuildWizard(QWidget):
                 self.model.get_equipment_config())
         if status is not None:
             status.setText(f"Draft saved: {path}")
+        self._persist_state()
         return path
 
     def _advance_node(self, key: str, next_key: str, dlg: QDialog, panel,
@@ -1851,6 +1857,7 @@ class YamlBuildWizard(QWidget):
             return False, str(exc) or exc.__class__.__name__
         if ok:
             self._sync_visuals()
+            self._persist_state()
         return ok, message
 
     def _commit_apply_save(self, panel, stage) -> tuple[bool, str]:
@@ -1911,6 +1918,7 @@ class YamlBuildWizard(QWidget):
                    if key in keys else (key,))
         for target in targets:
             self.model.set_locked(target, False)
+        self._persist_state()
         self._sync_visuals()
 
     # -------------------------------------------------------- visuals
@@ -2054,6 +2062,22 @@ class YamlBuildWizard(QWidget):
         if key in sv.STEP_KEYS:
             self.visited.add(key)
             self.model.visited.add(key)
+            self._persist_state()
+
+    def _persist_state(self) -> None:
+        """Write the model state after a wizard-owned change (M187).
+
+        The v1 page owns its own ``_persist`` calls, but the mounted
+        wizard is the visible editor now: node visits, draft saves and
+        lock changes must reach the same work/state store, otherwise a
+        relaunch cannot restore visited / marks / locks.
+        """
+        try:
+            from mtkgui.gui.yamlbuild import store
+            store.save_project_state(
+                self.model.project_key(), self.model.to_dict())
+        except Exception:       # noqa: BLE001 - persistence never breaks GUI
+            pass
 
     def goto(self, key: str) -> None:
         """Programmatic navigation (tests): visit *key* directly."""
