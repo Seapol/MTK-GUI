@@ -94,3 +94,13 @@ def isolated_work_dir(tmp_path_factory):
     work = tmp_path_factory.mktemp("work")
     os.environ["MTKGUI_WORK_DIR"] = str(work)
     return work
+
+
+@pytest.fixture(autouse=True)
+def _isolate_station_config(isolated_work_dir):
+    """M186: a station file written by one test never leaks into the next."""
+    from pathlib import Path
+    station = Path(isolated_work_dir) / "Station_Equipment_config.yaml"
+    station.unlink(missing_ok=True)
+    yield
+    station.unlink(missing_ok=True)
