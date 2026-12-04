@@ -106,6 +106,18 @@ quietly.
   values first, then fills every node from that file - including the
   padlock state it carries in `yaml_build.locks`.
 
+### Node window controls
+
+| Control | Behaviour |
+|---|---|
+| `← Back` | previous step, writes nothing; absent on node 01 |
+| `Lock & Next →` | validate, lock, save the draft, open the next step; no node name in the caption because ICT-only / FCT-only skip nodes |
+| `⤢ Maximize` | fills the screen; click again (`⤢ Restore`) returns to the computed size |
+| `Save Draft` | writes the project draft YAML now, stays open, no validation |
+| `Exit` | closes and discards edits made after the last Save Draft |
+
+If the draft write fails the window stays open and the status line reads `Draft NOT saved: <reason>.`
+
 ## One project at a time (M140)
 
 The Yaml Build nodes always belong to exactly ONE project. Two rules make
@@ -360,6 +372,8 @@ notice, so configuration cannot change under a running test.
   iteration (`Draft` -> `Final`).
 - **File -> Excel** holds the review paths: export the config workbook,
   import a traditional ICT plan, import / export the MTK ICT sheet.
+
+Node 07 also exports the MTK ICT Excel Sheet (Info / R-GND / Voltage / Clock). The default file name is MTK_ICT_<CoreID>_<Product#>_<revX>.xlsx in the folder of the chosen YAML target. Limits are filled, DUT result columns and the SN row stay blank.
 
 ## Where to go next
 
