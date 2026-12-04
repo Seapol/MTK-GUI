@@ -330,6 +330,17 @@ def station_channel_params(data: dict, name: str) -> dict | None:
     return None
 
 
+def station_channels(data: dict) -> list[dict]:
+    """The station console channels (name + kind + params) in file order.
+
+    Each entry already carries the full channel shape (``name``,
+    ``kind``, ``params``) - the same shape ``apply_station_channels``
+    and ``apply_yaml_channels`` consume.
+    """
+    return [dict(ch) for ch in (data.get("console") or [])
+            if isinstance(ch, dict)]
+
+
 def station_instrument(data: dict, role: str) -> dict | None:
     """One instrument role snapshot from ``capabilities.instruments``."""
     caps = data.get("capabilities") or {}

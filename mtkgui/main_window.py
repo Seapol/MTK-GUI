@@ -13,6 +13,7 @@ received ANSI color sequences are rendered in place.
 
 import getpass
 import re
+import socket
 from datetime import datetime
 from pathlib import Path
 
@@ -557,8 +558,20 @@ class MainWindow(QMainWindow):
         self.apply_gui_theme(saved_theme())
         _startup_mark("ui: theme applied")
 
+        # M186 B: load the station equipment config before the first paint.
+        # The load runs before _build_ui (the pages read the result); the
+        # log lines are buffered and flushed once the Event Log exists.
+        self._station_startup_logs: list[str] = []
+        self._station_config = None
+        self._station_readonly = False
+        self._yaml_station_issues: list = []
+        self._load_station_config()
+
         self._build_ui()
         _startup_mark("ui: _build_ui done")
+        for line in self._station_startup_logs:
+            self._append_event_log(line)
+        self._station_startup_logs = []
         # M103: the runner's single transition funnel feeds the lock
         self.workflow_page._runner.state_changed.connect(
             self._on_run_state_changed)
@@ -668,6 +681,87 @@ class MainWindow(QMainWindow):
         next start reuses it (restore falls back to screen-fit)."""
         QSettings(APP_ORG, APP_NAME).setValue(
             "window/geometry", self.saveGeometry())
+
+    # -------------------------------------------------------- M186 B station
+    def _load_station_config(self):
+        """Load the station equipment config at startup (FV-22).
+
+        Runs before ``_build_ui`` so the pages read the result; the log
+        lines are buffered into ``self._station_startup_logs`` and flushed
+        once the Event Log exists.  A missing file builds a template; an
+        invalid file starts read-only instead of crashing.
+        """
+        from . import station_config
+        from .equipment_page import _mock_configs
+
+        try:
+            data = station_config.load_station()
+        except FileNotFoundError:
+            path = station_config.station_path()
+            # the template equipment is stored in the same YAML shape the
+            # save slot writes (fields as dict), so the startup load can
+            # round-trip it through _equipment_from_yaml.
+            equipment = project_config.equipment_to_yaml(_mock_configs())
+            data = station_config.default_station(
+                equipment, [], self.fixture_type)
+            try:
+                saved = station_config.save_station(data)
+                self._station_config = data
+                self._station_startup_logs.append(
+                    f"Station config not found - created at {saved}")
+            except station_config.StationConfigError:
+                self._station_config = None
+            return
+        except station_config.StationConfigError as exc:
+            self._station_config = None
+            self._station_readonly = True
+            self._station_startup_logs.append(
+                f"Station config invalid: {exc}; Equipment is read-only "
+                "and Run is disabled")
+            return
+
+        self._station_config = data
+        self.fixture_type = station_config.station_fixture_type(data)
+        station = data.get("station") or {}
+        sid = str(station.get("id") or "")
+        host = str(station.get("host") or "")
+        instruments = (data.get("capabilities") or {}).get("instruments") or {}
+        present = sum(1 for entry in instruments.values()
+                      if isinstance(entry, dict) and entry.get("present"))
+        self._station_startup_logs.append(
+            f"Station config loaded: {sid} @ {host}, {present} instruments")
+
+    def save_station_config(self):
+        """M186 B: write the station equipment file from the Equipment
+        page + console + fixture type.  Never touches the project YAML."""
+        from . import station_config
+
+        try:
+            equipment = project_config.equipment_to_yaml(
+                self.equipment_page.configs)
+            console = self.workflow_page.multi_console.station_channels()
+            station_id = None
+            if self._station_config:
+                existing = (self._station_config.get("station") or {}).get("id")
+                if existing:
+                    station_id = str(existing)
+            host = socket.gethostname()
+            if station_id is None:
+                station_id = f"STN-{host}"
+            data = station_config.default_station(
+                equipment, console, self.fixture_type,
+                station_id=station_id, host=host)
+            path = station_config.save_station(data)
+        except station_config.StationConfigError as exc:
+            QMessageBox.critical(
+                self, "Station Config",
+                f"Station config NOT saved: {exc}")
+            return
+        self._station_config = data
+        self._append_event_log(f"Station config saved -> {path}")
+        self.equipment_page.set_dirty(False)
+        self.equipment_page.set_status(
+            f"Saved: {station_config.STATION_FILE_NAME}")
 
     # ---------------------------------------------------------------- UI
     def _build_ui(self):
@@ -1027,6 +1121,16 @@ class MainWindow(QMainWindow):
 
         self._equipment_page = EquipmentPage()
         _startup_mark("ui: EquipmentPage built")
+        # M186 B: a loaded station file is the startup truth for the
+        # equipment configs and the console channel parameters.
+        if self._station_config:
+            self._equipment_page.configs = \
+                project_config._equipment_from_yaml(
+                    self._station_config["equipment"])
+            self._equipment_page.refresh_from_configs()
+            from . import station_config
+            self.workflow_page.multi_console.apply_station_channels(
+                station_config.station_channels(self._station_config))
         self._replace_secondary_tab(
             self._equipment_placeholder, self._equipment_page,
             "Equipment")
@@ -1091,9 +1195,9 @@ class MainWindow(QMainWindow):
         yb.yaml_apply_committed.connect(self._on_yaml_apply_committed)
         # M44: a config page's Exit prompt chose "Save as new yaml"
         yb.save_as_yaml_requested.connect(self.save_yaml_as)
-        # M49a §4: page-level Apply Save YAML -> the File-menu slot
-        self._equipment_page.apply_save_requested.connect(
-            self.apply_and_save_yaml)
+        # M186 B: page-level Apply Save Station Config -> station file slot
+        self._equipment_page.station_save_requested.connect(
+            self.save_station_config)
         self._equipment_page.log_line.connect(self._append_event_log)
         # Event-Log detail from the Yaml Build page (T6); the long-task
         # progress now drives the page's own FOREGROUND dialog
@@ -1158,9 +1262,13 @@ class MainWindow(QMainWindow):
         self._yaml_build_page.set_virtual(self.mode == "Virtual")
         # M103: one decision owns the Excel items + the whole editor
         self._apply_yaml_guards()
-        self._equipment_page.set_config_allowed(self._can_equipment_config)
+        self._equipment_page.set_config_allowed(
+            self._can_equipment_config and not self._station_readonly)
         self._equipment_page.set_mode(self.mode)
         self._equipment_page.set_manual_fixture(self._manual_fixture)
+        if self._station_readonly:
+            # M186 B: an invalid station file disables the run entirely
+            self.workflow_page.btn_run.setEnabled(False)
 
     def _on_tab_clicked(self, index: int) -> None:
         """M10-FIX2 F7: apply the tab click immediately and idempotently.

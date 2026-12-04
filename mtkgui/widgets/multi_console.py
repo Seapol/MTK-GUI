@@ -1207,6 +1207,35 @@ class MultiConsoleWidget(QGroupBox):
                             "params": dict(ch["params"])})
         return entries
 
+    def apply_station_channels(self, channels):
+        """M186 B: apply the station console channels at startup.
+
+        A channel whose name already exists gets its params set; a name
+        not present yet is added by kind.  Station ports are the truth
+        at startup - a project snapshot never overrides them.
+        """
+        for entry in channels or []:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name") or "")
+            if not name:
+                continue
+            kind = str(entry.get("kind") or "serial")
+            params = dict(entry.get("params") or {})
+            key = None
+            for k, ch in self.channels.items():
+                if ch["label"] == name:
+                    key = k
+                    break
+            if key is None:
+                if kind == "serial":
+                    key = self.add_serial()
+                elif kind == "ssh":
+                    key = self.add_ssh()
+            if not key:
+                continue
+            self.set_channel_params(key, params)
+
     def apply_yaml_channels(self, entries):
         """Apply the YAML 'console' section: reuse existing channels of
         the same kind in order (add the missing ones), update their

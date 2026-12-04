@@ -2791,9 +2791,10 @@ class EquipmentPage(QWidget):
     # (instrument key, passed) - M49a §3: self-test result drives the
     # lamp (yellow -> green)
     instrument_selftest_changed = Signal(str, bool)
-    # M49a §4: page-level "Apply Save YAML" (handled by MainWindow with
-    # the same mechanism as the other config pages)
-    apply_save_requested = Signal()
+    # M186 B: page-level "Apply Save Station Config" (handled by
+    # MainWindow.save_station_config - writes the station file, never the
+    # project YAML)
+    station_save_requested = Signal()
     # M100-fix3: one-line notices for the main-window Event Log
     log_line = Signal(str)
 
@@ -2839,6 +2840,12 @@ class EquipmentPage(QWidget):
         # Manual fixture mode: fixture hardware config + IO control
         # entries are globally disabled (set from MainWindow on login)
         self._manual_fixture = False
+        # M186 B: unsaved station changes (a config dialog accepted) and
+        # the injectable *IDN? transport (tests pass a stub; None means
+        # "no instrument link is configured on this machine")
+        self._dirty = False
+        self._idn_query = None
+        self._instrument_identities: dict = {}
         self._build()
 
     def set_manual_fixture(self, manual):
@@ -2855,8 +2862,77 @@ class EquipmentPage(QWidget):
         self.set_mode(MODE_VIRTUAL if virtual else MODE_REAL)
 
     def set_config_allowed(self, allowed):
-        """Operator permission: open the equipment configuration dialogs."""
+        """Operator permission: open the equipment configuration dialogs.
+
+        M186 B: the station save / identify actions follow the same gate
+        (a read-only station must not be editable or saveable).
+        """
         self._config_allowed = bool(allowed)
+        for attr in ("btn_apply_save", "btn_identify"):
+            btn = getattr(self, attr, None)
+            if btn is not None:
+                btn.setEnabled(bool(allowed))
+
+    def mark_dirty(self):
+        """M186 B: a config dialog was accepted -> the station file is
+        now stale and the next Apply Save must rewrite it."""
+        self._dirty = True
+
+    def set_dirty(self, flag):
+        """M186 B: explicit dirty-state control (save slot clears it)."""
+        self._dirty = bool(flag)
+
+    def set_status(self, text):
+        """One-line page status (save result / identify notice)."""
+        label = getattr(self, "_status_label", None)
+        if label is not None:
+            label.setText(str(text or ""))
+
+    def _open_help(self):
+        """Open the Station Equipment chapter of the User Guide."""
+        from .gui.help_content import open_topic
+        open_topic("station_equipment")
+
+    def _identify_instruments(self):
+        """M186 B: query the three station instruments via ``*IDN?`` and
+        show the model / serial in each instrument row's Status field.
+
+        With no injected transport the page only explains why - it never
+        fabricates an identification.
+        """
+        if self._idn_query is None:
+            self.set_status(
+                "Identify needs a transport; no instrument link is "
+                "configured on this machine")
+            return
+        from . import station_config
+        result = station_config.identify_instruments(self._idn_query)
+        self._instrument_identities = result
+        for role, key in (("daq973a", "daq973a"), ("u2355a", "u2355a"),
+                          ("n5747a", "psu")):
+            entry = result.get(role) or {}
+            if entry.get("present"):
+                model = str(entry.get("model") or "").strip()
+                serial = str(entry.get("serial") or "").strip()
+                status = "online - " + model
+                if serial:
+                    status += " " + serial
+            else:
+                status = "offline"
+            self._set_status_field(key, status)
+
+    def _set_status_field(self, key, value):
+        """Rewrite the ``Status`` field of one instrument config row."""
+        cfg = self.configs.get(key)
+        if not cfg:
+            return
+        fields = cfg.get("fields")
+        if not fields:
+            return
+        for i, (label, _v) in enumerate(fields):
+            if label == "Status":
+                fields[i] = (label, value)
+                return
 
     def _build(self):
         layout = QVBoxLayout(self)
@@ -2908,14 +2984,27 @@ class EquipmentPage(QWidget):
         btn_reset.clicked.connect(self.view.zoom_reset)
         self.view.zoomChanged.connect(self._update_zoom_label)
 
-        # ---- page-level Apply Save YAML (M49a §4) ---------------------
+        # ---- page-level station save / identify / help (M186 B) -------
         bar = QHBoxLayout()
+        self._status_label = QLabel("")
+        self._status_label.setObjectName("muted")
+        bar.addWidget(self._status_label)
         bar.addStretch(1)
-        self.btn_apply_save = QPushButton("Apply Save YAML")
+        self.btn_identify = QPushButton("Identify instruments")
+        self.btn_identify.setToolTip(
+            "Query *IDN? on DAQ973A / U2355A / N5747A and store model, "
+            "serial and firmware in the station config")
+        self.btn_identify.clicked.connect(self._identify_instruments)
+        bar.addWidget(self.btn_identify)
+        self.btn_apply_save = QPushButton("Apply Save Station Config")
         self.btn_apply_save.setToolTip(
-            "Persist the Equipment configuration into the project yaml")
-        self.btn_apply_save.clicked.connect(self.apply_save_requested.emit)
+            "Persist the station hardware into "
+            "Station_Equipment_config.yaml")
+        self.btn_apply_save.clicked.connect(self.station_save_requested.emit)
         bar.addWidget(self.btn_apply_save)
+        self.btn_help = QPushButton("Help")
+        self.btn_help.clicked.connect(self._open_help)
+        bar.addWidget(self.btn_help)
         layout.addLayout(bar)
 
         self._populate()
@@ -3531,8 +3620,10 @@ class EquipmentPage(QWidget):
             dlg = _DeviceTableDialog(self, cfg["title"], cfg["table"],
                                      note=_mode_note(self._mode),
                                      block_key=owner, config=cfg)
-            dlg.exec()
+            accepted = dlg.exec() == QDialog.DialogCode.Accepted
             dlg.apply_to_config(cfg)
+            if accepted:
+                self.mark_dirty()
             return
         self._open_plain_entry(owner, cfg, entry_key)
 
@@ -3551,11 +3642,13 @@ class EquipmentPage(QWidget):
         dlg.self_test_changed.connect(
             lambda _sig_key, passed, k=key:
             self._set_instrument_selftest(k, passed))
-        dlg.exec()
+        accepted = dlg.exec() == QDialog.DialogCode.Accepted
         self._instrument_sizes[key] = dlg.size()
         self._instrument_connections[key] = dlg._connected
         self._set_instrument_led(key)
         dlg.apply_to_config(cfg)
+        if accepted:
+            self.mark_dirty()
 
     def _on_instrument_connection_changed(self, key, connected):
         """The instrument dialog connected / disconnected -> update the
@@ -3603,24 +3696,28 @@ class EquipmentPage(QWidget):
             dlg = _SerialChannelsDialog(self, values)
             if dlg.exec() == QDialog.DialogCode.Accepted:
                 groups[group] = dlg.values()
+                self.mark_dirty()
             return
         if (owner, group) == ("host_pc", "ssh"):
             values = groups.setdefault(group, _default_ssh_channel())
             dlg = _SshChannelDialog(self, values)
             if dlg.exec() == QDialog.DialogCode.Accepted:
                 groups[group] = dlg.values()
+                self.mark_dirty()
             return
         if (owner, group) == ("host_pc", "bluetooth"):
             values = groups.setdefault(group, _default_group(owner, group))
             dlg = _HostBluetoothDialog(self, values)
             if dlg.exec() == QDialog.DialogCode.Accepted:
                 groups[group] = dlg.values()
+                self.mark_dirty()
             return
         values = groups.setdefault(group, _default_group(owner, group))
         spec = GROUP_FIELDS[(owner, group)]
         dlg = _GroupConfigDialog(self, title, spec, values)
         if dlg.exec() == QDialog.DialogCode.Accepted:
             groups[group] = dlg.values()
+            self.mark_dirty()
 
     def _open_plain_entry(self, owner, cfg, entry_key=None):
         if owner == "control_board":
@@ -3636,9 +3733,11 @@ class EquipmentPage(QWidget):
                            editor=editor,
                            config=cfg if editor else None,
                            test_probe=probe)
-        dlg.exec()
+        accepted = dlg.exec() == QDialog.DialogCode.Accepted
         if editor:
             dlg.apply_to_config(cfg)
+        if accepted:
+            self.mark_dirty()
 
     def _open_dio_entry(self, cfg):
         """M80-5: ATE Fixture Control Board - channel + direction rows."""
@@ -3647,7 +3746,7 @@ class EquipmentPage(QWidget):
         if dlg.exec() == QDialog.DialogCode.Accepted:
             cfg.setdefault("groups", {})["signals"] = dlg.values()
             cfg.pop("dio", None)
-            self.apply_save_requested.emit()
+            self.mark_dirty()
 
     def _set_instrument_selftest(self, key, passed):
         """M54 §1: the self-test runs INSIDE the instrument Config dialog;

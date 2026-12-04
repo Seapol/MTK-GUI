@@ -329,7 +329,7 @@ def test_grouped_equipment_state_round_trips(page):
 
 def test_page_apply_save_yaml_button_emits_signal(page):
     seen = []
-    page.apply_save_requested.connect(lambda: seen.append(True))
+    page.station_save_requested.connect(lambda: seen.append(True))
     page.btn_apply_save.click()
     assert seen == [True]
 
