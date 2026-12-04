@@ -82,14 +82,13 @@ quietly.
   to be configured, green = locked and complete. The bottom-right badge
   reads `Empty`, `Edited` or `Completed` / `Unused` to match. Lock states
   travel with the project - reopening a YAML restores the padlocks.
-- **Node 04 Station Resources is a launcher, not a tab strip** (M131): the seven modules -
-  `Instruments`, `Power On/Off DUT`, `R-GND & Voltage`, `Clock`,
-  `Power Rails`, `Fixture (ATE)` and `Peripherals` - are large cards; each
-  opens its own dialog with its own layout. `Instruments` is the wide
-  banner card and gates the other six: they stay grey with a `LOCKED` badge
-  until `Check availability` has run. Every card carries a live badge
-  (`CHECKED` / `NOT CHECKED`, net and clock counts, the PSU setting) so the
-  node can be read without opening anything.
+- **Node 04 Station Resources lays out on one screen** (M188): a sticky
+  header with the green match strip and `Check availability` / `Acquire
+  configuration from Station`, an `ATE FIXTURE` / `POWER` row, one
+  full-width `ICT` card with `Power nets` / `Clocks` / `Rails` tabs, and
+  two folded `CONSOLE` / `NETWORKING` bars. Capability is read-only
+  (mirrored from the station), assignment is editable, and a red strip
+  under the match strip lists any plan-vs-station mismatch.
 - **Every node dialog is resizable** (M124): minimize / maximize and
   free resize are enabled, the width you see is a *minimum*, long
   content scrolls both ways instead of being clipped, and form fields
@@ -295,36 +294,30 @@ the FRDM-IMX93 example's state).
 
 ## Node 04 - Station Resources
 
-Node 04 is the rack map: seven modules, each a large card, each opening
-its own dialog with a layout built for that module (M131) - no shared
-seven-tab strip any more.
-
-Node 04's values come from the station file
+Node 04 lays the plan out on one screen (1408 × 876 at the 1440 × 900
+reference). Its values come from the station file
 (`Station_Equipment_config.yaml`, chapter `07_station_equipment.md`);
 the project YAML stores only an import snapshot and the console channel
 names.
 
-| Card | What it configures |
+| Region | What it holds |
 |---|---|
-| `Instruments` (wide banner) | the DAQ973A mainframe, its DAQM908A / DAQM907A modules and the other rack instruments; the `Check availability` button |
-| `Power On/Off DUT` | main input source, PSU limits, fixture relay, operator prompts |
-| `R-GND & Voltage` | the 80-point two-wire resistance and voltage rows |
-| `Clock` | the three clock rows and their windows |
-| `Power Rails` | the 12 rails, their order and setpoints |
-| `Fixture (ATE)` | probe ports and the control signals |
-| `Peripherals` | Wi-Fi / BT / router / debug probe / display and the rest of the production peripherals |
+| Sticky header | one mono plan/station/config-time line, then the green match strip (`3 instruments answered *IDN?`, fixture type, rail/clock counts) with `Details`, and `Check availability` / `Acquire configuration from Station` |
+| `ATE FIXTURE` / `POWER` | the eight fixture signals (read-only) and the power source, PSU limits, fixture relay and first rails |
+| `ICT` | one full-width card with `Power nets` / `Clocks` / `Rails` tabs; only the active tab draws, each has an `Open editor` affordance |
+| `CONSOLE` / `NETWORKING` | two folded bars that expand in place; folded, they keep their count, state and `Use in this plan` |
+| Bottom bar | the plan-parameter summary (DUT power, nets, clocks, rails) and any note |
 
-- **`Instruments` gates the other six**: until `Check availability` has
-  run, the six stay grey with a `LOCKED` badge and refuse to open.
-- **Every card carries a live badge** - `CHECKED` / `NOT CHECKED`, `3
-  NETS`, `2 CLOCKS`, the PSU setting, `RECORD-ONLY` - so the node can be
-  read without opening anything.
-- **Each module dialog is its own layout**: two grouped sections plus a
-  capacity card for `Instruments`, four grouped sections for
-  `Power On/Off DUT`, a full-width table for `R-GND & Voltage`, `Clock`
-  and `Power Rails`, a two-column form for `Fixture (ATE)` and a 2x2
-  check grid for `Peripherals`. The dialogs are resizable and remember
-  their instance, so reopening a module returns to the same window.
+- **Capability is read-only, assignment is editable** (FV-34): the rack,
+  fixture and peripherals are mirrored from the Equipment page; the
+  net→channel rows, clock rows, rail rows and power source are plan data
+  edited here.
+- **The requirements diff is always visible** (FV-63): when the plan uses
+  a resource the station cannot provide, a red strip under the match strip
+  lists every missing item as `code: message`. Saving is never blocked,
+  but the node-04 flow card carries a red `N missing` badge and Test Work
+  Flow's Run preflight refuses to start with the same list in a
+  `Station Requirements` box.
 
 ## Node 05 - Build ICT Test Sequence
 
