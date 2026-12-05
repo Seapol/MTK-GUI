@@ -58,13 +58,8 @@ def _work_dir() -> Path:
 
 
 def default_out_dir(model) -> Path:
-    """The project folder a Draft is written into (Core ID tree)."""
-    design = model.get_params("design_input") or {}
-    core = str(design.get("product_id") or "").strip()
-    if not core:
-        raise ValueError(
-            "Design Input must provide the Core ID before saving")
-    return steps_v2.ensure_project_tree(core)
+    """The project workspace folder a Draft is written into (M191)."""
+    return steps_v2.ensure_project_tree(model)
 
 
 def target_for(path: str | Path) -> Path:
@@ -314,7 +309,9 @@ class ApplySavePanel(QWidget):
         try:
             written = write_plan_document(
                 build_plan_document(self._model, "draft"), self._target)
-            archive_copy(written, _work_dir(), self._model.project_key())
+            archive_copy(
+                written,
+                steps_v2.ensure_project_tree(self._model) / "exports", "")
         except OSError as exc:
             self.lbl_saved.setStyleSheet(
                 f"color: {gui_theme_color('bad')};")

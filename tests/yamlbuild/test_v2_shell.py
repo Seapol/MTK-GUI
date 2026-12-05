@@ -92,29 +92,30 @@ def test_prev_is_the_inverse_of_next():
 
 # ----------------------------------------------------------- project tree
 def test_next_creates_project_tree(tmp_path, monkeypatch):
-    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
-    base = sv.ensure_project_tree("96317")
-    assert (base / "sources").is_dir()
-    assert (base / "rules").is_dir()
-    assert (base / "DUT Report").is_dir()
-    # assets/ and exports/ are NOT created here
-    assert not (base / "assets").exists()
-    assert not (base / "exports").exists()
-    # idempotent: a second call must not fail nor drop a rule file
-    (base / "rules" / "project_rules.json").write_text("{}", encoding="utf-8")
-    again = sv.ensure_project_tree("96317")
+    monkeypatch.setenv("MTKGUI_PROJECTS_DIR", str(tmp_path / "projects"))
+    model = _model()
+    base = sv.ensure_project_tree(model)
+    assert base.parent == tmp_path / "projects"
+    for name in ("assets", "runs", "exports"):
+        assert (base / name).is_dir()
+    assert (base / "project.json").is_file()
+    # idempotent: a second call must not fail nor drop an existing file
+    marker = base / "assets" / "keep.txt"
+    marker.write_text("x", encoding="utf-8")
+    again = sv.ensure_project_tree(model)
     assert again == base
-    assert (base / "rules" / "project_rules.json").is_file()
+    assert marker.is_file()
 
 
 # ---------------------------------------------------------------- draft hook
 def test_save_draft_writes_only_draft(tmp_path, monkeypatch):
-    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setenv("MTKGUI_PROJECTS_DIR", str(tmp_path / "projects"))
     model = _model()
     path = sv.save_draft(model)
     assert path.is_file()
-    # a named draft lands under <work>/drafts/ and NO project folder exists
-    assert path.parent == tmp_path / "work" / "drafts"
+    # with all five identity fields the draft lands in the project folder
+    assert path.parent.parent == tmp_path / "projects"
+    assert path.name.endswith("_Draft.yaml")
     assert not (tmp_path / "work" / "96317").exists()
 
 
@@ -128,9 +129,9 @@ def test_save_draft_before_required_fields_falls_back(tmp_path, monkeypatch):
 
 
 def test_save_draft_into_tree_after_next(tmp_path, monkeypatch):
-    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setenv("MTKGUI_PROJECTS_DIR", str(tmp_path / "projects"))
     model = _model()
-    sv.ensure_project_tree("96317")
+    tree = sv.ensure_project_tree(model)
     path = sv.save_draft(model)
-    assert path.parent == tmp_path / "work" / "96317"
+    assert path.parent == tree
     assert path.name.endswith("_Draft.yaml")

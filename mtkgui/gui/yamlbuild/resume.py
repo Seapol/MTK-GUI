@@ -65,6 +65,12 @@ def find_newer_draft(model, state: dict | None = None,
     drafts_dir = work / "drafts"
     if drafts_dir.is_dir():
         candidates += list(drafts_dir.glob("*_Draft.yaml"))
+    # M191: drafts now live inside the per-project workspace folder
+    projects = app_paths.projects_dir()
+    if projects.is_dir():
+        for folder in projects.iterdir():
+            if folder.is_dir():
+                candidates += list(folder.glob("*_Draft.yaml"))
 
     matched: list[tuple[Path, dict, float]] = []
     for path in candidates:

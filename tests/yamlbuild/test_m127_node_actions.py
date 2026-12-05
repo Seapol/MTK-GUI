@@ -145,7 +145,7 @@ def test_save_draft_writes_current_panel_values(qapp, monkeypatch):
 
         monkeypatch.setattr(sv, "save_draft", fake_save)
         monkeypatch.setattr(sv, "ensure_project_tree",
-                            lambda core: seen.setdefault("tree", core))
+                            lambda model: seen.setdefault("tree", model))
 
         wizard._panels["design_input"].set_values({
             "part_number": "LSW-409x", "product_id": "96317",
@@ -157,7 +157,7 @@ def test_save_draft_writes_current_panel_values(qapp, monkeypatch):
         buttons["Save Draft"].click()
 
         assert seen["model"] is wizard.model
-        assert seen["tree"] == "96317"
+        assert seen["tree"] is wizard.model
         assert (wizard.model.get_params("design_input") or {})[
             "part_number"] == "LSW-409x"
         # the window stays open and reports where the draft landed

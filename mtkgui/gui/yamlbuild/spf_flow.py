@@ -24,8 +24,8 @@ from mtkgui.ict.netparse.spf import SpfParseError, parse_spf
 __all__ = [
     "SpfParseError", "auto_generated_nets", "board_name_mismatch",
     "bom_spf_diff", "build_spf_model", "classification_conflicts",
-    "netlist_net_names", "pin_type_by_net", "read_spf_index",
-    "spf_index_path", "spf_net_names", "strongest_pin_type",
+    "netlist_net_names", "pin_type_by_net", "project_assets_dir",
+    "read_spf_index", "spf_index_path", "spf_net_names", "strongest_pin_type",
     "text_index_of", "schematic_only_nets", "write_spf_index",
 ]
 
@@ -52,15 +52,40 @@ def text_index_of(text: str) -> set[str]:
     return set(_TOKEN_RE.findall(text or ""))
 
 
-def spf_index_path(core_id: str) -> Path:
-    """M174: ``<work>/<core id>/spf_index.txt`` for the PDF cache."""
+def project_assets_dir(values) -> Path | None:
+    """M191: the ``assets`` folder of an already-created project workspace.
+
+    ``None`` when the five identity fields do not resolve to an existing
+    folder - caching an SPF index never creates the workspace as a side
+    effect.
+    """
+    try:
+        from mtkgui import app_paths
+        from mtkgui.gui.yamlbuild.project_folder import project_folder_name
+        values = values or {}
+        name = project_folder_name(
+            str(values.get("product_id") or ""),
+            str(values.get("part_number") or ""),
+            str(values.get("sw_version") or ""))
+        folder = app_paths.projects_dir() / name / "assets"
+        return folder if folder.is_dir() else None
+    except (OSError, ValueError):
+        return None
+
+
+def spf_index_path(core_id: str, project_dir: Path | None = None) -> Path:
+    """M191: the cached PDF name index lives inside the project workspace's
+    ``assets`` folder; ``<work>/<core id>`` stays the legacy fallback."""
+    if project_dir is not None:
+        return Path(project_dir) / SPF_INDEX_FILE
     from mtkgui.app_paths import work_dir
     return work_dir() / str(core_id or "default") / SPF_INDEX_FILE
 
 
-def write_spf_index(core_id: str, page_count: int, names) -> Path:
+def write_spf_index(core_id: str, page_count: int, names,
+                    project_dir: Path | None = None) -> Path:
     """Cache a PDF's name index so a reload needs no re-extraction."""
-    path = spf_index_path(core_id)
+    path = spf_index_path(core_id, project_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"{SPF_INDEX_PAGES}{int(page_count or 0)}"]
     lines.extend(sorted(str(name) for name in names or () if str(name)))
@@ -68,10 +93,11 @@ def write_spf_index(core_id: str, page_count: int, names) -> Path:
     return path
 
 
-def read_spf_index(core_id: str) -> tuple[int, set[str]] | None:
+def read_spf_index(core_id: str,
+                   project_dir: Path | None = None) -> tuple[int, set[str]] | None:
     """Read the cached PDF index (None when the cache is missing)."""
     try:
-        text = spf_index_path(core_id).read_text(encoding="utf-8")
+        text = spf_index_path(core_id, project_dir).read_text(encoding="utf-8")
     except OSError:
         return None
     lines = [line.strip() for line in text.splitlines() if line.strip()]

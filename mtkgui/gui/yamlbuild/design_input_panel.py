@@ -30,7 +30,7 @@ from pathlib import Path
 
 from mtkgui.startup_timing import begin, end
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QThread, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -295,6 +295,7 @@ class DesignInputPanel(QWidget):
         lay.addLayout(blocks)
         lay.addStretch(1)
         self._refresh_route_state()
+        self._refresh_project_folder_button()
         _grey_card(self._fct_box, self._fct_body,
                    not self.chk_fct.isChecked())
 
@@ -376,6 +377,30 @@ class DesignInputPanel(QWidget):
         self.lbl_batch_detail = QLabel("")
         self.lbl_batch_detail.setObjectName("muted")
         grid.addWidget(self.lbl_batch_detail, 2, 2, 1, 2)
+
+        # M191: the project workspace folder - one status line on the
+        # left, the explicit generator on the bottom-right of the card
+        self.lbl_project_folder = QLabel("")
+        self.lbl_project_folder.setObjectName("lbl_project_folder")
+        self.lbl_project_folder.setMinimumWidth(120)
+        self.lbl_project_folder.setMaximumWidth(360)
+        self.lbl_project_folder.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        grid.addWidget(self.lbl_project_folder, 3, 0, 1, 3)
+        self.btn_project_folder = QPushButton("Generate Project Folder")
+        self.btn_project_folder.setObjectName("btn_project_folder")
+        self.btn_project_folder.setEnabled(False)
+        self.btn_project_folder.clicked.connect(
+            lambda: self.generate_project_folder(True))
+        grid.addWidget(self.btn_project_folder, 3, 3,
+                       Qt.AlignmentFlag.AlignRight)
+
+        for signal in (self.edit_part_number.textChanged,
+                       self.edit_product_id.textChanged,
+                       self.combo_sw_revision.currentTextChanged,
+                       self.combo_hw_revision.currentTextChanged,
+                       self.combo_batch.currentTextChanged):
+            signal.connect(self._refresh_project_folder_button)
         return box
 
     # ------------------------------------------------- revision dropdown
@@ -944,15 +969,23 @@ class DesignInputPanel(QWidget):
         A Smart PDF is extracted once; a reloaded project reads the
         cached index instead of rasterizing the drawing again.
         """
-        from mtkgui.gui.yamlbuild.spf_flow import write_spf_index
+        from mtkgui.gui.yamlbuild.spf_flow import (
+            project_assets_dir, write_spf_index)
 
         core = self.edit_product_id.text().strip() or \
             core_id_from_filename(Path(path).name)
         if not core:
             return
+        # M191: cache inside the project workspace only. A missing
+        # workspace skips the cache rather than creating the legacy
+        # <work>/<core id>/ tree.
+        assets = project_assets_dir(self.values())
+        if assets is None:
+            return
         try:
             write_spf_index(core, page_count,
-                            spf.get("text_index") or set())
+                            spf.get("text_index") or set(),
+                            project_dir=assets)
         except OSError as exc:
             self.task_log.emit(
                 "WARNING", f"SPF name index not cached: {exc}")
@@ -1364,6 +1397,75 @@ class DesignInputPanel(QWidget):
             if reason:
                 return False, reason
         return True, ""
+
+    # ------------------------------------------------- project folder (M191)
+    def _refresh_project_folder_button(self, *_args) -> None:
+        """Enable the generator only when the five identity fields are set."""
+        try:
+            values = self.values()
+            ready = all(
+                str(values.get(key) or "").strip()
+                for key in ("product_id", "part_number", "sw_version",
+                            "hw_version", "batch"))
+        except Exception:             # noqa: BLE001 - a UI helper never raises
+            ready = False
+        self.btn_project_folder.setEnabled(ready)
+
+    def _set_project_folder_status(self, text: str) -> None:
+        """Show *text* on the status label, elided to the available width."""
+        from PySide6.QtGui import QFontMetrics
+
+        metrics = QFontMetrics(self.lbl_project_folder.font())
+        elided = metrics.elidedText(
+            text, Qt.TextElideMode.ElideMiddle, 340)
+        self.lbl_project_folder.setText(elided)
+        self.lbl_project_folder.setToolTip(text)
+
+    def generate_project_folder(self, notify: bool = True) -> dict:
+        """Create the project workspace folder for the current five fields.
+
+        Never raises out of the slot: a failure is a WARNING log line and,
+        when *notify* is true, a message box.
+        """
+        from mtkgui import app_paths
+        from mtkgui.gui.yamlbuild import project_folder
+
+        try:
+            result = project_folder.ensure_project_folder(
+                app_paths.projects_dir(), self.values())
+        except Exception as exc:      # noqa: BLE001 - never raise out of a slot
+            result = {"status": project_folder.STATUS_FAILED, "path": None,
+                      "name": "", "message": str(exc) or exc.__class__.__name__}
+
+        status = result.get("status")
+        path = result.get("path")
+        message = str(result.get("message") or "")
+        if status in (project_folder.STATUS_CREATED,
+                      project_folder.STATUS_EXISTS):
+            self._set_project_folder_status(str(path))
+            self.task_log.emit("INFO", message)
+        else:
+            self._set_project_folder_status("Project folder not created")
+            self.task_log.emit("WARNING", message)
+
+        if notify:
+            try:
+                if status == project_folder.STATUS_CREATED:
+                    QMessageBox.information(
+                        self, "Generate Project Folder",
+                        f"Project folder created:\n{path}")
+                elif status == project_folder.STATUS_EXISTS:
+                    QMessageBox.information(
+                        self, "Generate Project Folder",
+                        "Project folder already exists - nothing was "
+                        f"changed:\n{path}")
+                else:
+                    QMessageBox.warning(
+                        self, "Generate Project Folder",
+                        f"Project folder could not be created:\n{message}")
+            except Exception:         # noqa: BLE001 - dialog failure is harmless
+                pass
+        return result
 
     def _reload_bom_label(self) -> None:
         """Restore the BOM caption after a project load: parse the

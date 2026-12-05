@@ -118,20 +118,28 @@ def next_label(key: str, ict_on: bool, fct_on: bool) -> str:
 
 
 # ------------------------------------------------------------ project tree
-def ensure_project_tree(core_id: str) -> Path:
-    """Create (idempotently) the project folder under the work dir.
+#: the five identity fields node 01 must supply before a folder can exist
+_IDENTITY_KEYS = ("product_id", "part_number", "sw_version",
+                  "hw_version", "batch")
 
-    ``<work>/<Core ID>/`` with ``sources/``, ``rules/`` and ``DUT Report/``.
-    ``assets/`` and ``exports/`` are NOT created here (first use owns
-    them).  Calling it twice must not fail and must not delete an
-    existing ``rules/project_rules.json``.
+
+def ensure_project_tree(model) -> Path:
+    """Create (idempotently) the project folder under ``projects/``.
+
+    The folder carries ``project.json`` plus ``assets/``, ``runs/`` and
+    ``exports/``.  An existing folder is returned untouched.  Raises
+    ``ValueError`` when one of the five Design Input identity fields is
+    still empty.
     """
-    from mtkgui.app_paths import work_dir
+    from mtkgui.app_paths import projects_dir
+    from mtkgui.gui.yamlbuild.project_folder import (
+        STATUS_CREATED, STATUS_EXISTS, ensure_project_folder)
 
-    base = work_dir() / str(core_id or "").strip()
-    for name in ("sources", "rules", "DUT Report"):
-        (base / name).mkdir(parents=True, exist_ok=True)
-    return base
+    design = model.get_params("design_input") or {}
+    result = ensure_project_folder(projects_dir(), design)
+    if result["status"] not in (STATUS_CREATED, STATUS_EXISTS):
+        raise ValueError(result["message"])
+    return result["path"]
 
 
 # ---------------------------------------------------------------- draft hook
@@ -140,12 +148,11 @@ def save_draft(model) -> Path:
 
     Destination, in order of preference:
 
-    1. ``<work>/<Core ID>/<plan file name>`` when the project tree exists;
-    2. ``<work>/drafts/<plan file name>`` when Core ID + Product Part # are
-       both present but the tree does not exist yet;
-    3. ``<work>/drafts/draft_<yyyyMMddTHHmmss>.yaml`` otherwise.
+    1. ``<projects>/<project folder>/<plan file name>`` when all five
+       identity fields are present (the folder is created if needed);
+    2. ``<work>/drafts/draft_<yyyyMMddTHHmmss>.yaml`` otherwise.
 
-    No project folder is ever created here.
+    The legacy ``<work>/<Core ID>/`` tree is never created again.
     """
     from mtkgui.app_paths import timestamp, work_dir
     from mtkgui.gui.yamlbuild.publish import (build_plan_document,
@@ -153,9 +160,6 @@ def save_draft(model) -> Path:
                                               write_plan_document)
 
     design = model.get_params("design_input") or {}
-    core = str(design.get("product_id") or "").strip()
-    part = str(design.get("part_number") or "").strip()
-
     drafts = work_dir() / "drafts"
 
     def _write(path: Path) -> Path:
@@ -163,17 +167,10 @@ def save_draft(model) -> Path:
         # write never leaves a half-written draft behind
         return write_plan_document(build_plan_document(model, "draft"), path)
 
-    tree = (work_dir() / core) if core else None
-    if tree is not None and tree.is_dir():
+    if all(str(design.get(key) or "").strip() for key in _IDENTITY_KEYS):
         try:
+            tree = ensure_project_tree(model)
             return _write(tree / plan_filename(model, "draft"))
-        except ValueError:
-            # a tree exists but a name component is still empty — fall
-            # through to the timestamped form, never raise
-            pass
-    if core and part:
-        try:
-            return _write(drafts / plan_filename(model, "draft"))
-        except ValueError:
-            pass
+        except (ValueError, OSError):
+            pass                  # an incomplete name falls back, never raises
     return _write(drafts / f"draft_{timestamp()}.yaml")

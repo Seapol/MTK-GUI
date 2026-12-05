@@ -712,8 +712,14 @@ class YamlBuildWizard(QWidget):
         if not core:
             from mtkgui.gui.yamlbuild.parser import core_id_from_filename
             core = core_id_from_filename(resolved.name)
-        from mtkgui.gui.yamlbuild.spf_flow import read_spf_index
-        cached = read_spf_index(core) if core else None
+        from mtkgui.gui.yamlbuild.spf_flow import (
+            project_assets_dir, read_spf_index)
+        assets = project_assets_dir(self._design_values())
+        cached = read_spf_index(core, project_dir=assets) if core else None
+        if cached is None and assets is not None and core:
+            # a workspace created after the cache was written still finds
+            # the legacy <work>/<core id>/ index
+            cached = read_spf_index(core)
         if cached is None:
             line = ("SPF evidence not loaded - import the drawing again "
                     "on 01 Design Input")
@@ -1572,10 +1578,11 @@ class YamlBuildWizard(QWidget):
         the project tree, any other current node saves a draft.
         """
         if self.current == "design_input":
-            design = self.model.get_params("design_input") or {}
-            core = str(design.get("product_id") or "").strip()
-            if core:
-                sv.ensure_project_tree(core)
+            try:
+                sv.ensure_project_tree(self.model)
+            except ValueError:
+                pass                  # incomplete fields never block Next
+            else:
                 self.tree_created = True
         else:
             sv.save_draft(self.model)
@@ -1736,10 +1743,11 @@ class YamlBuildWizard(QWidget):
         """
         self._collect_panel_values(key)
         if key == "design_input":
-            design = self.model.get_params("design_input") or {}
-            core = str(design.get("product_id") or "").strip()
-            if core:
-                sv.ensure_project_tree(core)
+            try:
+                sv.ensure_project_tree(self.model)
+            except ValueError:
+                pass                  # incomplete fields never block saving
+            else:
                 self.tree_created = True
         try:
             path = sv.save_draft(self.model)
@@ -1843,6 +1851,14 @@ class YamlBuildWizard(QWidget):
                 if ok and key == "apply_save":
                     ok, message = self._commit_apply_save(panel, stage)
                 elif ok and key == "design_input":
+                    # M191: node 01 owns the project workspace folder.  A
+                    # failure is a warning only - it never blocks the lock.
+                    try:
+                        panel.generate_project_folder(notify=False)
+                    except Exception as exc:   # noqa: BLE001 - never block
+                        self.task_log.emit(
+                            "WARNING",
+                            f"Project folder not generated: {exc}")
                     stage(45, "Publishing the drawing evidence…")
                     # M174: locking node 01 publishes the SPF payload the
                     # downstream algorithms read (a reloaded project has

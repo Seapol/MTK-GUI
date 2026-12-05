@@ -44,6 +44,8 @@ def isolated(monkeypatch, tmp_path):
     import mtkgui.app_paths as app_paths
     from mtkgui.gui import progress_dialog
     monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "projects_dir",
+                        lambda: tmp_path / "projects")
     monkeypatch.setattr(progress_dialog, "busy_progress",
                         lambda *a, **k: _NullBar())
 
