@@ -9,7 +9,7 @@
   ranking); the full console transcript is attached as an appendix.
   CSV export (MES-importable) and the fixed-name PDF
   (`DUT_[PASS/FAIL]_[Serial#]_[Core ID]_[Project Part#]_[Batch#]_
-  [Date]_[Time].pdf`) land under `reports/<PROJECT>/DUT Report/<run>/`; Supervisor
+  [Date]_[Time].pdf`) land under `reports/<PROJECT>/runs/<run-id>/`; Supervisor
   exports, Operator sees a read-only preview of the current session.
 - Automatic trigger: every counted product appends to the session
   batch; `audit_log` / `archive` keep the publish history.
@@ -83,7 +83,7 @@ engine state; do not try to "fix" data by editing exported CSVs.
 1. Finish (or pause) the running session so counts are stable.
 2. Open `Report > Generate Report...` (Supervisor login required).
 3. Review the DUT detail + batch summary preview.
-4. Export CSV — the file lands in the project's `DUT Report` folder
+4. Export CSV — the file lands in the run's folder under `<PROJECT>/runs/`
    (below).
 5. Optional: export PDF for archiving; verify the trace hash matches
    the one shown in the report header.
@@ -92,33 +92,45 @@ engine state; do not try to "fix" data by editing exported CSVs.
 
 Every project writes into its own tree under the reports root, and the
 tree survives a package upgrade. With nothing saved the root is the
-station **work** folder (`<exe>/../work` in a package, `<repo>/work` from
-source); the dialog stores the choice in `work/report_paths.json`, and
-`MTKGUI_REPORT_HOME` overrides both while nothing is saved.
+station's `projects/` workspace (`<exe>/../projects` in a package,
+`<repo>/projects` from source); the dialog stores the choice in
+`config/report_paths.json`, and `MTKGUI_REPORT_HOME` overrides both
+while nothing is saved.
 
 ```text
 <reports root>/
   <PROJECT>/
-    DUT Report/
-      <Part#>_<CoreID>_<Batch#>_<SN>_<ts>/
+    runs/
+      <run-id>/                        # serial_core_part_hw_batch_YYYYMMDD-HHMMSS
+        dut.json                       # run identity + verdict (atomic)
+        console.log                    # full run transcript (UTF-8)
         power_rails_<...>.csv          # DAQ capture, when enabled
         DUT_PASS_<...>.pdf             # certificate, auto after the run
-        DUT_PASS_<...>_console_log.txt # full ASCII console transcript
+        DUT_PASS_<...>_console_log.txt # PDF-side ASCII console dump
         DUT_detail_<...>.csv           # MES rows
-    Event Report/
-      event_<ts>.log                   # one per GUI session
 ```
 
 - `<PROJECT>` is `MTKGUI_PROJECT` when the station launcher sets it,
   else the loaded project folder name, else `No_Project`.
-- The sub-folder names `DUT Report` / `Event Report` are editable in
-  Settings > Report Folders….
+- Each run owns exactly one `<run-id>` folder. Its name carries the
+  serial, core ID, part number, HW revision, batch and start time
+  (see `04_test_workflow.md`), so a second run of the same unit gets a
+  `_01` / `_02` suffix instead of overwriting the first.
+- `dut.json` records the run identity and the `PASS` / `FAIL` /
+  `ERROR` verdict; `console.log` is the full UTF-8 transcript of the
+  run.
+- There is no `DUT Report` folder any more: every artefact of a run
+  lands in its `runs/<run-id>` folder. A saved `DUT Report` setting is
+  read as `runs`.
+- The Event Log is not part of the report tree: it lives under
+  `<station root>/logs/event/event_<PROJECT>_<ts>.log` so a package
+  upgrade never touches it.
 - The PDF appendix is capped at 10 pages (800 wrapped lines); above
   that the PDF carries a one-line pointer to the ASCII dump file
   (`<pdf name>_console_log.txt`), which always holds the full
   transcript.
 - Older folders are never rewritten; re-running the same DUT appends a
-  new timestamped file set.
+  new timestamped run folder.
 
 ### statistics history
 
@@ -223,7 +235,7 @@ engine, so there is zero coupling with the core links.
 1. Set the level combo to `ERROR` (or `WARN` to catch flaky steps).
 2. Type the case name or DUT id into the keyword box.
 3. Read the matching lines; timestamps link the log line to the CSV
-   row exported under `reports/<PROJECT>/DUT Report/`.
+   row exported under `reports/<PROJECT>/runs/<run-id>/`.
 4. Reset the keyword box to empty when done — the view re-renders the
    whole buffer under the current level filter.
 
@@ -237,13 +249,13 @@ engine, so there is zero coupling with the core links.
   - **Cause:** the 5000-entry view limit — the oldest lines were
     trimmed, or `Clear` was pressed (view only).
   - **Fix:** switch filters to re-render the buffer; export the batch
-    CSV from `reports/<PROJECT>/DUT Report/` for a durable copy.
+    CSV from `reports/<PROJECT>/runs/<run-id>/` for a durable copy.
 - **Symptom:** report KPIs look wrong (yield too high).
   - **Cause:** invalid records are excluded from the *real* yield by
     design; check the 失败分类占比 pie for invalid kinds.
   - **Fix:** read the 异常统计 section of the HTML/PDF report; verify
     the invalid classification of the affected DUTs.
-- **Symptom:** CSV missing in `reports/<PROJECT>/DUT Report/`.
+- **Symptom:** CSV missing in `reports/<PROJECT>/runs/<run-id>/`.
   - **Cause:** export requires Supervisor; Operator preview is
     read-only and writes nothing.
   - **Fix:** log in as Supervisor and repeat `Generate Report...`;

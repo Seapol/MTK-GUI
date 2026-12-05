@@ -5,13 +5,19 @@ channels and their connection parameters - is described in ONE file,
 the **station equipment configuration**:
 
 ```
-<work_dir>/Station_Equipment_config.yaml
+<config_dir>/Station_Equipment_config.yaml
 ```
 
-`<work_dir>` is the station work folder (`mtkgui.app_paths.work_dir()`).
-The file is deliberately **not** stored under `config/` or the package
-directory: a package upgrade replaces those trees, while the station
-configuration must survive it.
+`<config_dir>` is the station's writable config folder
+(`mtkgui.app_paths.config_dir()`, `MTK_GUI\config` beside the executable
+in a package, `<repo>/config` from source). The station configuration
+lives here so it is written and read in one predictable place; the
+package seed only supplies the factory template.
+
+`config\Station_Equipment_config.yaml` used to be
+`work\Station_Equipment_config.yaml`. On the first launch after the
+move, a missing `config` file is copied once from the legacy `work`
+location; the old file is left in place and never deleted.
 
 The project YAML is the opposite: it is **per product / project** and
 stores only an **import snapshot** of the equipment plus the console
@@ -54,8 +60,12 @@ the project stores the channel names.**
 ## Startup load
 
 On every launch, before the first paint, the GUI reads
-`<work_dir>/Station_Equipment_config.yaml`:
+`<config_dir>/Station_Equipment_config.yaml`:
 
+- **Migrated from the old location** - when the `config` file is missing
+  but the legacy `work\Station_Equipment_config.yaml` exists, it is
+  copied once and the Event Log shows
+  `Station config migrated from <legacy> to <new>`. The old file stays.
 - **File missing** - the GUI builds a template from the factory
   equipment defaults, saves it, and logs
   `Station config not found - created at <absolute path>`. The page then

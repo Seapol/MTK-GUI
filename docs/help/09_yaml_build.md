@@ -221,6 +221,45 @@ including an empty one - wins over those defaults.
 Every edit is written to the model as you type it; node 07 writes the
 project YAML.
 
+### Generate Project Folder (M191)
+
+The **Product Information** card ends with `Generate Project Folder` and
+a status label to its left. The button stays disabled until all five
+identity fields - `Core ID`, `Product Part #`, `FSW Revision`,
+`700 HW Revision` and `Batch #` - are non-empty; clearing any one of them
+greys it again.
+
+Pressing it creates the project workspace under the project root
+(`MTK_GUI\projects` beside the executable in a package, `<repo>/projects`
+from source):
+
+```text
+projects/<Core ID>_<Product Part#>_<FSW Revision>/
+  project.json
+  assets/
+  runs/
+  exports/
+```
+
+- The folder name joins the three fields with `_`. Whitespace is removed
+  (`Rev A` -> `RevA`), the Windows-forbidden characters (`<>:"/\|?*`)
+  become `-`, a blank component falls back to `NA`, repeated dashes
+  collapse and an over-long name is capped with a short deterministic
+  hash.
+- `project.json` records `schema_version`, `created_at`, the five
+  identity values and the folder name. It is written once, atomically,
+  inside the newly created folder only.
+- `assets/` holds the project's scripts and files, `runs/` the per-run
+  evidence folders and `exports/` the archived plan copies.
+- An existing folder is left untouched: the button reports
+  `Project folder already exists - nothing was changed` and writes
+  nothing at all.
+
+`Lock & Next` on node 01 triggers the same generation silently, before it
+parses the netlist. A failure on that path only writes a `WARNING` to the
+Event Log (`Project folder not generated: <reason>`) and never blocks the
+lock. A second trigger on an existing folder does nothing.
+
 ## Node 02 - Parse nets for ICT
 
 ![Parse Nets for ICT](images/07_yaml_parse_nets.png)

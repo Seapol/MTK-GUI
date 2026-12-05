@@ -132,6 +132,21 @@ and the status-bar progress bar tracks the current step
 `(current / total)`. The Product Information group is disabled while a
 run is active.
 
+### Run Folder (M191)
+
+Every run owns an evidence folder under the project's `runs/` root,
+named from the run identity in this order:
+
+```text
+<serial>_<core_id>_<part#>_<hw_version>_<batch>_<YYYYMMDD-HHMMSS>
+```
+
+Each component goes through the same sanitiser as the project folder
+(whitespace removed, forbidden characters become `-`, an empty value
+falls back to `NA`); the timestamp is local time. If that run id already
+exists, `_01`, `_02`, ... is appended so an earlier run is never
+overwritten. A run refuses to start when its folder cannot be created.
+
 ### Stopping a Run
 
 - Pressing **Stop** leaves the not-yet-executed items blank and the
@@ -205,10 +220,12 @@ The Product Information group holds the product identity fields.
 
 ### Read-Only Rule
 
-- `Product Part#`, `Core ID` (max 6 digits) and `Batch#` are **100%
-  YAML-driven and read-only for every role** (including Supervisor).
-  The project YAML file is the only valid editing entrance; the fields
-  start empty and refresh only on a YAML load / switch.
+- `Product Part#`, `Core ID` (max 6 digits), `Batch#` and `700 HW Rev`
+  are **100% YAML-driven and read-only for every role** (including
+  Supervisor). The project YAML file is the only valid editing entrance;
+  the fields start empty and refresh only on a YAML load / switch. The
+  `700 HW Rev` value comes from Design Input 01 in Yaml Build and is
+  shown here read-only - there is no second HW input on this page.
 - An empty `Batch#` is sent to reports and logs as `freebatch`.
 
 ### Serial Number
@@ -216,6 +233,10 @@ The Product Information group holds the product identity fields.
 - `Serial Number` is the single per-unit manual input: format is
   2 letters + digits, e.g. `FS1234567890` (lowercase input is forced
   to uppercase).
+- **The serial is mandatory** (M191): pressing Run with an empty
+  `Serial Number` is refused with the `Serial Number Required` warning
+  and no run starts. Auto-SN still fills a virtual serial first, so a
+  virtual run passes the gate.
 - The pre-test format check (prefix + digit count, configured in the
   Settings menu) validates it before every run.
 

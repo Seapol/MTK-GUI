@@ -20,7 +20,7 @@ def _text(name: str) -> str:
 def test_station_chapter_names_file_and_path():
     chapter = _text("07_station_equipment.md")
     assert "Station_Equipment_config.yaml" in chapter
-    assert "work_dir()" in chapter
+    assert "config_dir()" in chapter
 
 
 def test_station_chapter_documents_button_and_startup_states():
