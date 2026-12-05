@@ -984,32 +984,22 @@ class TestWorkFlowPage(QWidget):
         self._save_splitter_state()
 
     def _save_splitter_state(self):
-        """M101-B: persist stage collapsed state + splitter sizes."""
+        """D16-A: persist only the collapsed state, never the sizes."""
         settings = QSettings(APP_ORG, APP_NAME)
-        settings.setValue("workflow_page/vertical",
-                          self._vertical_splitter.sizes())
-        settings.setValue("workflow_page/ict", self._ict_splitter.sizes())
-        settings.setValue("workflow_page/fct", self._fct_splitter.sizes())
         settings.setValue("workflow_page/ict_collapsed",
                           not self._ict_right.isVisible())
         settings.setValue("workflow_page/fct_collapsed",
                           not self._fct_right.isVisible())
 
     def _restore_splitter_state(self):
-        """M101-B: restore persisted sizes; a missing key stays 1:1 /
-        expanded (the defaults set during build)."""
+        """D16-A: restore only the collapsed state; sizes stay at the 1:1
+        defaults set during build."""
         settings = QSettings(APP_ORG, APP_NAME)
-        vertical = settings.value("workflow_page/vertical")
-        if isinstance(vertical, list) and len(vertical) == 2:
-            self._vertical_splitter.setSizes([int(v) for v in vertical])
         for key, splitter, chevron, right in (
                 ("ict", self._ict_splitter, self._ict_chevron,
                  self._ict_right),
                 ("fct", self._fct_splitter, self._fct_chevron,
                  self._fct_right)):
-            sizes = settings.value(f"workflow_page/{key}")
-            if isinstance(sizes, list) and len(sizes) == 3:
-                splitter.setSizes([int(s) for s in sizes])
             if settings.value(f"workflow_page/{key}_collapsed",
                               type=bool):
                 right.hide()

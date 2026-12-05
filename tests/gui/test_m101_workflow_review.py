@@ -65,7 +65,7 @@ def test_chevron_collapses_right_pane_and_restores(page, qapp):
     assert abs(left - right_w) <= 26
 
 
-def test_splitter_sizes_persist_qsettings(qapp, tmp_path, monkeypatch):
+def test_collapsed_persists_sizes_do_not(qapp, tmp_path, monkeypatch):
     from PySide6.QtCore import QSettings
     store = QSettings(str(tmp_path / "settings.ini"),
                       QSettings.Format.IniFormat)
@@ -77,7 +77,11 @@ def test_splitter_sizes_persist_qsettings(qapp, tmp_path, monkeypatch):
     qapp.processEvents()
     first._ict_chevron.click()
     qapp.processEvents()
+    # D16-A: the collapse flag persists, the sizes never do.
     assert store.value("workflow_page/ict_collapsed", type=bool) is True
+    assert store.value("workflow_page/vertical") is None
+    assert store.value("workflow_page/ict") is None
+    assert store.value("workflow_page/fct") is None
     second = TestWorkFlowPage()
     second.show()
     qapp.processEvents()
