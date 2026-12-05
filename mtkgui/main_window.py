@@ -1640,12 +1640,16 @@ class MainWindow(QMainWindow):
             from mtkgui.engine.report import save_dut_csv
             from mtkgui.gui import dut_pdf
             meta = self.workflow_page.product_info()
-            out = report_paths.dut_folder()
-            # identity folder: prefer THIS run's DAQ capture folder
+            # M191: THIS run's evidence folder wins; a DAQ capture folder
+            # and the legacy identity folder are fallbacks (tests only).
+            page_run_dir = getattr(self.workflow_page, "run_dir", None)
             capture_csv = getattr(self.workflow_page, "rail_csv_path", None)
-            if capture_csv and Path(capture_csv).is_file():
+            if page_run_dir:
+                run_dir = Path(page_run_dir)
+            elif capture_csv and Path(capture_csv).is_file():
                 run_dir = Path(capture_csv).parent
             else:
+                out = report_paths.dut_folder()
                 run_dir = out / (
                     "_".join(dut_pdf.safe_name(v) for v in
                              (meta.get("part") or "NA",

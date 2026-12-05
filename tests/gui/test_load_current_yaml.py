@@ -224,6 +224,7 @@ def test_zero_test_items_block_run(window, monkeypatch):
     # the runner itself is mocked out - this test checks the gate)
     page.ict_steps = [("test", "Static Impedance - 3V3", "Ω",
                        "—", "30", "—")]
+    page.serial_edit.setText("SN0001")         # M191: serial is mandatory
     warnings.clear()
     monkeypatch.setattr(page._runner, "start", lambda *a, **k: None)
     monkeypatch.setattr(

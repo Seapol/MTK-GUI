@@ -87,6 +87,8 @@ def _ready_page(page, configs):
     page.ict_steps = [("test", "Static Impedance - 3V3", "Ω",
                        "—", "30", "—")]
     page.equipment_configs_provider = lambda: configs
+    # M191: a run refuses to start without a serial
+    page.serial_edit.setText("SN0001")
 
 
 # ------------------------------------------------------------ menu gone

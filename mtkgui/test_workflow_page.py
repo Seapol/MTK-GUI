@@ -670,6 +670,10 @@ class TestWorkFlowPage(QWidget):
         # call-sites; the runner reaches the UI through the RunnerEnv
         # bridge methods defined at the bottom of this class.
         self.project_path = None  # loaded YAML; Run is blocked until set
+        # M191: per-run identity + evidence folder (set on every Run press)
+        self.run_id = ""
+        self.run_dir = None
+        self.run_started_at = None
         # net catalog provider (set by the main window): returns the
         # testable_nets dict of the Yaml Build model - the step edit
         # dialog offers the nets PER TEST METHOD from it
@@ -1130,6 +1134,12 @@ class TestWorkFlowPage(QWidget):
         self.batch_edit.setMinimumWidth(108)
         form.addRow("Batch#:", self.batch_edit)
 
+        # M191 D3: the 700 HW revision comes from Design Input 01 and is
+        # shown read-only here (no second HW input on the run page).
+        self.hw_edit = QLineEdit()
+        self.hw_edit.setReadOnly(True)
+        form.addRow("700 HW Rev:", self.hw_edit)
+
         self.serial_edit = QLineEdit()
         self.serial_edit.setMinimumWidth(108)
         # M72: the SN format follows the product, not one hard-coded
@@ -1183,6 +1193,7 @@ class TestWorkFlowPage(QWidget):
             "part": self.part_edit.text().strip(),
             "core_id": self.core_edit.text().strip(),
             "batch": self.batch_edit.text().strip() or "freebatch",
+            "hw_version": self.hw_edit.text().strip(),
             "serial": self.serial_edit.text().strip(),
         }
 
@@ -2522,12 +2533,15 @@ class TestWorkFlowPage(QWidget):
         ident = tuple(safe_name(v) for v in
                       (info["part"] or "NA", info["core_id"] or "NA",
                        info["batch"] or "NA", info["serial"] or "DUT"))
-        # identity folder: Part#_CoreID_Batch#_SN_+ capture timestamp
-        run_dir = (report_paths.dut_folder()
-                   / ("_".join(ident)
-                      + f"_{_dt.now():%Y%m%d_%H%M%S}"))
+        # M191: prefer THIS run's evidence folder; the legacy identity
+        # folder stays as a fallback for direct captures / tests.
+        run_dir = getattr(self, "run_dir", None)
+        if not run_dir:
+            run_dir = (report_paths.dut_folder()
+                       / ("_".join(ident)
+                          + f"_{_dt.now():%Y%m%d_%H%M%S}"))
         stem = "power_rails_" + "_".join(ident)
-        return write_csv(run_dir, self.rails, samples, volts,
+        return write_csv(Path(run_dir), self.rails, samples, volts,
                          self.cap_start, self.cap_rate,
                          self.virtual_mode, stem=stem)
 
@@ -3093,6 +3107,31 @@ class TestWorkFlowPage(QWidget):
         if not self._ensure_rack_for_run():
             return
         self._next_serial()
+        # M191 D6: a run with an empty Serial Number is refused.  The
+        # serial is checked AFTER Auto-SN so a virtual serial passes.
+        if not self.serial_edit.text().strip():
+            QMessageBox.warning(
+                self, "Serial Number Required",
+                "Serial Number is empty.\n\n"
+                "Scan or type the DUT serial before starting a run.")
+            self._log("Run blocked: Serial Number is empty")
+            return
+        # M191: every run owns an evidence folder carrying the full
+        # identity; a run must never start without it.
+        from mtkgui import report_paths
+        from mtkgui.gui.yamlbuild import project_folder
+        self.run_started_at = datetime.now()
+        self.run_id = project_folder.build_run_id(
+            self.product_info(), self.run_started_at)
+        try:
+            self.run_id, self.run_dir = project_folder.create_run_folder(
+                self.run_id, report_paths.runs_folder())
+        except OSError as exc:
+            QMessageBox.warning(
+                self, "Run Folder",
+                f"Could not create the run folder:\n{exc}")
+            self._log(f"Run blocked: could not create the run folder: {exc}")
+            return
         if not self._pretest():
             return
         begin("testflow: run")

@@ -76,6 +76,7 @@ def build_config(workflow_page, equipment_page,
             "part_number": product["part"],
             "core_id": product["core_id"],
             "batch": product["batch"],
+            "hw_version": product.get("hw_version", ""),
             # serial number is per-unit -> excluded on purpose
         },
         "equipment": _equipment_to_yaml(equipment_page.configs),
@@ -598,10 +599,12 @@ def sync_product_identity(config, workflow_page,
     batch = str(params.get("batch")
                 or product.get("batch")
                 or plan.get("batch") or "")
+    hw_version = pick("hw_version", "hw_version", "hw_version")
     workflow_page.part_edit.setText(part)
     workflow_page.core_edit.setText(core)
     workflow_page.batch_edit.setText("" if batch == "freebatch"
                                      else batch)
+    workflow_page.hw_edit.setText(hw_version)
 
 
 def _equipment_from_yaml(data):

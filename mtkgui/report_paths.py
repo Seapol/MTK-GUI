@@ -3,7 +3,7 @@
 
 A run writes into
 
-    <reports root>/<PROJECT>/DUT Report/<Part#>_<CoreID>_<Batch#>_<SN>_<ts>/
+    <reports root>/<PROJECT>/runs/<run-id>/
         power_rails_<...>.csv          (DAQ capture, when enabled)
         DUT_PASS_<...>.pdf             (certificate, auto after the run)
         DUT_detail_<...>.csv           (MES rows)
@@ -22,8 +22,9 @@ Reports ROOT resolution order:
 3. the project workspace root (<program dir>/projects; MTKGUI_PROJECTS_DIR
    overrides it) - so a package upgrade keeps the reports with the settings
 
-The DUT report sub-folder name defaults to ``DUT Report`` and is editable in
-the same dialog.  The EVENT LOG is NOT part of the report tree: it lives
+The run evidence lives under ``runs/<run-id>/``; ``dut_folder()`` is a
+legacy alias for the ``runs`` root (a saved ``DUT Report`` value is read as
+``runs``).  The EVENT LOG is NOT part of the report tree: it lives
 outside the work dir (``<station root>/logs/event``) so a package upgrade
 never touches it, and no DUT report quotes it.
 
@@ -40,7 +41,7 @@ from .app_paths import (config_dir, event_log_dir, program_dir,  # noqa: F401
 
 CFG_NAME = "report_paths.json"
 ENV_PROJECT = "MTKGUI_PROJECT"
-DEFAULT_DUT = "DUT Report"
+DEFAULT_DUT = "runs"
 NO_PROJECT = "No_Project"
 
 # project identity of the loaded document - set by main_window on load /
@@ -105,6 +106,17 @@ def clean_name(value, default: str) -> str:
     return name
 
 
+def _dut_name(value) -> str:
+    """The configured DUT sub-folder.
+
+    ``DEFAULT_DUT`` (and the legacy ``DUT Report`` name) now resolve to
+    the per-run root ``runs``; a custom name is kept for the settings
+    dialog only.
+    """
+    name = clean_name(value, DEFAULT_DUT)
+    return "runs" if name == "DUT Report" else name
+
+
 def project_label_for(path) -> str:
     """Folder name that identifies the project a yaml file belongs to.
 
@@ -116,7 +128,8 @@ def project_label_for(path) -> str:
         return ""
     p = Path(str(path))
     parent = p.parent.name
-    if parent and parent not in ("config", "plans", "archive"):
+    if parent and parent not in ("config", "plans", "archive",
+                                 "exports", "runs"):
         return parent
     return p.stem
 
@@ -140,6 +153,14 @@ def project_folder() -> Path:
     return report_root() / project_key()
 
 
+def runs_folder() -> Path:
+    """``<reports root>/<PROJECT>/runs`` - the per-run evidence root.
+
+    Created on demand at the write sites, never here.
+    """
+    return project_folder() / "runs"
+
+
 def report_root() -> Path:
     """Where the report tree starts (see the module docstring)."""
     saved = str(_raw().get("root") or "").strip()
@@ -154,7 +175,7 @@ def folder_settings() -> dict:
     return {
         "root": str(report_root()),
         "project": project_key(),
-        "dut": clean_name(data.get("dut"), DEFAULT_DUT),
+        "dut": _dut_name(data.get("dut")),
     }
 
 
@@ -166,7 +187,7 @@ def set_folder_settings(root=None, dut=None) -> Path:
     """
     payload = {
         "root": str(root or "").strip(),
-        "dut": clean_name(dut, DEFAULT_DUT),
+        "dut": _dut_name(dut),
     }
     path = _cfg_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -183,8 +204,8 @@ def reset_folder_settings() -> None:
 
 
 def dut_folder() -> Path:
-    """<reports root>/<PROJECT>/DUT Report."""
-    return project_folder() / folder_settings()["dut"]
+    """Legacy alias for the runs root (``runs_folder()``)."""
+    return runs_folder()
 
 
 def event_log_path(project=None) -> Path:

@@ -1131,7 +1131,8 @@ class TestRunner(QObject):
                              env, "fct_keyword_pass", ()) or ()),
                          keyword_fail=list(getattr(
                              env, "fct_keyword_fail", ()) or ()),
-                         dut_report=str(dut_folder()),
+                         dut_report=str(getattr(env, "run_dir", None)
+                                        or dut_folder()),
                          project_base=_project_base(),
                          progress_factory=_progress_factory,
                          pulled_files=self.run_pulled_files,
@@ -1833,7 +1834,8 @@ class TestRunner(QObject):
                     pass
                 mc.clear_read_buffer(key)
                 self.run_start_offsets[key] = 0
-        self.run_id = time.strftime("%Y%m%d_%H%M%S")
+        self.run_id = str(
+            getattr(env, "run_id", "") or time.strftime("%Y%m%d_%H%M%S"))
         missing = getattr(env, "previous_artifacts_missing", None)
         try:
             previous_missing = bool(missing()) if callable(missing) else False
@@ -2169,7 +2171,8 @@ class TestRunner(QObject):
                              env, "fct_keyword_pass", ()) or ()),
                          keyword_fail=list(getattr(
                              env, "fct_keyword_fail", ()) or ()),
-                         dut_report=str(dut_folder()),
+                         dut_report=str(getattr(env, "run_dir", None)
+                                        or dut_folder()),
                          pulled_files=self.run_pulled_files,
                          watchdog_s=self._watchdog_s,
                          firmware=dict(getattr(env, "firmware_config",

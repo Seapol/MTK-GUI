@@ -137,3 +137,48 @@ def ensure_project_folder(root, values: dict, now=None) -> dict:
                 "message": str(exc)}
     return {"status": STATUS_CREATED, "path": target, "name": name,
             "message": f"Project folder created: {target}"}
+
+
+# ---------------------------------------------------------------- run identity
+def build_run_id(values, when=None) -> str:
+    """``<serial>_<core_id>_<part#>_<hw_version>_<batch>_<YYYYMMDD-HHMMSS>``.
+
+    Timestamp last, local time.  Each component goes through the same
+    sanitiser as the project name (whitespace removed, forbidden
+    characters become ``-``, empty falls back to ``NA``).  ``serial`` is
+    read as-is; ``core_id`` falls back to ``product_id`` and ``part``
+    falls back to ``part_number`` (the run page and the Design Input
+    panel use different spellings).
+    """
+    values = values or {}
+    when = when if when is not None else datetime.now()
+    serial = _clean_component(values.get("serial"))
+    core = _clean_component(values.get("core_id") or values.get("product_id"))
+    part = _clean_component(values.get("part") or values.get("part_number"))
+    hw = _clean_component(values.get("hw_version"))
+    batch = _clean_component(values.get("batch"))
+    stamp = when.strftime("%Y%m%d-%H%M%S")
+    return "_".join((serial, core, part, hw, batch, stamp))
+
+
+def create_run_folder(run_id, runs_root) -> tuple[str, Path]:
+    """Create a unique run folder under *runs_root*.
+
+    ``runs_root.mkdir(parents=True, exist_ok=True)`` first; an existing
+    run folder is never overwritten - the first free ``_01``, ``_02``,
+    … suffix is used instead.  Returns ``(name_actually_used, path)``.
+    """
+    runs_root = Path(runs_root)
+    runs_root.mkdir(parents=True, exist_ok=True)
+    base = str(run_id)
+    candidate = runs_root / base
+    if not candidate.exists():
+        candidate.mkdir(exist_ok=False)
+        return candidate.name, candidate
+    for index in range(1, 1000):
+        name = f"{base}_{index:02d}"
+        candidate = runs_root / name
+        if not candidate.exists():
+            candidate.mkdir(exist_ok=False)
+            return name, candidate
+    raise OSError(f"Could not create a unique run folder under {runs_root}")

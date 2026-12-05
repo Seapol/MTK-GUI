@@ -40,7 +40,7 @@ def qapp():
 # ------------------------------------------------------------ paths
 def test_default_folders_one_tree_per_project(report_home):
     assert report_paths.dut_folder() == \
-        report_home / "96317" / "DUT Report"
+        report_home / "96317" / "runs"
     # v2/C3: the event log is OUTSIDE the report tree
     event = report_paths.event_log_path()
     assert event.parent.name == "event"
@@ -50,7 +50,7 @@ def test_default_folders_one_tree_per_project(report_home):
 def test_env_override_is_the_default_root(report_home):
     """Nothing saved: MTKGUI_REPORT_HOME supplies the root."""
     assert report_paths.report_root() == report_home
-    assert report_paths.dut_folder() == report_home / "96317" / "DUT Report"
+    assert report_paths.dut_folder() == report_home / "96317" / "runs"
 
 
 def test_unsaved_root_defaults_to_the_projects_dir(monkeypatch, tmp_path):
@@ -63,7 +63,7 @@ def test_unsaved_root_defaults_to_the_projects_dir(monkeypatch, tmp_path):
     report_paths.set_current_project("")
     assert report_paths.report_root() == tmp_path / "projects"
     assert report_paths.dut_folder() == \
-        tmp_path / "projects" / report_paths.NO_PROJECT / "DUT Report"
+        tmp_path / "projects" / report_paths.NO_PROJECT / "runs"
     # the event log never lands under the project workspace
     assert tmp_path / "projects" not in report_paths.event_log_path().parents
 
@@ -76,7 +76,10 @@ def test_folder_settings_roundtrip(report_home, tmp_path):
     cfg = report_paths.set_folder_settings(str(chosen), "My Reports")
     assert cfg == app_paths.config_dir() / report_paths.CFG_NAME
     assert cfg.is_file()
-    assert report_paths.dut_folder() == chosen / "96317" / "My Reports"
+    # M191: the run evidence always lives in ``runs``; the custom name is
+    # still persisted for the settings dialog.
+    assert report_paths.folder_settings()["dut"] == "My Reports"
+    assert report_paths.dut_folder() == chosen / "96317" / "runs"
     # a saved root wins over the environment default (Browse is effective)
     assert report_paths.report_root() == chosen
 
@@ -88,7 +91,7 @@ def test_bad_names_and_blank_root_fall_back(report_home, tmp_path):
     # blank root = unsaved -> back to the environment default
     report_paths.set_folder_settings("", "")
     assert report_paths.report_root() == report_home
-    assert report_paths.dut_folder() == report_home / "96317" / "DUT Report"
+    assert report_paths.dut_folder() == report_home / "96317" / "runs"
 
 
 def test_project_key_env_and_loaded_project(report_home, monkeypatch):
@@ -98,7 +101,7 @@ def test_project_key_env_and_loaded_project(report_home, monkeypatch):
     assert report_paths.project_key() == report_paths.NO_PROJECT
     report_paths.set_current_project("P002-MTK")
     assert report_paths.project_key() == "P002-MTK"
-    assert report_paths.dut_folder() == report_home / "P002-MTK" / "DUT Report"
+    assert report_paths.dut_folder() == report_home / "P002-MTK" / "runs"
     # a yaml's project label comes from its folder, not from a generic one
     assert report_paths.project_label_for(
         "/srv/work/projects/96317/plan.yaml") == "96317"
@@ -115,7 +118,7 @@ def test_legacy_report_folders_json_is_ignored(report_home, tmp_path):
     legacy.write_text('{"dut": "My Reports", "event": "My Logs"}',
                       encoding="utf-8")
     try:
-        assert report_paths.dut_folder() == report_home / "96317" / "DUT Report"
+        assert report_paths.dut_folder() == report_home / "96317" / "runs"
         for gone in ("folder_names", "set_folder_names", "_names"):
             assert not hasattr(report_paths, gone), gone
     finally:
@@ -145,7 +148,7 @@ def test_report_menu_labels_and_folders(qapp, report_home):
     assert any(text.startswith("Report Folders") for text in settings_labels)
     # the folder openers create the folders on demand
     w._open_dut_report_folder()
-    assert (report_home / "96317" / "DUT Report").is_dir()
+    assert (report_home / "96317" / "runs").is_dir()
     w.deleteLater()
 
 
@@ -265,16 +268,17 @@ def test_report_settings_dialog_saves_and_previews(qapp, report_home, tmp_path):
     dlg = ReportFoldersDialog()
     assert dlg.root_edit.text() == str(report_home)
     assert dlg.dut_edit.text() == report_paths.DEFAULT_DUT
-    # the preview shows the resolved absolute paths
+    # the preview shows the resolved absolute paths (the run evidence
+    # root is always ``runs``)
     assert dlg.project_label.text() == "96317"
-    assert str(report_home / "96317" / "DUT Report") in dlg.preview.text()
+    assert str(report_home / "96317" / "runs") in dlg.preview.text()
     chosen = tmp_path / "browsed"
     dlg.root_edit.setText(str(chosen))          # what Browse fills in
     dlg.dut_edit.setText("Certificates")
     assert str(chosen / "96317" / "Certificates") in dlg.preview.text()
     dlg._save()
     assert dlg.result() == 1                     # accepted
-    assert report_paths.dut_folder() == chosen / "96317" / "Certificates"
+    assert report_paths.dut_folder() == chosen / "96317" / "runs"
     dlg.deleteLater()
 
 
