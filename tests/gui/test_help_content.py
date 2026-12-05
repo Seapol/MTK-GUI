@@ -22,7 +22,7 @@ from mtkgui.gui.help_content import (
     topic_temp_path,
 )
 
-#: the 16 chapter files (one per Help menu entry)
+#: the chapter files (one per Help menu entry, 19 base + 9 ref)
 EXPECTED_FILES = tuple(f for _k, _l, f in CHAPTERS)
 
 
@@ -34,8 +34,10 @@ def test_all_chapters_exist():
     # 2026-10-27: chapters 15 (Example ICT) and 16 (Example FCT) added
     # 2026-11-25: chapters 18 (Windows Build & Deployment) and 19
     # (SharePoint & Bitbucket) added - station setup finally documented
-    assert len(HELP_TOPICS) == 19
-    assert len(CHAPTERS) == 19
+    # 2026-12-05: chapters 20-28 (Standard Operations + 8 step-type ref
+    # chapters) added by M189
+    assert len(HELP_TOPICS) == 28
+    assert len(CHAPTERS) == 28
 
 
 def test_every_chapter_renders_non_empty():

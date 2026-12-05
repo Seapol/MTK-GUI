@@ -52,7 +52,7 @@ YAML_STEPS: tuple[Step, ...] = (
     Step("equipment",    "Station Resources",       group="both", kind="panel"),
     Step("build_ict",    "Build ICT Test Sequence", group="ict",  kind="panel"),
     Step("build_fct",    "Build FCT Test Sequence", group="fct",  kind="panel"),
-    Step("apply_save",   "Apply & Save Yaml",       group="both", kind="panel"),
+    Step("apply_save",   "Apply & Save",           group="both", kind="panel"),
 )
 
 STEP_KEYS: tuple[str, ...] = tuple(s.key for s in YAML_STEPS)
