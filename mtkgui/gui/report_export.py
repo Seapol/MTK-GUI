@@ -152,6 +152,16 @@ def save_console_dump(report, folder, stem: str) -> Path:
     return path
 
 
+def save_console_text(report, folder) -> Path:
+    """Write the full run transcript as ``console.log`` (UTF-8)."""
+    from ..report_console import sanitize
+
+    path = Path(folder) / "console.log"
+    path.write_text(sanitize(getattr(report, "console_log", "") or ""),
+                    encoding="utf-8")
+    return path
+
+
 def build_html_report(*, records, yield_report, cycle_report,
                       cpk_reports, batch_summaries=None,
                       meta=None, title="Mass-production test report") -> str:

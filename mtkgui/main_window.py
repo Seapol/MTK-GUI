@@ -1661,12 +1661,47 @@ class MainWindow(QMainWindow):
             csv = save_dut_csv(report, run_dir, batch=meta.get("batch", ""),
                                core_id=meta.get("core_id", ""),
                                part=meta.get("part", ""))
+            # M191: the full run transcript as console.log (UTF-8); the
+            # PDF-side ASCII dump stays separate.
+            from mtkgui.gui.report_export import (save_console_dump,
+                                                  save_console_text)
+            save_console_text(report, run_dir)
+            meta["console_log"] = "console.log"
             pdf_path = run_dir / dut_pdf.dut_pdf_name(report, meta)
             # M80-F: the FULL transcript always lands next to the PDF as an
             # ASCII dump; the PDF appendix is capped at 10 pages instead.
-            from mtkgui.gui.report_export import save_console_dump
             dump_path = save_console_dump(report, run_dir, pdf_path.stem)
             meta["console_dump"] = dump_path.name
+            # M191: dut.json - the run identity + verdict (never raises)
+            page = self.workflow_page
+            if getattr(page, "run_dir", None):
+                try:
+                    from mtkgui.run_metadata import write_dut_json
+                    started = getattr(page, "run_started_at", None)
+                    info = page.product_info()
+                    write_dut_json(
+                        run_dir,
+                        run_id=getattr(page, "run_id", ""),
+                        date=(started.strftime("%Y-%m-%d")
+                              if started else ""),
+                        time=(started.strftime("%H:%M:%S")
+                              if started else ""),
+                        serial=(info.get("serial")
+                                or getattr(report, "serial_no", "") or "DUT"),
+                        core_id=info.get("core_id", ""),
+                        part_number=info.get("part", ""),
+                        hw_version=info.get("hw_version", ""),
+                        batch=info.get("batch", ""),
+                        verdict=getattr(report, "overall_result", "ERROR"),
+                        duration_s=(
+                            getattr(page, "last_run_summary", None)
+                            or {}).get("cycle_s", 0.0))
+                except Exception as exc:         # noqa: BLE001 - never raise
+                    self._append_event_log(
+                        f"WARNING: dut.json write failed: {exc}",
+                        level=IMPORTANT)
+            else:
+                self._append_event_log("dut.json skipped: no run folder")
             # M78-4: remember the artifact this run expects; the next
             # Run press warns (never blocks) when it was never written.
             self.workflow_page.last_report_artifact = str(pdf_path)
