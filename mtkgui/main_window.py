@@ -695,6 +695,12 @@ class MainWindow(QMainWindow):
         from . import station_config
         from .equipment_page import _mock_configs
 
+        migrated = station_config.migrate_legacy_station()
+        if migrated is not None:
+            self._station_startup_logs.append(
+                f"Station config migrated from "
+                f"{station_config.legacy_station_path()} to {migrated}")
+
         try:
             data = station_config.load_station()
         except FileNotFoundError:

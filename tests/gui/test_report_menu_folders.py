@@ -53,18 +53,19 @@ def test_env_override_is_the_default_root(report_home):
     assert report_paths.dut_folder() == report_home / "96317" / "DUT Report"
 
 
-def test_unsaved_root_defaults_to_the_work_folder(monkeypatch, tmp_path):
-    """W2-1: nothing saved and no MTKGUI_REPORT_HOME -> the station work
-    folder, so a package re-deploy keeps the reports next to the settings."""
+def test_unsaved_root_defaults_to_the_projects_dir(monkeypatch, tmp_path):
+    """M191: nothing saved and no MTKGUI_REPORT_HOME -> the project
+    workspace root, so a package re-deploy keeps the reports next to the
+    settings."""
     monkeypatch.delenv("MTKGUI_REPORT_HOME", raising=False)
     monkeypatch.delenv("MTKGUI_PROJECT", raising=False)
-    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setenv("MTKGUI_PROJECTS_DIR", str(tmp_path / "projects"))
     report_paths.set_current_project("")
-    assert report_paths.report_root() == tmp_path / "work"
+    assert report_paths.report_root() == tmp_path / "projects"
     assert report_paths.dut_folder() == \
-        tmp_path / "work" / report_paths.NO_PROJECT / "DUT Report"
-    # the event log never lands under the work dir
-    assert tmp_path / "work" not in report_paths.event_log_path().parents
+        tmp_path / "projects" / report_paths.NO_PROJECT / "DUT Report"
+    # the event log never lands under the project workspace
+    assert tmp_path / "projects" not in report_paths.event_log_path().parents
 
 
 def test_folder_settings_roundtrip(report_home, tmp_path):
@@ -277,11 +278,11 @@ def test_report_settings_dialog_saves_and_previews(qapp, report_home, tmp_path):
     dlg.deleteLater()
 
 
-def test_default_root_follows_the_env_then_the_work_folder(monkeypatch, tmp_path):
-    """W2-1b: the default root is the env override, else the work folder."""
+def test_default_root_follows_the_env_then_the_projects_dir(monkeypatch, tmp_path):
+    """M191: the default root is the env override, else ``projects/``."""
     monkeypatch.delenv("MTKGUI_REPORT_HOME", raising=False)
-    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
-    assert report_paths.default_root() == tmp_path / "work"
+    monkeypatch.setenv("MTKGUI_PROJECTS_DIR", str(tmp_path / "projects"))
+    assert report_paths.default_root() == tmp_path / "projects"
     monkeypatch.setenv("MTKGUI_REPORT_HOME", str(tmp_path / "reports"))
     assert report_paths.default_root() == tmp_path / "reports"
 

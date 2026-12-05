@@ -49,8 +49,8 @@ def _write(tmp_path, data):
         encoding="utf-8")
 
 
-def test_station_path_uses_work_dir():
-    assert sc.station_path() == app_paths.work_dir() / sc.STATION_FILE_NAME
+def test_station_path_uses_config_dir():
+    assert sc.station_path() == app_paths.config_dir() / sc.STATION_FILE_NAME
 
 
 def test_default_station_has_required_blocks():
@@ -65,7 +65,7 @@ def test_default_station_has_required_blocks():
 
 
 def test_station_roundtrip_preserves_unknown_keys(tmp_path, monkeypatch):
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     data = _station(_extra_top="keep", station={"id": "STN-X", "host": "H",
                                                 "saved_at": "", "revision": 0,
                                                 "custom": "keep"})
@@ -78,7 +78,7 @@ def test_station_roundtrip_preserves_unknown_keys(tmp_path, monkeypatch):
 
 
 def test_save_increments_revision_and_stamps_time(tmp_path, monkeypatch):
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     path = sc.station_path()
     sc.save_station(_station())
     first = sc.load_station(path)
@@ -90,17 +90,17 @@ def test_save_increments_revision_and_stamps_time(tmp_path, monkeypatch):
 
 
 def test_save_is_atomic_and_outside_package_tree(tmp_path, monkeypatch):
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     path = sc.save_station(_station())
     assert path == tmp_path / sc.STATION_FILE_NAME
     assert path.is_file()
     assert not list(tmp_path.glob("*.tmp"))
-    assert "config" not in path.parts
+    assert path.parent == app_paths.config_dir()
     assert "mtkgui" not in path.parts
 
 
 def test_load_rejects_wrong_schema_version(tmp_path, monkeypatch):
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     data = _station()
     data["schema_version"] = 2
     _write(tmp_path, data)
@@ -109,7 +109,7 @@ def test_load_rejects_wrong_schema_version(tmp_path, monkeypatch):
 
 
 def test_load_rejects_duplicate_console_names(tmp_path, monkeypatch):
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     data = _station(console=[
         {"name": "SER1", "kind": "serial", "params": {}},
         {"name": "SER1", "kind": "serial", "params": {}},
@@ -120,7 +120,7 @@ def test_load_rejects_duplicate_console_names(tmp_path, monkeypatch):
 
 
 def test_load_recomputes_stale_capabilities(tmp_path, monkeypatch):
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     data = _station()
     data["capabilities"]["resources"]["rails"] = 0   # wrong -> stale
     _write(tmp_path, data)
@@ -130,7 +130,7 @@ def test_load_recomputes_stale_capabilities(tmp_path, monkeypatch):
 
 
 def test_load_rejects_too_many_serial_channels(tmp_path, monkeypatch):
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     data = _station(console=[
         {"name": f"SER{i}", "kind": "serial", "params": {}}
         for i in range(1, 6)])
@@ -140,7 +140,7 @@ def test_load_rejects_too_many_serial_channels(tmp_path, monkeypatch):
 
 
 def test_load_rejects_too_many_ssh_channels(tmp_path, monkeypatch):
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     data = _station(console=[
         {"name": "SSH1", "kind": "ssh", "params": {}},
         {"name": "SSH2", "kind": "ssh", "params": {}},

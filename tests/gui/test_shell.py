@@ -33,23 +33,23 @@ def test_tenant_base_env_wins(monkeypatch):
     assert resolve_tenant_base() == r"D:\deploy\projects"
 
 
-def test_tenant_base_dev_falls_back_to_the_work_dir(monkeypatch, tmp_path):
-    """v2/C3: no env -> the station work dir (no ./projects fallback)."""
+def test_tenant_base_dev_falls_back_to_the_projects_dir(monkeypatch, tmp_path):
+    """M191: no env -> the project workspace root (``projects/``)."""
     monkeypatch.delenv("MTKGUI_TENANT_BASE", raising=False)
     monkeypatch.delattr("sys.frozen", raising=False)
-    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
-    assert resolve_tenant_base() == str(tmp_path / "work")
+    monkeypatch.setenv("MTKGUI_PROJECTS_DIR", str(tmp_path / "projects"))
+    assert resolve_tenant_base() == str(tmp_path / "projects")
 
 
-def test_tenant_base_frozen_is_the_work_dir(monkeypatch, tmp_path):
-    """v2/C3: a frozen build never reads a package projects/ folder."""
+def test_tenant_base_frozen_is_the_projects_dir(monkeypatch, tmp_path):
+    """M191: a frozen build resolves to ``<exe dir>/projects``."""
     monkeypatch.delenv("MTKGUI_TENANT_BASE", raising=False)
+    monkeypatch.delenv("MTKGUI_PROJECTS_DIR", raising=False)
     monkeypatch.setattr("sys.frozen", True, raising=False)
     exe = tmp_path / "MTK_GUI.exe"
     (tmp_path / "projects").mkdir()
     monkeypatch.setattr("sys.executable", str(exe))
-    monkeypatch.delenv("MTKGUI_WORK_DIR", raising=False)
-    assert resolve_tenant_base() == str(tmp_path.parent / "work")
+    assert resolve_tenant_base() == str(tmp_path / "projects")
 
 
 # --------------------------------------------------------------- status bar

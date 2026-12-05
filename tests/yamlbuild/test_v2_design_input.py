@@ -82,7 +82,7 @@ def test_node01_next_creates_tree(qapp, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QDialog
 
     monkeypatch.setattr(QDialog, "exec", lambda self: QDialog.Accepted)
-    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setenv("MTKGUI_PROJECTS_DIR", str(tmp_path / "projects"))
     model = YamlBuildModel()
     model.set_params("design_input", {
         "part_number": "MTK12345", "product_id": "96317",
@@ -95,6 +95,10 @@ def test_node01_next_creates_tree(qapp, tmp_path, monkeypatch):
         # push the panel values into the model so validation passes
         w._panels["design_input"].set_values(model.get_params("design_input"))
         w._on_next()
-        assert (tmp_path / "work" / "96317" / "sources").is_dir()
+        project = tmp_path / "projects" / "96317_MTK12345_1.2.3"
+        assert (project / "assets").is_dir()
+        assert (project / "runs").is_dir()
+        assert (project / "exports").is_dir()
+        assert (project / "project.json").is_file()
     finally:
         w.deleteLater()

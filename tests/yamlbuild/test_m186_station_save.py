@@ -80,7 +80,7 @@ def test_save_writes_station_file_not_project_yaml(window, tmp_path,
     monkeypatch.setattr(window, "apply_and_save_yaml",
                         lambda *a, **k: calls.append("apply_and_save_yaml"))
     window.save_station_config()
-    assert (tmp_path / station_config.STATION_FILE_NAME).is_file()
+    assert station_config.station_path().is_file()
     assert calls == []
     assert window._project_path is None
 
@@ -90,7 +90,7 @@ def test_save_event_log_names_absolute_path(window, tmp_path, monkeypatch):
     monkeypatch.setattr(window, "_append_event_log",
                         lambda text, level="INFO": logs.append(text))
     window.save_station_config()
-    path = str((tmp_path / station_config.STATION_FILE_NAME).resolve())
+    path = str(station_config.station_path().resolve())
     assert f"Station config saved -> {path}" in logs
 
 
@@ -101,7 +101,7 @@ def test_operator_equipment_permission_can_save(qapp, tmp_path, monkeypatch):
         assert w._can_equipment_config is True
         assert w.equipment_page.btn_apply_save.isEnabled() is True
         w.save_station_config()
-        assert (tmp_path / station_config.STATION_FILE_NAME).is_file()
+        assert station_config.station_path().is_file()
     finally:
         w._run_active = False
         w.close()
@@ -110,7 +110,7 @@ def test_operator_equipment_permission_can_save(qapp, tmp_path, monkeypatch):
 
 def test_save_failure_keeps_dirty_and_writes_no_file(window, tmp_path,
                                                      monkeypatch):
-    path = tmp_path / station_config.STATION_FILE_NAME
+    path = station_config.station_path()
     if path.is_file():
         path.unlink()
     window.equipment_page.set_dirty(True)

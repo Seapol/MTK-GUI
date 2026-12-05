@@ -104,3 +104,16 @@ def _isolate_station_config(isolated_work_dir):
     station.unlink(missing_ok=True)
     yield
     station.unlink(missing_ok=True)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _station_template_guard():
+    """M191: the station file now lives in ``config/``; delete the template
+    a test created, but never a file that was already there."""
+    from mtkgui import app_paths, station_config
+    path = (app_paths.config_dir()
+            / station_config.STATION_FILE_NAME)
+    existed = path.exists()
+    yield
+    if not existed:
+        path.unlink(missing_ok=True)

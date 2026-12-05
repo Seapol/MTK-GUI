@@ -45,7 +45,7 @@ def _valid_station(fixture="ATE"):
 
 def _make_window(monkeypatch, tmp_path, fixture="ATE"):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
+    monkeypatch.setattr(app_paths, "config_dir", lambda: tmp_path)
     monkeypatch.setattr(
         "mtkgui.yaml_build_page.save_project_state",
         lambda key, state: True)
@@ -152,10 +152,9 @@ def test_readonly_disables_equipment_config_and_run(qapp, tmp_path,
         w.deleteLater()
 
 
-def test_station_file_is_not_in_package_config():
+def test_station_file_is_under_config_dir():
     path = station_config.station_path()
-    assert path == app_paths.work_dir() / station_config.STATION_FILE_NAME
-    assert "config" not in path.parts
+    assert path == app_paths.config_dir() / station_config.STATION_FILE_NAME
     assert "mtkgui" not in path.parts
 
 

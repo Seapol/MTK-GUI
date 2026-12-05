@@ -29,12 +29,12 @@ AP_PROFILE_LINE_RE = re.compile(
 
 
 def default_tenant_base() -> str:
-    """``MTKGUI_TENANT_BASE`` when set, else the station work dir."""
+    """``MTKGUI_TENANT_BASE`` when set, else the project workspace root."""
     env = os.environ.get("MTKGUI_TENANT_BASE")
     if env:
         return env
-    from ..app_paths import work_dir
-    return str(work_dir())
+    from ..app_paths import projects_dir
+    return str(projects_dir())
 
 
 def parse_ap_profile_values(text: str) -> dict:

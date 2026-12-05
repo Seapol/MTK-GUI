@@ -51,10 +51,10 @@ touching the clock / lock, and no hooks or summary are installed - the
 app behaves as if the probe did not exist.
 
 One file PER GUI LAUNCH, covering the whole GUI lifetime (not just
-startup): ``_performance_timing_<YYYYMMDDTHHMMSS>.log`` beside the exe in
-a frozen build and under ``<station root>/logs/`` for development
-(``logs/`` is git-ignored).  Set ``MTK_TIMING=0`` to disable the file
-logging (the progress hooks keep working).
+startup): ``_performance_timing_<YYYYMMDDTHHMMSS>.log`` under
+``<station root>/logs/performance`` for both frozen and development
+builds (``logs/`` is git-ignored).  Set ``MTK_TIMING=0`` to disable the
+file logging (the progress hooks keep working).
 """
 
 from __future__ import annotations
@@ -195,11 +195,8 @@ def _ensure_log() -> Path | None:
     _LOG_RESOLVED = True
     try:
         name = log_file_name()
-        if _FROZEN:
-            _LOG = app_paths.program_dir() / name
-        else:
-            _LOG = app_paths.logs_dir() / name
-            _LOG.parent.mkdir(parents=True, exist_ok=True)
+        _LOG = app_paths.logs_dir() / "performance" / name
+        _LOG.parent.mkdir(parents=True, exist_ok=True)
     except Exception:  # pragma: no cover - probe must never break startup
         _LOG = None
     return _LOG

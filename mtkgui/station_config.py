@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """M186: the station equipment configuration file (Qt-free).
 
-``Station_Equipment_config.yaml`` lives in the station work folder (never
-under ``config/`` or the package tree) and is the single source of truth
-for the station hardware: instrument identities, resources, fixture type,
+``Station_Equipment_config.yaml`` lives in the writable config dir (M191;
+a one-time copy from the legacy work folder) and is the single source of
+truth for the station hardware: instrument identities, resources, fixture type,
 peripheral presence and console channel names + connection parameters.
 
 The project YAML keeps only an import snapshot; ports and credentials stay
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import socket
 from dataclasses import dataclass
 from datetime import datetime
@@ -24,7 +25,7 @@ import yaml
 
 from mtkgui import app_paths
 
-#: the fixed file name under ``app_paths.work_dir()``
+#: the fixed file name under ``app_paths.config_dir()``
 STATION_FILE_NAME = "Station_Equipment_config.yaml"
 SCHEMA_VERSION = 1
 
@@ -56,8 +57,33 @@ class StationIssue:
 # path
 # ---------------------------------------------------------------------------
 def station_path() -> Path:
-    """The station file path: ``work_dir()/Station_Equipment_config.yaml``."""
+    """The station file path: ``config_dir()/Station_Equipment_config.yaml``."""
+    return app_paths.config_dir() / STATION_FILE_NAME
+
+
+def legacy_station_path() -> Path:
+    """The pre-M191 location under the legacy work dir."""
     return app_paths.work_dir() / STATION_FILE_NAME
+
+
+def migrate_legacy_station() -> Path | None:
+    """Copy the legacy work station file once. Never delete the old file.
+
+    Returns the new path after a copy; ``None`` when the new file already
+    exists, the old file is missing, or the copy failed.
+    """
+    new = station_path()
+    if new.exists():
+        return None
+    old = legacy_station_path()
+    if not old.is_file():
+        return None
+    try:
+        new.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(old, new)
+        return new
+    except OSError:
+        return None
 
 
 # ---------------------------------------------------------------------------

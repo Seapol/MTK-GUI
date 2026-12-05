@@ -71,18 +71,19 @@ def resolve_tenant_base() -> str:
 
     1. ``MTKGUI_TENANT_BASE`` env (absolute or relative) - explicit
        override, highest priority.
-    2. the station WORK dir (``<exe parent>/../work`` in a frozen build,
-       ``<repo>/work`` in development; ``MTKGUI_WORK_DIR`` overrides it).
+    2. the project workspace root ``<program dir>/projects`` (``MTK_GUI\\
+       projects`` in a frozen build, ``<repo>/projects`` in development;
+       ``MTKGUI_PROJECTS_DIR`` overrides it).
 
-    v2/C3: there is no package path and no ``./projects`` fallback any
-    more - per-project data is runtime data under the work dir only.
+    v2/C3: there is no package path fallback - per-project data lives in
+    the dedicated project workspace.
     """
     env = os.environ.get("MTKGUI_TENANT_BASE")
     if env:
         return env
-    from mtkgui.app_paths import work_dir
+    from mtkgui.app_paths import projects_dir
 
-    return str(work_dir())
+    return str(projects_dir())
 
 
 class PlaceholderPage(QWidget):

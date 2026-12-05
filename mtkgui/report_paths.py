@@ -19,8 +19,8 @@ Reports ROOT resolution order:
 
 1. the folder saved from Settings > Report Folders… (``config/report_paths.json``)
 2. ``MTKGUI_REPORT_HOME`` (station launcher / tests - a default, not a lock)
-3. the station work folder (<exe parent>/../work in a frozen build, <repo>/work
-   in development) - so a package upgrade keeps the reports with the settings
+3. the project workspace root (<program dir>/projects; MTKGUI_PROJECTS_DIR
+   overrides it) - so a package upgrade keeps the reports with the settings
 
 The DUT report sub-folder name defaults to ``DUT Report`` and is editable in
 the same dialog.  The EVENT LOG is NOT part of the report tree: it lives
@@ -36,7 +36,7 @@ import os
 from pathlib import Path
 
 from .app_paths import (config_dir, event_log_dir, program_dir,  # noqa: F401
-                        timestamp, work_dir)
+                        projects_dir, timestamp, work_dir)
 
 CFG_NAME = "report_paths.json"
 ENV_PROJECT = "MTKGUI_PROJECT"
@@ -50,11 +50,21 @@ _current_project = ""
 
 def default_root() -> Path:
     """The root used when nothing is saved: ``MTKGUI_REPORT_HOME`` else the
-    station work folder."""
+    project workspace root."""
     env = os.environ.get("MTKGUI_REPORT_HOME")
     if env:
         return Path(env)
-    return work_dir()
+    return projects_dir()
+
+
+def _is_legacy_work_root(value) -> bool:
+    """True when *value* is the legacy ``work_dir()`` or sits inside it."""
+    try:
+        root = Path(str(value)).expanduser().resolve()
+        legacy = work_dir().resolve()
+    except (OSError, ValueError):
+        return False
+    return root == legacy or legacy in root.parents
 
 
 def _cfg_path() -> Path:
@@ -70,7 +80,13 @@ def _raw() -> dict:
         data = json.loads(_cfg_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    saved = str(data.get("root") or "").strip()
+    if saved and projects_dir() != work_dir() and _is_legacy_work_root(saved):
+        data = dict(data)
+        data.pop("root", None)      # read-only ignore; never rewrite the file
+    return data
 
 
 def clean_name(value, default: str) -> str:

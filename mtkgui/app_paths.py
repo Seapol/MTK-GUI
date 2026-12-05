@@ -69,6 +69,18 @@ def work_dir() -> Path:
     return program_dir() / "work"
 
 
+def projects_dir() -> Path:
+    """The project workspace root: ``<program dir>/projects``.
+
+    ``MTKGUI_PROJECTS_DIR`` overrides it (tests / non-standard installs).
+    Frozen: ``MTK_GUI\\projects``; development: ``<repo>/projects``.
+    """
+    env = os.environ.get("MTKGUI_PROJECTS_DIR")
+    if env:
+        return Path(env)
+    return program_dir() / "projects"
+
+
 def station_root() -> Path:
     """``C:\\MTK_Station`` in the shipped layout, the repo root in dev."""
     if getattr(sys, "frozen", False):

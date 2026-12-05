@@ -62,7 +62,7 @@ def test_cancel_before_next_creates_nothing(qapp, tmp_path, monkeypatch):
 
 def test_cancel_after_next_keeps_tree_and_draft(qapp, tmp_path, monkeypatch,
                                                 no_modal):
-    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setenv("MTKGUI_PROJECTS_DIR", str(tmp_path / "projects"))
     w = _wizard(qapp, _model())
     try:
         # fill the node 01 panel so its validate() passes
@@ -74,9 +74,9 @@ def test_cancel_after_next_keeps_tree_and_draft(qapp, tmp_path, monkeypatch,
         w._on_next()            # create the project tree (then jump-to-failed)
         w._on_save_draft()      # write the draft into it
         w._on_cancel()
-        work = tmp_path / "work"
-        assert (work / "96317" / "sources").is_dir()
-        drafts = list((work / "96317").glob("*_Draft.yaml"))
+        project = tmp_path / "projects" / "96317_MTK12345_1.2.3"
+        assert project.is_dir()
+        drafts = list(project.glob("*_Draft.yaml"))
         assert drafts, "the draft was not kept after cancel"
     finally:
         w.deleteLater()
