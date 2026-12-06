@@ -106,6 +106,10 @@ def test_project_key_env_and_loaded_project(report_home, monkeypatch):
     assert report_paths.project_label_for(
         "/srv/work/projects/96317/plan.yaml") == "96317"
     assert report_paths.project_label_for(
+        "/srv/work/projects/96317/exports/plan.yaml") == "96317"
+    assert report_paths.project_label_for(
+        "/srv/work/projects/96317/runs/plan.yaml") == "96317"
+    assert report_paths.project_label_for(
         "/srv/app/config/plans/plan_96317.yaml") == "plan_96317"
     assert report_paths.project_label_for(None) == ""
     report_paths.set_current_project("")

@@ -50,7 +50,7 @@ def test_log_file_is_created_lazily_on_first_line(monkeypatch, tmp_path):
     monkeypatch.setattr(app_paths, "logs_dir", lambda: tmp_path,
                         raising=False)
     path = st.log_file_path()
-    assert path is not None and path.parent == tmp_path
+    assert path is not None and path.parent == tmp_path / "performance"
     assert not path.exists(), "the file appears with the first line, not before"
     st.mark("m125: first line")
     path = st.log_file_path()

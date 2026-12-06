@@ -122,15 +122,20 @@ def project_label_for(path) -> str:
 
     ``.../projects/96317/plan.yaml`` -> ``96317``.  A yaml that sits
     directly in a generic folder (``config`` / ``plans`` / ``archive``)
-    uses its own stem instead of that folder's name.
+    uses its own stem instead of that folder's name.  A yaml loaded from
+    ``<project>/exports`` or ``<project>/runs`` still resolves to the
+    project folder, not to the archive/run file's stem.
     """
     if not path:
         return ""
     p = Path(str(path))
-    parent = p.parent.name
-    if parent and parent not in ("config", "plans", "archive",
-                                 "exports", "runs"):
-        return parent
+    parent = p.parent
+    if parent.name in ("exports", "runs"):
+        project = parent.parent.name
+        if project and project not in ("work", "projects"):
+            return project
+    elif parent.name and parent.name not in ("config", "plans", "archive"):
+        return parent.name
     return p.stem
 
 
