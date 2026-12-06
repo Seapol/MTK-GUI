@@ -131,6 +131,33 @@ channel:
 checkbox of the log area are independent - one controls what is sent,
 the other how received data is displayed.
 
+## Capture FCT Steps from the Console
+
+The console can turn an observed session into draft FCT steps. Nothing
+is written to the project YAML until node 07 applies the sequence.
+
+- Tick **Annotate** or **Record** (one mode at a time). Both use the
+  same right-click tagging:
+  - TX selection -> **Mark as Command**
+  - RX selection -> **Mark as Expected PASS** / **Expected FAIL**
+  - A Yes / No prompt -> **Mark as Yes/No interaction**
+- **Annotate** / **Generate step** combines this console's annotations
+  into ONE step (the TX commands are newline-joined).
+- **Record** / **Generate steps** cuts at every TX: each command
+  becomes its own step, and the RX after it (PASS / FAIL keywords)
+  stays attached to that step. A leading RX starts a listen-only step;
+  a Yes / No interaction becomes an operator-confirm boundary.
+- Yes / No prompts are also auto-tagged while a capture mode is on;
+  the operator can still tag one manually.
+- The generated steps land in the application CaptureBuffer. Open
+  Yaml Build -> node 06 and press **Import from Console capture** to
+  append them to the FCT sequence, then edit names / channels / judge
+  fields as usual.
+
+A set of generated steps is a DRAFT, not a verified test: check every
+row's channel and keyword before saving. A multi-TX session should use
+**Record**, not **Annotate**, or all commands collapse into one step.
+
 ## FCT Message Tests and the Channel Buffer
 
 Every channel accumulates all received bytes in an internal read

@@ -81,6 +81,39 @@ def test_tx_selection_is_a_command(console):
     assert console.annotations()[0].kind == "command"
 
 
+def test_record_mode_generate_splits_every_tx(console):
+    console.append_rx("dut", b"boot ok\n")
+    console.append_message("TX", "uname -a", color="#ffcc00")
+    console.append_rx("dut", b"Linux 6.6\npanic\n")
+    console.append_message("TX", "hciconfig", color="#ffcc00")
+    console.append_rx("dut", b"HCI ready\n")
+    console.btn_record.setChecked(True)
+    assert console.btn_generate.text() == "Generate steps"
+
+    _select(console, "boot ok")
+    assert console.annotate_selection("expect_pass") is True
+    _select(console, "uname -a")
+    assert console.annotate_selection("command") is True
+    _select(console, "Linux")
+    assert console.annotate_selection("expect_pass") is True
+    _select(console, "panic")
+    assert console.annotate_selection("expect_fail") is True
+    _select(console, "hciconfig")
+    assert console.annotate_selection("command") is True
+    _select(console, "HCI ready")
+    assert console.annotate_selection("expect_pass") is True
+
+    buffer = CaptureBuffer()
+    console.set_capture_buffer(buffer)
+    console.btn_generate.click()
+    steps = buffer.steps()
+    assert [s.command for s in steps] == ["", "uname -a", "hciconfig"]
+    assert steps[0].expect_pass == ["boot ok"]
+    assert steps[1].expect_pass == ["Linux"] and steps[1].expect_fail == ["panic"]
+    assert steps[2].expect_pass == ["HCI ready"]
+    assert console.annotations() == []
+
+
 def test_generate_step_appends_to_the_buffer_only(console):
     console.append_rx("dut", b"login: root\n")
     console.append_message("TX", "uname -a", color="#ffcc00")

@@ -13,6 +13,7 @@ import re
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QFileDialog,
     QGroupBox,
@@ -26,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from ..ansi import AnsiDecoder
 from ..gui.yamlbuild.fct_authoring import (
+    annotations_to_recorded_steps,
     annotations_to_steps,
     detect_yesno_points,
 )
@@ -148,15 +150,35 @@ class ConsoleWidget(QGroupBox):
         self.btn_annotate.setCheckable(True)
         self.btn_annotate.setToolTip(
             "Annotate the log: right-click a TX selection to mark it as "
-            "the command, or an RX selection as expected PASS / FAIL")
-        self.btn_annotate.toggled.connect(self._on_annotate_toggled)
+            "the command, or an RX selection as expected PASS / FAIL. "
+            "Generate step combines this console's annotations into one "
+            "draft FCT step")
+        self.btn_record = QPushButton("Record")
+        self.btn_record.setObjectName("flat")
+        self.btn_record.setCheckable(True)
+        self.btn_record.setToolTip(
+            "Record a console session: every TX becomes its own FCT step; "
+            "the RX after each TX is attached to that step. A Yes/No "
+            "prompt becomes an operator-confirm step boundary")
         self.btn_generate = QPushButton("Generate step")
         self.btn_generate.setObjectName("flat")
         self.btn_generate.setToolTip(
-            "Turn this console's annotations into one draft FCT step")
+            "Turn this console's annotations into draft FCT steps in the "
+            "shared capture buffer")
         self.btn_generate.setVisible(False)
         self.btn_generate.setEnabled(False)
         self.btn_generate.clicked.connect(self._generate_step)
+
+        # Annotate and Record are two capture modes; exactly one may be
+        # active.  Both accept the same right-click annotations; the
+        # generator decides whether to combine (Annotate) or split per
+        # TX (Record).
+        self._capture_group = QButtonGroup(self)
+        self._capture_group.setExclusive(True)
+        self._capture_group.addButton(self.btn_annotate)
+        self._capture_group.addButton(self.btn_record)
+        self._capture_group.buttonToggled.connect(
+            self._on_capture_mode_toggled)
 
         bar.addWidget(self.check_timestamp)
         bar.addWidget(self.check_hex)
@@ -164,6 +186,7 @@ class ConsoleWidget(QGroupBox):
         bar.addWidget(self.edit_filter)
         bar.addStretch(1)
         bar.addWidget(self.btn_annotate)
+        bar.addWidget(self.btn_record)
         bar.addWidget(self.btn_generate)
         bar.addWidget(btn_clear)
         bar.addWidget(btn_save)
@@ -335,9 +358,10 @@ class ConsoleWidget(QGroupBox):
         color = color or self.palette["base"]
         if not self._text_allowed(text):
             return
-        first_block = self.view.document().blockCount() - 1
         cursor = self._end_cursor()
         self._start_new_line(cursor)
+        first_block = self.view.document().findBlock(
+            cursor.position()).blockNumber()
         self._insert_prefix(cursor, tag)
         self._insert_plain(cursor, text, color, highlight=True)
         self._tag_blocks(first_block, "sys" if tag == "SYS" else "tx")
@@ -361,8 +385,8 @@ class ConsoleWidget(QGroupBox):
         (uncolored) text."""
         if not self._text_allowed(data):
             return
-        first_block = self.view.document().blockCount() - 1
         cursor = self._end_cursor()
+        first_block = None
         base_fg = self.palette["rx"]
         for text, attrs in self.decoder.feed(data):
             # CRLF is one line ending; a lone CR that remains is an
@@ -388,6 +412,9 @@ class ConsoleWidget(QGroupBox):
                         self._rx_apply_pending_cr(cursor)
                     else:
                         self._rx_ensure_line(cursor)
+                    if first_block is None:
+                        first_block = self.view.document().findBlock(
+                            cursor.position()).blockNumber()
                     if self._rx_want_timestamp:
                         self._insert_timestamp(cursor)
                         self._rx_want_timestamp = False
@@ -403,6 +430,8 @@ class ConsoleWidget(QGroupBox):
                     cursor.insertText(tok, fmt)
                     self._rx_line_empty = False
                 i += 1
+        if first_block is None:
+            first_block = self.view.document().blockCount() - 1
         self._tag_blocks(first_block, "rx")
         self._auto_detect_interactions(first_block, data)
         self._scroll()
@@ -442,17 +471,34 @@ class ConsoleWidget(QGroupBox):
         """Bind the application-level CaptureBuffer (one main-window
         instance shared by every console and node 06)."""
         self._capture_buffer = buffer
-        self.btn_generate.setEnabled(bool(self.btn_annotate.isChecked())
+        self.btn_generate.setEnabled(self._capture_active()
                                      and buffer is not None)
 
     def annotations(self):
         """This console's annotations, in selection order (copy)."""
         return list(self._annotations)
 
-    def _on_annotate_toggled(self, checked):
-        self.btn_generate.setVisible(bool(checked))
-        self.btn_generate.setEnabled(bool(checked)
+    def _capture_active(self) -> bool:
+        """True while either capture mode (Annotate / Record) is on."""
+        return bool(self.btn_annotate.isChecked()
+                    or self.btn_record.isChecked())
+
+    def _record_active(self) -> bool:
+        """True while Record (one step per TX) is the active mode."""
+        return bool(self.btn_record.isChecked())
+
+    def _on_capture_mode_toggled(self, _button, _checked) -> None:
+        """Show / enable Generate for the active capture mode."""
+        active = self._capture_active()
+        self.btn_generate.setVisible(active)
+        self.btn_generate.setEnabled(active
                                      and self._capture_buffer is not None)
+        self.btn_generate.setText("Generate steps" if self._record_active()
+                                  else "Generate step")
+
+    def _on_annotate_toggled(self, checked):
+        """Backward-compatible entry point used by callers/tests."""
+        self._on_capture_mode_toggled(self.btn_annotate, bool(checked))
 
     def _tag_blocks(self, first_block, kind):
         """Record the provenance of every block an append touched."""
@@ -492,7 +538,7 @@ class ConsoleWidget(QGroupBox):
         ``expect_pass`` / ``expect_fail`` / ``interaction``.  Returns
         True when applied.
         """
-        if not self.btn_annotate.isChecked() or kind not in ANNOTATION_KINDS:
+        if not self._capture_active() or kind not in ANNOTATION_KINDS:
             return False
         text, source, position = self._selection()
         if not text or source not in ("tx", "rx"):
@@ -518,7 +564,7 @@ class ConsoleWidget(QGroupBox):
         Only active in annotate mode; the rendered RX text is never
         modified (the prompt just gains an annotation).
         """
-        if not self.btn_annotate.isChecked():
+        if not self._capture_active():
             return
         raw = (data.decode("utf-8", "ignore")
                if isinstance(data, (bytes, bytearray)) else str(data))
@@ -537,7 +583,7 @@ class ConsoleWidget(QGroupBox):
             start = found.selectionEnd()
 
     def _on_view_context_menu(self, pos):
-        if not self.btn_annotate.isChecked():
+        if not self._capture_active():
             menu = self.view.createStandardContextMenu()
             menu.exec(self.view.mapToGlobal(pos))
             return
@@ -563,17 +609,24 @@ class ConsoleWidget(QGroupBox):
         menu.exec(self.view.mapToGlobal(pos))
 
     def _generate_step(self, _checked=False):
-        """Draft one FctStep from this console's annotations.
+        """Draft FCT steps from this console's annotations.
 
-        The step is appended to the application CaptureBuffer and the
-        console annotations are consumed.  Nothing touches the project
-        YAML (only node 07 applies the sequence).
+        Annotate mode combines the whole console into one step; Record
+        mode uses ``annotations_to_recorded_steps`` so every TX becomes
+        its own step and RX stays with its command.  The steps are
+        appended to the application CaptureBuffer; the console
+        annotations are consumed.  Nothing touches the project YAML
+        (only node 07 applies the sequence).
         """
         if self._capture_buffer is None or not self._annotations:
             return None
-        steps = annotations_to_steps(
+        factory = (annotations_to_recorded_steps if self._record_active()
+                   else annotations_to_steps)
+        steps = factory(
             self._annotations, self.role_key,
-            name_prefix=f"Console {self.role_key} capture")
+            name_prefix=(f"Console {self.role_key} record"
+                         if self._record_active()
+                         else f"Console {self.role_key} capture"))
         if not steps:
             return None
         for index, step in enumerate(steps):

@@ -12,7 +12,11 @@ This node authors the FCT test sequence: message tests (console Wait → Send �
 
 ### Steps
 
-1. Press `Add Step` and pick the step type, or press `Advanced…` for the full editor (its `Load Template` writes a starter sequence for `Bare Metal DUT`, `Linux DUT` or `Wifi_Scan (Host<->DUT)`).
+1. Press `Add Step` and pick the step type, or use the console capture:
+   `Annotate` combines the session into one step; `Record` splits every
+   TX into its own step. `Import from Console capture` (node 06) appends
+   the drafts. The `Advanced…` editor still offers `Load Template` for
+   `Bare Metal DUT`, `Linux DUT` or `Wifi_Scan (Host<->DUT)`.
 2. Select a step and fill the `Selected step` form: `Name`, `Type`, `Channel`, `Command`, `Expect pass`, `Expect fail`, `On fail`.
 3. For a `FLASH` step, also pick `Slot` (`fat` / `oobe`) and `Flash mode`.
 4. Remove a step with `Delete`; reorder with `Move up` / `Move down`.

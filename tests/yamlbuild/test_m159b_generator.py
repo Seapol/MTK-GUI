@@ -6,6 +6,7 @@ import pytest
 
 from mtkgui.gui.yamlbuild.fct_authoring import (
     MULTISELECT_SAME_WAIT,
+    annotations_to_recorded_steps,
     annotations_to_step,
     classify_target,
     resolve_multiselect,
@@ -16,6 +17,7 @@ from mtkgui.gui.yamlbuild.fct_capture import (
     ANNOTATION_COMMAND,
     ANNOTATION_EXPECT_FAIL,
     ANNOTATION_EXPECT_PASS,
+    ANNOTATION_INTERACTION,
     CaptureAnnotation,
 )
 
@@ -70,6 +72,33 @@ def test_split_by_tx_segments_rx_to_preceding_tx():
     assert steps[1].expect_pass == ["Linux"]
     assert steps[1].expect_fail == ["panic"]
     assert steps[2].expect_pass == ["HCI"]
+
+
+def test_record_mode_splits_every_tx_and_keeps_interaction_boundary():
+    annotations = [
+        CaptureAnnotation(text="boot ok", kind=ANNOTATION_EXPECT_PASS,
+                          channel="dut", position=1),
+        CaptureAnnotation(text="uname -a", kind=ANNOTATION_COMMAND, channel="dut",
+                          position=2),
+        CaptureAnnotation(text="Linux", kind=ANNOTATION_EXPECT_PASS,
+                          channel="dut", position=3),
+        CaptureAnnotation(text="panic", kind=ANNOTATION_EXPECT_FAIL,
+                          channel="dut", position=4),
+        CaptureAnnotation(text="hciconfig", kind=ANNOTATION_COMMAND,
+                          channel="dut", position=5),
+        CaptureAnnotation(text="HCI", kind=ANNOTATION_EXPECT_PASS,
+                          channel="dut", position=6),
+        CaptureAnnotation(text="Continue? [y/n]", kind=ANNOTATION_INTERACTION,
+                          channel="dut", position=7),
+        CaptureAnnotation(text="READY", kind=ANNOTATION_EXPECT_PASS,
+                          channel="dut", position=8),
+    ]
+    steps = annotations_to_recorded_steps(annotations, "dut")
+    assert [s.command for s in steps] == ["", "uname -a", "hciconfig", "", ""]
+    assert [s.expect_pass for s in steps] == [
+        ["boot ok"], ["Linux"], ["HCI"], [], ["READY"]]
+    assert steps[3].category == "Message"
+    assert steps[3].type == "yesno_console"
 
 
 def test_same_wait_vs_sequential_step_counts():

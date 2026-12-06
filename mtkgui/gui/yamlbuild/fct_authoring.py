@@ -116,10 +116,7 @@ def annotations_to_steps(annotations, channel: str, timeout_s: float = 30.0,
     Without an interaction this returns the same single step as
     :func:`annotations_to_step`.
     """
-    ordered = sorted(
-        annotations or [],
-        key=lambda a: getattr(a, "position", -1)
-        if getattr(a, "position", -1) >= 0 else 1 << 30)
+    ordered = _ordered(annotations)
     segments: list = []
     current: list = []
     for annotation in ordered:
@@ -144,6 +141,64 @@ def annotations_to_steps(annotations, channel: str, timeout_s: float = 30.0,
             payload, channel, timeout_s,
             name=f"{prefix} {listen_index}"))
     return steps
+
+
+def annotations_to_recorded_steps(
+        annotations, channel: str, timeout_s: float = 30.0,
+        name_prefix: str = "") -> list:
+    """Record mode: ONE step per TX, with RX attached to its own TX.
+
+    Unlike :func:`annotations_to_steps` (Annotate mode, one combined
+    step), this cuts the stream at every TX.  A Yes / No interaction is
+    a boundary as well: it flushes the current segment, emits the
+    operator-confirm step, and the following RX starts a fresh listen
+    segment.  A leading RX (before the first TX) becomes its own
+    listen-only step, so bare-metal output is never dropped.
+    """
+    ordered = _ordered(annotations)
+    segments: list = []
+    current: list = []
+
+    def _flush() -> None:
+        if current:
+            segments.append(("listen", list(current)))
+            current.clear()
+
+    for annotation in ordered:
+        kind = getattr(annotation, "kind", "")
+        if kind == ANNOTATION_INTERACTION:
+            _flush()
+            segments.append(("confirm", annotation))
+        elif kind == ANNOTATION_COMMAND:
+            # every TX starts its own step; RX before it belongs to the
+            # preceding listen segment, never to the new command.
+            _flush()
+            current.append(annotation)
+        else:
+            current.append(annotation)
+    _flush()
+
+    steps: list = []
+    prefix = name_prefix or f"Console {channel} session"
+    listen_index = 0
+    for kind, payload in segments:
+        if kind == "confirm":
+            steps.append(gui_confirm_step(payload.text))
+            continue
+        listen_index += 1
+        steps.append(annotations_to_step(
+            payload, channel, timeout_s,
+            name=f"{prefix} {listen_index}"))
+    return steps
+
+
+def _ordered(annotations) -> list:
+    """Annotations in document order; unknown positions go last."""
+    return sorted(
+        annotations or [],
+        key=lambda a: getattr(a, "position", -1)
+        if getattr(a, "position", -1) >= 0 else 1 << 30
+    )
 
 
 def split_by_tx(annotations) -> list:
