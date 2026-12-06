@@ -368,6 +368,7 @@ def test_runner_executes_fct_build_sequence_virtual(qapp):
     from mtkgui.test_workflow_page import TestWorkFlowPage
     page = TestWorkFlowPage()
     page.set_mode("Virtual")     # the flash simulation is Virtual-only
+    page.set_overall_en([True, True])   # run_demo honors Overall Flow EN
     seq = build_fct_sequence("e2e-cli", flash_mode="cli",
                              channel="ser1",
                              cli_command="blhost flash-image fat.bin",
@@ -390,6 +391,7 @@ def test_runner_gui_flash_path_virtual(qapp):
     from mtkgui.test_workflow_page import TestWorkFlowPage
     page = TestWorkFlowPage()
     page.set_mode("Virtual")     # the flash simulation is Virtual-only
+    page.set_overall_en([True, True])   # run_demo honors Overall Flow EN
     seq = build_fct_sequence("e2e-gui", flash_mode="gui")
     _load_fct_sequence_into(page, seq)
     page.project_path = "virtual-dummy.yaml"
@@ -406,6 +408,7 @@ def test_runner_fct_fail_blocks_overall(qapp):
     from mtkgui.test_workflow_page import TestWorkFlowPage
     page = TestWorkFlowPage()
     page.set_mode("Virtual")     # injected virtual output needs Virtual
+    page.set_overall_en([True, True])   # run_demo honors Overall Flow EN
     seq = build_fct_sequence("e2e-fail", flash_mode="cli",
                              channel="ser1", cli_command="blhost x",
                              cli_done_keyword="success")

@@ -1236,6 +1236,9 @@ class MainWindow(QMainWindow):
         self._yaml_wizard.refresh_resume_strip()
         # M159: node 06 imports the steps captured in the console
         self._yaml_wizard.capture_buffer = self.capture_buffer
+        # M83: node 06 picks the same console channels the Console panel owns
+        self._yaml_wizard.set_console_channels_provider(
+            yb.console_channels_provider)
         self._yaml_wizard.equipment_page_requested.connect(
             self._goto_equipment)
         # M172: node panels' warnings (SPF checks, ingest findings) reach

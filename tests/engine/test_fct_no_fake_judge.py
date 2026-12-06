@@ -29,6 +29,8 @@ NO_JUDGE_RULE_MSG = ("row has no judge: add expect_pass_re / "
                      "setup_only: true")
 CONTRADICTION_MSG = ("capture_is_expected=false ignores expect_pass_re - "
                      "remove one of the two")
+NO_CHANNEL_MSG = ("row has no console channel: select a configured "
+                  "channel (ser1 / ssh1) before saving")
 
 
 def _console_step(**params) -> FctStep:
@@ -38,14 +40,14 @@ def _console_step(**params) -> FctStep:
                    channel="ser1", timeout_s=0.2, params=base)
 
 
-def _row(**params) -> dict:
+def _row(channel="ser1", **params) -> dict:
     return {
         "name": "Kernel check",
         "kind": "CapturefromConsole",
         "op_params": {"fct_step": {
             "name": "Kernel check",
             "category": "Console", "type": "serial",
-            "channel": "ser1",
+            "channel": channel,
             "params": dict(params),
         }},
     }
@@ -110,5 +112,13 @@ def test_validator_blocks_capture_is_expected_contradiction():
     issues = _errors({"test_workflow": {"fct_test_cases": [
         _row(capture_is_expected=False, expect_pass_re="READY")]}})
     assert any(issue.message == CONTRADICTION_MSG
+               and issue.location == "fct_test_cases[0].name"
+               for issue in issues)
+
+
+def test_validator_blocks_console_row_without_channel():
+    issues = _errors({"test_workflow": {"fct_test_cases": [
+        _row(channel="", expect_pass_re="Linux")]}})
+    assert any(issue.message == NO_CHANNEL_MSG
                and issue.location == "fct_test_cases[0].name"
                for issue in issues)

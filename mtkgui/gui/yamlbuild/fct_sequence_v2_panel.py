@@ -62,6 +62,8 @@ from mtkgui.gui.yamlbuild.fct_build import (
     OP_TYPE_NAMES,
     FctSequence,
     FctStep,
+    default_fct_step,
+    default_fct_step_params,
 )
 
 #: step table columns, in order (M160)
@@ -96,6 +98,7 @@ class BuildFctSequencePanel(QWidget):
         # M159: console-authored steps land here from the shared buffer
         self._capture_buffer = None
         self._dut_type = "linux"
+        self._console_channels: list[dict] = []
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -117,16 +120,19 @@ class BuildFctSequencePanel(QWidget):
         self.btn_import.setEnabled(False)
         self.btn_import.clicked.connect(self._import_capture)
         self.btn_delete = QPushButton("Delete")
+        self.btn_duplicate = QPushButton("Duplicate")
         self.btn_move_up = QPushButton("Move up")
         self.btn_move_down = QPushButton("Move down")
         self.btn_advanced = QPushButton("Advanced…")
         self.btn_delete.clicked.connect(self._delete_step)
+        self.btn_duplicate.clicked.connect(self._duplicate_step)
         self.btn_move_up.clicked.connect(lambda: self._move(-1))
         self.btn_move_down.clicked.connect(lambda: self._move(+1))
         self.btn_advanced.clicked.connect(self.advanced_requested.emit)
         btn_row.addWidget(self.btn_add)
         btn_row.addWidget(self.btn_import)
         btn_row.addWidget(self.btn_delete)
+        btn_row.addWidget(self.btn_duplicate)
         btn_row.addWidget(self.btn_move_up)
         btn_row.addWidget(self.btn_move_down)
         btn_row.addStretch(1)
@@ -253,11 +259,21 @@ class BuildFctSequencePanel(QWidget):
             self.edit_args = QLineEdit()
             self.edit_args.setPlaceholderText(
                 'Operation args JSON, e.g. {"rate_hz": 20000}')
+            self.edit_delay_ms = QSpinBox()
+            self.edit_delay_ms.setRange(0, 3_600_000)
+            self.edit_delay_ms.setSuffix(" ms")
+            self.edit_delay_ms.setValue(1000)
             form.addRow("Operation", self.edit_op)
             form.addRow("Args", self.edit_args)
-            self._wire(self.edit_op, self.edit_args)
+            form.addRow("Delay", self.edit_delay_ms)
+            self._wire(self.edit_op, self.edit_args, self.edit_delay_ms)
+            form.setRowVisible(self.edit_delay_ms, False)
         elif category == CATEGORY_CONSOLE:
-            self.edit_channel = QLineEdit()
+            self.edit_channel = QComboBox()
+            self.edit_channel.setEditable(True)
+            self.edit_channel.setInsertPolicy(QComboBox.NoInsert)
+            self.edit_channel.lineEdit().setPlaceholderText(
+                "ser1 / ssh1 (configured console channels)")
             self.edit_wait = QLineEdit()
             self.edit_wait.setPlaceholderText("Wait-for pattern")
             self.edit_send = QLineEdit()
@@ -267,6 +283,8 @@ class BuildFctSequencePanel(QWidget):
             self.edit_capture_pass.setPlaceholderText("Expect pass (comma)")
             self.edit_capture_fail = QLineEdit()
             self.edit_capture_fail.setPlaceholderText("Expect fail (comma)")
+            self.edit_setup_only = QCheckBox(
+                "Setup only — no verdict (SKIP this row)")
             self.edit_command = QLineEdit()
             self._command_box = with_snippets(
                 self.edit_command, PAGE_WINDOWS)
@@ -277,10 +295,13 @@ class BuildFctSequencePanel(QWidget):
             form.addRow("", self.edit_send_enabled)
             form.addRow("Expect pass", self.edit_capture_pass)
             form.addRow("Expect fail", self.edit_capture_fail)
+            form.addRow("", self.edit_setup_only)
             self._wire(self.edit_channel, self.edit_wait, self.edit_send,
                        self.edit_send_enabled, self.edit_capture_pass,
-                       self.edit_capture_fail, self.edit_command)
+                       self.edit_capture_fail, self.edit_setup_only,
+                       self.edit_command)
             form.setRowVisible(self._command_box, False)
+            form.setRowVisible(self.edit_setup_only, False)
         elif category == CATEGORY_MESSAGE:
             self.edit_message = QLineEdit()
             self.edit_message.setPlaceholderText("Operator message body")
@@ -329,6 +350,8 @@ class BuildFctSequencePanel(QWidget):
                 widget.currentTextChanged.connect(self._on_editor_edited)
             elif isinstance(widget, QCheckBox):
                 widget.toggled.connect(self._on_editor_edited)
+            elif isinstance(widget, (QSpinBox, QDoubleSpinBox)):
+                widget.valueChanged.connect(self._on_editor_edited)
 
     def _build_keywords(self, root) -> None:
         group = QGroupBox("Keyword tables (sequence-level)")
@@ -396,6 +419,45 @@ class BuildFctSequencePanel(QWidget):
             self.lbl_recommend.setText(
                 "Recommended: Record (auto-split on TX)")
 
+    def set_console_channels(self, channels) -> None:
+        """Bind the Console panel's channel keys to the Channel combo.
+
+        ``channels`` is the provider payload (``[{"key": "ser1", ...}]``)
+        or a plain list of keys.  An empty / unavailable provider leaves
+        the combo editable so a standalone panel still works, but the
+        operator no longer has to remember a magic channel name.
+        """
+        keys: list[str] = []
+        for entry in list(channels or []):
+            key = (str(entry.get("key") or "")
+                   if isinstance(entry, dict) else str(entry or ""))
+            key = key.strip()
+            if key and key not in keys:
+                keys.append(key)
+        self._console_channels = [{"key": key} for key in keys]
+        if not hasattr(self, "edit_channel"):
+            return
+        current = self.edit_channel.currentText().strip()
+        self.edit_channel.blockSignals(True)
+        self.edit_channel.clear()
+        self.edit_channel.addItems(keys)
+        if current and current not in keys:
+            self.edit_channel.addItem(current)
+        self.edit_channel.setCurrentText(current)
+        self.edit_channel.blockSignals(False)
+
+    def _channel_text(self) -> str:
+        """The current Channel combo text (editable, so free text is OK)."""
+        return self.edit_channel.currentText().strip()
+
+    def _set_channel_text(self, value: str) -> None:
+        """Show a step's channel even when it is not in the current list."""
+        value = str(value or "").strip()
+        if value and self.edit_channel.findText(value) < 0:
+            self.edit_channel.addItem(value)
+        self.edit_channel.setCurrentText(value)
+
+
     def _refresh_import_button(self) -> None:
         self.btn_import.setEnabled(self._capture_buffer is not None
                                    and not self._capture_buffer.is_empty())
@@ -425,6 +487,29 @@ class BuildFctSequencePanel(QWidget):
     # ------------------------------------------------------------- gate
     def validate(self) -> tuple[bool, str]:
         errors = self._sequence.validate()
+        for index, step in enumerate(self._sequence.steps, start=1):
+            p = dict(step.params or {})
+            if step.category == CATEGORY_CONSOLE \
+                    and step.type in ("serial", "ssh"):
+                if not str(step.channel or "").strip():
+                    errors.append(
+                        f"row {index} ({step.name}): console channel not "
+                        "selected — pick a configured channel")
+                if not (step.expect_pass or step.expect_fail
+                        or p.get("setup_only")):
+                    errors.append(
+                        f"row {index} ({step.name}): add Expect pass / "
+                        "Expect fail, or tick Setup only")
+            if step.category == CATEGORY_OPERATION and step.type == "delay":
+                if int(p.get("fct_delay_ms", -1) or -1) < 0:
+                    errors.append(
+                        f"row {index} ({step.name}): set the Delay ms")
+            if step.category == CATEGORY_TRANSFER:
+                if not str(p.get("local", "") or "").strip() \
+                        or not str(p.get("remote", "") or "").strip():
+                    errors.append(
+                        f"row {index} ({step.name}): set both Local and "
+                        "Remote paths")
         if errors:
             return False, " | ".join(errors)
         return True, ""
@@ -518,11 +603,15 @@ class BuildFctSequencePanel(QWidget):
         elif category == CATEGORY_OPERATION:
             self.edit_op.setCurrentText(
                 OP_TYPE_NAMES.get(step.type, step.name))
+            self.edit_delay_ms.setValue(
+                int(p.get("fct_delay_ms", 1000) or 0))
+            self._pages[CATEGORY_OPERATION].layout().setRowVisible(
+                self.edit_delay_ms, step.type == "delay")
             args = p.get("args")
             self.edit_args.setText(
                 json.dumps(args) if isinstance(args, dict) and args else "")
         elif category == CATEGORY_CONSOLE:
-            self.edit_channel.setText(step.channel)
+            self._set_channel_text(step.channel)
             self.edit_wait.setText(str(p.get("wait_pattern", "") or
                                        p.get("expect_pass_re", "")))
             self.edit_send.setText(str(p.get("send", step.command) or ""))
@@ -530,9 +619,13 @@ class BuildFctSequencePanel(QWidget):
                 bool(p.get("send_enabled", bool(step.command))))
             self.edit_capture_pass.setText(", ".join(step.expect_pass))
             self.edit_capture_fail.setText(", ".join(step.expect_fail))
+            self.edit_setup_only.setChecked(
+                bool(p.get("setup_only", False)))
             self.edit_command.setText(step.command)
             form = self._pages[CATEGORY_CONSOLE].layout()
             form.setRowVisible(self._command_box, step.type == "cli")
+            form.setRowVisible(self.edit_setup_only,
+                               step.type in ("serial", "ssh"))
         elif category == CATEGORY_MESSAGE:
             self.edit_message.setText(str(p.get("message", "") or ""))
         elif category == CATEGORY_TRANSFER:
@@ -614,6 +707,10 @@ class BuildFctSequencePanel(QWidget):
             p["max"] = self.edit_max.text().strip()
         elif category == CATEGORY_OPERATION:
             p["op"] = self.edit_op.currentText()
+            if step.type == "delay":
+                p["fct_delay_ms"] = int(self.edit_delay_ms.value())
+            else:
+                p.pop("fct_delay_ms", None)
             text = self.edit_args.text().strip()
             if text:
                 try:
@@ -625,26 +722,89 @@ class BuildFctSequencePanel(QWidget):
             else:
                 p.pop("args", None)
         elif category == CATEGORY_CONSOLE:
-            step.channel = self.edit_channel.text().strip()
+            step.channel = self._channel_text()
             if step.type == "cli":
                 step.command = self.edit_command.text().strip()
-                p["send"] = step.command
+                p["fct_host_cmd"] = {
+                    "cmd": step.command,
+                    "cmd_windows": step.command,
+                    "cwd": str((p.get("fct_host_cmd") or {}).get("cwd")
+                               or "")}
+                p.pop("fct_console", None)
+                p.pop("setup_only", None)
             else:
-                p["send"] = self.edit_send.text()
-                p["send_enabled"] = self.edit_send_enabled.isChecked()
-            p["wait_pattern"] = self.edit_wait.text().strip()
-            step.expect_pass = _split_csv(self.edit_capture_pass.text())
-            step.expect_fail = _split_csv(self.edit_capture_fail.text())
+                step.command = ""
+                p["fct_console"] = True
+                p.pop("fct_host_cmd", None)
+                wait = self.edit_wait.text().strip()
+                send_text = self.edit_send.text()
+                send_enabled = self.edit_send_enabled.isChecked()
+                pass_words = _split_csv(self.edit_capture_pass.text())
+                fail_words = _split_csv(self.edit_capture_fail.text())
+                setup_only = self.edit_setup_only.isChecked()
+                step.expect_pass = pass_words
+                step.expect_fail = fail_words
+                p["wait_enabled"] = bool(wait)
+                p["wait_pattern"] = wait
+                p["send"] = send_text
+                p["send_enabled"] = send_enabled
+                p["setup_only"] = bool(setup_only)
+                p["capture_is_expected"] = True
+                p["capture_enabled"] = bool(
+                    pass_words or fail_words
+                    or (wait and not send_enabled)) and not setup_only
+                # The panel's fields are exact substrings, so the
+                # one-pattern fast path is used only when exactly one
+                # keyword was entered; several keywords use the
+                # step-level keyword judge (negative wins).
+                if not setup_only and not pass_words and not fail_words \
+                        and wait and not send_enabled:
+                    p["kind"] = "wait"
+                    p["expect_pass_re"] = wait
+                    p.pop("expect_fail_re", None)
+                else:
+                    p["kind"] = "send"
+                    if len(pass_words) == 1:
+                        p["expect_pass_re"] = pass_words[0]
+                    else:
+                        p.pop("expect_pass_re", None)
+                    if len(fail_words) == 1:
+                        p["expect_fail_re"] = fail_words[0]
+                    else:
+                        p.pop("expect_fail_re", None)
         elif category == CATEGORY_MESSAGE:
+            style = ("ok" if step.type.startswith("ok")
+                     else "gostop" if step.type.startswith("gostop")
+                     else "yesno")
+            p["style"] = style
+            p["console_dialog"] = bool(step.type.endswith("_console"))
             p["message"] = self.edit_message.text()
         elif category == CATEGORY_TRANSFER:
             p["local"] = self.edit_local.text().strip()
             p["remote"] = self.edit_remote.text().strip()
+            if step.type in ("sftp_put", "sftp_get"):
+                p["action"] = step.type
+                p.pop("fct_serial_transfer", None)
+            else:
+                direction = ("pull" if step.type == "serial_pull"
+                             else "push")
+                transfer = dict(p.get("fct_serial_transfer") or {})
+                transfer.update({
+                    "direction": direction,
+                    "local": p["local"], "remote": p["remote"],
+                    "baud": int(transfer.get("baud", 0) or 0),
+                    "console_baud": int(transfer.get("console_baud", 115200)
+                                        or 115200)})
+                p["fct_serial_transfer"] = transfer
+                p.pop("action", None)
         elif category == CATEGORY_EXTERNAL_GUI:
             p["tool"] = self.edit_tool.text().strip()
             p["message"] = self.edit_prompt.text()
+            p["style"] = "gostop" if step.type == "flash" else "yesno"
             if step.type == "flash":
                 p["slot"] = self.edit_slot.currentText()
+            else:
+                p.pop("slot", None)
         elif category in (CATEGORY_WIFI, CATEGORY_BLUETOOTH):
             text = getattr(self, self._rf_attr(category)).text().strip()
             if text:
@@ -654,13 +814,36 @@ class BuildFctSequencePanel(QWidget):
                     rf = None
                 if isinstance(rf, dict):
                     p["fct_rf"] = rf
+            elif step.type == "iperf" and category == CATEGORY_WIFI:
+                p.setdefault("fct_wifi_iperf", {
+                    "tool": "iperf3", "server_ip": "",
+                    "min_mbps": 10.0, "duration": 10})
             else:
-                p.pop("fct_rf", None)
+                p.setdefault("fct_rf", {})
+            p.setdefault("tool_family",
+                         "wifi" if category == CATEGORY_WIFI
+                         else "bluetooth")
+            if category == CATEGORY_WIFI and step.type == "iperf":
+                p.setdefault("fct_wifi_iperf", {
+                    "tool": "iperf3", "server_ip": "",
+                    "min_mbps": 10.0, "duration": 10})
+            else:
+                rf = dict(p.get("fct_rf") or {})
+                rf["mode"] = {"scan": "rssi_only", "ping": "full_stack",
+                              "rssi": "rssi_only", "pair": "pair_connect",
+                              "tone": "a2dp_sink"}.get(step.type,
+                                                       "rssi_only")
+                p["fct_rf"] = rf
         step.params = p
         # per-type visibility inside the active page
-        if category == CATEGORY_CONSOLE:
+        if category == CATEGORY_OPERATION:
+            self._pages[CATEGORY_OPERATION].layout().setRowVisible(
+                self.edit_delay_ms, step.type == "delay")
+        elif category == CATEGORY_CONSOLE:
             self._pages[CATEGORY_CONSOLE].layout().setRowVisible(
                 self._command_box, step.type == "cli")
+            self._pages[CATEGORY_CONSOLE].layout().setRowVisible(
+                self.edit_setup_only, step.type in ("serial", "ssh"))
         elif category == CATEGORY_EXTERNAL_GUI:
             self._pages[CATEGORY_EXTERNAL_GUI].layout().setRowVisible(
                 self.edit_slot, step.type == "flash")
@@ -687,15 +870,49 @@ class BuildFctSequencePanel(QWidget):
 
     # --------------------------------------------------------- actions
     def _add_step(self, category: str, sub_type: str) -> None:
-        params = {}
+        # ONE editable skeleton with the routing marker the executor
+        # needs.  The command / expectation stays empty: a new row is
+        # never a fake PASS; validation refuses to save until the
+        # operator supplies the evidence (or marks it Setup only).
+        step = default_fct_step(category, sub_type)
         if category == CATEGORY_EXTERNAL_GUI and sub_type == "flash":
-            params = {"slot": "fat"}
-        self._sequence.steps.append(
-            FctStep(name=f"New {sub_type}", category=category,
-                    type=sub_type, params=params))
+            step.params.setdefault("slot", "fat")
+        if category == CATEGORY_CONSOLE and sub_type in ("serial", "ssh"):
+            channel = self._default_channel_for(sub_type)
+            if channel:
+                step.channel = channel
+        self._sequence.steps.append(step)
         self.content_changed.emit()
         self._render()
         self.table.setCurrentCell(len(self._sequence.steps) - 1, 0)
+
+    def _default_channel_for(self, sub_type: str) -> str:
+        """First configured channel matching the row transport ('' if none)."""
+        prefix = "ssh" if sub_type == "ssh" else "ser"
+        for entry in self._console_channels:
+            key = str(entry.get("key") or "")
+            if key.startswith(prefix):
+                return key
+        return ""
+
+    def _duplicate_step(self) -> None:
+        """Copy the selected row right below it (names stay unique)."""
+        step = self._selected_step()
+        if step is None:
+            return
+        new_step = copy.deepcopy(step)
+        names = {s.name for s in self._sequence.steps}
+        base = f"{step.name} (copy)" if step.name else "Step (copy)"
+        name, index = base, 2
+        while name in names:
+            name = f"{base} {index}"
+            index += 1
+        new_step.name = name
+        self._sequence.steps.insert(self._selected_index + 1, new_step)
+        self._selected_index += 1
+        self.content_changed.emit()
+        self._render()
+        self.table.setCurrentCell(self._selected_index, 0)
 
     def _delete_step(self) -> None:
         if self._selected_index < 0:

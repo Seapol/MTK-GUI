@@ -270,6 +270,23 @@ class YamlBuildWizard(QWidget):
         if panel is not None:
             panel.set_capture_buffer(buffer)
 
+    def set_console_channels_provider(self, provider) -> None:
+        """Late-bind the Console channel provider into the node 06 panel."""
+        self.console_channels_provider = provider
+        panel = getattr(self, "_panels", {}).get("build_fct")
+        if panel is not None:
+            panel.set_console_channels(self._console_channels())
+
+    def _console_channels(self) -> list:
+        """The configured channel payload, or [] when no provider is wired."""
+        provider = self.console_channels_provider
+        if not callable(provider):
+            return []
+        try:
+            return list(provider() or [])
+        except Exception:                     # noqa: BLE001 - never crash
+            return []
+
     def __init__(self, model: YamlBuildModel | None = None,
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -296,6 +313,9 @@ class YamlBuildWizard(QWidget):
         self.equipment_provider = None
         #: M187: zero-argument callable returning the station dict, or None
         self.station_provider = None
+        #: M83: the Console panel's channel list for node 06's Channel
+        #: combo (``None`` = standalone / tests: free-text channel).
+        self.console_channels_provider = None
         self._resume_suppressed: bool = False
         #: M159: console capture buffer (None until the main window wires it)
         self._capture_buffer = None
@@ -470,6 +490,9 @@ class YamlBuildWizard(QWidget):
             # M159: Import from Console capture + the dut_type hint
             panel.set_capture_buffer(self.capture_buffer)
             panel.set_dut_type(self._fct_dut_type())
+            # M83: the console channel keys become a pick list; a
+            # standalone panel keeps the free-text editable combo.
+            panel.set_console_channels(self._console_channels())
             # v2-13 D: node 06 seeds from the model's FCT cases and writes
             # back on every change.
             cases = self.model.get_fct_test_cases()

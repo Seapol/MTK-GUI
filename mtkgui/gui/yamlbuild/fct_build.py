@@ -29,12 +29,14 @@ from dataclasses import dataclass, field
 import yaml
 
 from mtkgui.engine.step_types import (
+    CATEGORY_BLUETOOTH,
     CATEGORY_CONSOLE,
     CATEGORY_EXTERNAL_GUI,
     CATEGORY_MESSAGE,
     CATEGORY_OPERATION,
     CATEGORY_ORDER,
     CATEGORY_TRANSFER,
+    CATEGORY_WIFI,
     STEP_CATEGORIES,
     STEP_TYPE_TO_KIND,
     valid_type,
@@ -101,6 +103,106 @@ OP_TYPE_NAMES = {
 # ---------------------------------------------------------------------------
 # data model
 # ---------------------------------------------------------------------------
+#: operator-facing names of a freshly added step.  They are intentionally
+#: plain-language placeholders (never a fake test): the editor must still
+#: fill the command / expectation before the row can run.
+_DEFAULT_STEP_NAMES = {
+    (CATEGORY_OPERATION, "init_instruments"): "Init instruments",
+    (CATEGORY_OPERATION, "reset_instruments"): "Reset instruments",
+    (CATEGORY_OPERATION, "fixture_ready"): "Fixture ready",
+    (CATEGORY_OPERATION, "power_on"): "Power On DUT",
+    (CATEGORY_OPERATION, "power_off"): "Power Off DUT",
+    (CATEGORY_OPERATION, "daq_ai_start"): "DAQ AI start",
+    (CATEGORY_OPERATION, "daq_ai_end"): "DAQ AI end",
+    (CATEGORY_OPERATION, "delay"): "Delay",
+    (CATEGORY_CONSOLE, "serial"): "Console serial: command + expect",
+    (CATEGORY_CONSOLE, "ssh"): "Console SSH: command + expect",
+    (CATEGORY_CONSOLE, "cli"): "Host CLI command",
+    (CATEGORY_MESSAGE, "ok"): "Operator OK",
+    (CATEGORY_MESSAGE, "yesno"): "Operator Yes / No",
+    (CATEGORY_MESSAGE, "gostop"): "Operator Go / Stop",
+    (CATEGORY_MESSAGE, "ok_console"): "Console message: OK",
+    (CATEGORY_MESSAGE, "yesno_console"): "Console message: Yes / No",
+    (CATEGORY_MESSAGE, "gostop_console"): "Console message: Go / Stop",
+    (CATEGORY_TRANSFER, "sftp_put"): "SFTP: push file to DUT",
+    (CATEGORY_TRANSFER, "sftp_get"): "SFTP: pull file from DUT",
+    (CATEGORY_TRANSFER, "serial_put"): "Serial: push file to DUT",
+    (CATEGORY_TRANSFER, "serial_pull"): "Serial: pull file from DUT",
+    (CATEGORY_EXTERNAL_GUI, "flash"): "Flash firmware GUI",
+    (CATEGORY_EXTERNAL_GUI, "test"): "External test GUI",
+    (CATEGORY_WIFI, "scan"): "Wi-Fi scan / RSSI",
+    (CATEGORY_WIFI, "ping"): "Wi-Fi ping",
+    (CATEGORY_WIFI, "iperf"): "Wi-Fi iPerf",
+    (CATEGORY_BLUETOOTH, "rssi"): "Bluetooth RSSI",
+    (CATEGORY_BLUETOOTH, "pair"): "Bluetooth pair",
+    (CATEGORY_BLUETOOTH, "tone"): "Bluetooth tone",
+}
+
+
+def default_fct_step_params(category: str, sub_type: str) -> dict:
+    """The smallest executable parameter skeleton for one step type.
+
+    A plain data helper (no Qt, no I/O) so the panel, the tests and any
+    future importer create the SAME defaults.  The defaults carry the
+    routing marker the executor needs; they never invent a command,
+    expectation, SSID, address or threshold - those stay empty and the
+    row is refused until the operator supplies its evidence.
+    """
+    category = str(category or "")
+    sub_type = str(sub_type or "")
+    if category == CATEGORY_OPERATION:
+        return {"op": OP_TYPE_NAMES.get(sub_type, sub_type)}
+    if category == CATEGORY_CONSOLE:
+        if sub_type == "cli":
+            return {"fct_host_cmd": {"cmd": "", "cmd_windows": "",
+                                     "cwd": ""}}
+        return {"fct_console": True, "kind": "send",
+                "send_enabled": True, "capture_enabled": True,
+                "capture_is_expected": True, "case_sensitive": True,
+                "send_timeout": 4.0, "capture_timeout": 6.0}
+    if category == CATEGORY_MESSAGE:
+        style = ("ok" if sub_type.startswith("ok")
+                 else "gostop" if sub_type.startswith("gostop")
+                 else "yesno")
+        return {"style": style, "message": "",
+                "message_timeout_s": 4.0}
+    if category == CATEGORY_TRANSFER:
+        if sub_type in ("sftp_put", "sftp_get"):
+            return {"action": sub_type, "local": "", "remote": ""}
+        direction = "pull" if sub_type == "serial_pull" else "push"
+        return {"fct_serial_transfer": {
+            "direction": direction, "local": "", "remote": "",
+            "baud": 0, "console_baud": 115200}}
+    if category == CATEGORY_EXTERNAL_GUI:
+        if sub_type == "flash":
+            return {"slot": "fat", "style": "gostop",
+                    "message": "Flash the firmware, then click Go when done",
+                    "flash_gui_path": "", "flash_gui_prompt": ""}
+        return {"style": "yesno",
+                "message": "Run the external test, then click Yes if it passed"}
+    if category == CATEGORY_WIFI:
+        if sub_type == "iperf":
+            return {"tool_family": "wifi", "fct_wifi_iperf": {
+                "tool": "iperf3", "server_ip": "", "min_mbps": 10.0,
+                "duration": 10}}
+        return {"tool_family": "wifi", "fct_rf": {
+            "mode": "full_stack" if sub_type == "ping" else "rssi_only"}}
+    if category == CATEGORY_BLUETOOTH:
+        mode = {"rssi": "rssi_only", "pair": "pair_connect",
+                "tone": "a2dp_sink"}.get(sub_type, "rssi_only")
+        return {"tool_family": "bluetooth", "fct_rf": {"mode": mode}}
+    return {}
+
+
+def default_fct_step(category: str, sub_type: str) -> FctStep:
+    """A new editable step with the routing defaults of its type."""
+    return FctStep(
+        name=_DEFAULT_STEP_NAMES.get(
+            (category, sub_type), f"New {sub_type}"),
+        category=category, type=sub_type,
+        params=default_fct_step_params(category, sub_type))
+
+
 @dataclass
 class FctStep:
     """One FCT sequence step (spec §5.2).  Pure data — no behavior."""
@@ -561,7 +663,8 @@ def _flash_step(slot: str, flash_mode: str, channel: str,
         return FctStep(
             name=name, category=CATEGORY_EXTERNAL_GUI, type="flash",
             channel="", timeout_s=0.0,   # wait for the operator forever
-            resource="operator", params={"slot": slot})
+            resource="operator", params={
+                "slot": slot, "flash_gui_path": "", "flash_gui_prompt": ""})
     return FctStep(
         name=name, category=CATEGORY_CONSOLE, type="cli", channel=channel,
         command=command, expect_pass=[done_kw],

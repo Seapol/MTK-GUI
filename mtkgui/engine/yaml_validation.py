@@ -136,12 +136,51 @@ def rule_fct_row_without_judge(doc: dict) -> list[YamlIssue]:
             continue
         if any(_fct_row_value(row, params, key) for key in judge_keys):
             continue
+        # The node-06 editor stores the operator's comma-separated
+        # keywords on the step itself (expect_pass / expect_fail); they
+        # are a real judge even when params carries no single pattern.
+        if marker.get("expect_pass") or marker.get("expect_fail"):
+            continue
         issues.append(YamlIssue(SEVERITY_ERROR, FCT_ROW_NO_JUDGE_MSG,
                                 f"fct_test_cases[{index}].name"))
     return issues
 
 
 _RULES.append(rule_fct_row_without_judge)
+
+
+#: M83: a Console.serial / Console.ssh row without a channel can never
+#: reach the DUT; the executor reports a configuration ERROR at RUN time.
+FCT_ROW_NO_CHANNEL_MSG = (
+    "row has no console channel: select a configured channel (ser1 / "
+    "ssh1) before saving")
+
+
+def rule_fct_console_channel(doc: dict) -> list[YamlIssue]:
+    """M83: every Console.serial / Console.ssh row names its channel."""
+    issues: list[YamlIssue] = []
+    workflow = (doc or {}).get("test_workflow") or {}
+    for index, row in enumerate(workflow.get("fct_test_cases") or []):
+        if not isinstance(row, dict):
+            continue
+        if row.get("enable") is False or row.get("skip") is True:
+            continue
+        marker = _fct_row_marker(row)
+        if str(marker.get("category") or "") != "Console" \
+                or str(marker.get("type") or "") not in ("serial", "ssh"):
+            continue
+        params = dict(marker.get("params") or {})
+        if params.get("skip") is True:
+            continue
+        channel = str(marker.get("channel") or row.get("channel") or "")
+        if channel.strip():
+            continue
+        issues.append(YamlIssue(SEVERITY_ERROR, FCT_ROW_NO_CHANNEL_MSG,
+                                f"fct_test_cases[{index}].name"))
+    return issues
+
+
+_RULES.append(rule_fct_console_channel)
 
 
 def rule_capture_is_expected_contradiction(doc: dict) -> list[YamlIssue]:

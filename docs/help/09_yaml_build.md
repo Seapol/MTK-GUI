@@ -390,7 +390,24 @@ here.
 
 Every console row must name what it expects (`Expect pass`, `Expect
 fail`); a row without a judge cannot pass, and the save is blocked with
-that reason.
+that reason.  A deliberate setup row (for example, waiting for a login
+prompt) is marked **Setup only — no verdict (SKIP this row)**; it runs
+as SKIP and never claims a PASS.
+
+A new row is created with the minimum routing skeleton for its type
+(`fct_console` / `action` / `fct_rf` / `style`), but never with an
+invented command, keyword, SSID or threshold.  The operator still
+supplies the evidence.  The console **Channel** field is a pick list
+fed by the Console panel (`ser1`, `ssh1`, ...); a Console.serial / ssh
+row without a channel is refused at save time.  A GUI flash row
+(`ExternalGui.flash`) keeps `flash_gui_path` empty in the row: the
+runner resolves the **HOST PC ▸ Flash Tool Path** from the Equipment
+page at run time.
+
+Steps can also be drafted in the Console window: `Annotate` produces one
+combined step, `Record` splits every TX into its own step.  Press
+`Import from Console capture` here to append those drafts; they are
+ordinary editable rows, not a separate test type.
 
 
 ## Node 07 - Apply & Save
