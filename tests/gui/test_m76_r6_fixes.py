@@ -22,6 +22,7 @@ import yaml  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 import mtkgui.engine.fct_exec as fe  # noqa: E402
+from mtkgui.engine.step_types import CATEGORY_CONSOLE  # noqa: E402
 from mtkgui.engine.fct_channels import (  # noqa: E402
     ConsoleBufferChannel,
     VirtualFctChannel,
@@ -169,7 +170,7 @@ def test_console_login_step_executes_the_sequence():
     })
     channel = ConsoleBufferChannel(mc, "ser1")
     step = fe.FctStep(
-        name="Console: Login to the DUT", step_type="MESSAGE_CHECK",
+        name="Console: Login to the DUT", category=CATEGORY_CONSOLE, type="serial",
         channel="ser1", timeout_s=5.0,
         params={"fct_console": True, "kind": "login",
                 "fct_console_login": {
@@ -189,7 +190,7 @@ def test_console_login_fails_without_the_shell_prompt():
     # login sequence itself, so the run ended "budget exceeded" (ERROR)
     # before it could judge the missing shell prompt (FAIL).
     step = fe.FctStep(
-        name="Console: Login to the DUT", step_type="MESSAGE_CHECK",
+        name="Console: Login to the DUT", category=CATEGORY_CONSOLE, type="serial",
         channel="ser1", timeout_s=3.0,
         params={"fct_console": True, "kind": "login",
                 "fct_console_login": {
@@ -212,7 +213,7 @@ def test_send_capture_ignores_the_pre_run_boot_log():
     channel = ConsoleBufferChannel(mc, "ser1")
     # m122: same wall reasoning as the login row above
     step = fe.FctStep(
-        name="Console - kernel version", step_type="MESSAGE_CHECK",
+        name="Console - kernel version", category=CATEGORY_CONSOLE, type="serial",
         channel="ser1", timeout_s=3.0,
         params={"fct_console": True, "kind": "send",
                 "send_enabled": True, "send": "uname -r",
@@ -227,7 +228,7 @@ def test_wait_only_row_still_matches_the_existing_buffer():
     channel = VirtualFctChannel()
     channel.inject_output("imx93frdm login:")
     step = fe.FctStep(
-        name="Console - wait for login", step_type="MESSAGE_CHECK",
+        name="Console - wait for login", category=CATEGORY_CONSOLE, type="serial",
         channel="ser1", timeout_s=0.8,
         params={"fct_console": True, "kind": "wait",
                 "expect_pass_re": "login:", "capture_is_expected": True})
@@ -260,7 +261,7 @@ def test_wait_only_row_is_running_at_10s():
     watchdog has its own M78 tests."""
     channel = VirtualFctChannel()
     step = fe.FctStep(
-        name="Console - wait for login", step_type="MESSAGE_CHECK",
+        name="Console - wait for login", category=CATEGORY_CONSOLE, type="serial",
         channel="ser1", timeout_s=30.0,
         params={"fct_console": True, "kind": "wait",
                 "expect_pass_re": "login:", "capture_is_expected": True})

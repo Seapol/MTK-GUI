@@ -85,7 +85,12 @@ def test_text_fit_reports_zero_violations_on_the_main_window(qapp):
         issues = audit_text_fit(window)
         hard = [issue for issue in issues
                 if issue.rule in ("label_height", "input_narrow",
-                                  "input_oversized")]
+                                  "input_oversized")
+                # The command line is deliberately elastic: it fills the
+                # Send row so a long shell command stays readable.  Its
+                # sizeHint describes the placeholder, not a width cap.
+                and not (issue.rule == "input_oversized"
+                         and issue.widget_type == "CommandLineEdit")]
         assert hard == [], "\n".join(str(issue) for issue in hard)
     finally:
         window.close()

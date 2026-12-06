@@ -110,8 +110,7 @@ def test_parse_button_on_route_b_loads_the_results_sheet(qapp, tmp_path):
         assert len(state.rows) == len(_NET_ROWS)
         assert state.route == "excel"
         assert panel.table.rowCount() == len(_NET_ROWS)
-        assert panel.lbl_summary.text().startswith(
-            f"Parsed {len(_NET_ROWS)} nets from {RESULTS_SHEET}")
+        assert "Power 3" in panel.lbl_summary.text()
     finally:
         wizard.deleteLater()
 

@@ -1372,8 +1372,8 @@ class YamlBuildWizard(QWidget):
         btn_lock.setObjectName(LOCK_BUTTON_NAME)
         btn_lock.setAccessibleName("Lock this module")
         btn_lock.setIconSize(QSize(20, 20))
-        btn_lock.setMinimumWidth(44)
-        btn_lock.setMaximumWidth(44)
+        btn_lock.setMinimumWidth(56)
+        btn_lock.setMaximumWidth(56)
         status = QLabel("")
         status.setProperty("tone", "info")
         btn_draft = QPushButton("Save Draft")
@@ -1403,16 +1403,16 @@ class YamlBuildWizard(QWidget):
             f"Open the step-by-step guide for {sv.step_label(key)} "
             "(opens in your browser)")
         btn_help.setIconSize(QSize(20, 20))
-        btn_help.setMinimumWidth(44)
-        btn_help.setMaximumWidth(44)
+        btn_help.setMinimumWidth(56)
+        btn_help.setMaximumWidth(56)
         btn_help.setIcon(help_icon())
         btn_help.clicked.connect(lambda: self._open_node_help(key))
         # M185 A: Maximize fills the screen with this node and restores the
         # previous size - the same plain-button family as Save Draft.
         btn_maximize = QPushButton("⤢ Maximize")
         btn_maximize.setObjectName(MAXIMIZE_BUTTON_NAME)
-        btn_maximize.setMinimumSize(96, 30)
-        btn_maximize.setMaximumWidth(96)
+        btn_maximize.setMinimumSize(109, 30)
+        btn_maximize.setMaximumWidth(109)
         btn_maximize.setToolTip(
             "Fill the screen with this node; click again to restore the "
             "previous size")

@@ -1111,10 +1111,12 @@ class TestWorkFlowPage(QWidget):
 
         self.part_edit = QLineEdit()
         self.part_edit.setReadOnly(True)
+        self.part_edit.setMinimumWidth(108)
         self.part_edit.textChanged.connect(self._force_upper)
         form.addRow("Product Part#:", self.part_edit)
 
         self.core_edit = QLineEdit()
+        self.core_edit.setMinimumWidth(108)
         # 4..10 digits: the parser's Core ID domain (the historical
         # 6-digit limit silently truncated longer project numbers)
         self.core_edit.setMaxLength(10)
@@ -1125,9 +1127,11 @@ class TestWorkFlowPage(QWidget):
 
         self.batch_edit = QLineEdit()
         self.batch_edit.setReadOnly(True)
+        self.batch_edit.setMinimumWidth(108)
         form.addRow("Batch#:", self.batch_edit)
 
         self.serial_edit = QLineEdit()
+        self.serial_edit.setMinimumWidth(108)
         # M72: the SN format follows the product, not one hard-coded
         # scheme - alphanumerics plus hyphen (e.g. FS1234567890 or the
         # directive-style FRDM-IMX93-1104).  Supervisor-only edit

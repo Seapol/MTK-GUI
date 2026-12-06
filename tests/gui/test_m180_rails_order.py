@@ -31,8 +31,9 @@ def _rows(count: int = 3) -> list[RailRow]:
 
 def _panel(rows: list[RailRow] | None = None) -> EquipmentConfigPanel:
     panel = EquipmentConfigPanel()
-    panel._config.rails.rows = list(rows or _rows())
-    panel._refresh_rails_table()
+    config = EquipmentConfig(check_run=True)
+    config.rails.rows = list(rows or _rows())
+    panel.set_values(config)
     return panel
 
 

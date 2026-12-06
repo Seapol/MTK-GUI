@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import QRect  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog  # noqa: E402
 
 from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
     EquipmentConfig,
@@ -45,23 +45,44 @@ def _wizard() -> YamlBuildWizard:
     return wizard
 
 
+def _open_equipment_dialog(wizard: YamlBuildWizard, qapp):
+    """Open node 04 through the current wizard dialog path."""
+    captured: dict = {}
+    real_exec = QDialog.exec
+
+    def fake_exec(dlg):
+        dlg.show()
+        qapp.processEvents()
+        captured["dialog"] = dlg
+        return 0
+
+    QDialog.exec = fake_exec
+    try:
+        wizard._open_step_dialog("equipment")
+    finally:
+        QDialog.exec = real_exec
+    return captured["dialog"]
+
+
 def test_first_data_row_is_below_the_header(qapp):
     wizard = _wizard()
     try:
         panel = wizard._panels["equipment"]
-        for key, attr in TABLES:
-            dialog = panel._make_dialog(key)
-            dialog.show()
-            qapp.processEvents()
-            table = getattr(panel, attr)
-            assert table.rowCount() > 0, key
-            rect = table.visualItemRect(table.item(0, 0))
-            # visualItemRect is viewport-relative; map it to the table so
-            # the comparison with the header height is meaningful
-            top = table.viewport().mapTo(table, rect.topLeft()).y()
-            assert top >= table.horizontalHeader().height(), key
-            assert rect.top() >= 0, key
-            dialog.close()
+        dialog = _open_equipment_dialog(wizard, qapp)
+        try:
+            for index, (key, attr) in enumerate(TABLES):
+                panel.ict_tabs.setCurrentIndex(index)
+                qapp.processEvents()
+                table = getattr(panel, attr)
+                assert table.rowCount() > 0, key
+                rect = table.visualItemRect(table.item(0, 0))
+                # visualItemRect is viewport-relative; map it to the table so
+                # the comparison with the header height is meaningful
+                top = table.viewport().mapTo(table, rect.topLeft()).y()
+                assert top >= table.horizontalHeader().height(), key
+                assert rect.top() >= 0, key
+        finally:
+            dialog.reject()
     finally:
         wizard.deleteLater()
 
@@ -70,23 +91,25 @@ def test_first_row_height_fits_the_font(qapp):
     wizard = _wizard()
     try:
         panel = wizard._panels["equipment"]
-        for key, attr in TABLES:
-            dialog = panel._make_dialog(key)
-            dialog.show()
-            qapp.processEvents()
-            table = getattr(panel, attr)
-            assert table.rowHeight(0) >= \
-                table.fontMetrics().height() + 8, key
-            # a theme font change re-applies the row height (proven defect:
-            # before M180 the 30 px row kept a 26 px font -> 4 px clipped)
-            qapp.setStyleSheet("QTableWidget { font-size: 22px; }")
-            qapp.processEvents()
-            assert table.fontMetrics().height() > 20, key
-            assert table.rowHeight(0) >= \
-                table.fontMetrics().height() + 8, key
-            qapp.setStyleSheet("")
-            qapp.processEvents()
-            dialog.close()
+        dialog = _open_equipment_dialog(wizard, qapp)
+        try:
+            for index, (key, attr) in enumerate(TABLES):
+                panel.ict_tabs.setCurrentIndex(index)
+                qapp.processEvents()
+                table = getattr(panel, attr)
+                assert table.rowHeight(0) >= \
+                    table.fontMetrics().height() + 8, key
+                # a theme font change re-applies the row height (proven defect:
+                # before M180 the 30 px row kept a 26 px font -> 4 px clipped)
+                qapp.setStyleSheet("QTableWidget { font-size: 22px; }")
+                qapp.processEvents()
+                assert table.fontMetrics().height() > 20, key
+                assert table.rowHeight(0) >= \
+                    table.fontMetrics().height() + 8, key
+                qapp.setStyleSheet("")
+                qapp.processEvents()
+        finally:
+            dialog.reject()
     finally:
         qapp.setStyleSheet("")
         wizard.deleteLater()

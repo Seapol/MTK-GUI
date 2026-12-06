@@ -120,7 +120,10 @@ def test_project_switch_autocloses_previous(window, tmp_path, qapp):
                     {"kind": "test", "name": n, "unit": "V"}
                     for n in ict_names],
                 "fct_test_cases": [
-                    {"kind": "MessageOK", "name": n}
+                    {"kind": "MessageOK", "name": n,
+                     "op_params": {"fct_step": {
+                         "name": n, "category": "Message",
+                         "type": "ok"}}}
                     for n in fct_names],
             },
         }

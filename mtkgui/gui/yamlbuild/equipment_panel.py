@@ -1184,7 +1184,7 @@ class EquipmentConfigPanel(QWidget):
         header = table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         header.setStretchLastSection(True)
-        table.setMinimumHeight(260)
+        table.setMinimumHeight(110)
         return table
 
     # ------------------------------------------------------------- page 4
@@ -2407,9 +2407,15 @@ class EquipmentConfigPanel(QWidget):
         self.relay_box.setChecked(config.fixture.signals["relay"].enabled)
         self.psu_voltage.setValue(config.psu_voltage)
         self.psu_current.setValue(config.psu_current_limit)
-        self.prompt_on.setPlainText(config.prompt_on)
-        self.prompt_fct_on.setPlainText(config.prompt_fct_on)
-        self.prompt_off.setPlainText(config.prompt_off)
+        # Load all three boxes with their signals muted.  Otherwise the
+        # first setPlainText runs _on_prompt while the other two boxes are
+        # still empty, and that writes the loaded prompt_fct_on back to "".
+        for box, text in ((self.prompt_on, config.prompt_on),
+                          (self.prompt_fct_on, config.prompt_fct_on),
+                          (self.prompt_off, config.prompt_off)):
+            blocker = QSignalBlocker(box)
+            box.setPlainText(text)
+            del blocker
         self.lbl_capacity.setText(capacity_line(config.instruments))
         self._refresh_rgnd_table()
         self._refresh_clock_table()

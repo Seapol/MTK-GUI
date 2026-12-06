@@ -30,6 +30,11 @@ def page(qapp):
     # loop except the processEvents calls in the tick helper)
     w.virtual_mode = True
     w.multi_console.set_virtual_mode(True)
+    # A fresh page has both Overall Flow stages disabled, so
+    # runner.start() builds an empty step list.  Enable both stages;
+    # the page's default ICT and FCT rows provide the nodes these
+    # breakpoint / single-step tests exercise.
+    w.set_overall_en([True, True])
     w._runner.fct_connect_timeout = 5.0
     # Message* FCT rows would open a modal operator dialog (blocks the
     # offscreen tests): simulate the operator answer instead.  M83/C8:

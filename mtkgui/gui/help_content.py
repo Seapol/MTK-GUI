@@ -518,7 +518,15 @@ def about_html() -> str:
     branch = ""
     try:                                    # best effort (frozen builds)
         from pathlib import Path as _P
-        head = (_P(__file__).resolve().parents[2] / ".git" / "HEAD")
+        git = _P(__file__).resolve().parents[2] / ".git"
+        if git.is_file():
+            # linked worktree / submodule: .git is a ``gitdir:`` pointer
+            line = git.read_text(encoding="utf-8").strip()
+            if line.startswith("gitdir:"):
+                target = _P(line.split(":", 1)[1].strip())
+                git = target if target.is_absolute() \
+                    else (git.parent / target).resolve()
+        head = git / "HEAD"
         if head.is_file():
             ref = head.read_text().strip()
             if ref.startswith("ref:"):

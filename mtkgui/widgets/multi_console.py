@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFontDialog,
     QFormLayout,
     QFrame, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-    QPlainTextEdit, QPushButton, QSpinBox, QTabWidget, QVBoxLayout,
+    QGridLayout, QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
+    QVBoxLayout,
     QWidget,
 )
 from serial.tools import list_ports
@@ -290,19 +291,26 @@ class CommandHelper(QWidget):
         strip.addWidget(self.btn_toggle)
 
         self.chips = QWidget()
-        chips_layout = QHBoxLayout(self.chips)
+        chips_layout = QGridLayout(self.chips)
         chips_layout.setContentsMargins(0, 0, 0, 0)
-        chips_layout.setSpacing(4)
-        for entry in self.entries:
+        chips_layout.setHorizontalSpacing(4)
+        chips_layout.setVerticalSpacing(2)
+        for pos, entry in enumerate(self.entries):
             chip = QPushButton(entry["name"])
             chip.setObjectName("flat")
+            # Keep the chip's QSS padding intact: the strip layout used to
+            # squeeze long Linux command names below their minimum width.
+            chip.setMinimumWidth(
+                chip.fontMetrics().horizontalAdvance(entry["name"]) + 62)
             chip.setToolTip(entry["command"])
             chip.clicked.connect(
                 lambda checked=False, cmd=entry["command"]:
                     self.fill_send(cmd))
-            chips_layout.addWidget(chip)
+            # Two compact rows keep every chip readable without a
+            # horizontal scrollbar: QHBoxLayout used to squeeze long
+            # Linux command names below their QSS minimum width.
+            chips_layout.addWidget(chip, pos // 3, pos % 3)
             self._chips.append(chip)
-        chips_layout.addStretch(1)
         strip.addWidget(self.chips, 1)
 
         self.btn_float = QPushButton("\u29c9")

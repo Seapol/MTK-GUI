@@ -116,10 +116,12 @@ def test_maximize_keeps_the_dialog_on_screen(qapp, monkeypatch):
             captured["dlg"] = dlg
             button = _maximize_button(dlg)
             button.click()
+            qapp.processEvents()
             captured["maximized"] = dlg.isMaximized()
             captured["caption_after"] = button.text()
             captured["geometry"] = dlg.geometry()
             button.click()
+            qapp.processEvents()
             captured["caption_restored"] = button.text()
             dlg.reject()
             return 0
