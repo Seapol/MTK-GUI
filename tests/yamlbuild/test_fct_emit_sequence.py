@@ -89,18 +89,17 @@ def test_parse_failure_returns_error(page):
     assert errors and "parse" in errors[0].lower()
 
 
-def test_validation_failure_returns_error(page):
-    # a serial console row with no port -> validation error (M36: no
-    # master switch, the configured row itself activates the console)
+def test_missing_runtime_port_is_not_a_validation_error(page):
+    """M193: the COM port is runtime state, not an FCT config field."""
     cfg = {"fct_test_config": {
         "dut_type": "linux",
-        "console": {"port": "", "test_commands": [
+        "console": {"test_commands": [
             {"name": "Kernel check", "kind": "send", "send": "uname -a",
-             "timeout": 5}]}}}
+             "channel": "ser1", "timeout": 5}]}}}
     text = yaml.safe_dump(cfg, sort_keys=False)
     cases, errors = page._emit_fct_sequence(_params(text))
-    assert cases is None
-    assert any("port" in e for e in errors)
+    assert cases is not None
+    assert not any("port" in e for e in errors)
 
 
 def test_message_row_becomes_standard_op_case(page):

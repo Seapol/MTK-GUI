@@ -86,6 +86,8 @@ def build_config(workflow_page, equipment_page,
     }
     if yaml_build_state:
         config["yaml_build_state"] = yaml_build_state
+    from .functions import project_functions
+    config["project"]["functions"] = project_functions(config)
     return config
 
 

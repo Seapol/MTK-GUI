@@ -58,10 +58,14 @@ def test_default_station_has_required_blocks():
     assert data["schema_version"] == 1
     assert data["station"]["id"].startswith("STN-")
     assert data["station"]["host"]
-    assert data["equipment"] is EQUIPMENT
+    assert data["equipment"] is not EQUIPMENT
+    assert data["equipment"]["daq973a"]["setup_state"] == "absent"
+    assert "setup_state" not in EQUIPMENT["daq973a"]
+    assert data["equipment"]["host_pc"]["title"] == EQUIPMENT["host_pc"]["title"]
     assert data["console"] == CONSOLE
     assert set(data["capabilities"]) == {
-        "instruments", "resources", "fixture", "console", "peripherals"}
+        "instruments", "resources", "fixture", "console", "peripherals",
+        "functions"}
 
 
 def test_station_roundtrip_preserves_unknown_keys(tmp_path, monkeypatch):

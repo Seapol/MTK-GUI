@@ -116,7 +116,7 @@ def test_legacy_master_enabled_keys_are_ignored():
                       "expected_name": "DUT-BT"},
     }
     cfg = FctTestConfig.from_dict(legacy)
-    assert cfg.console.port == "/dev/cu.test"
+    assert cfg.console.port == ""
     assert cfg.wifi.scan_enabled and cfg.wifi.any_enabled
     assert cfg.bluetooth.rssi_enabled and cfg.bluetooth.any_enabled
     assert "enabled" not in cfg.console.to_dict()

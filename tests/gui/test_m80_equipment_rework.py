@@ -349,7 +349,7 @@ def test_m80_console_mirrors_into_equipment_yaml(qapp):
         configs = _mock_configs()
         page.equipment_configs_provider = lambda: configs
         page.multi_console.set_channel_params(
-            "ser1", {"port": "/dev/tty.test", "baudrate": 115200})
+            "ser1", {"baudrate": 115200})
         page.multi_console.add_ssh()
         page.multi_console.set_channel_params(
             "ssh1", {"host": "192.168.1.60", "username": "root",
@@ -357,7 +357,7 @@ def test_m80_console_mirrors_into_equipment_yaml(qapp):
         page._mirror_console_channels()
         groups = configs["dut"]["groups"]
         assert groups["console"]["channel"] == "ser1"
-        assert groups["console"]["port"] == "/dev/tty.test"
+        assert "port" not in groups["console"]
         assert groups["console"]["baud"] == "115200"
         assert groups["ssh"]["ip"] == "192.168.1.60"
         assert groups["ssh"]["username"] == "root"
@@ -378,13 +378,13 @@ def test_m80_fct_refs_still_resolve(page):
     page.configs["dut"]["groups"]["ssh"] = {
         "ip": "192.168.1.60", "username": "root", "password": "secret"}
     page.configs["dut"]["groups"]["console"] = {
-        "channel": "ser1", "port": "/dev/tty.test", "baud": "115200",
-        "parity": "None"}
+        "channel": "ser1", "baud": "115200", "parity": "None"}
     doc = {"equipment": project_config._equipment_to_yaml(page.configs)}
     assert ref_resolver.resolve("equipment.dut.ssh.ip", doc) == \
         "192.168.1.60"
-    assert ref_resolver.resolve("equipment.dut.console.port", doc) == \
-        "/dev/tty.test"
+    assert ref_resolver.resolve("equipment.dut.console.baud", doc) == \
+        115200
+    assert "equipment.dut.console.port" not in ref_resolver.EQUIPMENT_PATHS
     # equipment.fixture stays in the schema (engine op path untouched)
     assert "fixture" in doc["equipment"]
     restored = project_config._equipment_from_yaml(doc["equipment"])
@@ -410,13 +410,14 @@ def test_m80_console_mirror_keeps_ssh_when_no_ssh_channel(qapp):
     configs["dut"]["groups"]["ssh"] = {
         "ip": "192.168.1.60", "username": "root", "password": "secret"}
     shim = _MirrorShim({"ser1": {"kind": "serial",
-                                 "params": {"port": "COM7",
-                                            "baudrate": 115200}}}, configs)
+                                 "params": {"baudrate": 115200}}}, configs)
     TestWorkFlowPage._mirror_console_channels(shim)
     assert configs["dut"]["groups"]["ssh"] == {
         "ip": "192.168.1.60", "username": "root", "password": "secret"}
-    # the serial channel exists, so the console group IS updated
-    assert configs["dut"]["groups"]["console"]["port"] == "COM7"
+    # the serial channel exists, so the console group IS updated ...
+    assert configs["dut"]["groups"]["console"]["baud"] == "115200"
+    # ... and a runtime COM port is never mirrored back
+    assert "port" not in configs["dut"]["groups"]["console"]
     equipment = project_config._equipment_to_yaml(configs)
     assert equipment["dut"]["ssh"]["ip"] == "192.168.1.60"
 
@@ -432,5 +433,5 @@ def test_m80_console_mirror_keeps_console_when_no_serial_channel(qapp):
                                  "params": {"host": "192.168.1.60",
                                             "username": "root"}}}, configs)
     TestWorkFlowPage._mirror_console_channels(shim)
-    assert configs["dut"]["groups"]["console"]["port"] == "COM5"
+    assert "port" not in configs["dut"]["groups"]["console"]
     assert configs["dut"]["groups"]["ssh"]["ip"] == "192.168.1.60"

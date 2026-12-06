@@ -17,7 +17,7 @@ Dialog footnotes are mode-aware (Real / Virtual) - the legacy static
 "Demo mode" wording was wrong outside the demo era (user report).
 """
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QCursor,
@@ -29,6 +29,8 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
 )
+from .functions import TOKENS as FUNCTION_TOKENS
+
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -65,7 +67,8 @@ from PySide6.QtWidgets import (
 import os
 import random
 
-from .permissions import MANUAL_FIXTURE_NOTICE, MODE_VIRTUAL
+from .permissions import (FIXTURE_ATE, FIXTURE_MANUAL,
+                          MANUAL_FIXTURE_NOTICE, MODE_VIRTUAL)
 from .qt_guard import qt_safe
 from mtkgui.gui.dialog_sizing import (apply_scroll_to_dialog,
                                       enable_dialog_controls, fit_dialog,
@@ -208,21 +211,14 @@ LEFT_ENTRIES = (
         ("daq973a", "DAQ973A Mainframe", "instrument", ("daq973a", None)),
         ("u2355a", "U2355A", "instrument", ("u2355a", None)),
         ("psu", "N5747A", "instrument", ("psu", None)),
-        ("rf_test_set", "RF Test Set (WiFi/BT)", "optional", None),
-        # M136: a debugger is an instrument, not a sixth rack band -
-        # nested here.  M153: the analyzer row is gone until its driver
-        # exists (a permanent grey "N/A" only invited the question).
-        ("debugger", "Debugger", "group", None),
     )),
     ("Fixture", (
         ("control_board", "ATE Fixture Control Board", "form",
          ("control_board", None)),
     )),
     ("Peripherals", (
-        ("host_pc", "Host PC", "group", None),
-        ("serial_console", "Serial Console", "sub",
+        ("serial_console", "Console Configuration", "sub",
          ("host_pc", "serial")),
-        ("ssh_console", "SSH Console", "sub", ("host_pc", "ssh")),
         ("rj45_wired", "RJ45 Wired Network", "sub", ("host_pc", "rj45")),
         ("wifi_wireless", "Wi-Fi Wireless Network", "sub",
          ("host_pc", "wifi")),
@@ -282,7 +278,6 @@ GROUP_FIELDS = {
 
 #: station serial console channel fields (snake_case, nested per channel)
 _SERIAL_CHANNEL_FIELDS = [
-    ("port", "Port", ""),
     ("baud", "Baud", "115200"),
     ("data", "Data bits", "8"),
     ("parity", "Parity", None),
@@ -446,7 +441,7 @@ _INSTRUMENT_IDN = {
 
 # Text lines drawn inside each block on the diagram.
 DIAGRAM_LINES = {
-    "host": ["Common Test Platform", "ICT / FCT / Flash / Reports"],
+    "host": ["Common Test Platform", ", ".join(FUNCTION_TOKENS)],
     "peripherals": ["Host PC links + Router (RJ45 / AP)",
                     "Media conv. · Display · Mic",
                     "Speaker · SD card · USB drive"],
@@ -503,7 +498,7 @@ def _mock_configs():
                 ("Platform", "Common Test Platform"),
                 ("Test SW", sw_version),
                 ("OS", "Windows 11 Pro x64"),
-                ("Functions", "ICT / FCT / Flash / Reports / Cloud"),
+                ("Functions", ", ".join(FUNCTION_TOKENS)),
             ],
         },
         "peripherals": {
@@ -646,7 +641,7 @@ def _mock_configs():
             "title": "Fixture",
             "fields": [
                 ("Board", "Probe board with star ground plane"),
-                ("Probe pins", "128 pinhole pins"),
+                ("Probe pins", "80 pinhole pins"),
                 ("Power net points", "TP_P1 - TP_P80"),
                 ("Grounding", "single-point star plane"),
                 ("IO board", "ATE fixture control board"),
@@ -1496,15 +1491,24 @@ class BlockDiagramView(QGraphicsView):
 
     #: M54 §3: zoom range 50 % .. 300 %
     MIN_ZOOM, MAX_ZOOM = 0.5, 3.0
+    #: M193: the diagram opens at 75 %, not "whatever fitInView picks"
+    DEFAULT_ZOOM = 0.75
     #: M54 §5: the viewport background never scales with the diagram
     BACKGROUND = QColor("#fbfdff")
 
     def __init__(self, scene, on_block, parent=None):
         super().__init__(scene, parent)
         self._on_block = on_block
-        self._auto_fit = True  # fit whole diagram until user zooms manually
+        self._auto_fit = False  # 75 % until the operator presses Fit
         self.setTransformationAnchor(
             QGraphicsView.ViewportAnchor.AnchorViewCenter)
+
+    def minimumSizeHint(self) -> QSize:
+        """The canvas may be narrower than its scene; it scrolls internally."""
+        return QSize(0, 0)
+
+    def sizeHint(self) -> QSize:
+        return QSize(0, 0)
 
     # ------------------------------------------------- background (M54 §5)
     def _background_rect(self):
@@ -1526,14 +1530,21 @@ class BlockDiagramView(QGraphicsView):
 
     def showEvent(self, event):
         super().showEvent(event)
-        self._fit()
+        if not self._auto_fit:
+            self._apply_default_zoom()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self._fit()
+        if self._auto_fit:
+            self._fit()
+
+    def _apply_default_zoom(self):
+        self.resetTransform()
+        self.scale(self.DEFAULT_ZOOM, self.DEFAULT_ZOOM)
+        self.zoomChanged.emit()
 
     def _fit(self):
-        """Scale so the whole diagram fills the view (default on 1920x1080)."""
+        """Scale so the whole diagram fills the view (Fit button)."""
         if not self._auto_fit:
             return
         rect = self.scene().sceneRect()
@@ -1541,6 +1552,11 @@ class BlockDiagramView(QGraphicsView):
             return
         self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
         self.zoomChanged.emit()
+
+    def zoom_fit(self):
+        """Fit the whole diagram and keep fitting on later resizes."""
+        self._auto_fit = True
+        self._fit()
 
     def zoom_in(self):
         self._zoom_by(1.25)
@@ -2080,76 +2096,81 @@ class _ControlBoardDialog(QDialog):
 # ---------------------------------------------------------------------------
 # M100: station console / network configs (Host PC serial / SSH / Bluetooth)
 # ---------------------------------------------------------------------------
-class _SerialChannelsDialog(QDialog):
-    """Four station serial channels (ser1..ser4), one field block each."""
+_SERIAL_OPTIONS = {
+    "baud": ("9600", "19200", "38400", "57600", "115200",
+             "230400", "460800", "921600"),
+    "data": ("5", "6", "7", "8"),
+    "parity": ("None", "Even", "Odd", "Mark", "Space"),
+    "stop": ("1", "1.5", "2"),
+    "flow": ("None", "RTS/CTS", "XON/XOFF", "DSR/DTR"),
+}
 
-    def __init__(self, parent, values: dict):
+
+class _ConsoleChannelsDialog(QDialog):
+    """One compact dialog for all five station console channels.
+
+    SER1-SER4 sit in a 2x2 grid (every serial parameter is a dropdown
+    with a real default - no blank line edits), SSH1 spans the last row.
+    A physical COM port is deliberately absent: it is runtime state
+    owned by Test Work Flow > Console.
+    """
+
+    def __init__(self, parent, values: dict, focus: str = ""):
         super().__init__(parent)
-        self.setWindowTitle("Serial Console - Configuration")
-        fit_dialog(self, 640, 620)
+        self.setWindowTitle("Console Configuration")
+        fit_dialog(self, 860, 700)
         root = QVBoxLayout(self)
         body = QWidget()
         lay = QVBoxLayout(body)
         lay.setContentsMargins(0, 0, 0, 0)
-        self._edits = {}
         saved = dict(values or {})
-        for channel in (f"ser{i}" for i in range(1, 5)):
+        self._edits = {}
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(10)
+        for idx, channel in enumerate(f"ser{i}" for i in range(1, 5)):
             box = QGroupBox(channel.upper())
             form = QFormLayout(box)
             form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
             channel_values = dict(saved.get(channel) or {})
             self._edits[channel] = {}
             for key, label, default in _SERIAL_CHANNEL_FIELDS:
-                value = channel_values.get(key, default)
-                edit = QLineEdit("" if value is None else str(value))
-                edit.setPlaceholderText(
-                    "optional" if default in (None, "") else str(default))
-                form.addRow(f"{label}:", edit)
-                self._edits[channel][key] = edit
-            lay.addWidget(box)
-        apply_scroll_to_dialog(self, body)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok
-            | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        root.addWidget(buttons)
-
-    def values(self) -> dict:
-        return {channel: {key: edit.text().strip()
-                          for key, edit in fields.items()}
-                for channel, fields in self._edits.items()}
-
-
-class _SshChannelDialog(QDialog):
-    """Single optional station SSH channel (ssh1)."""
-
-    def __init__(self, parent, values: dict):
-        super().__init__(parent)
-        self.setWindowTitle("SSH Console - Configuration")
-        fit_dialog(self, 560, 340)
-        root = QVBoxLayout(self)
-        body = QWidget()
-        body_lay = QVBoxLayout(body)
-        body_lay.setContentsMargins(0, 0, 0, 0)
-        form = QFormLayout()
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
-        saved = dict(values or {}).get("ssh1") or {}
-        self._edits = {}
+                combo = QComboBox()
+                combo.setEditable(True)
+                for option in _SERIAL_OPTIONS[key]:
+                    combo.addItem(option)
+                value = str(channel_values.get(key, default)
+                            if channel_values.get(key, default) is not None
+                            else default)
+                if value in _SERIAL_OPTIONS[key]:
+                    combo.setCurrentText(value)
+                else:
+                    combo.setCurrentText(str(default))
+                form.addRow(f"{label}:", combo)
+                self._edits[channel][key] = combo
+            grid.addWidget(box, idx // 2, idx % 2)
+        ssh = QGroupBox("SSH1")
+        ssh_form = QFormLayout(ssh)
+        ssh_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        ssh_values = dict(saved.get("ssh1") or {})
+        self._ssh_edits = {}
         for key, label, default in _SSH_CHANNEL_FIELDS:
-            value = saved.get(key, default)
+            value = ssh_values.get(key, default)
             edit = QLineEdit("" if value is None else str(value))
             edit.setPlaceholderText(
                 "optional" if default in (None, "") else str(default))
             if key == "password":
                 edit.setEchoMode(QLineEdit.EchoMode.Password)
-            form.addRow(f"{label}:", edit)
-            self._edits[key] = edit
-        body_lay.addLayout(form)
-        note = QLabel("Saved in the project yaml and referenced by test "
-                      "steps at runtime.")
+            ssh_form.addRow(f"{label}:", edit)
+            self._ssh_edits[key] = edit
+        grid.addWidget(ssh, 2, 0, 1, 2)
+        lay.addLayout(grid)
+        note = QLabel("COM ports are runtime-only: select them in "
+                      "Test Work Flow > Console. SSH credentials are "
+                      "stored in the OS keyring, never in YAML.")
         note.setObjectName("muted")
-        body_lay.addWidget(note)
+        note.setWordWrap(True)
+        lay.addWidget(note)
         apply_scroll_to_dialog(self, body)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
@@ -2157,10 +2178,51 @@ class _SshChannelDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
+        if focus:
+            target = self._ssh_edits.get("host") if focus == "ssh" else \
+                self._edits.get("ser1", {}).get("baud")
+            if target is not None:
+                target.setFocus()
 
     def values(self) -> dict:
+        out = {channel: {key: combo.currentText().strip()
+                         for key, combo in fields.items()}
+               for channel, fields in self._edits.items()}
+        out["ssh1"] = {key: edit.text().strip()
+                       for key, edit in self._ssh_edits.items()}
+        return out
+
+    def serial_values(self) -> dict:
+        return {channel: {key: combo.currentText().strip()
+                          for key, combo in fields.items()}
+                for channel, fields in self._edits.items()}
+
+    def ssh_values(self) -> dict:
         return {"ssh1": {key: edit.text().strip()
-                         for key, edit in self._edits.items()}}
+                         for key, edit in self._ssh_edits.items()}}
+
+
+class _SerialChannelsDialog(_ConsoleChannelsDialog):
+    """Backward-compatible thin wrapper (tests / old call sites)."""
+
+    def __init__(self, parent, values: dict):
+        super().__init__(parent, values, focus="serial")
+
+    def values(self) -> dict:
+        return self.serial_values()
+
+
+class _SshChannelDialog(_ConsoleChannelsDialog):
+    """Backward-compatible thin wrapper (tests / old call sites)."""
+
+    def __init__(self, parent, values: dict):
+        merged = dict(values or {})
+        if "ssh1" not in merged:
+            merged = {"ssh1": merged}
+        super().__init__(parent, merged, focus="ssh")
+
+    def values(self) -> dict:
+        return self.ssh_values()
 
 
 class _HostBluetoothDialog(QDialog):
@@ -2764,22 +2826,26 @@ class _PeripheralTestWorker(QThread):
 
 
 class _InstrumentProbeWorker(QThread):
-    """M100: runs the Refresh / Self-Test All probe in a background
-    thread so the GUI never blocks.  Emits the requested action when the
-    (simulated, 1 s timeout) queries complete."""
+    """M100: real Refresh / Self-Test All probe in a background thread.
 
-    done = Signal(str)
+    It calls :func:`mtkgui.instrument_probe.probe_instruments` (VISA
+    ``*IDN?``) and returns the per-role result.  When PyVISA is absent the
+    result says so - the worker never invents a "connected" state.
+    """
+
+    done = Signal(str, object)
 
     def __init__(self, action: str, parent=None):
         super().__init__(parent)
         self._action = action
 
     def run(self):
-        # the three instruments are queried in parallel with a 1 s
-        # timeout each; the simulation just yields once off the GUI
-        # thread.  The real hardware layer would gather the states here.
-        QThread.msleep(50)
-        self.done.emit(self._action)
+        try:
+            from .instrument_probe import probe_instruments
+            result = probe_instruments()
+        except Exception as exc:        # noqa: BLE001 - never crash GUI
+            result = {"error": str(exc)}
+        self.done.emit(self._action, result)
 
 
 class EquipmentPage(QWidget):
@@ -2800,6 +2866,8 @@ class EquipmentPage(QWidget):
     # the Host PC serial/SSH console groups were edited: the Console
     # tabs must pick up the new endpoints immediately
     console_config_changed = Signal()
+    # fixture type is edited here, not on the login dialog
+    fixture_type_changed = Signal(str)
 
     #: instrument dialog key -> status-bar LED abbreviation
     _INSTRUMENT_ABBR = {
@@ -2871,15 +2939,36 @@ class EquipmentPage(QWidget):
         (a read-only station must not be editable or saveable).
         """
         self._config_allowed = bool(allowed)
-        for attr in ("btn_apply_save", "btn_identify"):
-            btn = getattr(self, attr, None)
-            if btn is not None:
-                btn.setEnabled(bool(allowed))
+        btn = getattr(self, "btn_apply_save", None)
+        if btn is not None:
+            btn.setEnabled(bool(allowed))
 
     def mark_dirty(self):
         """M186 B: a config dialog was accepted -> the station file is
         now stale and the next Apply Save must rewrite it."""
         self._dirty = True
+
+    def fixture_type(self) -> str:
+        """The station-owned fixture type (``ATE`` / ``Manual``)."""
+        combo = getattr(self, "combo_fixture_type", None)
+        if combo is None:
+            return FIXTURE_ATE
+        return str(combo.currentData() or FIXTURE_ATE)
+
+    def set_fixture_type(self, value: str) -> None:
+        """Load the station fixture type without re-emitting a change."""
+        combo = getattr(self, "combo_fixture_type", None)
+        if combo is None:
+            return
+        target = FIXTURE_MANUAL if str(value).lower() == "manual" \
+            else FIXTURE_ATE
+        combo.blockSignals(True)
+        combo.setCurrentIndex(max(0, combo.findData(target)))
+        combo.blockSignals(False)
+
+    def _on_fixture_type_changed(self, _index=None):
+        self.mark_dirty()
+        self.fixture_type_changed.emit(self.fixture_type())
 
     def set_dirty(self, flag):
         """M186 B: explicit dirty-state control (save slot clears it)."""
@@ -2897,19 +2986,19 @@ class EquipmentPage(QWidget):
         open_topic("station_equipment")
 
     def _identify_instruments(self):
-        """M186 B: query the three station instruments via ``*IDN?`` and
-        show the model / serial in each instrument row's Status field.
+        """Probe the three station instruments for real (ID 18).
 
-        With no injected transport the page only explains why - it never
-        fabricates an identification.
+        With an injected ``_idn_query`` (tests / an already-open gateway)
+        the query path is used; otherwise :mod:`instrument_probe` opens
+        VISA itself.  No reply means ``offline`` - never a fabricated
+        identity.
         """
-        if self._idn_query is None:
-            self.set_status(
-                "Identify needs a transport; no instrument link is "
-                "configured on this machine")
-            return
         from . import station_config
-        result = station_config.identify_instruments(self._idn_query)
+        if self._idn_query is not None:
+            result = station_config.identify_instruments(self._idn_query)
+        else:
+            from .instrument_probe import probe_instruments
+            result = probe_instruments()
         self._instrument_identities = result
         for role, key in (("daq973a", "daq973a"), ("u2355a", "u2355a"),
                           ("n5747a", "psu")):
@@ -2950,6 +3039,7 @@ class EquipmentPage(QWidget):
 
         btn_out = QPushButton("Zoom Out")
         btn_in = QPushButton("Zoom In")
+        btn_fit = QPushButton("Fit")
         btn_reset = QPushButton("Reset 100%")
         self.zoom_label = QLabel("--")
         self.zoom_label.setMinimumWidth(48)
@@ -2959,10 +3049,22 @@ class EquipmentPage(QWidget):
 
         header = QHBoxLayout()
         header.addWidget(title)
+        header.addSpacing(18)
+        header.addWidget(QLabel("Fixture type:"))
+        self.combo_fixture_type = QComboBox()
+        self.combo_fixture_type.addItem("ATE", FIXTURE_ATE)
+        self.combo_fixture_type.addItem("Manual", FIXTURE_MANUAL)
+        self.combo_fixture_type.setToolTip(
+            "Station-owned fixture type. Manual disables fixture hardware "
+            "configuration and IO control.")
+        self.combo_fixture_type.currentIndexChanged.connect(
+            self._on_fixture_type_changed)
+        header.addWidget(self.combo_fixture_type)
         header.addStretch(1)
         header.addWidget(btn_out)
         header.addWidget(btn_in)
         header.addWidget(self.zoom_label)
+        header.addWidget(btn_fit)
         header.addWidget(btn_reset)
         layout.addLayout(header)
 
@@ -2972,8 +3074,8 @@ class EquipmentPage(QWidget):
         self.right_panel = self._build_right_panel()
         self.splitter.addWidget(self.left_panel)
         self.splitter.addWidget(self.right_panel)
-        self.splitter.setStretchFactor(0, 0)
-        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 3)
         # M80-1: default at the computed width (longest surviving label +
         # Config button + row/scrollbar margins, clamped 320..480)
         self.computed_left_width = max(self._left_column_width(),
@@ -2989,6 +3091,7 @@ class EquipmentPage(QWidget):
 
         btn_out.clicked.connect(self.view.zoom_out)
         btn_in.clicked.connect(self.view.zoom_in)
+        btn_fit.clicked.connect(self.view.zoom_fit)
         btn_reset.clicked.connect(self.view.zoom_reset)
         self.view.zoomChanged.connect(self._update_zoom_label)
 
@@ -2998,12 +3101,6 @@ class EquipmentPage(QWidget):
         self._status_label.setObjectName("muted")
         bar.addWidget(self._status_label)
         bar.addStretch(1)
-        self.btn_identify = QPushButton("Identify instruments")
-        self.btn_identify.setToolTip(
-            "Query *IDN? on DAQ973A / U2355A / N5747A and store model, "
-            "serial and firmware in the station config")
-        self.btn_identify.clicked.connect(self._identify_instruments)
-        bar.addWidget(self.btn_identify)
         self.btn_apply_save = QPushButton("Apply Save Station Config")
         self.btn_apply_save.setToolTip(
             "Persist the station hardware into "
@@ -3021,6 +3118,22 @@ class EquipmentPage(QWidget):
         self.scene.setSceneRect(rect)
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
+
+    def showEvent(self, event):
+        """M193: keep the station layout at LEFT 25% / RIGHT 75%.
+
+        The label-derived width remains the floor (long labels must fit);
+        above that floor the splitter always opens at the 1:3 share.
+        """
+        super().showEvent(event)
+        QTimer.singleShot(0, self, qt_safe(self._apply_quarter_split))
+
+    def _apply_quarter_split(self):
+        total = self.splitter.width()
+        if total <= 0:
+            return
+        left = max(LEFT_COLUMN_MIN_PX, int(total * 0.25))
+        self.splitter.setSizes([left, max(1, total - left)])
 
     def _build_right_panel(self):
         self.scene = QGraphicsScene(0, 0, W, H)
@@ -3124,11 +3237,7 @@ class EquipmentPage(QWidget):
             self.entry_labels[key] = name
             self.entry_buttons[key] = {}
             row = QHBoxLayout()
-            # M136: the Debugger subtree is nested inside Instruments and
-            # indents with it, so the group header cannot read as a
-            # fourth rack instrument.
-            row.setContentsMargins(14 if key == "debugger" else 0,
-                                   6 if key == "debugger" else 0, 0, 0)
+            row.setContentsMargins(0, 0, 0, 0)
             row.addWidget(name)
             row.addStretch(1)
             return row
@@ -3166,8 +3275,9 @@ class EquipmentPage(QWidget):
             self.entry_leds[key] = led
             row.addWidget(led)
             row.addSpacing(6)
-        if kind == "sub":
+        if kind == "sub" and source[0] != "host_pc":
             row.addSpacing(18)
+        if kind == "sub":
             self.sub_parents[key] = source[0]
         row.addWidget(name)
         row.addStretch(1)
@@ -3257,17 +3367,29 @@ class EquipmentPage(QWidget):
         self._probe_worker = worker
         worker.start()
 
-    def _on_probe_done(self, action):
+    def _on_probe_done(self, action, results):
         self.btn_refresh.setEnabled(True)
         self.btn_refresh.setText("Refresh")
         self.btn_selftest_all.setEnabled(True)
         self.btn_selftest_all.setText("Self-Test All")
-        for key in ("daq973a", "u2355a", "psu"):
-            self._instrument_connections[key] = True
+        role_to_key = {"daq973a": "daq973a", "u2355a": "u2355a",
+                       "n5747a": "psu"}
+        results = results if isinstance(results, dict) else {}
+        error = results.get("error")
+        if error:
+            self.log_line.emit(f"Instrument probe failed: {error}")
+        for role, key in role_to_key.items():
+            info = results.get(role) or {}
+            present = bool(info.get("present"))
+            self._instrument_connections[key] = present
             if action == "selftest":
-                self._set_instrument_selftest(key, True)
+                self._set_instrument_selftest(key, present)
             else:
                 self._set_instrument_led(key)
+            if not present:
+                reason = info.get("reason") or "no *IDN? reply"
+                self.log_line.emit(
+                    f"Instrument {role}: not present ({reason})")
 
     def _set_group_enabled(self, group_key, enabled):
         """Persist a group_toggle's Enable state and grey out its ``sub``
@@ -3695,33 +3817,43 @@ class EquipmentPage(QWidget):
 
     # --------------------------------------------- grouped config entries
     def open_console_config(self, group):
-        """Open Host PC > Console Config for ``serial`` or ``ssh``.
+        """Open the single Console Configuration dialog.
 
-        Called by a Console tab's Config button; the Equipment page is
-        the only place console endpoints are edited.
+        Called by a Console tab's Config button; serial and SSH now live
+        in one dialog, so ``group`` only decides the initial focus.
         """
         if group not in ("serial", "ssh"):
             return
-        self._open_group_entry("host_pc", group)
+        self._open_group_entry("host_pc", "serial", focus=group)
 
-    def _open_group_entry(self, owner, group, entry_key=None):
+    def _open_group_entry(self, owner, group, entry_key=None, focus=""):
         cfg = self.configs.setdefault(owner, {"title": owner})
         groups = cfg.setdefault("groups", {})
         title = self._entry_label(entry_key) if entry_key else \
             f"{cfg['title']} - {group}"
-        if (owner, group) == ("host_pc", "serial"):
-            values = groups.setdefault(group, _default_serial_channels())
-            dlg = _SerialChannelsDialog(self, values)
+        if (owner, group) in (("host_pc", "serial"), ("host_pc", "ssh")):
+            values = {
+                **dict(groups.get("serial") or _default_serial_channels()),
+                **dict(groups.get("ssh") or _default_ssh_channel()),
+            }
+            dlg = _ConsoleChannelsDialog(self, values, focus=focus)
             if dlg.exec() == QDialog.DialogCode.Accepted:
-                groups[group] = dlg.values()
-                self.mark_dirty()
-                self.console_config_changed.emit()
-            return
-        if (owner, group) == ("host_pc", "ssh"):
-            values = groups.setdefault(group, _default_ssh_channel())
-            dlg = _SshChannelDialog(self, values)
-            if dlg.exec() == QDialog.DialogCode.Accepted:
-                groups[group] = dlg.values()
+                groups["serial"] = dlg.serial_values()
+                ssh = dlg.ssh_values()
+                entry = dict(ssh.get("ssh1") or {})
+                ref = str(entry.get("credential_ref")
+                          or "station_ssh_ssh1")
+                password = str(entry.get("password") or "")
+                if password:
+                    from .engine.credentials import set_credential
+                    ok, warning = set_credential(ref, password)
+                    if not ok:
+                        QMessageBox.warning(
+                            self, "SSH Credential", warning)
+                entry.pop("password", None)
+                entry["credential_ref"] = ref
+                ssh["ssh1"] = entry
+                groups["ssh"] = ssh
                 self.mark_dirty()
                 self.console_config_changed.emit()
             return

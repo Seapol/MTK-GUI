@@ -38,11 +38,10 @@ KNOWN_ISSUES: dict[str, list[str]] = {
         "(horizontal scrollbar)",
         "overflow_x|QScrollArea|content sizeHint=321px > viewport=318px "
         "(horizontal scrollbar)",
-        # M100: the optional placeholder entry ("RF Test Set (WiFi/BT)")
-        # widens the left column content past the default share; the list
-        # scrolls horizontally (design decision, same as the M65 labels
-        # above).
-        "overflow_x|QScrollArea|content sizeHint=422px > viewport=329px "
+        # M193: the 320px left floor plus the block-diagram canvas can
+        # exceed the 800px offscreen audit viewport; real station
+        # monitors are wider and the split stays 25 / 75 there.
+        "overflow_x|QScrollArea|content sizeHint=754px > viewport=533px "
         "(horizontal scrollbar)",
     ],
     # ExportPage -------------------------------------------------------------

@@ -401,6 +401,59 @@ _STALL_LAST_PHASE = ""
 #: (timestamp, label) of the last begin() - a span opened after the
 #: last healthy beat is the one that blocked the GUI thread
 _STALL_LAST_BEGIN = (0.0, "")
+_STACK_THREAD = None
+_STACK_LAST_LOG = 0.0
+
+
+def _start_stack_sampler() -> None:
+    """Sample the GUI thread stack while a freeze is in progress.
+
+    The QTimer can only report a stall AFTER the GUI thread becomes
+    responsive again.  A small daemon sampler catches the frame that is
+    blocked DURING the freeze and writes the innermost frames to the
+    same performance log, so the STALL line can be correlated with real
+    code instead of a guessed phase.
+    """
+    global _STACK_THREAD
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        # pytest tears Qt objects down in the main thread while this
+        # sampler reads that stack; formatting a frame during teardown
+        # is not safe in CPython and crashes the interpreter.
+        return
+    if _STACK_THREAD is not None and _STACK_THREAD.is_alive():
+        return
+    main_id = threading.main_thread().ident
+
+    def _sample() -> None:
+        global _STACK_LAST_LOG
+        while True:
+            time.sleep(0.25)
+            if not _ENABLED:
+                continue
+            late = time.perf_counter() - _STALL_LAST_TICK
+            if late <= stall_threshold():
+                continue
+            now = time.perf_counter()
+            if now - _STACK_LAST_LOG < max(1.0, stall_threshold()):
+                continue
+            frame = sys._current_frames().get(main_id)
+            if frame is None:
+                continue
+            _STACK_LAST_LOG = now
+            try:
+                stack = traceback.format_stack(frame, limit=24)[-20:]
+                text = ("[STACK] GUI thread during freeze "
+                        f"({late:.3f}s, innermost last):\n"
+                        + "".join(stack))
+                with _LOCK:
+                    _append(_fmt(now - _T0, late, "stall", text))
+            except Exception:                   # pragma: no cover - probe
+                pass
+
+    thread = threading.Thread(
+        target=_sample, name="mtk-stack-sampler", daemon=True)
+    thread.start()
+    _STACK_THREAD = thread
 
 
 def install_stall_watchdog(interval_ms: int = STALL_HEARTBEAT_MS):
@@ -453,6 +506,7 @@ def install_stall_watchdog(interval_ms: int = STALL_HEARTBEAT_MS):
     timer.timeout.connect(_tick)
     _STALL_LAST_TICK = time.perf_counter()
     _STALL_INSIDE = False
+    _start_stack_sampler()
     _STALL_LAST_PHASE = ""
     timer.start()
     _STALL_TIMER = timer

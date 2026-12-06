@@ -50,8 +50,8 @@ def login_dlg(qapp):
 
 # --------------------------------------------------------------- item 1
 def test_form_layout_order(login_dlg):
-    """Fixed vertical order: Account -> Password -> Mode -> Fixture
-    -> Login button."""
+    """Fixed vertical order: Account -> Password -> Mode -> Login button.
+    Fixture belongs to Equipment (audit ID 11/12)."""
     form = login_dlg.findChild(QFormLayout)
     labels = []
     for i in range(form.rowCount()):
@@ -60,7 +60,7 @@ def test_form_layout_order(login_dlg):
             text = item.widget().text()
             if text:
                 labels.append(text)
-    assert labels == ["Account:", "Password:", "Mode:", "Fixture:"]
+    assert labels == ["Account:", "Password:", "Mode:"]
 
 
 def test_login_button_label(login_dlg):
@@ -162,11 +162,12 @@ def test_fixture_switch_manual_choice(qapp):
     assert sel.fixture_type() == FIXTURE_ATE
 
 
-def test_accept_returns_fixture_type(login_dlg):
+def test_accept_does_not_return_fixture(login_dlg):
+    """Login no longer owns Fixture; Equipment/station does."""
     login_dlg.role_combo.setCurrentText(ROLE_OPERATOR)
-    login_dlg.fixture_selector.set_fixture_type(FIXTURE_MANUAL)
     login_dlg._on_accept()
-    assert login_dlg.fixture_type == FIXTURE_MANUAL
+    assert login_dlg.fixture_type is None
+    assert not hasattr(login_dlg, "fixture_selector")
 
 
 # ------------------------------------------------------- dialog sizing
@@ -177,19 +178,6 @@ def test_login_dialog_min_and_default_size(login_dlg):
     assert login_dlg.minimumSize().height() >= 400
     assert login_dlg.width() >= login_dlg.minimumSize().width()
     assert login_dlg.height() >= login_dlg.minimumSize().height()
-
-
-def test_fixture_switch_below_mode_switch(login_dlg):
-    """Layout: the Fixture slider sits below the Mode slider."""
-    form = login_dlg.findChild(QFormLayout)
-    rows = []
-    for i in range(form.rowCount()):
-        field = form.itemAt(i, QFormLayout.ItemRole.FieldRole)
-        if field is not None and field.widget() is not None:
-            rows.append(field.widget())
-    assert rows.index(login_dlg.mode_switch) >= 0
-    assert rows.index(login_dlg.fixture_selector) \
-        == rows.index(login_dlg.mode_switch) + 1
 
 
 # --------------------------------------------------------------- item 5

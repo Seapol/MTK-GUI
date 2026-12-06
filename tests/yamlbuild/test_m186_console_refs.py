@@ -44,20 +44,23 @@ def test_project_yaml_console_has_names_and_no_ports(qapp):
         page.deleteLater()
 
 
-def test_legacy_console_params_still_load(mc):
+def test_legacy_console_port_is_ignored(mc):
+    """M193: a legacy params.port never becomes station state."""
     keys = mc.apply_yaml_channels(
         [{"kind": "serial", "params": {"port": "COM3"}}])
     assert keys
-    assert mc.channels[keys[0]]["params"]["port"] == "COM3"
+    assert "port" not in mc.channels[keys[0]]["params"]
+    assert mc.channels[keys[0]]["runtime_port"] == ""
 
 
-def test_station_channel_params_are_applied_by_name(mc):
+def test_station_channel_port_is_runtime_only(mc):
     station = [{"name": "SER1", "kind": "serial",
                 "params": {"port": "COM7"}}]
     keys = mc.apply_yaml_channels(
         [{"name": "SER1", "kind": "serial"}], station_channels=station)
     assert keys
-    assert mc.channels["ser1"]["params"]["port"] == "COM7"
+    assert "port" not in mc.channels["ser1"]["params"]
+    assert mc.channels["ser1"]["runtime_port"] == ""
 
 
 def test_missing_station_channel_keeps_defaults_and_warns(mc):

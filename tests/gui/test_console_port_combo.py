@@ -79,19 +79,15 @@ def test_popup_expands_to_longest_item(ser_row, qapp):
         combo.hidePopup()
 
 
-def test_port_selection_logic_unchanged(ser_row):
-    """Enumeration / selection behavior identical (layout-only rule):
-    currentData wins when the text matches an item, raw text passes
-    through for manual entry."""
+def test_port_selection_is_runtime_only(ser_row):
+    """The hidden row must not leak a COM port into params: the COM port
+    belongs to the visible runtime combo in the Console page header."""
     combo = ser_row.combo_port
     if combo.count():
         combo.setCurrentIndex(0)
-        params = ser_row.get_inline_params()
-        assert params["port"] == combo.currentData() \
-            or params["port"] == combo.currentText().strip()
-    combo.setCurrentIndex(-1)             # detach from any item
-    combo.setEditText("COM99")            # manual entry still works
-    assert ser_row.get_inline_params()["port"] == "COM99"
+    params = ser_row.get_inline_params()
+    assert "port" not in params
+    assert params["baudrate"] == 115200
 
 
 def test_ssh_row_widths_unchanged(ssh_row):

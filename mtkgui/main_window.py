@@ -750,6 +750,7 @@ class MainWindow(QMainWindow):
         from . import station_config
 
         try:
+            self.fixture_type = self.equipment_page.fixture_type()
             equipment = project_config.equipment_to_yaml(
                 self.equipment_page.configs, include_identified=True)
             console = self.workflow_page.multi_console.station_channels()
@@ -775,6 +776,19 @@ class MainWindow(QMainWindow):
         self.equipment_page.set_dirty(False)
         self.equipment_page.set_status(
             f"Saved: {station_config.STATION_FILE_NAME}")
+
+    def _on_page_switched(self, index: int) -> None:
+        """ID 30: measure the real paint cost of a page switch."""
+        import time
+        t0 = time.perf_counter()
+        name = str(self.tabs.tabText(index) or f"tab {index}")
+
+        def _done() -> None:
+            delta = time.perf_counter() - t0
+            _startup_mark(f"page switch -> {name} ({delta:.3f}s)",
+                          category="ui")
+
+        QTimer.singleShot(0, self, qt_safe(_done))
 
     def _sync_console_channels(self):
         """Push the Equipment Host PC console groups into the tabs.
@@ -814,6 +828,7 @@ class MainWindow(QMainWindow):
         #     the Test Work Flow page into the top area) -------------------
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
+        self.tabs.currentChanged.connect(self._on_page_switched)
 
         self.workflow_page = TestWorkFlowPage()
         # M159: ONE application-level capture buffer for console-authored
@@ -1162,6 +1177,9 @@ class MainWindow(QMainWindow):
         self._secondary_scheduled = False
 
         self._equipment_page = EquipmentPage()
+        self._equipment_page.fixture_type_changed.connect(
+            self._on_equipment_fixture_changed)
+        self._equipment_page.set_fixture_type(self.fixture_type)
         from . import station_config
         _startup_mark("ui: EquipmentPage built")
         # M186 B: a loaded station file is the startup truth for the
@@ -1181,6 +1199,7 @@ class MainWindow(QMainWindow):
                     _mock_configs())["host_pc"])
             self._equipment_page.configs = \
                 project_config._equipment_from_yaml(station_equipment)
+            self._equipment_page.set_fixture_type(self.fixture_type)
             self._equipment_page.refresh_from_configs()
             # Migrate the legacy station ``console`` list into the Equipment
             # groups before the tabs are filled, otherwise the first Config
@@ -2127,6 +2146,12 @@ class MainWindow(QMainWindow):
         self._append_event_log(
             f"Logged in: {self.role}", level=IMPORTANT)
 
+    def _on_equipment_fixture_changed(self, value: str) -> None:
+        """Equipment owns the fixture type; apply it immediately."""
+        self.fixture_type = str(value or FIXTURE_ATE)
+        if self._secondary_built:
+            self._apply_fixture_mode()
+
     def _apply_fixture_mode(self):
         """Fixture-type linkage (spec item 5): Manual mode globally
         disables every fixture hardware configuration entry, IO control
@@ -2208,8 +2233,10 @@ class MainWindow(QMainWindow):
         self.role = role
         # Virtual mode is supervisor-only; operators fall back to Real
         self.mode = mode if role == ROLE_SUPERVISOR else "Real"
-        # fixture choice is per-login only (ATE restart baseline)
-        self.fixture_type = fixture
+        # Fixture type is station-owned (Equipment page).  A login never
+        # overrides it - keep the value loaded from the station file.
+        if fixture:
+            self.fixture_type = fixture
         self.permissions = load_permissions()
         self.apply_permissions()
         self._update_identity_status()
@@ -2475,6 +2502,14 @@ class MainWindow(QMainWindow):
         else:
             self._yaml_plan_errors = None
             from . import station_config
+            from .functions import validate_project
+            function_errors = validate_project(
+                config, self._station_config or {})
+            if function_errors:
+                QMessageBox.critical(
+                    self, "Project Functions",
+                    "\n\n".join(function_errors))
+                return
             project_config.apply_config(
                 config, self.workflow_page, self.equipment_page,
                 self.yaml_build_page.model,

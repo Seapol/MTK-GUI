@@ -85,10 +85,13 @@ def test_console_section_round_trip(page, equipment):
         apply_config(config, fresh, equipment, station_channels=station)
         keys = fresh.multi_console.yaml_channel_keys()
         assert keys == ["ser1", "ssh1"]
-        assert fresh.multi_console.channels["ser1"]["params"][
-            "port"] == "/dev/ttyUSB0"
-        assert fresh.multi_console.channels["ssh1"]["params"][
-            "username"] == "root"
+        ser = fresh.multi_console.channels["ser1"]
+        assert "port" not in ser["params"]
+        assert ser["params"]["baudrate"] == 921600
+        assert ser["runtime_port"] == ""
+        ssh = fresh.multi_console.channels["ssh1"]["params"]
+        assert ssh["username"] == "root"
+        assert "password" not in ssh
     finally:
         fresh.deleteLater()
 

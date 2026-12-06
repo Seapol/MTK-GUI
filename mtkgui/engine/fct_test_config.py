@@ -270,11 +270,6 @@ def retired_console_login_message(name: str) -> str:
             "send user → send password → shell prompt)")
 
 
-#: row kinds that never open the serial console (M36 validation): a
-#: console section made only of these needs no port
-_NO_SERIAL_KINDS = (KIND_HOST, KIND_OP, KIND_WIFI_TEST, KIND_BT_TEST,
-                    KIND_FLASH_GUI, KIND_DELAY)
-
 #: M83: row kinds that MUST name a console channel
 _CHANNEL_KINDS = (KIND_WAIT, KIND_SEND, KIND_CAPTURE, KIND_SFTP_PUT,
                   KIND_SFTP_GET, KIND_MESSAGE, KIND_SERIAL_PUT,
@@ -1326,8 +1321,9 @@ def default_assets_dir(project: str = "", tenant_base: str = "",
 @dataclass
 class ConsoleCfg:
     """Host PC console settings + command rows (M36: no master switch -
-    the configured port / rows are the single source of truth)."""
-    port: str = ""
+    the channel rows are the single source of truth).  The serial COM
+    port is runtime-only and is never loaded from / written to YAML."""
+    port: str = ""                  # legacy in-memory field, never serialized
     baudrate: int = 115200
     newline: str = "lf"             # lf | crlf (send line ending)
     inter_cmd_delay_ms: int = 100   # settle time between command rows
@@ -1356,7 +1352,6 @@ class ConsoleCfg:
 
     def to_dict(self) -> dict:
         return {
-            "port": self.port,
             "baudrate": int(self.baudrate),
             "newline": self.newline,
             "inter_cmd_delay_ms": int(self.inter_cmd_delay_ms),
@@ -1410,7 +1405,10 @@ class WifiCfg:
                                     # stages; empty = auto-detect
     host_ip: str = ""               # Host PC IPv4 for ping/SFTP/iperf;
                                     # empty = auto-detect at run time
-    rssi_min: int = -70
+    # Host-side radio threshold: a weak host adapter / AP association is
+    # a station (ERROR) problem, never a DUT FAIL.
+    host_rssi_min: int = -70
+    rssi_min: int = -70              # legacy alias of host_rssi_min
     scan_timeout: float = 15.0
     scan_via: str = "dut_console"   # host | dut_console (station-mode DUT)
     # M66: DUT IP for the Host -> DUT reachability gate of the DUT-console
@@ -1441,7 +1439,8 @@ class WifiCfg:
             "ap_password": self.ap_password,
             "ap_ip": self.ap_ip,
             "host_ip": self.host_ip,
-            "rssi_min": int(self.rssi_min),
+            "host_rssi_min": int(self.host_rssi_min),
+            "rssi_min": int(self.host_rssi_min),
             "scan_timeout": float(self.scan_timeout),
             "scan_via": self.scan_via,
             "dut_ip": self.dut_ip,
@@ -1490,7 +1489,11 @@ class BluetoothCfg:
     rssi_enabled: bool = False
     expected_name: str = ""
     scan_retries: int = 3          # extra inquiry rounds if the DUT is missed
-    rssi_min: int = -70
+    # Host inquiry threshold (station radio quality = ERROR) and the
+    # DUT telemetry threshold (DUT link quality = FAIL).
+    host_rssi_min: int = -70
+    rssi_min: int = -70              # legacy alias of host_rssi_min
+    dut_rssi_min: int = -60
     rssi_timeout: float = 15.0
     # 2) pair & connect (Linux only); optional inline DUT-side pairing
     # command(s) - <param:host_name> / <param:host_addr> are rendered at
@@ -1514,7 +1517,9 @@ class BluetoothCfg:
             "rssi_enabled": self.rssi_enabled,
             "expected_name": self.expected_name,
             "scan_retries": int(self.scan_retries),
-            "rssi_min": int(self.rssi_min),
+            "host_rssi_min": int(self.host_rssi_min),
+            "rssi_min": int(self.host_rssi_min),
+            "dut_rssi_min": int(self.dut_rssi_min),
             "rssi_timeout": float(self.rssi_timeout),
             "pair_enabled": self.pair_enabled,
             "pair_timeout": float(self.pair_timeout),
@@ -1631,6 +1636,8 @@ class FctTestConfig:
             ap_ip=str(wifi.get("ap_ip", "")),
             host_ip=str(wifi.get("host_ip", "") or wifi.get(
                 "iperf_server_ip", "")),
+            host_rssi_min=int(wifi.get(
+                "host_rssi_min", wifi.get("rssi_min", -70))),
             rssi_min=int(wifi.get("rssi_min", -70)),
             scan_timeout=float(wifi.get("scan_timeout",
                                        DEFAULT_RF_TIMEOUT)),
@@ -1663,7 +1670,10 @@ class FctTestConfig:
                           "a2dp_sink"))),
             expected_name=str(bt.get("expected_name", "")),
             scan_retries=int(bt.get("scan_retries", 3) or 0),
+            host_rssi_min=int(bt.get(
+                "host_rssi_min", bt.get("rssi_min", -70))),
             rssi_min=int(bt.get("rssi_min", -70)),
+            dut_rssi_min=int(bt.get("dut_rssi_min", -60)),
             rssi_timeout=float(bt.get("rssi_timeout",
                                      DEFAULT_RF_TIMEOUT)),
             pair_enabled=bool(bt.get(
@@ -1686,7 +1696,6 @@ class FctTestConfig:
         return cls(
             dut_type=str(data.get("dut_type", "linux")),
             console=ConsoleCfg(
-                port=str(console.get("port", "")),
                 baudrate=int(console.get("baudrate", 115200)),
                 newline=str(console.get("newline", "lf")),
                 inter_cmd_delay_ms=int(console.get("inter_cmd_delay_ms", 100)),
@@ -1719,8 +1728,9 @@ class FctTestConfig:
         """Returns a list of error strings (empty = valid).
 
         M36: there are no master enable switches.  The console section is
-        active when it holds a port / endpoint / rows, and each RF module
-        is active when at least one of its sub-tests is switched on.
+        active when it holds an endpoint / rows (the COM port is runtime
+        state and is never a config field), and each RF module is active
+        when at least one of its sub-tests is switched on.
 
         M83: ``channel_keys`` is the set of channels ADDED on the Console
         panel; every console row must name one (empty = ERROR, no default).
@@ -1742,14 +1752,8 @@ class FctTestConfig:
             errors.append("dut_type must be bare_metal|linux")
         if console_active:
             # only rows that really talk to the DUT over the serial line
-            # need a port (Flash_GUI / Delay / host CLI / RF reference
-            # rows run without one)
-            if not c.port.strip() and any(
-                    getattr(r, "transport", "serial") != "ssh"
-                    and getattr(r, "kind", "") not in _NO_SERIAL_KINDS
-                    for r in rows):
-                errors.append("console.port must not be empty "
-                              "(serial console rows need a port)")
+            # need a runtime endpoint; it is checked by the Work Flow page
+            # before Run, never by a YAML field.
             # M41: the baudrate combo is editable (Tera Term style) -
             # any positive integer is accepted, the table only seeds it
             try:

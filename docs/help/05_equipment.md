@@ -226,20 +226,23 @@ station hardware in three groups - `Instruments`, `Fixture` and
 `Peripherals`:
 
 - **Instruments** - `DAQ973A Mainframe`, `U2355A` and `N5747A` each with
-  a `Config` button, then `RF Test Set (WiFi/BT)`, then the `Debugger`
-  entry.
-- **Fixture** - the `ATE Fixture Control Board`.
-- **Peripherals** - `Host PC` with its consoles and networks, and the
-  `Router` with its Ethernet / Wi-Fi AP children.
+  a `Config` button and a real VISA identify probe (`*IDN?`). A feature
+  that is not implemented never gets a placeholder row.
+- **Fixture** - the `ATE Fixture Control Board`, plus the page header's
+  `Fixture type:` selector (`ATE` / `Manual`).
+- **Peripherals** - a flat list: `Console Configuration`, `RJ45 Wired
+  Network`, `Wi-Fi Wireless Network`, `Bluetooth`, `Router`, `RJ45
+  Ethernet`, `Wi-Fi AP`. Serial and SSH share ONE
+  `Console Configuration` dialog.
 
-The RF test set and the `Debugger` entry are **placeholders**: the row is
-greyed, the button reads `N/A`, the tooltip says not developed and it
-cannot be opened. A debugger is an instrument in this rack (it is not a
-separate rack band), so the entry is nested under `Instruments`; do not
-expect it in any test module's description until its driver is
-implemented. Everything else in the list opens its configuration window.
-There is no `Boundary Scan Analyzer` row: the boundary-scan driver does
-not exist yet, so the list does not advertise it.
+`Console Configuration` edits only framing (baud / data / parity / stop /
+flow) and the SSH host / port / user. It deliberately has **no COM Port
+field**: a COM port is runtime state, selected in Test Work Flow >
+Console, and never written to the project YAML or the station file.
+SSH passwords live in the OS keyring, never in YAML.
+
+The Equipment page uses a 25 % left / 75 % right split and the block
+diagram opens at 75 % zoom with a `Fit` button.
 
 ## Relation to Yaml Build and Tools
 

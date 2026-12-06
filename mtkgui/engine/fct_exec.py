@@ -947,7 +947,8 @@ def _wifi_rssi_dut_console(step: FctStep, cfg: dict,
         return FctOutcome(VERDICT_ERROR,
                           f"console channel '{step.channel}' not bound")
     interface = str(cfg.get("interface", "mlan0"))
-    rssi_min = float(cfg.get("rssi_min", -70))
+    rssi_min = float(cfg.get("dut_rssi_min",
+                             cfg.get("rssi_min", -60)))
     dut_ip = str(cfg.get("dut_ip") or "").strip()
     command = f"iw dev {interface} link"
     # M116: mark before sending - a previous step's leftovers (e.g.

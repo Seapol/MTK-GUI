@@ -60,7 +60,7 @@ def test_legacy_enabled_keys_are_ignored_on_load():
         "bluetooth": {"enabled": False, "rssi_enabled": True,
                       "expected_name": "DUT-BT"},
     })
-    assert cfg.console.port == "/dev/cu.test"
+    assert cfg.console.port == ""
     assert cfg.wifi.any_enabled and cfg.bluetooth.any_enabled
     names = [s.name for s in build_fct_steps(cfg)]
     # M66: the Linux default verdict is the DUT-console Host<->DUT link
@@ -77,11 +77,12 @@ def test_roundtrip_drops_the_legacy_keys():
 
 
 # ---------------------------------------------------------- validation
-def test_serial_row_without_port_is_an_error():
+def test_serial_row_without_port_is_valid_at_config_level():
+    """M193: the COM port is runtime-only and is not a config error."""
     cfg = FctTestConfig(console=ConsoleCfg(test_commands=[
         ConsoleCommand(kind="send", name="cmd", channel="ser1",
                        send="uname -a")]))
-    assert any("port" in e for e in cfg.validate())
+    assert not any("port" in e for e in cfg.validate())
 
 
 def test_rows_that_need_no_serial_accept_an_empty_port():

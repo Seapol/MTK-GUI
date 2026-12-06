@@ -39,7 +39,7 @@ def _valid_station(fixture="ATE"):
     return station_config.default_station(
         equipment,
         [{"name": "SER1", "kind": "serial",
-          "params": {"port": "COM5"}}],
+          "params": {"baudrate": 115200}}],
         fixture)
 
 
@@ -94,17 +94,18 @@ def test_startup_loads_equipment_configs(qapp, tmp_path, monkeypatch):
         w.deleteLater()
 
 
-def test_startup_loads_console_ports(qapp, tmp_path, monkeypatch):
+def test_startup_loads_console_framing_without_port(qapp, tmp_path,
+                                                    monkeypatch):
     _write_station(tmp_path, _valid_station())
     w = _make_window(monkeypatch, tmp_path)
     try:
         w._ensure_secondary_ui()
         mc = w.workflow_page.multi_console
-        assert mc.channels["ser1"]["params"]["port"] == "COM5"
-        # the legacy console list is migrated into the Equipment group,
-        # so the first Config save cannot blank it
+        assert mc.channels["ser1"]["params"]["baudrate"] == 115200
+        # a COM port is runtime-only: it is never loaded from the station
+        assert "port" not in mc.channels["ser1"]["params"]
         groups = w.equipment_page.configs["host_pc"]["groups"]
-        assert groups["serial"]["ser1"]["port"] == "COM5"
+        assert "port" not in groups["serial"]["ser1"]
     finally:
         w._run_active = False
         w.close()
@@ -148,7 +149,6 @@ def test_readonly_disables_equipment_config_and_run(qapp, tmp_path,
     try:
         w._ensure_secondary_ui()
         assert w.equipment_page.btn_apply_save.isEnabled() is False
-        assert w.equipment_page.btn_identify.isEnabled() is False
         assert w.workflow_page.btn_run.isEnabled() is False
     finally:
         w._run_active = False
@@ -188,20 +188,15 @@ def test_equipment_console_edit_syncs_the_console_tabs(qapp, tmp_path,
     try:
         w._ensure_secondary_ui()
         groups = w.equipment_page.configs["host_pc"]["groups"]
-        groups["serial"]["ser2"]["port"] = "COM9"
         groups["serial"]["ser2"]["baud"] = "921600"
         w._sync_console_channels()
         params = w.workflow_page.multi_console.channels["ser2"]["params"]
-        assert params["port"] == "COM9"
         assert params["baudrate"] == 921600
-        # blanking the Equipment field must clear the tab value, not
-        # keep it through the old merge path
-        groups["serial"]["ser2"]["port"] = ""
-        w._sync_console_channels()
-        assert w.workflow_page.multi_console.channels["ser2"]["params"][
-            "port"] == ""
-        assert w.workflow_page.multi_console.channels["ser2"]["row"].\
-            combo_port.currentText() == ""
+        # the Equipment serial group has no Port field at all
+        assert "port" not in groups["serial"]["ser2"]
+        # and the tab's runtime port is not touched by an Equipment save
+        assert w.workflow_page.multi_console.channels["ser2"][
+            "runtime_port"] == ""
     finally:
         w._run_active = False
         w.close()

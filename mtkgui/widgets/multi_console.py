@@ -15,7 +15,7 @@ Used on the Test Work Flow page, next to the FCT table:
 """
 
 import shiboken6
-from PySide6.QtCore import QSettings, Qt, QThread, Signal
+from PySide6.QtCore import QSettings, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFontDialog,
@@ -50,7 +50,7 @@ SERIAL_COLORS = ["#33d17a", "#f9f06b", "#ffa348", "#ff7b63"]
 SSH_COLOR = "#62a0ea"
 
 DEFAULT_SERIAL_PARAMS = {
-    "port": None, "baudrate": 115200, "bytesize_key": "8",
+    "baudrate": 115200, "bytesize_key": "8",
     "parity_key": "None", "stopbits_key": "1", "flow_control": False,
 }
 DEFAULT_SSH_PARAMS = {
@@ -575,6 +575,32 @@ class _CompactPortCombo(QComboBox):
             container.setMinimumWidth(max(self.width(), hint))
 
 
+class _RuntimePortCombo(_CompactPortCombo):
+    """Read-only runtime COM-port combo.
+
+    Every popup asks the Console page to re-enumerate the host ports;
+    the list is never a station/project setting.  Only devices the
+    current MTK process has not already opened are offered."""
+
+    refresh_requested = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setEditable(False)
+        self.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(10)
+
+    def minimumSizeHint(self) -> QSize:
+        """Keep the closed combo narrow even when a port label is long."""
+        hint = super().minimumSizeHint()
+        return QSize(min(hint.width(), 180), hint.height())
+
+    def showPopup(self):
+        self.refresh_requested.emit()
+        super().showPopup()
+
+
 class ChannelRow(QFrame):
     """Compact inline row for one channel: colored label, inline
     connection fields, Open/Close, Console, Configure, Remove
@@ -703,17 +729,11 @@ class ChannelRow(QFrame):
         hidden row (which would re-appear on the next Open).
         """
         if self.kind == "serial":
-            self.combo_port.blockSignals(True)
             self.combo_baud.blockSignals(True)
-            port = params.get("port")
-            if port or replace:
-                self.combo_port.setCurrentText(
-                    str(port) if port else "")
             baud = params.get("baudrate")
             if baud is not None or replace:
                 self.combo_baud.setCurrentText(
                     str(baud) if baud is not None else "")
-            self.combo_port.blockSignals(False)
             self.combo_baud.blockSignals(False)
         else:
             self.edit_host.blockSignals(True)
@@ -733,25 +753,17 @@ class ChannelRow(QFrame):
             self.edit_user.blockSignals(False)
 
     def get_inline_params(self):
-        """Read inline fields, return partial params dict."""
+        """Read inline fields, return partial params dict.
+
+        A serial COM port is runtime-only: it never enters the params
+        dict that is mirrored into the station file.
+        """
         if self.kind == "serial":
-            text = self.combo_port.currentText().strip()
-            idx = self.combo_port.currentIndex()
-            port = None
-            # currentData is only valid when currentText matches the
-            # current item's display text (user picked from dropdown);
-            # otherwise the user (or a programmatic set) typed a custom
-            # string into the editable line edit.
-            if (idx >= 0 and text
-                    and text == self.combo_port.itemText(idx).strip()):
-                port = self.combo_port.currentData()
-            if not port:
-                port = text or None
             try:
                 baud = int(self.combo_baud.currentText())
             except ValueError:
                 baud = 115200
-            return {"port": port, "baudrate": baud}
+            return {"baudrate": baud}
         return {
             "host": self.edit_host.text().strip(),
             "port": self.spin_port.value(),
@@ -904,6 +916,10 @@ class MultiConsoleWidget(QGroupBox):
         self.channels = {}
         self._serial_numbers = []
         self._ssh_open = False
+        # device -> channel key for COM ports opened by THIS MTK process.
+        # Refresh hides these; it never closes / reopens them.
+        self._open_ports: dict[str, str] = {}
+        self._port_entries: list[tuple[str, str]] = []
         # account permissions (defaults = supervisor until apply_permissions)
         self._supervisor = True
         self._perm = {}
@@ -920,7 +936,17 @@ class MultiConsoleWidget(QGroupBox):
         # console chapter covers all channels and capture modes).
         page_header = QHBoxLayout()
         page_header.setContentsMargins(2, 0, 2, 0)
+        self._port_count_label = QLabel("")
+        self._port_count_label.setObjectName("muted")
+        page_header.addWidget(self._port_count_label)
         page_header.addStretch(1)
+        self.btn_refresh_ports = QPushButton("Refresh ports")
+        self.btn_refresh_ports.setObjectName("flat")
+        self.btn_refresh_ports.setToolTip(
+            "Re-enumerate the host COM ports once and share the list "
+            "with SER1-SER4. Open MTK ports are hidden and never touched.")
+        self.btn_refresh_ports.clicked.connect(self.refresh_ports)
+        page_header.addWidget(self.btn_refresh_ports)
         self.btn_help = QPushButton("Help")
         self.btn_help.setObjectName("flat")
         self.btn_help.setToolTip("Open the Console chapter of the User Guide")
@@ -1076,6 +1102,19 @@ class MultiConsoleWidget(QGroupBox):
         header = QHBoxLayout()
         header.setContentsMargins(4, 2, 4, 2)
         header.addWidget(QLabel(f"{label} console"))
+        port_combo = None
+        if kind == "serial":
+            header.addWidget(QLabel("Port:"))
+            port_combo = _RuntimePortCombo()
+            port_combo.setToolTip(
+                "Runtime COM port. Opening the list re-enumerates the "
+                "host; the value is never saved to YAML.")
+            port_combo.setMinimumWidth(150)
+            port_combo.setMaximumWidth(280)
+            port_combo.refresh_requested.connect(self.refresh_ports)
+            port_combo.currentIndexChanged.connect(
+                lambda _idx, k=key: self._on_port_selected(k))
+            header.addWidget(port_combo)
         header.addStretch(1)
         btn_config = QPushButton("Config")
         btn_config.setObjectName("flat")
@@ -1122,6 +1161,8 @@ class MultiConsoleWidget(QGroupBox):
             "tab_page": tab_page,
             "placeholder": None,
             "params": params,
+            "runtime_port": "",
+            "port_combo": port_combo,
             "worker": None,
             "connected": False,
             "stats": [0, 0],  # [tx, rx]
@@ -1141,6 +1182,8 @@ class MultiConsoleWidget(QGroupBox):
                else "SSH parameters."),
             color=self.theme["sys"])
         self._refresh_actions()
+        if kind == "serial":
+            self.refresh_ports()
         self.connection_changed.emit()
         self.channels_changed.emit()
 
@@ -1184,6 +1227,7 @@ class MultiConsoleWidget(QGroupBox):
                 self._serial_numbers.remove(n)
         self._float_win.pop(key, None)
         self._float_btn.pop(key, None)
+        self._release_port(key)
         del self.channels[key]
         self._refresh_actions()
         # invalidate cached size hints: with fewer tabs the container's
@@ -1221,6 +1265,9 @@ class MultiConsoleWidget(QGroupBox):
                 btn_close.setEnabled(active)
             if btn_config is not None:
                 btn_config.setEnabled(can_configure)
+            combo = channel.get("port_combo")
+            if combo is not None:
+                combo.setEnabled(not active)
 
     def current_key(self):
         """Key of the last channel in insertion order (backward compat)."""
@@ -1231,10 +1278,9 @@ class MultiConsoleWidget(QGroupBox):
         return self.channels[key]["console"]
 
     def _endpoint(self, channel):
-        p = channel["params"]
         if channel["kind"] == "serial":
-            return p.get("port") or ""
-        return p.get("host") or ""
+            return str(channel.get("runtime_port") or "")
+        return channel["params"].get("host") or ""
 
     # ------------------------------------------------------ configuration
     def configure_channel(self, key):
@@ -1262,8 +1308,15 @@ class MultiConsoleWidget(QGroupBox):
         keep it through a merge.
         """
         channel = self.channels[key]
-        merged = dict(params or {}) if replace else \
-            {**channel["params"], **(params or {})}
+        incoming = {k: v for k, v in (params or {}).items()
+                    if not (channel["kind"] == "serial" and k == "port")
+                    and not (channel["kind"] == "ssh" and k == "password")}
+        merged = dict(incoming) if replace else \
+            {**channel["params"], **incoming}
+        if channel["kind"] == "serial":
+            merged.pop("port", None)
+        if channel["kind"] == "ssh":
+            merged.pop("password", None)
         channel["params"] = merged
         channel["row"].update_params(merged, replace=replace)
         self.channels_changed.emit()
@@ -1283,7 +1336,9 @@ class MultiConsoleWidget(QGroupBox):
         (name + kind + connection parameters)."""
         return [
             {"name": ch["label"], "kind": ch["kind"],
-             "params": dict(ch["params"])}
+             "params": {k: v for k, v in ch["params"].items()
+                        if not (ch["kind"] == "serial" and k == "port")
+                        and not (ch["kind"] == "ssh" and k == "password")}}
             for ch in self.channels.values()
         ]
 
@@ -1307,8 +1362,13 @@ class MultiConsoleWidget(QGroupBox):
             ch = self.channels.get(key)
             if ch is None:
                 continue
-            entries.append({"kind": ch["kind"],
-                            "params": dict(ch["params"])})
+            entries.append({
+                "kind": ch["kind"],
+                "params": {k: v for k, v in ch["params"].items()
+                           if not (ch["kind"] == "serial" and k == "port")
+                           and not (ch["kind"] == "ssh"
+                                    and k == "password")},
+            })
         return entries
 
     def apply_station_channels(self, channels):
@@ -1439,6 +1499,75 @@ class MultiConsoleWidget(QGroupBox):
         ch = self.channels.get(key)
         return self._endpoint(ch) if ch else ""
 
+    # ------------------------------------------------- port enumeration
+    def _enumerate_ports(self):
+        """One passive enumeration pass; never opens / closes a port."""
+        excluded = set(self._open_ports)
+        self._port_entries = [
+            (p.device, f"{p.device}  -  {p.description}")
+            for p in list_ports.comports()
+            if p.device and p.device not in excluded
+        ]
+        return list(self._port_entries)
+
+    def refresh_ports(self):
+        """Global Refresh: one enumeration, all four SER tabs share it."""
+        entries = self._enumerate_ports()
+        self._port_count_label.setText(
+            f"{len(entries)} port(s)" if entries else "no ports")
+        for key, channel in self.channels.items():
+            combo = channel.get("port_combo")
+            if combo is None:
+                continue
+            current = str(channel.get("runtime_port") or "")
+            owner = self._open_ports.get(current)
+            if owner is not None and owner != key:
+                # another MTK tab owns this port: hide it here
+                current = ""
+            combo.blockSignals(True)
+            combo.clear()
+            for device, label in entries:
+                combo.addItem(label, device)
+            if current:
+                idx = combo.findData(current)
+                if idx < 0:
+                    suffix = " (open)" if owner == key else " (missing)"
+                    combo.addItem(f"{current}{suffix}", current)
+                    idx = combo.count() - 1
+                combo.setCurrentIndex(idx)
+            else:
+                combo.setCurrentIndex(-1)
+            combo.blockSignals(False)
+        return entries
+
+    def _on_port_selected(self, key):
+        channel = self.channels.get(key) or {}
+        combo = channel.get("port_combo")
+        if combo is None:
+            return
+        device = str(combo.currentData() or "")
+        channel["runtime_port"] = device
+        self._refresh_actions()
+
+    def focus_channel(self, key):
+        """Bring one fixed Console tab to the front (Go to Console)."""
+        channel = self.channels.get(key)
+        if channel is None:
+            return False
+        self._tabs.setCurrentWidget(channel["tab_page"])
+        combo = channel.get("port_combo")
+        if combo is not None:
+            combo.setFocus()
+        return True
+
+    def missing_serial_ports(self, keys=None):
+        """Keys of serial tabs with no runtime port selected."""
+        selected = list(keys) if keys is not None else [
+            k for k, ch in self.channels.items() if ch["kind"] == "serial"]
+        return [k for k in selected
+                if k in self.channels and self.channels[k]["kind"] == "serial"
+                and not str(self.channels[k].get("runtime_port") or "")]
+
     # ------------------------------------------------------------ open/close
     def open_channel(self, key):
         channel = self.channels.get(key)
@@ -1447,17 +1576,22 @@ class MultiConsoleWidget(QGroupBox):
         if channel["worker"] and channel["worker"].isRunning():
             return
 
-        # sync inline fields from the row into the params dict
+        # The hidden row still owns baud / framing; the COM port is
+        # runtime-only and is never read from station params or YAML.
         partial = channel["row"].get_inline_params()
         channel["params"].update(partial)
 
-        # first time: make sure the endpoint is configured
-        # (skipped in Virtual mode - no real endpoint is required)
         if not self.virtual_mode:
-            if (channel["kind"] == "serial"
-                    and not channel["params"].get("port")):
-                self.configure_channel(key)
-                if not channel["params"].get("port"):
+            if channel["kind"] == "serial":
+                port = str(channel.get("runtime_port") or "")
+                if not port:
+                    QMessageBox.warning(
+                        self, "Console Port Not Selected",
+                        "Select a COM port for this SER tab first.\n\n"
+                        "The list is enumerated live from this computer.")
+                    combo = channel.get("port_combo")
+                    if combo is not None:
+                        combo.setFocus()
                     return
             elif (channel["kind"] == "ssh"
                     and not channel["params"].get("host")):
@@ -1472,7 +1606,7 @@ class MultiConsoleWidget(QGroupBox):
             # plain idle banner connection.
             p = channel["params"]
             if channel["kind"] == "serial":
-                detail = (f"{p.get('port') or 'virtual-serial'} "
+                detail = (f"{channel.get('runtime_port') or 'virtual-serial'} "
                           f"@ {p.get('baudrate') or 115200}")
                 worker = VirtualDutWorker(load_dut_profile(), detail)
             else:
@@ -1480,7 +1614,8 @@ class MultiConsoleWidget(QGroupBox):
                           f"@{p.get('host') or 'virtual-host'}")
                 worker = VirtualWorker(detail)
         elif channel["kind"] == "serial":
-            p = channel["params"]
+            p = {**channel["params"],
+                 "port": str(channel.get("runtime_port") or "")}
             try:
                 worker = SerialWorker(
                     port=p["port"],
@@ -1490,16 +1625,38 @@ class MultiConsoleWidget(QGroupBox):
                     stopbits=STOPBITS_MAP[p["stopbits_key"]],
                     flow_control=p["flow_control"],
                 )
-            except Exception as exc:
+            except Exception as exc:      # noqa: BLE001 - operator-facing
                 channel["console"].append_message(
-                    "SYS", f"Failed to create serial worker: {exc}",
+                    "SYS", f"Failed to open serial port: {exc}",
                     color=self.theme["err"])
+                QMessageBox.warning(
+                    self, "Serial Port Error",
+                    f"Could not open {p['port']}.\n\n{exc}\n\n"
+                    "Another application may already own this port.")
                 return
+            self._open_ports[p["port"]] = key
         else:
             p = channel["params"]
+            password = str(p.get("password") or "")
+            if not password:
+                ref = str(p.get("credential_ref")
+                          or f"station_ssh_{key}")
+                try:
+                    from ..engine.credentials import get_credential
+                    password, warning = get_credential(ref)
+                except Exception as exc:      # noqa: BLE001
+                    QMessageBox.warning(
+                        self, "SSH Credential",
+                        f"No SSH credential for {ref}.\n\n{exc}\n\n"
+                        "Set it in Equipment > Console Configuration "
+                        "or export MTK_CRED_... in the environment.")
+                    return
+                if warning:
+                    channel["console"].append_message(
+                        "SYS", warning, color=self.theme["err"])
             worker = SshWorker(
                 host=p["host"], port=p["port"],
-                username=p["username"], password=p["password"])
+                username=p["username"], password=password)
 
         worker.data_received.connect(
             lambda data, k=key: self.on_data(k, data))
@@ -1509,18 +1666,29 @@ class MultiConsoleWidget(QGroupBox):
             lambda ok, k=key: self.on_connection_changed(k, ok))
         channel["worker"] = worker
         worker.start()
+        self.refresh_ports()
         self._refresh_actions()
 
     def _on_worker_error(self, key, msg):
         channel = self.channels.get(key)
+        self._release_port(key)
         if channel is not None and _console_alive(channel["console"]):
             channel["console"].append_message(
                 "SYS", msg, color=self.theme["err"])
+            QMessageBox.warning(
+                self, "Serial Port Error", str(msg))
+
+    def _release_port(self, key):
+        for device, owner in list(self._open_ports.items()):
+            if owner == key:
+                del self._open_ports[device]
+        self.refresh_ports()
 
     def close_channel(self, key):
         channel = self.channels.get(key)
         if channel and channel["worker"]:
             channel["worker"].stop()
+        self._release_port(key)
         self._refresh_actions()
 
     def close_all_channels(self):
@@ -1558,12 +1726,15 @@ class MultiConsoleWidget(QGroupBox):
         if channel is None:  # removed while a queued signal was in flight
             return
         channel["connected"] = bool(connected)
+        if not connected:
+            self._release_port(key)
         if not _console_alive(channel["console"]):
             return  # widgets gone (app shutdown): state only, no UI
         if connected:
             p = channel["params"]
             if channel["kind"] == "serial":
-                detail = f"{p['port']} @ {p['baudrate']}"
+                detail = (f"{channel.get('runtime_port') or '?'} "
+                          f"@ {p['baudrate']}")
             else:
                 detail = f"{p['username']}@{p['host']}:{p['port']}"
             channel["console"].append_message(

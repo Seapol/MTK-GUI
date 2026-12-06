@@ -22,6 +22,12 @@ param(
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 
+# Iron rules are a blocking build gate (docs/iron_rules.md).
+python "$root\tools\rules_gate.py"
+if ($LASTEXITCODE -ne 0) {
+    throw "Iron rules gate failed - build stopped."
+}
+
 if (-not $KeepRunning) {
     Get-Process -Name "MTK_GUI" -ErrorAction SilentlyContinue |
         Stop-Process -Force

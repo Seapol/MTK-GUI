@@ -35,15 +35,34 @@ the channel read buffers to judge the DUT output.
 
 ## Connection Parameters
 
-`Config` on a tab (or the matching group in Equipment) opens:
+`Config` on a tab (or the matching group in Equipment) opens ONE
+`Console Configuration` dialog:
 
-- **Serial Console - Configuration**: four channel blocks
-  (`SER1`...`SER4`), each with `Port` (dropdown + `Refresh`),
-  `Baud` (editable, default 115200), `Data bits` (8), `Parity` (None),
-  `Stop bits` (1), `Flow control`.
-- **SSH Console - Configuration**: `Host`, `Port` (default 22), `User`,
-  `Password` (masked).
+- **SER1...SER4** (2x2 grid): every field is an editable dropdown -
+  `Baud` (default 115200), `Data bits` (8), `Parity` (None),
+  `Stop bits` (1), `Flow control`. There is **no Port field** here.
+- **SSH1** (full-width row): `Host`, `Port` (default 22), `User`,
+  `Password` (masked; stored in the OS keyring, not in YAML).
 - Changes while a channel is online are applied on the next `Open`.
+
+### Runtime COM Port
+
+A serial COM port is runtime state, not configuration:
+
+- Each SER tab header has a `Port:` dropdown. It lists the COM ports
+  enumerated on this PC at that moment; it is never written to the
+  station file or the project YAML.
+- The Console page header has one global `Refresh ports` button. It
+  enumerates once and all four SER tabs share the result. Opening any
+  `Port:` dropdown also re-enumerates.
+- A port already opened by this MTK process is removed from all four
+  dropdowns. `Refresh ports` never opens / closes / resets a port and
+  never steals a port from another application. A port owned by
+  another program still appears; `Open` then reports the OS error in a
+  dialog and the GUI stays alive.
+- If a project needs a SER channel and no runtime port is selected, the
+  run is blocked as **ERROR** (station configuration, not a DUT FAIL)
+  with `Go to Console`; it never silently falls back to COM1.
 
 ### Open / Close Behavior
 

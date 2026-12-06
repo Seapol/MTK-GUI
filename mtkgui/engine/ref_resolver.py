@@ -25,7 +25,6 @@ EQUIPMENT_PATHS = {
     "equipment.dut.ssh.username": ("SSH Login - Username", "text"),
     "equipment.dut.ssh.password": ("SSH Login - Password", "text"),
     "equipment.dut.console.channel": ("DUT Console - Channel", "text"),
-    "equipment.dut.console.port": ("DUT Console - Serial port", "text"),
     "equipment.dut.console.baud": ("DUT Console - Baud rate", "number"),
     "equipment.dut.console.parity": ("DUT Console - Parity", "text"),
     "equipment.dut.wifi.ssid": ("DUT Wi-Fi - SSID", "text"),

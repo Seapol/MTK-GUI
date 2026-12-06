@@ -2991,15 +2991,64 @@ class TestWorkFlowPage(QWidget):
     def _console_channel_need(self) -> set:
         """M83: transport kinds required by the FCT rows (`ser*` / `ssh1`)."""
         needs: set = set()
+        for op in getattr(self, "fct_op_params", []) or []:
+            marker = (op or {}).get("fct_step") or {}
+            key = str(marker.get("channel") or "").lower()
+            if key.startswith("ser"):
+                needs.add("serial")
+            elif key.startswith("ssh"):
+                needs.add("ssh")
         for step in getattr(self._runner, "_run_steps", []) or []:
             marker = ((getattr(step, "op_params", None) or {})
                       .get("fct_step") or {})
-            key = str(marker.get("channel") or "")
+            key = str(marker.get("channel") or "").lower()
             if key.startswith("ser"):
                 needs.add("serial")
             elif key.startswith("ssh"):
                 needs.add("ssh")
         return needs
+
+    def _required_serial_channels(self) -> list[str]:
+        """SER keys the loaded project actually uses."""
+        mc = self.multi_console
+        keys: set = set()
+        for op in getattr(self, "fct_op_params", []) or []:
+            key = str(((op or {}).get("fct_step") or {})
+                      .get("channel") or "").lower()
+            if key.startswith("ser") and key in mc.channels:
+                keys.add(key)
+        if not keys:
+            yaml_keys = mc.yaml_channel_keys()
+            if yaml_keys:
+                keys = {k for k in yaml_keys
+                        if k in mc.channels
+                        and mc.channels[k]["kind"] == "serial"}
+        return sorted(keys)
+
+    def _console_port_preflight(self) -> bool:
+        """M193: no run without a runtime COM port for a used SER tab."""
+        mc = self.multi_console
+        keys = self._required_serial_channels()
+        missing = mc.missing_serial_ports(keys)
+        if not missing:
+            return True
+        labels = ", ".join(
+            str(mc.channels[k].get("label") or k.upper()) for k in missing)
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Console Port Not Selected")
+        box.setText(
+            f"{labels} has no COM port selected.\n\n"
+            "The port list is enumerated from this computer at run time; "
+            "it is not stored in the station or project YAML.")
+        go = box.addButton("Go to Console", QMessageBox.ButtonRole
+                           .AcceptRole)
+        box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is go:
+            mc.focus_channel(missing[0])
+        self._log(f"Run blocked: missing runtime COM port for {labels}")
+        return False
 
     def _console_precondition_error(self) -> str:
         """M83: up-front refusal when a required console channel is offline."""
@@ -3102,6 +3151,8 @@ class TestWorkFlowPage(QWidget):
             self._log("Run blocked: no test items "
                       "(ICT and FCT both empty)")
             return
+        if not self._console_port_preflight():
+            return
         blocked = self._console_precondition_error()
         if blocked:
             QMessageBox.warning(self, "Console Not Connected", blocked)
@@ -3188,10 +3239,12 @@ class TestWorkFlowPage(QWidget):
                           or {})
             groups["console"] = {
                 "channel": serial_key,
-                "port": str(serial.get("port") or ""),
                 "baud": str(serial.get("baudrate") or ""),
                 "parity": str(serial.get("parity") or "None"),
             }
+        console_group = groups.get("console")
+        if isinstance(console_group, dict):
+            console_group.pop("port", None)
         ssh_key = next(
             (key for key, channel in channels.items()
              if channel.get("kind") == "ssh"), None)

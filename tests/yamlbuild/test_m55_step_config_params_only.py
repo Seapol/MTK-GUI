@@ -115,11 +115,10 @@ def test_console_serial_save_seeds_refs_and_keeps_legacy_overrides(
     monkeypatch.setattr(QDialog, "exec", _accept)
     panel._edit_current_row(0)
     saved = panel._get_row_cmd(0)
-    assert saved.refs == {"port": "equipment.dut.console.port",
-                          "baud": "equipment.dut.console.baud",
+    assert saved.refs == {"baud": "equipment.dut.console.baud",
                           "parity": "equipment.dut.console.parity"}
-    assert saved.overrides == {"port": "COM9"}
-    assert _steps(panel)[0]["override"] == {"port": "COM9"}
+    assert not saved.overrides
+    assert "override" not in _steps(panel)[0]
 
 
 def test_ssh_and_sftp_dialogs_hide_the_login_fields(qapp, monkeypatch):
@@ -227,7 +226,8 @@ def test_rf_dialog_hides_every_referenced_field(qapp, monkeypatch):
     assert not any("effective:" in t for t in seen["labels"])
     assert seen["overrides"] == []
     # step-owned fields stay editable
-    assert any("AP RSSI min (dBm):" in t for t in seen["labels"])
+    assert any("Host RSSI min (dBm) [ERROR below]:" in t
+               for t in seen["labels"])
     assert any("Scan via (host / dut_console):" in t
                for t in seen["labels"])
     assert panel._get_row_cmd(0).refs == {
@@ -249,8 +249,7 @@ def test_engine_resolution_reads_equipment_and_overrides_win(qapp):
     panel = _panel()
     serial = console_command_for_label(STEP_TYPE_CONSOLE_SERIAL)
     refs = panel._default_refs(serial)
-    assert resolve(refs["port"], EQUIPMENT) == "/dev/cu.test"
     assert resolve(refs["baud"], EQUIPMENT) == 115200
-    # a legacy override still takes precedence at run time
-    assert effective(refs["port"], "COM9", EQUIPMENT) == "COM9"
+    # an explicit override still takes precedence at run time
+    assert effective(refs["baud"], 9600, EQUIPMENT) == "9600"
     panel.deleteLater()

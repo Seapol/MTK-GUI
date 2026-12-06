@@ -2464,6 +2464,11 @@ class FCTTestConfigPanel(QWidget):
                 cmd.timeout = float(timeout.value())
             for key, path in self._default_refs(cmd).items():
                 refs.setdefault(key, path)
+            if typ == STEP_TYPE_CONSOLE_SERIAL:
+                # M193: the COM port is runtime-only; a legacy override
+                # must not survive the edit.
+                refs.pop("port", None)
+                overrides.pop("port", None)
             cmd.refs = refs or None
             cmd.overrides = overrides or None
             self._save_row_cmd(row, cmd)
@@ -2944,8 +2949,8 @@ class FCTTestConfigPanel(QWidget):
              "equipment.peripherals.router.router_ap_ssid", ""),
             ("dut_ssid", "DUT SSID", "text",
              "equipment.dut.wifi.ssid", ""),
-            ("rssi_min", "AP RSSI min (dBm)", "int", None, -70),
-            ("dut_rssi_min", "DUT RSSI min (dBm)", "int", None, -70),
+            ("rssi_min", "Host RSSI min (dBm) [ERROR below]", "int", None, -70),
+            ("dut_rssi_min", "DUT RSSI min (dBm) [FAIL below]", "int", None, -60),
             ("scan_via", "Scan via (host / dut_console)", "text", None,
              "dut_console"),
             ("timeout_s", "Timeout", "int", None, 15),
@@ -2971,7 +2976,8 @@ class FCTTestConfigPanel(QWidget):
              "equipment.dut.bluetooth.name", ""),
             ("addr", "DUT BD address", "text",
              "equipment.dut.bluetooth.bd_addr", ""),
-            ("rssi_min", "RSSI min", "int", None, -70),
+            ("rssi_min", "Host RSSI min [ERROR below]", "int", None, -70),
+            ("dut_rssi_min", "DUT RSSI min [FAIL below]", "int", None, -60),
             ("timeout_s", "Timeout", "int", None, 15),
         ),
         ("bluetooth", "pair"): (
@@ -3475,8 +3481,7 @@ class FCTTestConfigPanel(QWidget):
         """Runtime references a step of this type uses by default (M50)."""
         label = step_type_label(cmd)
         if label == STEP_TYPE_CONSOLE_SERIAL:
-            return {"port": "equipment.dut.console.port",
-                    "baud": "equipment.dut.console.baud",
+            return {"baud": "equipment.dut.console.baud",
                     "parity": "equipment.dut.console.parity"}
         if label in (STEP_TYPE_CONSOLE_SSH, STEP_TYPE_SFTP_PUT,
                      STEP_TYPE_SFTP_GET):

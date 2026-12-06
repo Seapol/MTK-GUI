@@ -142,7 +142,8 @@ def test_rf_step_dialog_has_no_reference_or_override_ui(qapp, monkeypatch):
     assert not any("effective:" in t for t in seen["lines"])
     assert seen["overrides"] == []
     # the step-owned test parameters stay editable
-    assert any("AP RSSI min (dBm):" in t for t in seen["lines"])
+    assert any("Host RSSI min (dBm) [ERROR below]:" in t
+               for t in seen["lines"])
     assert any("Timeout:" in t for t in seen["lines"])
 
 
@@ -257,8 +258,7 @@ def test_ssh_and_serial_rows_reference_the_equipment_dut_group(qapp):
     ssh.refs = panel._default_refs(ssh)
     panel._insert_row(ssh)
     steps = _steps(panel)
-    assert steps[0]["ref"] == {"port": "equipment.dut.console.port",
-                               "baud": "equipment.dut.console.baud",
+    assert steps[0]["ref"] == {"baud": "equipment.dut.console.baud",
                                "parity": "equipment.dut.console.parity"}
     assert steps[1]["ref"] == {"host": "equipment.dut.ssh.ip",
                                "username": "equipment.dut.ssh.username",

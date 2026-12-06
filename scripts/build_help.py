@@ -49,8 +49,9 @@ def main() -> int:
     print("built User_Guide.html")
 
     for key, _label, filename in CHAPTERS:
-        (OUT / filename.replace(".md", ".html")).write_text(
-            relativize(topic_page_html(key)), encoding="utf-8")
+        target = OUT / filename.replace(".md", ".html")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(relativize(topic_page_html(key)), encoding="utf-8")
         print(f"built {filename.replace('.md', '.html')}")
 
     (OUT / "Version_History.html").write_text(

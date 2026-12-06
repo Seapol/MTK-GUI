@@ -116,7 +116,9 @@ def test_m81_jump_writes_no_yaml(qapp, window, tmp_path, monkeypatch):
     assert not list(tmp_path.iterdir())
 
 
-def test_m81_console_port_validation_unchanged(qapp, window):
+def test_m81_console_port_validation_is_runtime_only(qapp, window):
+    """M193: a missing serial COM port is rejected by the run preflight,
+    not by the FCT config validator."""
     from mtkgui.engine.fct_test_config import FctTestConfig
 
     cfg = FctTestConfig.from_dict({
@@ -126,7 +128,7 @@ def test_m81_console_port_validation_unchanged(qapp, window):
                         {"kind": "send", "name": "Kernel check",
                          "channel": "ser1", "send": "uname -r"}]},
     })
-    assert PORT_MSG in cfg.validate()
+    assert PORT_MSG not in cfg.validate()
     text = yaml.safe_dump({"fct_test_config": {
         "dut_type": "linux",
         "console": {"port": "", "baudrate": 115200,
@@ -136,5 +138,5 @@ def test_m81_console_port_validation_unchanged(qapp, window):
     }}, sort_keys=False)
     cases, errors = window.yaml_build_page._emit_fct_sequence(
         {"fct_test_config_yaml": text})
-    assert cases is None
-    assert any(PORT_MSG in error for error in errors)
+    assert cases is not None
+    assert not any(PORT_MSG in error for error in errors)

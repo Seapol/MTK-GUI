@@ -6,9 +6,9 @@ a one-time copy from the legacy work folder) and is the single source of
 truth for the station hardware: instrument identities, resources, fixture type,
 peripheral presence and console channel names + connection parameters.
 
-The project YAML keeps only an import snapshot; ports and credentials stay
-here.  This module only ever reads/writes the station file - it never
-writes a project YAML.
+The project YAML keeps only an import snapshot; serial COM ports and
+SSH credentials stay runtime-only / keyring-backed.  This module only
+ever reads/writes the station file - it never writes a project YAML.
 """
 from __future__ import annotations
 
@@ -23,6 +23,9 @@ from typing import Callable
 
 import yaml
 
+from .equipment_sections import normalize as _normalize_sections
+from .equipment_sections import summarize as _summarize_sections
+from .functions import station_functions
 from mtkgui import app_paths
 
 #: the fixed file name under ``app_paths.config_dir()``
@@ -108,7 +111,8 @@ def default_station(equipment: dict, console_channels: list[dict],
             "saved_at": "",
             "revision": 0,
         },
-        "equipment": equipment,
+        "equipment": _normalize_sections(equipment),
+        "sections": _summarize_sections(_normalize_sections(equipment)),
         "console": channels,
         "capabilities": derive_capabilities(
             equipment, channels, fixture_type),
@@ -156,7 +160,7 @@ def _derive_fixture(equipment: dict, fixture_type: str) -> dict:
     signals = groups.get("signals") or {}
     return {
         "type": fixture_type,
-        "probe_pins": 96,
+        "probe_pins": 80,
         "control_signals": len(signals) if signals else 8,
     }
 
@@ -192,6 +196,7 @@ def derive_capabilities(equipment: dict, console_channels: list[dict],
         "fixture": _derive_fixture(equipment, fixture_type),
         "console": [str(ch.get("name") or "") for ch in console_channels],
         "peripherals": _derive_peripherals(equipment),
+        "functions": station_functions(equipment, console_channels),
     }
 
 
@@ -207,6 +212,23 @@ def _read_revision(path: Path) -> int | None:
         return int((data.get("station") or {}).get("revision") or 0)
     except Exception:                 # noqa: BLE001 - a bad file -> start at 1
         return None
+
+
+def _strip_serial_ports(data: dict) -> bool:
+    """Remove legacy serial ``port`` keys from the station file.
+
+    A COM port is runtime-only (selected in Test Work Flow > Console);
+    it must never be persisted.  Returns True when anything was removed.
+    """
+    changed = False
+    for entry in (data.get("console") or []):
+        if not isinstance(entry, dict) or entry.get("kind") != "serial":
+            continue
+        params = entry.get("params")
+        if isinstance(params, dict) and "port" in params:
+            params.pop("port", None)
+            changed = True
+    return changed
 
 
 def load_station(path: str | Path | None = None) -> dict:
@@ -245,6 +267,10 @@ def load_station(path: str | Path | None = None) -> dict:
     if len(names) != len(set(names)):
         raise StationConfigError("console channel names must be unique")
 
+    _strip_serial_ports(data)
+    data["equipment"] = _normalize_sections(data.get("equipment") or {})
+    data["sections"] = _summarize_sections(data["equipment"])
+
     stored = data.get("capabilities") or {}
     fixture_type = str((stored.get("fixture") or {}).get("type") or "")
     recomputed = derive_capabilities(
@@ -267,6 +293,9 @@ def save_station(data: dict, path: str | Path | None = None) -> Path:
     errors = validate_station(data)
     if errors:
         raise StationConfigError(errors[0])
+    _strip_serial_ports(data)
+    data["equipment"] = _normalize_sections(data.get("equipment") or {})
+    data["sections"] = _summarize_sections(data["equipment"])
     p = Path(path) if path is not None else station_path()
     p.parent.mkdir(parents=True, exist_ok=True)
 
@@ -404,7 +433,6 @@ def console_groups_from_station(data: dict) -> dict:
         params = dict(entry.get("params") or {})
         if name.upper().startswith("SER"):
             serial[name.lower()] = {
-                "port": str(params.get("port") or ""),
                 "baud": str(params.get("baudrate")
                             or params.get("baud") or ""),
                 "data": str(params.get("bytesize_key")
@@ -424,7 +452,8 @@ def console_groups_from_station(data: dict) -> dict:
                 "port": str(params.get("port") or ""),
                 "user": str(params.get("username")
                             or params.get("user") or ""),
-                "password": str(params.get("password") or ""),
+                "credential_ref": str(
+                    params.get("credential_ref") or "station_ssh_ssh1"),
             }
     return {"serial": serial, "ssh": ssh}
 
@@ -463,17 +492,12 @@ def console_channels_from_equipment(equipment: dict, fallback=None) -> list[dict
     for n in range(1, 5):
         raw = serials.get(f"ser{n}") or {}
         params = {
-            "port": str(raw.get("port") or ""),
             "baudrate": _as_int(raw.get("baud"), 115200),
             "bytesize_key": str(raw.get("data") or "8"),
             "parity_key": str(raw.get("parity") or "None"),
             "stopbits_key": str(raw.get("stop") or "1"),
             "flow_control": _truthy(raw.get("flow")),
         }
-        if not params["port"]:
-            legacy = _fallback_params(f"SER{n}")
-            if legacy.get("port"):
-                params = {**params, **legacy}
         channels.append({"name": f"SER{n}", "kind": "serial",
                          "params": params})
 
@@ -481,7 +505,8 @@ def console_channels_from_equipment(equipment: dict, fallback=None) -> list[dict
         "host": str(ssh.get("host") or ""),
         "port": _as_int(ssh.get("port"), 22),
         "username": str(ssh.get("user") or ""),
-        "password": str(ssh.get("password") or ""),
+        "credential_ref": str(
+            ssh.get("credential_ref") or "station_ssh_ssh1"),
     }
     if not params["host"]:
         legacy = _fallback_params("SSH1")

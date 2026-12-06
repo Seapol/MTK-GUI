@@ -41,7 +41,7 @@ def test_derive_full_rack_capacities():
     assert resources["ai_channels"] == 12
     assert resources["fixture_signals"] == 8
     assert caps["fixture"]["type"] == "ATE"
-    assert caps["fixture"]["probe_pins"] == 96
+    assert caps["fixture"]["probe_pins"] == 80
     assert caps["fixture"]["control_signals"] == 2   # two signals present
     assert caps["instruments"]["daq973a"]["present"] is True
     assert caps["instruments"]["daq973a"]["address"] == "GPIB0::9::INSTR"

@@ -79,17 +79,16 @@ On every launch, before the first paint, the GUI reads
   are disabled and the Run button is disabled. The file is not
   overwritten.
 
-## Identify instruments
+## Instrument availability
 
-The Equipment page has an **Identify instruments** button. It queries
-`*IDN?` on the three station instrument roles - `DAQ973A`, `U2355A`,
-`N5747A` - and stores the model, serial and firmware, then refreshes
-each instrument row's `Status` field to `online - <model> <serial>`.
-
-With no instrument link configured on the machine, the page status line
-reads `Identify needs a transport; no instrument link is configured on
-this machine` and no identification is fabricated. The identify sweep
-touches instruments only - peripherals are never queried.
+Instrument rows are probed with a real VISA `*IDN?` query when the page
+loads and when station equipment is refreshed; there is no manual
+identify button. The probe covers the three station instrument roles -
+`DAQ973A`, `U2355A`, `N5747A` - and updates each row's `Status` from
+the returned model and serial. When PyVISA or a VISA backend is missing,
+the page reports the instrument as not present with the probe reason;
+it never fabricates a connection or serial number. The probe touches
+instruments only - peripherals are never queried.
 
 ## Relation to the Equipment page
 

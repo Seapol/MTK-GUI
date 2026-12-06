@@ -554,7 +554,10 @@ class YamlBuildPage(QWidget):
                         w.scan_enabled = True
                         w.ap_ssid = str(ref_value(cmd, "ap_ssid", ""))
                         w.dut_ssid = str(ref_value(cmd, "dut_ssid", ""))
-                        w.rssi_min = int(num(p.get("rssi_min"), w.rssi_min))
+                        w.host_rssi_min = int(num(
+                            p.get("host_rssi_min",
+                                p.get("rssi_min")), w.host_rssi_min))
+                        w.rssi_min = w.host_rssi_min
                         w.dut_rssi_min = int(num(
                             p.get("dut_rssi_min"), w.dut_rssi_min))
                         w.scan_via = str(p.get("scan_via", "dut_console")
@@ -594,7 +597,12 @@ class YamlBuildPage(QWidget):
                     if subtest == "rssi":
                         b.rssi_enabled = True
                         b.expected_name = str(ref_value(cmd, "bt_name", ""))
-                        b.rssi_min = int(num(p.get("rssi_min"), b.rssi_min))
+                        b.host_rssi_min = int(num(
+                            p.get("host_rssi_min",
+                                p.get("rssi_min")), b.host_rssi_min))
+                        b.rssi_min = b.host_rssi_min
+                        b.dut_rssi_min = int(num(
+                            p.get("dut_rssi_min"), b.dut_rssi_min))
                         b.rssi_timeout = num(p.get("timeout_s"),
                                              b.rssi_timeout)
                         b.scan_retries = int(num(p.get("scan_retries"),
@@ -639,8 +647,6 @@ class YamlBuildPage(QWidget):
                 if user:
                     cfg.console.ssh_username = str(user)
             else:
-                if not cfg.console.port:
-                    cfg.console.port = str(ref_value(cmd, "port", ""))
                 baud = ref_value(cmd, "baud", "")
                 if baud:
                     cfg.console.baudrate = int(num(baud,

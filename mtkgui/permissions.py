@@ -244,22 +244,24 @@ FixtureSelector = FixtureSwitch
 class LoginDialog(QDialog):
     """Startup / switch-account dialog (spec items 1-4).
 
-    Fixed vertical order: Account -> Password -> Mode switch ->
-    Fixture selector -> Login button.
+    Fixed vertical order: Account -> Password -> Mode switch -> Login
+    button.
 
     The Mode switch starts disabled (grayed, forced Real) and unlocks
     ONLY after a successful supervisor login validation (Supervisor
     account + correct password typed); ordinary accounts stay locked
     on Real mode forever.
 
-    After accept: :attr:`role`, :attr:`mode` (Real / Virtual) and
-    :attr:`fixture_type` (ATE / Manual, default ATE) hold the result."""
+    The fixture type is NOT a login choice: it is owned by the Equipment
+    page / station file.  :attr:`fixture_type` is therefore ``None`` -
+    the caller keeps the station value unchanged."""
 
     def __init__(self, parent=None, allow_cancel=True):
         super().__init__(parent)
         self.setWindowTitle("MTK GUI - Login")
         self.role = None
         self.mode = MODE_REAL
+        self.fixture_type = None
         # item 12: full adaptive layout - no fixed max size; Qt layout
         # rules drive width / height (Windows / macOS high-DPI safe:
         # logical px minimums, widgets grow with the window)
@@ -322,8 +324,8 @@ class LoginDialog(QDialog):
         form.addRow("Mode:", self.mode_switch)
 
         # 4 ------------------------------------------------- fixture choice
-        self.fixture_selector = FixtureSelector()
-        form.addRow("Fixture:", self.fixture_selector)
+        # moved to Equipment > Fixture (station-owned); the login window
+        # no longer offers a fixture type.
 
         # center the capped-width card in the dialog
         card_row = QHBoxLayout()
@@ -578,7 +580,6 @@ class LoginDialog(QDialog):
         # keep the defensive fallback for non-supervisor logins
         self.mode = (MODE_VIRTUAL if self.mode_switch.isChecked()
                      else MODE_REAL)
-        self.fixture_type = self.fixture_selector.fixture_type()
         self.accept()
 
     @staticmethod

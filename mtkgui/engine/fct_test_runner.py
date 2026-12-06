@@ -1254,8 +1254,9 @@ class FctTestRunner:
                     rssi = float(m.group(1))
                     results.append(FctStepResult(
                         "Wi-Fi Scan / RSSI",
-                        "PASS" if rssi >= w.rssi_min else "FAIL",
-                        f"RSSI {rssi} dBm vs min {w.rssi_min}",
+                        "PASS" if rssi >= w.host_rssi_min else "ERROR",
+                        f"host RSSI {rssi} dBm vs station min "
+                        f"{w.host_rssi_min} (station radio issue)",
                         duration=time.time() - t0))
                 else:
                     results.append(FctStepResult(
@@ -1267,7 +1268,7 @@ class FctTestRunner:
                 out = _adapter(host_runner, {
                     "mode": "rssi_only", "ssid": w.ap_ssid,
                     "expected_ssid": w.ap_ssid,
-                    "rssi_min": w.rssi_min}).run_test()
+                    "rssi_min": w.host_rssi_min}).run_test()
                 results.append(FctStepResult(
                     "Wi-Fi Scan / RSSI",
                     "PASS" if out["verdict"] == "Pass" else "FAIL",
@@ -1449,8 +1450,8 @@ class FctTestRunner:
                                  duration=time.time() - t0)
         rssi = float(m.group(1))
         return FctStepResult(
-            label, "PASS" if rssi >= b.rssi_min else "FAIL",
-            f"RSSI {rssi} dBm vs min {b.rssi_min}",
+            label, "PASS" if rssi >= b.dut_rssi_min else "FAIL",
+            f"DUT RSSI {rssi} dBm vs min {b.dut_rssi_min}",
             duration=time.time() - t0)
 
     def _bt_dut_side(self, serial, mode: str, b, label: str,
@@ -1495,7 +1496,7 @@ class FctTestRunner:
                     {"bluetooth": {
                         "mode": mode, "expected_name": b.expected_name,
                         "scan_retries": b.scan_retries,
-                        "rssi_min": b.rssi_min,
+                        "rssi_min": b.host_rssi_min,
                         "wav": b.test_tone,
                         "tone_start_s": float(b.tone_start_s),
                         "tone_end_s": float(b.tone_end_s),

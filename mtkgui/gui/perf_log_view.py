@@ -59,6 +59,12 @@ class PerfLogDialog(QDialog):
         self.btn_open_dir = QPushButton("Open log folder")
         self.btn_open_dir.clicked.connect(self._open_folder)
         row.addWidget(self.btn_open_dir)
+        self.btn_export = QPushButton("Export Markdown…")
+        self.btn_export.setToolTip(
+            "Export the current timing log as a Markdown report "
+            "(slow spans + STALL stack evidence)")
+        self.btn_export.clicked.connect(self._export_markdown)
+        row.addWidget(self.btn_export)
         root.addLayout(row)
 
         self.chk_stalls = QCheckBox("Only stalls / slow / exceptions")
@@ -173,6 +179,40 @@ class PerfLogDialog(QDialog):
         if path is None:
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+
+    def _export_markdown(self) -> None:
+        """ID 29: write the visible log as a Markdown report."""
+        from pathlib import Path
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        default = self._st.log_file_path()
+        suggested = (str(default.with_suffix(".md")) if default is not None
+                     else "performance_timing.md")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export performance log", suggested,
+            "Markdown (*.md);;All files (*)")
+        if not path:
+            return
+        lines = self._st.recent_lines(_VIEW_LINES)
+        body = [
+            "# MTK GUI Performance Timing Report",
+            "",
+            f"- Generated: {__import__('datetime').datetime.now().isoformat(timespec='seconds')}",
+            f"- Source: {default or 'in-memory view'}",
+            f"- Lines: {len(lines)}",
+            "",
+            "```text",
+            "".join(lines).rstrip(),
+            "```",
+            "",
+        ]
+        try:
+            Path(path).write_text("\n".join(body), encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.warning(self, "Export failed", str(exc))
+            return
+        self.btn_export.setText("Exported")
+        QTimer.singleShot(1200, lambda: self.btn_export.setText(
+            "Export Markdown…"))
 
 
 def show_log(parent=None) -> PerfLogDialog:

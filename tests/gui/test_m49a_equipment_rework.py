@@ -104,7 +104,7 @@ def test_empty_operation_name_never_saves_custom_operation(qapp, monkeypatch):
 # ---------------------------------------------------------------------------
 def test_left_column_lists_only_configurable_hardware(page):
     assert [(group, len(entries)) for group, entries in LEFT_ENTRIES] == [
-        ("Instruments", 5), ("Fixture", 1), ("Peripherals", 9)]
+        ("Instruments", 3), ("Fixture", 1), ("Peripherals", 7)]
     labels = [label for _g, entries in LEFT_ENTRIES
               for _key, label, _kind, _src in entries]
     for banned in ("display", "microphone", "speaker", " sd ", "usb",
@@ -137,15 +137,13 @@ def test_left_entries_has_no_dut_group():
     assert "dut_ssh" not in keys
 
 
-def test_optional_entry_renders_disabled_not_developed(page):
-    """m122: the badge is short ("N/A") so it fit the 92 px column; the
-    long caption is the tooltip. Still greyed and non-clickable."""
-    for key in ("rf_test_set",):
-        badge = page.entry_buttons[key]["optional"]
-        assert badge.text() == "N/A"
-        assert "Not developed" in badge.toolTip()
-        assert badge.isEnabled() is False
-        assert badge.cursor().shape() == Qt.CursorShape.ForbiddenCursor
+def test_removed_placeholders_are_absent(page):
+    """M193: Identify / RF Test Set / Debugger are zero-trace removals."""
+    keys = [key for _g, entries in LEFT_ENTRIES
+            for key, _label, _kind, _src in entries]
+    assert "rf_test_set" not in keys
+    assert "debugger" not in keys
+    assert not hasattr(page, "btn_identify")
 
 
 def test_left_column_collapses_and_expands(page):
@@ -263,7 +261,17 @@ def test_instrument_row_has_led(page):
     assert page.btn_selftest_all.text() == "Self-Test All"
 
 
-def test_refresh_runs_in_background_and_does_not_block(page, qapp):
+def test_refresh_runs_in_background_and_does_not_block(
+        page, qapp, monkeypatch):
+    from mtkgui import instrument_probe
+
+    def _found():
+        return {role: {"present": True, "model": model, "reason": ""}
+                for role, model in (("daq973a", "DAQ973A"),
+                                    ("u2355a", "U2355A"),
+                                    ("n5747a", "N5747A"))}
+
+    monkeypatch.setattr(instrument_probe, "probe_instruments", _found)
     page._refresh_instruments()
     # the button flips to Busy immediately; the GUI thread was not held
     assert page.btn_refresh.text() == "Busy…"
@@ -275,7 +283,16 @@ def test_refresh_runs_in_background_and_does_not_block(page, qapp):
     assert page._instrument_selftest.get("psu") is not True
 
 
-def test_selftest_all_turns_led_green(page, qapp):
+def test_selftest_all_turns_led_green(page, qapp, monkeypatch):
+    from mtkgui import instrument_probe
+
+    def _found():
+        return {role: {"present": True, "model": model, "reason": ""}
+                for role, model in (("daq973a", "DAQ973A"),
+                                    ("u2355a", "U2355A"),
+                                    ("n5747a", "N5747A"))}
+
+    monkeypatch.setattr(instrument_probe, "probe_instruments", _found)
     page._selftest_all_instruments()
     assert page.btn_selftest_all.text() == "Busy…"
     _pump(qapp, lambda: page.btn_selftest_all.text() == "Self-Test All")

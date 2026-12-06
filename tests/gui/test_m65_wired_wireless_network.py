@@ -44,10 +44,10 @@ def _entries():
 # ------------------------------------------------------ left-column structure
 def test_host_pc_router_left_entries():
     entries = _entries()
-    assert entries["host_pc"] == ("Host PC", "group", None)
+    assert "host_pc" not in entries
+    assert "ssh_console" not in entries          # merged into Console Configuration
     assert entries["serial_console"][1] == "sub"
     assert entries["serial_console"][2] == ("host_pc", "serial")
-    assert entries["ssh_console"][2] == ("host_pc", "ssh")
     assert entries["rj45_wired"][2] == ("host_pc", "rj45")
     assert entries["wifi_wireless"][2] == ("host_pc", "wifi")
     assert entries["host_bt"][2] == ("host_pc", "bluetooth")
@@ -77,7 +77,7 @@ def test_serial_and_ssh_channel_defaults():
     serial = _default_serial_channels()
     assert list(serial) == [f"ser{i}" for i in range(1, 5)]
     for channel in serial.values():
-        assert channel == {"port": "", "baud": "115200", "data": "8",
+        assert channel == {"baud": "115200", "data": "8",
                            "parity": None, "stop": "1", "flow": None}
     assert _default_ssh_channel() == {
         "ssh1": {"host": "", "port": "22", "user": "", "password": ""}}
@@ -115,12 +115,13 @@ def test_router_enable_disables_children(qapp):
 def test_serial_dialog_round_trips_channels(qapp):
     dlg = _SerialChannelsDialog(None, _default_serial_channels())
     try:
-        dlg._edits["ser1"]["port"].setText("/dev/ttyUSB0")
-        dlg._edits["ser2"]["baud"].setText("9600")
+        dlg._edits["ser1"]["baud"].setCurrentText("57600")
+        dlg._edits["ser2"]["baud"].setCurrentText("9600")
         values = dlg.values()
-        assert values["ser1"]["port"] == "/dev/ttyUSB0"
+        assert "port" not in values["ser1"]
+        assert values["ser1"]["baud"] == "57600"
         assert values["ser2"]["baud"] == "9600"
-        assert values["ser3"]["parity"] == ""
+        assert values["ser3"]["parity"] == "None"
     finally:
         dlg.deleteLater()
 
@@ -128,8 +129,8 @@ def test_serial_dialog_round_trips_channels(qapp):
 def test_ssh_dialog_round_trips_single_channel(qapp):
     dlg = _SshChannelDialog(None, _default_ssh_channel())
     try:
-        dlg._edits["host"].setText("192.168.1.60")
-        dlg._edits["user"].setText("root")
+        dlg._ssh_edits["host"].setText("192.168.1.60")
+        dlg._ssh_edits["user"].setText("root")
         values = dlg.values()
         assert values["ssh1"]["host"] == "192.168.1.60"
         assert values["ssh1"]["user"] == "root"
