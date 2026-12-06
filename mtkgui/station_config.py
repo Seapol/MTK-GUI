@@ -370,6 +370,127 @@ def station_channels(data: dict) -> list[dict]:
             if isinstance(ch, dict)]
 
 
+_FALSE_WORDS = {"", "0", "false", "no", "off", "none", "disabled"}
+
+
+def _truthy(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() not in _FALSE_WORDS
+
+
+def _as_int(value, default):
+    """Tolerant int for hand-edited station fields."""
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def console_groups_from_station(data: dict) -> dict:
+    """Legacy station ``console`` section -> Equipment dialog groups.
+
+    Old station files keep their serial / SSH parameters in a separate
+    ``console`` list, while the Equipment page keeps them under
+    ``host_pc.groups.serial`` / ``host_pc.groups.ssh``.  The startup
+    migration seeds the Equipment groups from that list so the first
+    Console Config edit cannot silently blank a port that only existed
+    in the legacy section.
+    """
+    serial: dict = {}
+    ssh: dict = {}
+    for entry in station_channels(data):
+        name = str(entry.get("name") or "")
+        params = dict(entry.get("params") or {})
+        if name.upper().startswith("SER"):
+            serial[name.lower()] = {
+                "port": str(params.get("port") or ""),
+                "baud": str(params.get("baudrate")
+                            or params.get("baud") or ""),
+                "data": str(params.get("bytesize_key")
+                            or params.get("data") or ""),
+                "parity": str(params.get("parity_key")
+                              or params.get("parity") or ""),
+                "stop": str(params.get("stopbits_key")
+                            or params.get("stop") or ""),
+                "flow": ("1" if _truthy(
+                    params.get("flow_control")
+                    if params.get("flow_control") is not None
+                    else params.get("flow")) else ""),
+            }
+        elif name.upper() == "SSH1":
+            ssh["ssh1"] = {
+                "host": str(params.get("host") or ""),
+                "port": str(params.get("port") or ""),
+                "user": str(params.get("username")
+                            or params.get("user") or ""),
+                "password": str(params.get("password") or ""),
+            }
+    return {"serial": serial, "ssh": ssh}
+
+
+def console_channels_from_equipment(equipment: dict, fallback=None) -> list[dict]:
+    """The five fixed station channels from the Equipment page groups.
+
+    Equipment > Host PC > Console Config is the single configuration
+    source for SER1-SER4 + SSH1.  The returned entries always contain
+    all five names; an empty port/host simply leaves that tab
+    unconfigured until the operator fills it in.
+
+    Field names differ between the Equipment group dialogs
+    (``baud`` / ``data`` / ``parity`` / ``stop`` / ``flow``) and the
+    serial worker (``baudrate`` / ``bytesize_key`` / ...), so this
+    adapter is the one place that translates them.
+    """
+    host = (equipment or {}).get("host_pc") or {}
+    # Accept both shapes: the live Equipment page keeps channels under
+    # ``host_pc.groups.serial`` while the station YAML flattens them to
+    # ``host_pc.serial``.  A mismatch here silently dropped every port
+    # and left the console tabs unconfigured (F1/F4).
+    groups = host.get("groups") or host
+    serials = groups.get("serial") or {}
+    ssh_group = groups.get("ssh") or {}
+    ssh = (ssh_group.get("ssh1") or {}) if isinstance(ssh_group, dict) else {}
+    old = {str(ch.get("name") or ""): ch for ch in (fallback or [])
+           if isinstance(ch, dict)}
+
+    def _fallback_params(name):
+        entry = old.get(name) or {}
+        base = dict(entry.get("params") or {})
+        return base
+
+    channels: list[dict] = []
+    for n in range(1, 5):
+        raw = serials.get(f"ser{n}") or {}
+        params = {
+            "port": str(raw.get("port") or ""),
+            "baudrate": _as_int(raw.get("baud"), 115200),
+            "bytesize_key": str(raw.get("data") or "8"),
+            "parity_key": str(raw.get("parity") or "None"),
+            "stopbits_key": str(raw.get("stop") or "1"),
+            "flow_control": _truthy(raw.get("flow")),
+        }
+        if not params["port"]:
+            legacy = _fallback_params(f"SER{n}")
+            if legacy.get("port"):
+                params = {**params, **legacy}
+        channels.append({"name": f"SER{n}", "kind": "serial",
+                         "params": params})
+
+    params = {
+        "host": str(ssh.get("host") or ""),
+        "port": _as_int(ssh.get("port"), 22),
+        "username": str(ssh.get("user") or ""),
+        "password": str(ssh.get("password") or ""),
+    }
+    if not params["host"]:
+        legacy = _fallback_params("SSH1")
+        if legacy.get("host"):
+            params = {**params, **legacy}
+    channels.append({"name": "SSH1", "kind": "ssh", "params": params})
+    return channels
+
+
 def station_instrument(data: dict, role: str) -> dict | None:
     """One instrument role snapshot from ``capabilities.instruments``."""
     caps = data.get("capabilities") or {}

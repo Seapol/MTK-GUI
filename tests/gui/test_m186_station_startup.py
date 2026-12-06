@@ -101,6 +101,10 @@ def test_startup_loads_console_ports(qapp, tmp_path, monkeypatch):
         w._ensure_secondary_ui()
         mc = w.workflow_page.multi_console
         assert mc.channels["ser1"]["params"]["port"] == "COM5"
+        # the legacy console list is migrated into the Equipment group,
+        # so the first Config save cannot blank it
+        groups = w.equipment_page.configs["host_pc"]["groups"]
+        assert groups["serial"]["ser1"]["port"] == "COM5"
     finally:
         w._run_active = False
         w.close()
@@ -171,6 +175,51 @@ def test_template_save_failure_does_not_crash_startup(qapp, tmp_path,
         assert w._station_readonly is True
         assert "Station config could not be created:" in \
             w.event_log.toPlainText()
+    finally:
+        w._run_active = False
+        w.close()
+        w.deleteLater()
+
+
+def test_equipment_console_edit_syncs_the_console_tabs(qapp, tmp_path,
+                                                       monkeypatch):
+    _write_station(tmp_path, _valid_station())
+    w = _make_window(monkeypatch, tmp_path)
+    try:
+        w._ensure_secondary_ui()
+        groups = w.equipment_page.configs["host_pc"]["groups"]
+        groups["serial"]["ser2"]["port"] = "COM9"
+        groups["serial"]["ser2"]["baud"] = "921600"
+        w._sync_console_channels()
+        params = w.workflow_page.multi_console.channels["ser2"]["params"]
+        assert params["port"] == "COM9"
+        assert params["baudrate"] == 921600
+        # blanking the Equipment field must clear the tab value, not
+        # keep it through the old merge path
+        groups["serial"]["ser2"]["port"] = ""
+        w._sync_console_channels()
+        assert w.workflow_page.multi_console.channels["ser2"]["params"][
+            "port"] == ""
+        assert w.workflow_page.multi_console.channels["ser2"]["row"].\
+            combo_port.currentText() == ""
+    finally:
+        w._run_active = False
+        w.close()
+        w.deleteLater()
+
+
+def test_console_config_request_builds_equipment_on_demand(
+        qapp, tmp_path, monkeypatch):
+    """F4: the Console Config request routes to Equipment serial/SSH."""
+    w = _make_window(monkeypatch, tmp_path)
+    try:
+        seen = []
+        monkeypatch.setattr(
+            EquipmentPage, "open_console_config",
+            lambda self, group: seen.append(group))
+        w.workflow_page.multi_console.config_requested.emit("ser2")
+        assert w._secondary_built is True
+        assert seen == ["serial"]
     finally:
         w._run_active = False
         w.close()

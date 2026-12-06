@@ -67,6 +67,7 @@ datas = [
     ('config/permissions.json', 'config'),
     ('config/report_paths.json', 'config'),
     ('config/settings.json', 'config'),
+    ('config/command_library.json', 'config'),
     ('config/rules', 'config/rules'),
     ('resources', 'resources'),
     # M46: the project-assets TEMPLATE ships inside _internal/assets.

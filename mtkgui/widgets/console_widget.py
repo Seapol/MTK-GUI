@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGroupBox,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QMenu,
     QPushButton,
@@ -29,7 +30,6 @@ from ..ansi import AnsiDecoder
 from ..gui.yamlbuild.fct_authoring import (
     annotations_to_recorded_steps,
     annotations_to_steps,
-    detect_yesno_points,
 )
 from ..gui.yamlbuild.fct_capture import (
     ANNOTATION_COMMAND,
@@ -117,7 +117,9 @@ class ConsoleWidget(QGroupBox):
         self._capture_buffer = None
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 4, 4, 4)
         bar = QHBoxLayout()
+        bar.setSpacing(3)
 
         self.check_timestamp = QCheckBox("Timestamp")
         self.check_timestamp.setChecked(False)
@@ -129,6 +131,7 @@ class ConsoleWidget(QGroupBox):
         # the text (case-insensitive) are appended to the log
         self.edit_filter = QLineEdit()
         self.edit_filter.setPlaceholderText("Filter...")
+        self.edit_filter.setMinimumWidth(128)
         self.edit_filter.setMaximumWidth(140)
         self.edit_filter.setToolTip(
             "Log filter: only incoming lines containing this text are "
@@ -160,14 +163,6 @@ class ConsoleWidget(QGroupBox):
             "Record a console session: every TX becomes its own FCT step; "
             "the RX after each TX is attached to that step. A Yes/No "
             "prompt becomes an operator-confirm step boundary")
-        self.btn_generate = QPushButton("Generate step")
-        self.btn_generate.setObjectName("flat")
-        self.btn_generate.setToolTip(
-            "Turn this console's annotations into draft FCT steps in the "
-            "shared capture buffer")
-        self.btn_generate.setVisible(False)
-        self.btn_generate.setEnabled(False)
-        self.btn_generate.clicked.connect(self._generate_step)
 
         # Annotate and Record are two capture modes; exactly one may be
         # active.  Both accept the same right-click annotations; the
@@ -187,10 +182,17 @@ class ConsoleWidget(QGroupBox):
         bar.addStretch(1)
         bar.addWidget(self.btn_annotate)
         bar.addWidget(self.btn_record)
-        bar.addWidget(self.btn_generate)
         bar.addWidget(btn_clear)
         bar.addWidget(btn_save)
         layout.addLayout(bar)
+
+        # F6: Generate lives only in the log's right-click menu; this
+        # one-line hint tells the operator what a right-click will do in
+        # the active mode.
+        self.lbl_capture_hint = QLabel("")
+        self.lbl_capture_hint.setObjectName("hint")
+        self.lbl_capture_hint.setWordWrap(True)
+        layout.addWidget(self.lbl_capture_hint)
 
         self.view = _ConsoleOutput()
         self.view.setObjectName("console")
@@ -203,6 +205,7 @@ class ConsoleWidget(QGroupBox):
         layout.addWidget(self.view, 1)
 
         self.set_background(self.bg_color)
+        self._update_capture_hint()
 
     def set_accent(self, color):
         """Set the per-channel tag color (RX>> / TX>> / SYS>> prefix)."""
@@ -433,7 +436,6 @@ class ConsoleWidget(QGroupBox):
         if first_block is None:
             first_block = self.view.document().blockCount() - 1
         self._tag_blocks(first_block, "rx")
-        self._auto_detect_interactions(first_block, data)
         self._scroll()
 
     def _text_allowed(self, text: str) -> bool:
@@ -471,8 +473,7 @@ class ConsoleWidget(QGroupBox):
         """Bind the application-level CaptureBuffer (one main-window
         instance shared by every console and node 06)."""
         self._capture_buffer = buffer
-        self.btn_generate.setEnabled(self._capture_active()
-                                     and buffer is not None)
+        self._update_capture_hint()
 
     def annotations(self):
         """This console's annotations, in selection order (copy)."""
@@ -488,13 +489,25 @@ class ConsoleWidget(QGroupBox):
         return bool(self.btn_record.isChecked())
 
     def _on_capture_mode_toggled(self, _button, _checked) -> None:
-        """Show / enable Generate for the active capture mode."""
-        active = self._capture_active()
-        self.btn_generate.setVisible(active)
-        self.btn_generate.setEnabled(active
-                                     and self._capture_buffer is not None)
-        self.btn_generate.setText("Generate steps" if self._record_active()
-                                  else "Generate step")
+        """Refresh the right-click hint for the active capture mode."""
+        self._update_capture_hint()
+
+    def _update_capture_hint(self):
+        """One-line mode hint; Generate has no toolbar button."""
+        label = getattr(self, "lbl_capture_hint", None)
+        if label is None:
+            return
+        if not self._capture_active():
+            label.setText(
+                "Select Annotate or Record, then right-click the log to "
+                "build steps.")
+        elif self._record_active():
+            label.setText(
+                "Right-click TX/RX -> Mark -> Generate N steps.")
+        else:
+            label.setText(
+                "Right-click TX/RX -> Mark -> Generate 1 step.")
+        label.setStyleSheet("color: rgb(102, 102, 102);")
 
     def _on_annotate_toggled(self, checked):
         """Backward-compatible entry point used by callers/tests."""
@@ -509,17 +522,51 @@ class ConsoleWidget(QGroupBox):
     def _selection(self):
         """``(text, source, position)`` of the current selection.
 
-        Source is one of ``tx`` / ``rx`` / ``sys`` / ``""`` (unknown or no
-        selection); position is the selection start in the document."""
+        F8: a TX selection always expands to the complete command block;
+        a TX/RX mix, a cross-TX selection or a cross-RX-block selection
+        is rejected (return empty).  RX substrings inside one RX block
+        are allowed because boot logs often need a keyword, not the whole
+        line.
+        """
         cursor = self.view.textCursor()
         if not cursor.hasSelection():
             return "", "", -1
+        start = min(cursor.selectionStart(), cursor.selectionEnd())
+        end = max(cursor.selectionStart(), cursor.selectionEnd())
+        document = self.view.document()
+        start_block = document.findBlock(start).blockNumber()
+        # selectionEnd is an exclusive boundary: when it sits exactly at
+        # the start of the next block that block is not selected.
+        end_block = document.findBlock(max(start, end - 1)).blockNumber()
+        if start_block != end_block:
+            return "", "", -1
+        block = document.findBlock(start)
+        source = self._block_kinds.get(block.blockNumber(), "")
+        if source not in ("tx", "rx"):
+            return "", "", -1
+        if source == "tx":
+            text = block.text().strip()
+            # an optional timestamp prefix is display-only, never part
+            # of the command
+            text = re.sub(
+                r"^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}\]\s*", "",
+                text)
+            if not text:
+                return "", "", -1
+            return text, "tx", block.position()
         text = cursor.selectedText().replace("\u2029", "\n").strip()
         if not text:
             return "", "", -1
-        block = self.view.document().findBlock(cursor.selectionStart())
-        return (text, self._block_kinds.get(block.blockNumber(), ""),
-                cursor.selectionStart())
+        return text, "rx", start
+
+    def _tx_selection_cursor(self, position):
+        """A cursor selecting the complete TX command block."""
+        block = self.view.document().findBlock(position)
+        cursor = QTextCursor(self.view.document())
+        cursor.setPosition(block.position())
+        cursor.setPosition(block.position() + len(block.text()),
+                           QTextCursor.KeepAnchor)
+        return cursor
 
     def selection_kind(self):
         """``command`` for a TX selection, ``rx`` for RX, ``""`` otherwise
@@ -550,37 +597,26 @@ class ConsoleWidget(QGroupBox):
                                            ANNOTATION_INTERACTION):
             return False
         cursor = self.view.textCursor()
+        if source == "tx":
+            # F8: annotate the full command block, not the partial drag
+            cursor = self._tx_selection_cursor(position)
+            selection = "full_tx"
+        else:
+            block = self.view.document().findBlock(position)
+            whole = re.sub(
+                r"^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}\]\s*", "",
+                block.text()).strip()
+            selection = "full_rx" if text == whole else "partial_rx"
+            if kind == ANNOTATION_INTERACTION:
+                selection = "interaction"
         fmt = QTextCharFormat()
         fmt.setBackground(_ANNOTATION_HIGHLIGHTS[kind])
         cursor.mergeCharFormat(fmt)
         self.view.setTextCursor(cursor)
         self._annotations.append(CaptureAnnotation(
-            text, kind, self.role_key, position=position))
+            text, kind, self.role_key, position=position,
+            selection=selection))
         return True
-
-    def _auto_detect_interactions(self, first_block, data):
-        """Tag a Yes / No prompt appended by the last RX chunk.
-
-        Only active in annotate mode; the rendered RX text is never
-        modified (the prompt just gains an annotation).
-        """
-        if not self._capture_active():
-            return
-        raw = (data.decode("utf-8", "ignore")
-               if isinstance(data, (bytes, bytearray)) else str(data))
-        prompts = detect_yesno_points(raw)
-        if not prompts:
-            return
-        document = self.view.document()
-        start = document.findBlock(first_block).position()
-        for prompt in prompts:
-            found = document.find(prompt, start)
-            if found.isNull():
-                break
-            self._annotations.append(CaptureAnnotation(
-                prompt, ANNOTATION_INTERACTION, self.role_key,
-                position=found.selectionStart()))
-            start = found.selectionEnd()
 
     def _on_view_context_menu(self, pos):
         if not self._capture_active():
@@ -589,23 +625,46 @@ class ConsoleWidget(QGroupBox):
             return
         _text, source, _position = self._selection()
         menu = QMenu(self.view)
+        mark_menu = menu.addMenu("Mark")
         if source == "tx":
-            menu.addAction(
-                "Mark as Command",
+            mark_menu.addAction(
+                "Command (full TX line)",
                 lambda: self.annotate_selection(ANNOTATION_COMMAND))
         elif source == "rx":
-            menu.addAction(
-                "Mark as Expected PASS",
+            mark_menu.addAction(
+                "Expected PASS (RX selection)",
                 lambda: self.annotate_selection(ANNOTATION_EXPECT_PASS))
-            menu.addAction(
-                "Mark as Expected FAIL",
+            mark_menu.addAction(
+                "Expected FAIL (RX selection)",
                 lambda: self.annotate_selection(ANNOTATION_EXPECT_FAIL))
-            menu.addAction(
-                "Mark as Yes/No interaction",
+            mark_menu.addAction(
+                "Yes/No interaction (RX selection)",
                 lambda: self.annotate_selection(ANNOTATION_INTERACTION))
-        if menu.isEmpty():
-            action = menu.addAction("Select TX / RX text to annotate")
+        else:
+            mark_menu.setEnabled(False)
+            action = mark_menu.addAction("Select TX / RX text first")
             action.setEnabled(False)
+        menu.addSeparator()
+        if not self._annotations:
+            action = menu.addAction("Generate steps (No annotations yet)")
+            action.setEnabled(False)
+        else:
+            factory = (annotations_to_recorded_steps
+                       if self._record_active() else annotations_to_steps)
+            try:
+                count = len(factory(
+                    self._annotations, self.role_key,
+                    name_prefix="preview"))
+            except Exception:            # noqa: BLE001 - menu must open
+                count = 1
+            action = menu.addAction(
+                f"Generate {count} step" + ("" if count == 1 else "s"))
+            action.setEnabled(self._capture_buffer is not None
+                              and count > 0)
+            if self._capture_buffer is None:
+                action.setToolTip("No capture buffer bound")
+            else:
+                action.triggered.connect(self._generate_step)
         menu.exec(self.view.mapToGlobal(pos))
 
     def _generate_step(self, _checked=False):
@@ -629,9 +688,11 @@ class ConsoleWidget(QGroupBox):
                          else f"Console {self.role_key} capture"))
         if not steps:
             return None
-        for index, step in enumerate(steps):
-            self._capture_buffer.add_step(
-                step, self._annotations if index == 0 else [])
+        label = (f"Console {self.role_key} record"
+                 if self._record_active()
+                 else f"Console {self.role_key} capture")
+        groups = [self._annotations] + [[] for _ in steps[1:]]
+        self._capture_buffer.add_batch(steps, groups, label=label)
         self._annotations = []
         return steps[-1]
 

@@ -67,7 +67,7 @@ def test_tagged_yesno_splits_two_listen_segments():
         "Console_serial", "MessageYesNotoConsole", "Console_serial"]
 
 
-def test_auto_detection_keeps_the_surrounding_rx():
+def test_manual_interaction_keeps_the_surrounding_rx():
     assert detect_yesno_points("Continue? [y/n] or (Y/N)") == \
         ["[y/n]", "(Y/N)"]
     console = ConsoleWidget("dut", "DUT", "dut.log")
@@ -78,9 +78,13 @@ def test_auto_detection_keeps_the_surrounding_rx():
         assert "BEFORE" in text
         assert "Continue? [y/n]" in text
         assert "AFTER" in text
+        # F6: boot-log prompts are never auto-tagged; the operator
+        # marks the prompt explicitly, then the surrounding RX
         detected = [a for a in console.annotations()
                     if a.kind == ANNOTATION_INTERACTION]
-        assert [a.text for a in detected] == ["[y/n]"]
+        assert detected == []
+        _select(console, "[y/n]")
+        assert console.annotate_selection(ANNOTATION_INTERACTION) is True
         _select(console, "BEFORE")
         assert console.annotate_selection(ANNOTATION_EXPECT_PASS) is True
         _select(console, "AFTER")
@@ -88,7 +92,7 @@ def test_auto_detection_keeps_the_surrounding_rx():
 
         buffer = CaptureBuffer()
         console.set_capture_buffer(buffer)
-        console.btn_generate.click()
+        console._generate_step()
         steps = buffer.steps()
         # log order wins: BEFORE -> confirm -> AFTER
         assert [(step.category, step.type) for step in steps] == [

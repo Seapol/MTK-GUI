@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
@@ -28,6 +30,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMenu,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
@@ -116,9 +119,10 @@ class BuildFctSequencePanel(QWidget):
         # M159: pull the steps drafted from console annotations
         self.btn_import = QPushButton("Import from Console capture")
         self.btn_import.setToolTip(
-            "Append the steps captured in the Test Work Flow console")
+            "Preview captured batches and append or insert the selected "
+            "steps into this FCT sequence")
         self.btn_import.setEnabled(False)
-        self.btn_import.clicked.connect(self._import_capture)
+        self.btn_import.clicked.connect(self._import_capture_dialog)
         self.btn_delete = QPushButton("Delete")
         self.btn_duplicate = QPushButton("Duplicate")
         self.btn_move_up = QPushButton("Move up")
@@ -459,14 +463,110 @@ class BuildFctSequencePanel(QWidget):
 
 
     def _refresh_import_button(self) -> None:
-        self.btn_import.setEnabled(self._capture_buffer is not None
-                                   and not self._capture_buffer.is_empty())
+        buffer = self._capture_buffer
+        pending = len(buffer.batches()) if buffer is not None else 0
+        self.btn_import.setEnabled(buffer is not None and pending > 0)
+        self.btn_import.setText(
+            "Import from Console capture"
+            + (f" ({pending})" if pending else ""))
 
-    def _import_capture(self) -> None:
-        """Append every captured step, then clear the buffer."""
+    def _import_capture_dialog(self) -> None:
+        """Preview capture batches and choose which ones to import."""
         if self._capture_buffer is None:
             return
-        captured = self._capture_buffer.steps()
+        batches = self._capture_buffer.batches()
+        if not batches:
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Import from Console capture")
+        dlg.setMinimumWidth(720)
+        layout = QVBoxLayout(dlg)
+        info = QLabel(
+            "Each Generate on a Console tab is one batch. Tick the batches "
+            "to import; unticked batches stay in the buffer.")
+        info.setWordWrap(True)
+        layout.addWidget(info)
+
+        table = QTableWidget(len(batches), 5)
+        table.setHorizontalHeaderLabels(
+            ["Import", "Batch", "Steps", "Selection", "Preview"])
+        table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(
+            4, QHeaderView.Stretch)
+        for row, batch in enumerate(batches):
+            check = QTableWidgetItem()
+            check.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled)
+            check.setCheckState(Qt.Checked)
+            table.setItem(row, 0, check)
+            table.setItem(row, 1, QTableWidgetItem(batch.label))
+            table.setItem(row, 2, QTableWidgetItem(str(len(batch.steps)))
+                          )
+            marks = {
+                str(getattr(annotation, "selection", "full"))
+                for group in batch.annotations for annotation in group
+            }
+            selection = ", ".join(sorted(marks)) or "full"
+            table.setItem(row, 3, QTableWidgetItem(selection))
+            preview = "; ".join(
+                f"{step.name}: {step.command or step.expect_pass or ''}"
+                for step in batch.steps[:3])
+            if len(batch.steps) > 3:
+                preview += f"; ... (+{len(batch.steps) - 3})"
+            table.setItem(row, 4, QTableWidgetItem(preview))
+        table.resizeColumnsToContents()
+        layout.addWidget(table, 1)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Position"))
+        position = QComboBox()
+        position.addItems(["Append to end", "Insert after selected step"])
+        position.setToolTip(
+            "Append is the default; insert places the imported steps "
+            "immediately after the currently selected FCT row")
+        row.addWidget(position)
+        row.addStretch(1)
+        layout.addLayout(row)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dlg.accept)
+        buttons.rejected.connect(dlg.reject)
+        layout.addWidget(buttons)
+
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        chosen = [
+            batch.batch_id for row, batch in enumerate(batches)
+            if table.item(row, 0).checkState() == Qt.Checked
+        ]
+        if not chosen:
+            QMessageBox.information(
+                self, "Import", "Select at least one capture batch.")
+            return
+        mode = "insert" if position.currentIndex() == 1 else "append"
+        selected = self.table.currentRow() if mode == "insert" else None
+        if mode == "insert" and selected < 0:
+            QMessageBox.information(
+                self, "Import",
+                "Select an FCT row first, or choose Append to end.")
+            return
+        self._import_capture(chosen, mode, selected)
+
+    def _import_capture(self, batch_ids=None, position="append",
+                        selected_index=None) -> None:
+        """Import selected capture batches into this sequence.
+
+        ``batch_ids=None`` imports every pending batch (backward
+        compatible path).  Only the imported batches leave the buffer.
+        """
+        if self._capture_buffer is None:
+            return
+        if batch_ids is None:
+            captured = self._capture_buffer.steps()
+            self._capture_buffer.clear()
+        else:
+            captured = self._capture_buffer.take_batches(batch_ids)
         if not captured:
             return
         sequence = self.sequence()
@@ -478,11 +578,17 @@ class BuildFctSequencePanel(QWidget):
                     index += 1
                 step.name = f"{base} ({index})"
             names.add(step.name)
-            sequence.steps.append(step)
-        self._capture_buffer.clear()
+        if position == "insert" and selected_index is not None:
+            at = max(0, min(int(selected_index) + 1,
+                            len(sequence.steps)))
+            sequence.steps[at:at] = list(captured)
+            first = at
+        else:
+            sequence.steps.extend(captured)
+            first = len(sequence.steps) - len(captured)
         self.set_sequence(sequence)
         self.content_changed.emit()
-        self.table.setCurrentCell(len(sequence.steps) - 1, 0)
+        self.table.setCurrentCell(first, 0)
 
     # ------------------------------------------------------------- gate
     def validate(self) -> tuple[bool, str]:

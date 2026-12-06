@@ -533,18 +533,14 @@ def apply_config(config, workflow_page, equipment_page,
             refresh()
 
     # console channels defined by the project. A present 'console'
-    # section is authoritative: channels not in the project are removed
-    # and an empty list resets to one default serial channel. Older
-    # files without the section keep whatever is currently configured.
+    # section only selects which station tabs auto-connect; the tab
+    # set itself is owned by Equipment / station config and is never
+    # removed by a project file.
     mc = workflow_page.multi_console
     if "console" in config:
-        keys = mc.apply_yaml_channels(config["console"] or [],
-                                      station_channels=station_channels)
-        for key in list(mc.channels):
-            if key not in keys:
-                mc.remove_channel(key)
-    if not mc.channels:
-        mc.add_serial()
+        mc.apply_yaml_channels(config["console"] or [],
+                               station_channels=station_channels)
+    mc.ensure_station_channels()
 
     # Yaml Build model state (parse result / channel allocation /
     # power tree draft / module params): restored when the project

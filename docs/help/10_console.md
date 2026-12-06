@@ -10,66 +10,73 @@ the channel read buffers to judge the DUT output.
 
 ## Channels
 
-- **1-4 serial channels** (`SER1` ... `SER4`) and **0-1 SSH channel**
-  (`SSH1`), each shown as one compact row.
+- The panel has **five fixed tabs**: `SER1` ... `SER4` and `SSH1`.
+  Tabs always exist; an unconfigured tab stays visible and tells the
+  operator to open `Config`.
 - Per-channel accent colors identify the channels at a glance:
-  - `SER1` green, `SER2` yellow, `SER3` orange, `SER4` red.
-  - `SSH1` blue.
-- One serial channel always exists; with no project YAML loaded the
-  panel is cleared and `Add Serial` / `Add SSH` rebuild rows.
-- `Add Serial` adds a row and immediately opens that row's serial
-  connection settings dialog. Cancelling the dialog removes the
-  just-added row again (no empty phantom row is left behind).
-- Loading a project applies the YAML `console` section: existing
-  channels of the same kind are reused in order, missing ones are
-  added, and the YAML channel keys are remembered for the pre-FCT
-  auto-connect.
+  `SER1` green, `SER2` yellow, `SER3` orange, `SER4` red, `SSH1` blue.
+- **Help** in the panel header opens this page.
+- Each tab header carries four actions:
+  - **Config** - jumps to Equipment > Host PC > serial / ssh and opens
+    the matching Console Config dialog. Saving there updates the tab
+    immediately.
+  - **Open** / **Close** - connect / disconnect the channel. They are
+    mutually exclusive: `Close` is grey while offline, `Open` is grey
+    while online.
+  - **Float** - pops the channel out into its own console window; dock
+    it back from that window.
+- **Equipment > Host PC** is the single source of channel parameters
+  (ports, baud, host, user). The project YAML `console` section only
+  selects which of the five tabs are auto-connected before FCT; it
+  never creates or deletes tabs.
+- Loading a project keeps all five tabs; only the remembered
+  auto-connect set changes. Closing the project clears logs and
+  disconnects, but keeps the five tabs.
 
-## Channel Row
+## Connection Parameters
 
-Each row contains (serial rows differ from SSH rows):
+`Config` on a tab (or the matching group in Equipment) opens:
 
-- Colored label badge (`SER1`, ... / `SSH1`).
-- Serial: compact **port dropdown** (editable; lists the system ports
-  as `COMxx  -  description`; the popup widens to the longest entry)
-  and an editable **baud** dropdown (default `115200`).
-- SSH: **host** field (e.g. `192.168.1.10`), **port** spin box
-  (1-65535, default 22) and **user** field (e.g. `root`).
-- `Open` / `Close` button - connects / disconnects the channel. When
-  connected the button reads `Close` in red.
-- `Console` button - opens the pop-out console window.
-- `⚙` button - advanced connection parameters dialog.
-- `×` button - removes the channel (it is closed first). The top-bar
-  `Remove` button removes the last channel.
-- `RX: n  TX: n` - live byte counters per channel.
-
-### Connection Parameters
-
-The `⚙` dialog (or a double-click inside the console output area)
-opens the per-channel settings:
-
-- **Serial Connection Settings**: `Port` (dropdown + `Refresh`),
-  `Baud` (editable), `Data bits` (default 8), `Parity` (default None),
-  `Stop bits` (default 1).
-- **SSH Connection Settings**: `Host`, `Port`, `User`, `Password`
-  (masked).
+- **Serial Console - Configuration**: four channel blocks
+  (`SER1`...`SER4`), each with `Port` (dropdown + `Refresh`),
+  `Baud` (editable, default 115200), `Data bits` (8), `Parity` (None),
+  `Stop bits` (1), `Flow control`.
+- **SSH Console - Configuration**: `Host`, `Port` (default 22), `User`,
+  `Password` (masked).
 - Changes while a channel is online are applied on the next `Open`.
 
 ### Open / Close Behavior
 
-- `Open` first copies the inline row fields into the channel
-  parameters.
+- `Open` copies the configured parameters into the channel before
+  starting the worker.
 - In Real mode the endpoint must be configured: with no serial port
-  (or no SSH host) set, the parameters dialog opens automatically and
-  the channel is not opened until a valid endpoint exists.
-- The connection is established in a background worker thread; the
-  console log shows `Connected <port> @ <baud>` (serial) or
+  (or no SSH host), the Equipment Console Config opens automatically
+  and the channel is not opened until a valid endpoint exists.
+- The connection runs in a background worker thread; the console log
+  shows `Connected <port> @ <baud>` (serial) or
   `Connected <user>@<host>:<port>` (SSH) and later
   `Channel disconnected`.
 - **Virtual mode** needs no hardware: serial channels open a simulated
   DUT (boot log, shell prompt, rule-based command replies), SSH shows
   a simulated connection banner.
 - `Close` stops the worker; the log content is kept.
+
+## Linux Command Helper
+
+The collapsible `Cmd Helper: Linux` strip sits above the Send row.
+
+- The single-line header keeps the `All` / `Diagnostics` / `Control`
+  group filter, the search box and the `Float` button available; the
+  chip viewport collapses to that one line.
+- `Diagnostics` commands are read-only (system / kernel / network /
+  USB / PCI inspection) and only fill the Send line.
+- `Control` commands are reversible changes (link up/down, service
+  restart, cache drop). They ask for confirmation before filling the
+  Send line; they never send by themselves.
+- The expanded view shows up to four rows of chips; the remaining
+  commands scroll. `Float` opens the full palette in its own window.
+- Formatting, erase, reboot and flash commands are deliberately not in
+  the library.
 
 ## Console Log Area
 
@@ -98,7 +105,7 @@ area offers:
 
 ## Pop-out Console Window
 
-Click `Console` on a channel row (or reuse the window) to pop out the
+Click `Float` on a tab header (or reuse the window) to pop out the
 dedicated per-channel window (minimum size 1200 x 800). It hosts the
 console log area and a send panel.
 
@@ -133,29 +140,42 @@ the other how received data is displayed.
 
 ## Capture FCT Steps from the Console
 
-The console can turn an observed session into draft FCT steps. Nothing
-is written to the project YAML until node 07 applies the sequence.
+The console turns an observed session into draft FCT steps. Nothing is
+written to the project YAML until node 07 applies the sequence.
 
-- Tick **Annotate** or **Record** (one mode at a time). Both use the
-  same right-click tagging:
-  - TX selection -> **Mark as Command**
-  - RX selection -> **Mark as Expected PASS** / **Expected FAIL**
-  - A Yes / No prompt -> **Mark as Yes/No interaction**
-- **Annotate** / **Generate step** combines this console's annotations
-  into ONE step (the TX commands are newline-joined).
-- **Record** / **Generate steps** cuts at every TX: each command
+- Tick **Annotate** or **Record** (one mode at a time). The header
+  shows the active hint; **Generate has no toolbar button** - it lives
+  in the console log's right-click menu.
+- Right-click a selection -> **Mark**:
+  - TX -> `Command (full TX line)`
+  - RX -> `Expected PASS (RX selection)` /
+    `Expected FAIL (RX selection)` / `Yes/No interaction`
+  - A TX selection always expands to the complete command line, even
+    when the drag covered only part of it. A TX/RX mixed selection or
+    a selection spanning two TX/RX blocks is rejected - mark one block
+    at a time. An RX keyword may be a substring of one RX block.
+- **Annotate** / `Generate 1 step` combines this console's annotations
+  into ONE step (TX commands are newline-joined).
+- **Record** / `Generate N steps` cuts at every TX: each command
   becomes its own step, and the RX after it (PASS / FAIL keywords)
   stays attached to that step. A leading RX starts a listen-only step;
-  a Yes / No interaction becomes an operator-confirm boundary.
-- Yes / No prompts are also auto-tagged while a capture mode is on;
-  the operator can still tag one manually.
-- The generated steps land in the application CaptureBuffer. Open
-  Yaml Build -> node 06 and press **Import from Console capture** to
-  append them to the FCT sequence, then edit names / channels / judge
-  fields as usual.
+  a Yes/No interaction becomes an operator-confirm boundary.
+- Auto Yes/No detection is disabled. A boot-log `[Y/N]` prompt does
+  not become a Confirm step unless the operator marks it with
+  `Yes/No interaction`.
+- Every Generate call creates one **capture batch**. Open Yaml Build ->
+  node 06 -> **Import from Console capture** to preview batches:
+  - `Selection` shows `full_tx` / `full_rx` / `partial_rx` /
+    `interaction`; invalid mixed selections never reach this dialog.
+  - Tick only the batches wanted; unticked batches stay in the buffer.
+  - Position: `Append to end` (default) or
+    `Insert after selected step`.
+- Capture batches belong to the current project. Loading or closing
+  another project clears the buffer, so a step can never leak into the
+  wrong product YAML.
 
-A set of generated steps is a DRAFT, not a verified test: check every
-row's channel and keyword before saving. A multi-TX session should use
+A generated set is a DRAFT, not a verified test: check every row's
+channel and keyword before saving. A multi-TX session should use
 **Record**, not **Annotate**, or all commands collapse into one step.
 
 ## FCT Message Tests and the Channel Buffer
@@ -222,17 +242,15 @@ with the elapsed `Duration (s)`.
 - The Event Log offers a right-click menu (`Copy` / `Clear` /
   `Save as`) and is auto-saved to a session log file per GUI run.
 - The status bar shows one LED per console channel, updated live on
-  channel add / remove / connect / disconnect.
+  connect / disconnect.
 
 ## Permissions
 
 - `Open` / `Close` (connect / disconnect) and viewing the console /
   pop-out window stay available for every role.
-- `Add Serial` / `Add SSH` / `Remove` require the `manage_channels`
-  permission.
-- Changing parameters (`⚙` dialog and the inline port / baud / host /
-  user fields) requires `edit_serial_params`; without it the fields
-  are read-only and the dialog shows
+- The five tabs are fixed; there is no Add / Remove action.
+- Changing parameters through **Config** requires `edit_serial_params`;
+  without it the dialog shows
   `Operator account cannot change channel parameters.`
 
 ## Common Errors and Recovery

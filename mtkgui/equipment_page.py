@@ -2797,6 +2797,9 @@ class EquipmentPage(QWidget):
     station_save_requested = Signal()
     # M100-fix3: one-line notices for the main-window Event Log
     log_line = Signal(str)
+    # the Host PC serial/SSH console groups were edited: the Console
+    # tabs must pick up the new endpoints immediately
+    console_config_changed = Signal()
 
     #: instrument dialog key -> status-bar LED abbreviation
     _INSTRUMENT_ABBR = {
@@ -3691,6 +3694,16 @@ class EquipmentPage(QWidget):
         return out
 
     # --------------------------------------------- grouped config entries
+    def open_console_config(self, group):
+        """Open Host PC > Console Config for ``serial`` or ``ssh``.
+
+        Called by a Console tab's Config button; the Equipment page is
+        the only place console endpoints are edited.
+        """
+        if group not in ("serial", "ssh"):
+            return
+        self._open_group_entry("host_pc", group)
+
     def _open_group_entry(self, owner, group, entry_key=None):
         cfg = self.configs.setdefault(owner, {"title": owner})
         groups = cfg.setdefault("groups", {})
@@ -3702,6 +3715,7 @@ class EquipmentPage(QWidget):
             if dlg.exec() == QDialog.DialogCode.Accepted:
                 groups[group] = dlg.values()
                 self.mark_dirty()
+                self.console_config_changed.emit()
             return
         if (owner, group) == ("host_pc", "ssh"):
             values = groups.setdefault(group, _default_ssh_channel())
@@ -3709,6 +3723,7 @@ class EquipmentPage(QWidget):
             if dlg.exec() == QDialog.DialogCode.Accepted:
                 groups[group] = dlg.values()
                 self.mark_dirty()
+                self.console_config_changed.emit()
             return
         if (owner, group) == ("host_pc", "bluetooth"):
             values = groups.setdefault(group, _default_group(owner, group))

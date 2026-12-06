@@ -776,6 +776,28 @@ class MainWindow(QMainWindow):
         self.equipment_page.set_status(
             f"Saved: {station_config.STATION_FILE_NAME}")
 
+    def _sync_console_channels(self):
+        """Push the Equipment Host PC console groups into the tabs.
+
+        Equipment > Host PC > Console Config is the single source for
+        SER1-SER4 + SSH1 parameters; Save writes the same values back
+        through ``station_channels()``.
+        """
+        from . import station_config
+        page = getattr(self, "equipment_page", None)
+        if page is None:
+            return
+        self.workflow_page.multi_console.apply_station_channels(
+            station_config.console_channels_from_equipment(
+                project_config.equipment_to_yaml(page.configs)))
+
+    def _open_console_config(self, key):
+        """Open the Equipment page's Console Config for a Console tab."""
+        self._build_secondary_ui()
+        self.tabs.setCurrentWidget(self.equipment_page)
+        group = "ssh" if str(key).startswith("ssh") else "serial"
+        self.equipment_page.open_console_config(group)
+
     # ---------------------------------------------------------------- UI
     def _build_ui(self):
         central = QWidget()
@@ -800,6 +822,10 @@ class MainWindow(QMainWindow):
         self.capture_buffer = CaptureBuffer()
         self.workflow_page.multi_console.set_capture_buffer(
             self.capture_buffer)
+        # F4: a Console tab's Config button must work before the lazy
+        # Equipment page exists; this handler builds it on demand.
+        self.workflow_page.multi_console.config_requested.connect(
+            self._open_console_config)
         # M78-3: the Tools > FCT Watchdog value (persisted app setting)
         self.workflow_page.fct_watchdog_s = load_fct_watchdog_s()
         # M83/C14: the Run press opens the instrument rack itself
@@ -1136,17 +1162,50 @@ class MainWindow(QMainWindow):
         self._secondary_scheduled = False
 
         self._equipment_page = EquipmentPage()
+        from . import station_config
         _startup_mark("ui: EquipmentPage built")
         # M186 B: a loaded station file is the startup truth for the
-        # equipment configs and the console channel parameters.
+        # equipment configs.  Console tabs and ports come from the
+        # Equipment page's Host PC groups (five fixed channels).
         if self._station_config:
+            # Host PC is a mandatory Equipment layer (F4 Console Config
+            # opens host_pc.serial / host_pc.ssh).  A hand-written or
+            # legacy station file may omit it; seed the factory group
+            # without resurrecting any optional instrument.
+            from .equipment_page import _mock_configs
+            station_equipment = dict(
+                self._station_config.get("equipment") or {})
+            station_equipment.setdefault(
+                "host_pc",
+                project_config.equipment_to_yaml(
+                    _mock_configs())["host_pc"])
             self._equipment_page.configs = \
-                project_config._equipment_from_yaml(
-                    self._station_config["equipment"])
+                project_config._equipment_from_yaml(station_equipment)
             self._equipment_page.refresh_from_configs()
-            from . import station_config
-            self.workflow_page.multi_console.apply_station_channels(
-                station_config.station_channels(self._station_config))
+            # Migrate the legacy station ``console`` list into the Equipment
+            # groups before the tabs are filled, otherwise the first Config
+            # save would blank a port that only lived in that legacy list.
+            legacy = station_config.console_groups_from_station(
+                self._station_config)
+            host = self._equipment_page.configs.setdefault(
+                "host_pc", {"title": "Host PC", "groups": {}})
+            groups = host.setdefault("groups", {})
+            for group_name in ("serial", "ssh"):
+                target = groups.setdefault(group_name, {})
+                for name, fields in (legacy.get(group_name) or {}).items():
+                    current = target.setdefault(name, {})
+                    for field, value in fields.items():
+                        if value and not str(
+                                current.get(field) or "").strip():
+                            current[field] = value
+        self.workflow_page.multi_console.apply_station_channels(
+            station_config.console_channels_from_equipment(
+                project_config.equipment_to_yaml(
+                    self._equipment_page.configs),
+                fallback=(station_config.station_channels(
+                    self._station_config) if self._station_config else None)))
+        self._equipment_page.console_config_changed.connect(
+            self._sync_console_channels)
         self._replace_secondary_tab(
             self._equipment_placeholder, self._equipment_page,
             "Equipment")
@@ -2420,8 +2479,12 @@ class MainWindow(QMainWindow):
                 config, self.workflow_page, self.equipment_page,
                 self.yaml_build_page.model,
                 station_channels=(
-                    station_config.station_channels(self._station_config)
-                    if self._station_config else None))
+                    station_config.console_channels_from_equipment(
+                        project_config.equipment_to_yaml(
+                            self.equipment_page.configs),
+                        fallback=(station_config.station_channels(
+                            self._station_config)
+                            if self._station_config else None))))
 
     def _yaml_finish(self, path: str) -> None:
         self._sync_rails_to_workflow()
@@ -2444,6 +2507,8 @@ class MainWindow(QMainWindow):
         from mtkgui import report_paths
         report_paths.set_current_project(
             report_paths.project_label_for(path))
+        # captures belong to the project they were made in
+        self.capture_buffer.bind_project(path)
         # a published plan file ("yaml_build" section) is just as
         # runnable as a legacy project yaml - register it for the Run
         # gate in BOTH branches (GUI-FIX2 F3: plan loads used to show
@@ -2632,6 +2697,8 @@ class MainWindow(QMainWindow):
         page.set_overall_en([False, False])
         page.clear_tables()
         page.set_project_file(None)
+        # console captures are project-scoped: close clears them
+        self.capture_buffer.bind_project("")
         # equipment defaults (same shape apply_config restores into)
         from mtkgui.equipment_page import _mock_configs
         self.equipment_page.configs = _mock_configs()
@@ -3092,14 +3159,23 @@ class MainWindow(QMainWindow):
         these actions.
         """
         editable = self._can_yaml_build and not self._run_active
-        self.act_import_excel.setEnabled(editable)
-        self.act_import_ict_plan.setEnabled(editable)
+        # _build_secondary_ui can be triggered before _build_menus creates
+        # these QActions (the Yaml Build page is built lazily on first
+        # access); the later _build_menus pass re-applies the guards.
+        for attr in ("act_import_excel", "act_import_ict_plan"):
+            action = getattr(self, attr, None)
+            if action is not None:
+                action.setEnabled(editable)
         # exports are read-only: allowed under a live run (§8.3 table)
-        self.act_export_excel.setEnabled(
-            self._can_yaml_build and self._project_path is not None)
-        self.act_export_ict_plan.setEnabled(
-            self._can_yaml_build and self._project_path is not None
-            and not self.yaml_build_page.model.validate_all())
+        export_excel = getattr(self, "act_export_excel", None)
+        if export_excel is not None:
+            export_excel.setEnabled(
+                self._can_yaml_build and self._project_path is not None)
+        export_plan = getattr(self, "act_export_ict_plan", None)
+        if export_plan is not None:
+            export_plan.setEnabled(
+                self._can_yaml_build and self._project_path is not None
+                and not self.yaml_build_page.model.validate_all())
         self.yaml_build_page.set_edit_allowed(editable)
         self.yaml_build_page.channel_alloc.set_edit_allowed(editable)
         wizard = getattr(self, "_yaml_wizard", None)
@@ -3336,6 +3412,7 @@ class MainWindow(QMainWindow):
                 return False
             self._project_path = path
             self.workflow_page.set_project_file(path)
+            self.capture_buffer.bind_project(path)
             # M103: the file now equals the model - the dirty flag clears
             self.yaml_build_page.model.changed = False
             self._append_event_log(

@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFontDialog,
     QFormLayout,
     QFrame, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-    QGridLayout, QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
+    QGridLayout, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -158,52 +159,6 @@ class SerialConfigDialog(QDialog):
         }
 
 
-class SshConfigDialog(QDialog):
-    """SSH shell parameters for the (single, optional) SSH channel."""
-
-    def __init__(self, parent, params=None):
-        super().__init__(parent)
-        self.setWindowTitle("SSH Connection Settings")
-        enable_dialog_controls(self)
-        params = dict(DEFAULT_SSH_PARAMS)
-        params.update(params or {})
-
-        form = QFormLayout(self)
-        self.edit_host = QLineEdit(params["host"])
-        self.edit_host.setPlaceholderText("192.168.1.10")
-        form.addRow("Host:", self.edit_host)
-
-        self.edit_port = QLineEdit(str(params["port"] or 22))
-        form.addRow("Port:", self.edit_port)
-
-        self.edit_user = QLineEdit(params["username"])
-        self.edit_user.setPlaceholderText("root")
-        form.addRow("User:", self.edit_user)
-
-        self.edit_password = QLineEdit(params["password"])
-        self.edit_password.setEchoMode(QLineEdit.EchoMode.Password)
-        form.addRow("Password:", self.edit_password)
-
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok
-            | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
-
-    def get_params(self):
-        try:
-            port = int(self.edit_port.text().strip() or "22")
-        except ValueError:
-            port = 22
-        return {
-            "host": self.edit_host.text().strip(),
-            "port": port,
-            "username": self.edit_user.text().strip(),
-            "password": self.edit_password.text(),
-        }
-
-
 class VirtualWorker(QThread):
     """Simulated channel used in Virtual mode.
 
@@ -251,21 +206,22 @@ class _FloatedHost(QWidget):
 
 # ==================================================== command helper
 class CommandHelper(QWidget):
-    """Linux-only Command Helper for one console channel.
+    """Compact, collapsible Linux command palette for one channel.
 
-    Docked it is a collapsible strip of command chips above the Send
-    line; the ``⧉`` button floats the helper into its own window showing
-    the full Linux command list (each row carries an ``Insert`` action
-    that fills the Send line without sending).  The shared command
-    library is the single source of truth; only ``category == "linux"``
-    entries are shown here.
+    Commands are grouped into Diagnostics (read-only) and Control
+    (reversible changes, confirmed before they are placed in the Send
+    line).  A category combo and a search box filter the chips; the
+    collapsed state keeps only a single compact header line, so the old
+    wide empty strip is gone.  Chips only fill the Send line - they
+    never send.
     """
+
+    _DOCKED_SCROLL_MAX = 124
 
     def __init__(self, send_panel, settings_key, parent=None):
         super().__init__(parent)
         self.send_panel = send_panel
         self._settings_key = settings_key
-        # only the Linux category is rendered on this page
         self.entries = [e for e in load_command_library()
                         if e.get("category") == "linux"]
         self._collapsed = False
@@ -279,93 +235,136 @@ class CommandHelper(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(2)
 
-        # ------------------------------------------------ collapsible strip
-        strip = QHBoxLayout()
-        strip.setContentsMargins(0, 0, 0, 0)
-        strip.setSpacing(4)
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(4)
         self.btn_toggle = QPushButton("\u2304 Cmd Helper: Linux \u25be")
         self.btn_toggle.setObjectName("flat")
         self.btn_toggle.setToolTip(
-            "Collapse / expand the Linux command chips")
+            "Collapse / expand the Linux command palette")
         self.btn_toggle.clicked.connect(self._toggle)
-        strip.addWidget(self.btn_toggle)
+        header.addWidget(self.btn_toggle)
 
-        self.chips = QWidget()
-        chips_layout = QGridLayout(self.chips)
-        chips_layout.setContentsMargins(0, 0, 0, 0)
-        chips_layout.setHorizontalSpacing(4)
-        chips_layout.setVerticalSpacing(2)
-        for pos, entry in enumerate(self.entries):
-            chip = QPushButton(entry["name"])
-            chip.setObjectName("flat")
-            # Keep the chip's QSS padding intact: the strip layout used to
-            # squeeze long Linux command names below their minimum width.
-            chip.setMinimumWidth(
-                chip.fontMetrics().horizontalAdvance(entry["name"]) + 62)
-            chip.setToolTip(entry["command"])
-            chip.clicked.connect(
-                lambda checked=False, cmd=entry["command"]:
-                    self.fill_send(cmd))
-            # Two compact rows keep every chip readable without a
-            # horizontal scrollbar: QHBoxLayout used to squeeze long
-            # Linux command names below their QSS minimum width.
-            chips_layout.addWidget(chip, pos // 3, pos % 3)
-            self._chips.append(chip)
-        strip.addWidget(self.chips, 1)
+        self.combo_group = QComboBox()
+        self.combo_group.setMinimumWidth(112)
+        self.combo_group.addItems(["All", "Diagnostics", "Control"])
+        self.combo_group.setToolTip("Filter by command group")
+        self.combo_group.currentIndexChanged.connect(
+            lambda _index: self._rebuild_chips())
+        header.addWidget(self.combo_group)
+
+        self.edit_search = QLineEdit()
+        self.edit_search.setPlaceholderText("Search...")
+        self.edit_search.setMaximumWidth(150)
+        self.edit_search.setToolTip(
+            "Filter commands by name or command text")
+        self.edit_search.textChanged.connect(
+            lambda _text: self._rebuild_chips())
+        header.addWidget(self.edit_search)
 
         self.btn_float = QPushButton("\u29c9")
         self.btn_float.setObjectName("flat")
         self.btn_float.setToolTip(
             "Float the Command Helper into its own window")
         self.btn_float.clicked.connect(self._float_helper)
-        strip.addWidget(self.btn_float)
-        root.addLayout(strip)
+        header.addStretch(1)
+        header.addWidget(self.btn_float)
+        root.addLayout(header)
 
-        # --------------------------- full list (shown only while floated)
-        self.list_panel = QWidget()
-        self.list_panel.setVisible(False)
-        list_layout = QVBoxLayout(self.list_panel)
-        list_layout.setContentsMargins(0, 0, 0, 0)
-        list_layout.setSpacing(2)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.chips = QWidget()
+        self.chips_layout = QGridLayout(self.chips)
+        self.chips_layout.setContentsMargins(0, 2, 0, 2)
+        self.chips_layout.setHorizontalSpacing(4)
+        self.chips_layout.setVerticalSpacing(3)
+        self.scroll.setWidget(self.chips)
+        # Four chip rows maximum; the rest scrolls.  Without the cap the
+        # helper eats the whole console height whenever the window is
+        # tall (33 commands -> nine rows).
+        self.scroll.setMaximumHeight(self._DOCKED_SCROLL_MAX)
+        root.addWidget(self.scroll, 1)
+        self._rebuild_chips()
+
+    # --------------------------------------------------------- filtering
+    def _visible_entries(self):
+        group = self.combo_group.currentText()
+        needle = self.edit_search.text().strip().lower()
+        out = []
         for entry in self.entries:
-            row = QHBoxLayout()
-            row.setSpacing(6)
-            name = QLabel(entry["name"])
-            name.setMinimumWidth(120)
-            row.addWidget(name)
-            cmd = QLabel(entry["command"])
-            cmd.setObjectName("muted")
-            cmd.setTextInteractionFlags(
-                Qt.TextInteractionFlag.TextSelectableByMouse)
-            row.addWidget(cmd, 1)
-            btn_insert = QPushButton("Insert")
-            btn_insert.setObjectName("flat")
-            btn_insert.setToolTip(entry["command"])
-            btn_insert.clicked.connect(
-                lambda checked=False, c=entry["command"]: self.fill_send(c))
-            row.addWidget(btn_insert)
-            self._insert_btns.append(btn_insert)
-            list_layout.addLayout(row)
-        list_layout.addStretch(1)
-        root.addWidget(self.list_panel, 1)
+            if group != "All" and entry.get("group", "Diagnostics") != group:
+                continue
+            haystack = (entry.get("name", "") + " "
+                        + entry.get("command", "")).lower()
+            if needle and needle not in haystack:
+                continue
+            out.append(entry)
+        return out
+
+    def _rebuild_chips(self):
+        """Rebuild the visible chips for the current group/search."""
+        old_rows = self.chips_layout.rowCount()
+        while self.chips_layout.count():
+            item = self.chips_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        for row in range(old_rows):
+            self.chips_layout.setRowStretch(row, 0)
+        self._chips = []
+        self._insert_btns = []
+        entries = self._visible_entries()
+        columns = 4
+        for pos, entry in enumerate(entries):
+            chip = QPushButton(entry["name"])
+            chip.setObjectName("flat")
+            chip.setToolTip(entry["command"])
+            if entry.get("group") == "Control":
+                chip.setStyleSheet("color: rgb(180, 83, 9);")
+            chip.clicked.connect(
+                lambda checked=False, e=entry: self.fill_send(
+                    e["command"], e.get("confirm")))
+            self.chips_layout.addWidget(chip, pos // columns,
+                                       pos % columns)
+            self._chips.append(chip)
+            self._insert_btns.append(chip)
+        self.chips_layout.setRowStretch(
+            (len(entries) + columns - 1) // columns, 1)
+        self.chips.setVisible(self._float_win is not None
+                              or not self._collapsed)
 
     # --------------------------------------------------------- fill Send
-    def fill_send(self, command: str) -> None:
+    def fill_send(self, command: str, confirm=None) -> None:
         """Copy a command into the Send line (never sends)."""
+        if confirm:
+            answer = QMessageBox.question(
+                self, "Control command",
+                f"{confirm}\n\nCommand: {command}",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No)
+            if answer != QMessageBox.Yes:
+                return
         self.send_panel.set_text(command)
         self.send_panel.edit.setFocus()
 
     # ------------------------------------------------------ strip toggle
     def _toggle(self) -> None:
         self._collapsed = not self._collapsed
-        self.chips.setVisible(not self._collapsed)
+        # The single-line header keeps the group and search controls
+        # available; only the chip viewport collapses.
+        for widget in (self.combo_group, self.edit_search):
+            widget.setVisible(True)
+        self.scroll.setVisible(not self._collapsed)
         self.btn_toggle.setText(
             "\u25b8 Cmd Helper: Linux \u25be" if self._collapsed
             else "\u2304 Cmd Helper: Linux \u25be")
 
     # ------------------------------------------------------ float / dock
     def _float_helper(self) -> None:
-        """Reparent the helper into its own window (full Linux list)."""
+        """Reparent the helper into its own window."""
         if self._float_win is not None:
             return
         home = self.parentWidget()
@@ -388,8 +387,13 @@ class CommandHelper(QWidget):
 
         self.setParent(win)
         root.addWidget(self, 1)
-        self.list_panel.setVisible(True)
-        self.chips.setVisible(False)
+        # A floated helper is the full palette, not the docked 4-row
+        # viewport, and the group/search controls stay available.
+        self.scroll.setMaximumHeight(16777215)
+        self.scroll.setVisible(True)
+        self.combo_group.setVisible(True)
+        self.edit_search.setVisible(True)
+        self.chips.setVisible(True)
 
         settings = QSettings(APP_ORG, APP_NAME)
         geometry = settings.value(f"{self._settings_key}/helper_geometry")
@@ -413,7 +417,10 @@ class CommandHelper(QWidget):
             home_layout = self._home_parent.layout()
             if home_layout is not None:
                 home_layout.insertWidget(self._home_index, self)
-        self.list_panel.setVisible(False)
+        self.scroll.setMaximumHeight(self._DOCKED_SCROLL_MAX)
+        self.scroll.setVisible(not self._collapsed)
+        self.combo_group.setVisible(True)
+        self.edit_search.setVisible(True)
         self.chips.setVisible(not self._collapsed)
         settings = QSettings(APP_ORG, APP_NAME)
         settings.setValue(f"{self._settings_key}/helper_geometry",
@@ -687,18 +694,25 @@ class ChannelRow(QFrame):
             self.combo_port.addItem(
                 f"{p.device}  -  {p.description}", p.device)
 
-    def update_params(self, params):
+    def update_params(self, params, replace=False):
         """Sync inline fields from a params dict (does not re-emit
-        params_changed)."""
+        params_changed).
+
+        ``replace=True`` mirrors a complete station snapshot: a blank
+        field is written as blank instead of leaving the old text in the
+        hidden row (which would re-appear on the next Open).
+        """
         if self.kind == "serial":
             self.combo_port.blockSignals(True)
             self.combo_baud.blockSignals(True)
             port = params.get("port")
-            if port:
-                self.combo_port.setCurrentText(str(port))
+            if port or replace:
+                self.combo_port.setCurrentText(
+                    str(port) if port else "")
             baud = params.get("baudrate")
-            if baud is not None:
-                self.combo_baud.setCurrentText(str(baud))
+            if baud is not None or replace:
+                self.combo_baud.setCurrentText(
+                    str(baud) if baud is not None else "")
             self.combo_port.blockSignals(False)
             self.combo_baud.blockSignals(False)
         else:
@@ -706,14 +720,14 @@ class ChannelRow(QFrame):
             self.spin_port.blockSignals(True)
             self.edit_user.blockSignals(True)
             host = params.get("host")
-            if host is not None:
-                self.edit_host.setText(str(host))
+            if host is not None or replace:
+                self.edit_host.setText(str(host or ""))
             port = params.get("port")
-            if port is not None:
-                self.spin_port.setValue(int(port) or 22)
+            if port is not None or replace:
+                self.spin_port.setValue(int(port or 22))
             user = params.get("username")
-            if user is not None:
-                self.edit_user.setText(str(user))
+            if user is not None or replace:
+                self.edit_user.setText(str(user or ""))
             self.edit_host.blockSignals(False)
             self.spin_port.blockSignals(False)
             self.edit_user.blockSignals(False)
@@ -858,12 +872,18 @@ class _InlineChannelView(QWidget):
 
 # =========================================================== container
 class MultiConsoleWidget(QGroupBox):
-    """Compact 1-4 x serial + 0-1 x SSH console container. Each
-    channel is a ChannelRow inline; the full ConsoleWidget lives in
-    a popup ConsoleWindow hidden until 'Console' is clicked."""
+    """Fixed five-tab console container (SER1-SER4 + SSH1).
+
+    The tab set is a station invariant: the Equipment page defines the
+    console endpoints, while the project YAML only selects which of
+    those channels auto-connect for the run.  Every tab hosts the full
+    ConsoleWidget + Send + Command Helper."""
 
     # emitted whenever a channel is added / removed / connected / dropped
     connection_changed = Signal()
+    # a tab's Config button asks the main window to open the matching
+    # Equipment console-config group (serial or ssh)
+    config_requested = Signal(str)
     # M80-6e: the channel definition changed (add / remove / params) -
     # the workflow page mirrors it into the equipment DUT console/SSH
     channels_changed = Signal()
@@ -896,6 +916,18 @@ class MultiConsoleWidget(QGroupBox):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(6)
 
+        # Page-level header: one Help entry shared by every tab (the
+        # console chapter covers all channels and capture modes).
+        page_header = QHBoxLayout()
+        page_header.setContentsMargins(2, 0, 2, 0)
+        page_header.addStretch(1)
+        self.btn_help = QPushButton("Help")
+        self.btn_help.setObjectName("flat")
+        self.btn_help.setToolTip("Open the Console chapter of the User Guide")
+        self.btn_help.clicked.connect(self._open_help)
+        page_header.addWidget(self.btn_help)
+        layout.addLayout(page_header)
+
         # M101-D: the page is read-only - channels are defined on the
         # Equipment page.  Each channel gets one tab hosting its full
         # console (ConsoleWidget + Quick commands + Send + Command Helper).
@@ -908,8 +940,8 @@ class MultiConsoleWidget(QGroupBox):
         self._float_win = {}
         self._float_btn = {}
 
-        # one serial channel always exists
-        self.add_serial()
+        # the station owns five fixed channel tabs ser1-ser4 + ssh1
+        self.ensure_station_channels()
 
     # ------------------------------------------------------- permissions
     def apply_permissions(self, perm, supervisor):
@@ -939,7 +971,25 @@ class MultiConsoleWidget(QGroupBox):
         for channel in self.channels.values():
             channel["console"].set_capture_buffer(buffer)
 
+    def _open_help(self):
+        """Open the Console chapter of the User Guide."""
+        from ..gui.help_content import open_topic
+        open_topic("console")
+
     # ---------------------------------------------------------- channels
+    def ensure_station_channels(self):
+        """Create the five fixed station tabs (ser1-ser4 + ssh1).
+
+        The tab set never depends on a project YAML: the Equipment page
+        is the single source of channel configuration, and a project
+        only chooses which tabs auto-connect.
+        """
+        for n in range(1, MAX_SERIAL + 1):
+            if f"ser{n}" not in self.channels:
+                self.add_serial()
+        if "ssh1" not in self.channels:
+            self.add_ssh()
+
     def _next_serial_number(self):
         for n in range(1, MAX_SERIAL + 1):
             if n not in self._serial_numbers:
@@ -1027,6 +1077,25 @@ class MultiConsoleWidget(QGroupBox):
         header.setContentsMargins(4, 2, 4, 2)
         header.addWidget(QLabel(f"{label} console"))
         header.addStretch(1)
+        btn_config = QPushButton("Config")
+        btn_config.setObjectName("flat")
+        btn_config.setToolTip(
+            "Edit this channel in Equipment > Host PC > Console Config")
+        btn_config.clicked.connect(
+            lambda checked=False, k=key: self.config_requested.emit(k))
+        header.addWidget(btn_config)
+        btn_open = QPushButton("Open")
+        btn_open.setObjectName("flat")
+        btn_open.setToolTip("Open this console channel")
+        btn_open.clicked.connect(
+            lambda checked=False, k=key: self.open_channel(k))
+        header.addWidget(btn_open)
+        btn_close = QPushButton("Close")
+        btn_close.setObjectName("flat")
+        btn_close.setToolTip("Close this console channel")
+        btn_close.clicked.connect(
+            lambda checked=False, k=key: self.close_channel(k))
+        header.addWidget(btn_close)
         btn_float = QPushButton("\u29c9 Float")
         btn_float.setObjectName("flat")
         btn_float.setToolTip(
@@ -1057,6 +1126,9 @@ class MultiConsoleWidget(QGroupBox):
             "connected": False,
             "stats": [0, 0],  # [tx, rx]
             "read_buffer": bytearray(),
+            "btn_open": btn_open,
+            "btn_close": btn_close,
+            "btn_config": btn_config,
         }
         self.channels[key] = channel
         self._float_win[key] = None
@@ -1129,9 +1201,26 @@ class MultiConsoleWidget(QGroupBox):
         self.remove_channel(key)
 
     def _refresh_actions(self):
-        """No-op: channel add / remove moved to the Equipment page
-        (M101-D).  Kept for the apply_permissions / _create_channel
-        call sites."""
+        """Keep each tab's Open/Close/Config controls in sync.
+
+        Open is available while the channel is down; Close while a
+        worker is running or the link is established.  Config follows
+        the same permission gate as the Equipment page.
+        """
+        can_configure = self._can_configure()
+        for key, channel in self.channels.items():
+            worker = channel.get("worker")
+            running = bool(worker and worker.isRunning())
+            active = bool(channel.get("connected") or running)
+            btn_open = channel.get("btn_open")
+            btn_close = channel.get("btn_close")
+            btn_config = channel.get("btn_config")
+            if btn_open is not None:
+                btn_open.setEnabled(not active)
+            if btn_close is not None:
+                btn_close.setEnabled(active)
+            if btn_config is not None:
+                btn_config.setEnabled(can_configure)
 
     def current_key(self):
         """Key of the last channel in insertion order (backward compat)."""
@@ -1149,37 +1238,34 @@ class MultiConsoleWidget(QGroupBox):
 
     # ------------------------------------------------------ configuration
     def configure_channel(self, key):
-        """Open the advanced parameters dialog for one channel
-        (row \u2699 button or a double-click inside the ConsoleWidget)."""
+        """Route channel configuration to the Equipment page.
+
+        The Console page no longer owns a second serial/SSH dialog: the
+        tab Config button and a double-click in the log both ask the
+        main window to open the matching Equipment console group.
+        """
         if not self._can_configure():
             QMessageBox.information(
                 self, "Permission",
                 "Operator account cannot change channel parameters.\n"
                 "Ask the supervisor to grant this permission.")
             return
-        channel = self.channels[key]
-        if channel["kind"] == "serial":
-            dlg = SerialConfigDialog(self, channel["params"])
-        else:
-            dlg = SshConfigDialog(self, channel["params"])
-        if dlg.exec() != QDialog.DialogCode.Accepted:
-            return
-        self.set_channel_params(key, dlg.get_params())
-        running = bool(channel["worker"] and channel["worker"].isRunning())
-        note = "applied on next Open" if running else "Open to connect"
-        channel["console"].append_message(
-            "SYS",
-            f"Settings updated ({note}): {self._endpoint(channel)}",
-            color=self.theme["sys"])
+        if key in self.channels:
+            self.config_requested.emit(key)
 
-    def set_channel_params(self, key, params):
+    def set_channel_params(self, key, params, replace=False):
         """Programmatic parameter set (used by tests / config loading).
-        Also syncs the row's inline fields."""
+        Also syncs the row's inline fields.
+
+        ``replace=True`` is for a complete station snapshot: a blank
+        Equipment field must clear the previous tab value, not silently
+        keep it through a merge.
+        """
         channel = self.channels[key]
-        merged = dict(channel["params"])
-        merged.update(params or {})
+        merged = dict(params or {}) if replace else \
+            {**channel["params"], **(params or {})}
         channel["params"] = merged
-        channel["row"].update_params(merged)
+        channel["row"].update_params(merged, replace=replace)
         self.channels_changed.emit()
 
     def _on_row_params_changed(self, key):
@@ -1202,15 +1288,25 @@ class MultiConsoleWidget(QGroupBox):
         ]
 
     def yaml_channels(self, names_only=False):
-        """Every channel in row order -> the 'console' section of the
-        project YAML (kind + connection parameters).  ``names_only``
-        emits name + kind only - ports/credentials stay in the station
-        file (M186 C)."""
+        """The project 'console' section: only the channels selected by
+        the loaded YAML (all five when no project section was loaded).
+
+        The tab set is fixed; a project section names which tabs
+        auto-connect for this run.  Ports / credentials still stay in
+        the station file (M186 C).
+        """
+        keys = (self._yaml_channel_keys
+                if self._yaml_channel_keys is not None
+                else list(self.channels))
         if names_only:
-            return [{"name": ch["label"], "kind": ch["kind"]}
-                    for ch in self.channels.values()]
+            return [{"name": self.channels[k]["label"],
+                     "kind": self.channels[k]["kind"]}
+                    for k in keys if k in self.channels]
         entries = []
-        for key, ch in self.channels.items():
+        for key in keys:
+            ch = self.channels.get(key)
+            if ch is None:
+                continue
             entries.append({"kind": ch["kind"],
                             "params": dict(ch["params"])})
         return entries
@@ -1242,7 +1338,7 @@ class MultiConsoleWidget(QGroupBox):
                     key = self.add_ssh()
             if not key:
                 continue
-            self.set_channel_params(key, params)
+            self.set_channel_params(key, params, replace=True)
 
     def _channel_key_by_name(self, name):
         """The key of a channel whose label equals ``name``, else None."""
@@ -1291,6 +1387,9 @@ class MultiConsoleWidget(QGroupBox):
                            or "serial")
                 key = self._channel_key(name, kind)
                 if key is None:
+                    self.console_log.emit(
+                        f"console.missing.{name}: no free station tab for "
+                        f"console channel {name}")
                     continue
                 if station is None:
                     self.console_log.emit(
@@ -1410,6 +1509,7 @@ class MultiConsoleWidget(QGroupBox):
             lambda ok, k=key: self.on_connection_changed(k, ok))
         channel["worker"] = worker
         worker.start()
+        self._refresh_actions()
 
     def _on_worker_error(self, key, msg):
         channel = self.channels.get(key)
@@ -1421,18 +1521,37 @@ class MultiConsoleWidget(QGroupBox):
         channel = self.channels.get(key)
         if channel and channel["worker"]:
             channel["worker"].stop()
+        self._refresh_actions()
 
     def close_all_channels(self):
         """Disconnect every channel (called on application exit)."""
         for key in list(self.channels):
             self.close_channel(key)
 
-    def clear_channels(self):
-        """Remove every channel entirely (no YAML loaded: the console
-        starts empty; channels are rebuilt from the Equipment page)."""
+    def clear_channels(self, keep_station=False):
+        """Remove channels.
+
+        ``keep_station=True`` is the project-unload path: the five
+        station tabs stay available (with empty logs) because the
+        Equipment page - not a project YAML - owns the tab set.
+        """
+        station_keys = {f"ser{n}" for n in range(1, MAX_SERIAL + 1)}
+        station_keys.add("ssh1")
         for key in list(self.channels):
+            if keep_station and key in station_keys:
+                channel = self.channels[key]
+                channel["console"].clear_all()
+                self.close_channel(key)
+                channel["connected"] = False
+                self._refresh_actions()
+                continue
             self.remove_channel(key)
         self._yaml_channel_keys = None
+
+    def clear_project_channels(self):
+        """Project switch: keep the station tabs, drop the project's
+        YAML channel selection and clear the visible logs."""
+        self.clear_channels(keep_station=True)
 
     def on_connection_changed(self, key, connected):
         channel = self.channels.get(key)
@@ -1457,6 +1576,7 @@ class MultiConsoleWidget(QGroupBox):
         inline = channel.get("inline")
         if inline is not None:
             inline.setVisible(bool(connected))
+        self._refresh_actions()
         self.connection_changed.emit()
 
     # ------------------------------------------------------------ RX data

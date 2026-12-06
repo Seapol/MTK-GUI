@@ -38,15 +38,40 @@ class CaptureAnnotation:
     #: document position of the selection (-1 = unknown); the generator
     #: sorts by it so auto-detected interaction points stay in log order
     position: int = -1
+    #: F8 provenance shown by the node 06 import preview:
+    #: ``full_tx`` / ``full_rx`` / ``partial_rx`` / ``interaction``
+    selection: str = "full"
+
+
+@dataclass
+class CaptureBatch:
+    """One Generate action: a label + its steps + source annotations.
+
+    Node 06 previews each batch separately so the operator can import
+    only the batches wanted for the current sequence; unselected
+    batches stay in the buffer for later.
+    """
+
+    batch_id: int
+    label: str
+    steps: list
+    annotations: list
+    project_path: str = ""
 
 
 class CaptureBuffer:
-    """Pending FCT steps produced from console annotations."""
+    """Pending FCT steps produced from console annotations.
+
+    The buffer is bound to the currently loaded project; switching
+    projects clears it instead of leaking a previous project's captures
+    into the next sequence.
+    """
 
     def __init__(self) -> None:
-        self._steps: list = []
-        self._annotations: list = []
+        self._batches: list[CaptureBatch] = []
         self._listeners: list = []
+        self._next_batch_id = 1
+        self._project_path = ""
 
     def subscribe(self, callback) -> None:
         """Register a no-argument callback fired whenever the buffer
@@ -55,32 +80,118 @@ class CaptureBuffer:
             self._listeners.append(callback)
 
     def _notify(self) -> None:
+        # Qt widgets can be deleted while the window is reloading; a
+        # stale bound method then raises RuntimeError from C++.  Drop
+        # that listener instead of aborting the project load.
         for callback in list(self._listeners):
-            callback()
+            try:
+                callback()
+            except RuntimeError:
+                try:
+                    self._listeners.remove(callback)
+                except ValueError:
+                    pass
 
-    def add_step(self, step, annotations=None) -> None:
-        """Append one draft step plus the annotations that produced it."""
-        self._steps.append(step)
-        self._annotations.append(list(annotations or []))
+    def bind_project(self, path) -> None:
+        """Bind the buffer to one project file.
+
+        A different path drops every pending batch - captures belong to
+        the project they were made in - except the first save of an
+        unsaved project, which adopts the path and keeps its captures.
+        ``None``/"" is the unsaved project and is tracked as such.
+        """
+        new_path = str(path or "")
+        if new_path == self._project_path:
+            return
+        # First save of an unsaved project: the captures were made in
+        # this project all along, so adopt the path instead of dropping
+        # work the operator has not imported yet.
+        if not self._project_path and new_path:
+            self._project_path = new_path
+            for batch in self._batches:
+                batch.project_path = new_path
+            self._notify()
+            return
+        self._batches.clear()
+        self._project_path = new_path
         self._notify()
+
+    def project_path(self) -> str:
+        return self._project_path
+
+    def add_batch(self, steps, annotations_per_step=None, label="") -> int:
+        """Append one Generate batch and return its id."""
+        step_list = list(steps or [])
+        if not step_list:
+            return 0
+        groups = list(annotations_per_step or [])
+        groups += [[] for _ in range(len(step_list) - len(groups))]
+        batch = CaptureBatch(
+            batch_id=self._next_batch_id,
+            label=str(label or f"Capture {self._next_batch_id}"),
+            steps=step_list,
+            annotations=groups[:len(step_list)],
+            project_path=self._project_path,
+        )
+        self._next_batch_id += 1
+        self._batches.append(batch)
+        self._notify()
+        return batch.batch_id
+
+    def add_step(self, step, annotations=None, label="") -> int:
+        """Append one draft step as its own batch (compatibility)."""
+        return self.add_batch([step], [list(annotations or [])], label=label)
+
+    def batches(self) -> list:
+        """Snapshot of the pending batches, in capture order."""
+        return [
+            CaptureBatch(b.batch_id, b.label, list(b.steps),
+                         list(b.annotations), b.project_path)
+            for b in self._batches
+        ]
 
     def steps(self) -> list:
         """The pending steps, in capture order (shallow copy)."""
-        return list(self._steps)
+        return [step for batch in self._batches for step in batch.steps]
 
     def annotations(self) -> list:
         """Every annotation that produced a pending step (flat copy)."""
-        return [item for group in self._annotations for item in group]
+        return [item for batch in self._batches
+                for group in batch.annotations for item in group]
 
-    def clear(self) -> None:
-        """Drop every pending step (node 06 import did consume them)."""
-        self._steps.clear()
-        self._annotations.clear()
+    def take_batches(self, batch_ids) -> list:
+        """Remove the selected batches and return their steps.
+
+        Unselected batches remain pending for a later import.
+        """
+        wanted = {int(i) for i in (batch_ids or [])}
+        if not wanted:
+            return []
+        taken: list = []
+        kept: list[CaptureBatch] = []
+        for batch in self._batches:
+            if batch.batch_id in wanted:
+                taken.extend(batch.steps)
+            else:
+                kept.append(batch)
+        if taken:
+            self._batches = kept
+            self._notify()
+        return taken
+
+    def clear(self, batch_ids=None) -> None:
+        """Drop selected batches (or every batch when ids are omitted)."""
+        if batch_ids is None:
+            self._batches.clear()
+        else:
+            wanted = {int(i) for i in batch_ids}
+            self._batches = [b for b in self._batches
+                             if b.batch_id not in wanted]
         self._notify()
 
     def is_empty(self) -> bool:
         """True while no step has been captured."""
-        return not self._steps
+        return not self.steps()
 
     def __len__(self) -> int:
-        return len(self._steps)
+        return len(self.steps())

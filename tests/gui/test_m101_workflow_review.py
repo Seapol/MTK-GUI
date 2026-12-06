@@ -150,7 +150,7 @@ def test_console_uses_tabs_one_per_channel(page):
     assert isinstance(mc._tabs, QTabWidget)
     assert mc._tabs.count() == len(mc.channels)
     labels = [mc._tabs.tabText(i) for i in range(mc._tabs.count())]
-    assert labels == ["SER1"]
+    assert labels == ["SER1", "SER2", "SER3", "SER4", "SSH1"]
     for key, channel in mc.channels.items():
         assert channel["label"] in labels
 
@@ -190,7 +190,9 @@ def test_command_helper_shows_linux_only_and_fills_send(page):
 
     assert "Cmd Helper: Linux" in helper.btn_toggle.text()
     assert all(e["category"] == "linux" for e in helper.entries)
-    assert any(b.text() == "Insert" for b in helper._insert_btns)
+    assert helper._chips
+    assert all(b.text() for b in helper._chips)
+    assert all(b.text() != "Insert" for b in helper._insert_btns)
 
     library = load_command_library()
     non_linux = [e for e in library if e["category"] != "linux"]
@@ -220,3 +222,45 @@ def test_status_progress_bounded_width(qapp):
 
 
 
+
+
+def test_console_page_help_and_per_tab_actions(page):
+    mc = page.multi_console
+    assert mc.btn_help.text() == "Help"
+    key = "ser1"
+    channel = mc.channels[key]
+    for button in ("btn_open", "btn_close", "btn_config"):
+        assert channel[button].isVisibleTo(mc)
+    assert channel["btn_open"].isEnabled()
+    assert not channel["btn_close"].isEnabled()
+
+    mc.on_connection_changed(key, True)
+    assert not channel["btn_open"].isEnabled()
+    assert channel["btn_close"].isEnabled()
+    mc.on_connection_changed(key, False)
+    assert channel["btn_open"].isEnabled()
+
+    requested = []
+    mc.config_requested.connect(requested.append)
+    channel["btn_config"].click()
+    assert requested == [key]
+
+
+def test_command_helper_has_diagnostics_and_control_groups(page):
+    helper = page.multi_console.channels["ser1"]["console_window"]._cmd_helper
+    groups = {e.get("group") for e in helper.entries}
+    assert {"Diagnostics", "Control"} <= groups
+    control = {e["name"] for e in helper.entries
+               if e.get("group") == "Control"}
+    assert control
+    helper.combo_group.setCurrentText("Control")
+    assert {b.text() for b in helper._chips} == control
+
+    helper._toggle()
+    assert helper._collapsed
+    assert not helper.scroll.isVisibleTo(helper)
+    assert helper.combo_group.isVisibleTo(helper)
+    assert helper.edit_search.isVisibleTo(helper)
+    helper._toggle()
+    assert not helper._collapsed
+    assert helper.scroll.isVisibleTo(helper)

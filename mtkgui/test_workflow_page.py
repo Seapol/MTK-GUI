@@ -1578,8 +1578,10 @@ class TestWorkFlowPage(QWidget):
     def clear_tables(self):
         """When no YAML is loaded, clear ICT/FCT COMPLETELY (zero rows,
         user direction 2026-10-15: the former single empty placeholder
-        row - an empty op / MessageOK entry - is gone), clear the Power
-        Rails Up Sequence waveform and remove every Console channel."""
+        row - an empty op / MessageOK entry - is gone) and clear the
+        Power Rails Up Sequence waveform.  The five station console
+        tabs stay present (the Equipment page owns them); their logs and
+        project channel selection are cleared."""
         self.ict_steps = []
         self.ict_enables = []
         self.ict_waits = []
@@ -1602,8 +1604,9 @@ class TestWorkFlowPage(QWidget):
         # checkboxes and nothing captured before a project is loaded
         self.set_rails([])
 
-        # Console: no YAML -> no channels
-        self.multi_console.clear_channels()
+        # Console: the five station tabs stay; logs and project channel
+        # selection reset with the project
+        self.multi_console.clear_project_channels()
 
     def _build_ict(self):
         # read-only result view (task: single sequence source): the

@@ -10,10 +10,21 @@ avoids the Qt abort from mixing the two app types in one process.
 from __future__ import annotations
 
 import os
+import tempfile
+from pathlib import Path
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+# M192: app_paths.work_dir() is evaluated at import time by the yamlbuild
+# state store (STATE_DIR = app_paths.work_dir() / "state").  Test modules
+# are imported during collection, BEFORE the session fixture below runs,
+# so that constant used to point at the developer's <repo>/work and let
+# one test's saved FCT model leak into a later test.  Pin the test work
+# root before any test module is imported.
+_WORK_ROOT = Path(tempfile.mkdtemp(prefix="mtkgui-tests-work-"))
+os.environ["MTKGUI_WORK_DIR"] = str(_WORK_ROOT)
 
 from PySide6.QtCore import QEvent, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -88,12 +99,27 @@ def _drain_deferred_deletes():
 
 
 @pytest.fixture(scope="session", autouse=True)
-def isolated_work_dir(tmp_path_factory):
+def isolated_work_dir():
     """M96: every test runs against its own work folder, never against the
     developer's <repo>/work (which may hold saved report settings)."""
-    work = tmp_path_factory.mktemp("work")
-    os.environ["MTKGUI_WORK_DIR"] = str(work)
-    return work
+    os.environ["MTKGUI_WORK_DIR"] = str(_WORK_ROOT)
+    return _WORK_ROOT
+
+
+@pytest.fixture(autouse=True)
+def _isolate_yamlbuild_state(tmp_path, monkeypatch):
+    """M192: the yamlbuild model store is one JSON file per work dir.
+
+    Redirect it into this test's tmp_path so a previous test's saved
+    project (FCT list, module params) can never win over the fixture
+    passed to the current test.  The store is imported here, after
+    ``MTKGUI_WORK_DIR`` is pinned above, so its module-level path is
+    already under the isolated root.
+    """
+    from mtkgui.gui.yamlbuild import store
+    state = Path(tmp_path) / "state"
+    monkeypatch.setattr(store, "STATE_DIR", state)
+    monkeypatch.setattr(store, "STATE_FILE", state / "yamlbuild_state.json")
 
 
 @pytest.fixture(autouse=True)

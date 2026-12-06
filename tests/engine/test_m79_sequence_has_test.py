@@ -122,6 +122,7 @@ def test_m79_disabled_stage_is_exempt():
 def test_m79_one_real_test_is_enough():
     """A single Console / WIFI row makes the sequence legal."""
     kernel = _fct("Kernel check", "Console", "serial")
+    kernel["op_params"]["fct_step"]["channel"] = "ser1"
     kernel["op_params"]["fct_step"]["params"] = {"expect_pass_re": "Linux"}
     rows = [_OP, _DELAY, _fct("Wi-Fi scan", "Wifi", "scan"), kernel]
     assert _errors(_doc(ict=[_REAL_ICT], fct=rows)) == []

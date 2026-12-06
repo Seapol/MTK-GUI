@@ -67,7 +67,9 @@ def test_missing_station_channel_keeps_defaults_and_warns(mc):
                 "params": {"port": "COM7"}}]
     keys = mc.apply_yaml_channels(
         [{"name": "SER9", "kind": "serial"}], station_channels=station)
-    assert keys
-    # the station port is never applied to the new channel
-    assert not any(ch["params"].get("port") for ch in mc.channels.values())
+    # F1: the station owns five fixed tabs; a sixth channel is not
+    # created, and the YAML reference is reported as missing
+    assert keys == []
+    assert not any(ch["params"].get("port") for ch in mc.channels.values()
+                   if ch["kind"] == "serial")
     assert any("console.missing.SER9" in line for line in warns)

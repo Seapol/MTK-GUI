@@ -1,0 +1,201 @@
+[
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "System info",
+    "command": "uname -a"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "OS release",
+    "command": "cat /etc/os-release"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Uptime / load",
+    "command": "uptime"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "CPU info",
+    "command": "cat /proc/cpuinfo"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Memory",
+    "command": "free -h"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Disk usage",
+    "command": "df -h"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Block devices",
+    "command": "lsblk -f"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Partitions",
+    "command": "cat /proc/partitions"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Mounts",
+    "command": "mount"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Kernel log tail",
+    "command": "dmesg | tail -n 50"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Journal tail",
+    "command": "journalctl -n 50 --no-pager"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Process list",
+    "command": "ps aux"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Top snapshot",
+    "command": "top -bn1 | head -n 20"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Open ports",
+    "command": "ss -lntup"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Interfaces",
+    "command": "ip addr"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Routes",
+    "command": "ip route"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Neighbours",
+    "command": "ip neigh"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Resolv.conf",
+    "command": "cat /etc/resolv.conf"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "USB tree",
+    "command": "lsusb -t"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "PCI devices",
+    "command": "lspci -nn"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Interrupts",
+    "command": "cat /proc/interrupts"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Thermal zone",
+    "command": "cat /sys/class/thermal/thermal_zone0/temp"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Device-tree model",
+    "command": "cat /proc/device-tree/model"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Ping 8.8.8.8",
+    "command": "ping -c 4 8.8.8.8"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Ping gateway",
+    "command": "ping -c 4 192.168.1.1"
+  },
+  {
+    "category": "linux",
+    "group": "Diagnostics",
+    "name": "Trace route",
+    "command": "traceroute 8.8.8.8"
+  },
+  {
+    "category": "linux",
+    "group": "Control",
+    "name": "eth0 up",
+    "command": "ip link set eth0 up",
+    "confirm": "Bring eth0 up on the DUT?"
+  },
+  {
+    "category": "linux",
+    "group": "Control",
+    "name": "eth0 down",
+    "command": "ip link set eth0 down",
+    "confirm": "Bring eth0 down on the DUT? The console may drop."
+  },
+  {
+    "category": "linux",
+    "group": "Control",
+    "name": "Restart SSH",
+    "command": "systemctl restart ssh",
+    "confirm": "Restart the SSH service on the DUT?"
+  },
+  {
+    "category": "linux",
+    "group": "Control",
+    "name": "Drop caches",
+    "command": "sync; echo 3 > /proc/sys/vm/drop_caches",
+    "confirm": "Drop the DUT page cache? (reversible)"
+  },
+  {
+    "category": "wifi",
+    "name": "Scan networks",
+    "command": "iw dev wlan0 scan | grep SSID"
+  },
+  {
+    "category": "bt",
+    "name": "Scan devices",
+    "command": "bluetoothctl scan on"
+  },
+  {
+    "category": "flash",
+    "name": "Flash image",
+    "command": "uuu -b emmc image.bin"
+  }
+]

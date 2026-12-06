@@ -49,9 +49,11 @@ def test_annotate_off_keeps_console_behaviour(console):
     text = console.view.toPlainText()
     assert "login: root" in text
     assert "uname -a" in text
-    # OFF by default: Generate step hidden/disabled, nothing annotatable
+    # OFF by default: no toolbar Generate; the right-click hint explains
+    # how to start, and nothing is annotatable
     assert console.btn_annotate.isChecked() is False
-    assert console.btn_generate.isHidden() is True
+    assert not hasattr(console, "btn_generate")
+    assert "right-click" in console.lbl_capture_hint.text().lower()
     _select(console, "login:")
     assert console.annotate_selection("expect_pass") is False
     assert console.annotations() == []
@@ -88,7 +90,7 @@ def test_record_mode_generate_splits_every_tx(console):
     console.append_message("TX", "hciconfig", color="#ffcc00")
     console.append_rx("dut", b"HCI ready\n")
     console.btn_record.setChecked(True)
-    assert console.btn_generate.text() == "Generate steps"
+    assert "Generate N steps" in console.lbl_capture_hint.text()
 
     _select(console, "boot ok")
     assert console.annotate_selection("expect_pass") is True
@@ -105,7 +107,7 @@ def test_record_mode_generate_splits_every_tx(console):
 
     buffer = CaptureBuffer()
     console.set_capture_buffer(buffer)
-    console.btn_generate.click()
+    console._generate_step()
     steps = buffer.steps()
     assert [s.command for s in steps] == ["", "uname -a", "hciconfig"]
     assert steps[0].expect_pass == ["boot ok"]
@@ -125,8 +127,7 @@ def test_generate_step_appends_to_the_buffer_only(console):
 
     buffer = CaptureBuffer()
     console.set_capture_buffer(buffer)
-    assert console.btn_generate.isEnabled() is True
-    console.btn_generate.click()
+    console._generate_step()
 
     steps = buffer.steps()
     assert len(steps) == 1 and buffer.is_empty() is False
@@ -143,3 +144,42 @@ def test_generate_step_appends_to_the_buffer_only(console):
     assert len(buffer.annotations()) == 2
     # Generate step is the ONLY writer: the console itself has no model
     assert not hasattr(console, "model")
+
+
+def _select_range(console, start_needle, end_needle):
+    doc = console.view.document()
+    start = doc.find(start_needle)
+    end = doc.find(end_needle)
+    assert not start.isNull() and not end.isNull()
+    cursor = doc.find(start_needle)
+    cursor.setPosition(doc.find(end_needle).selectionEnd(),
+                       cursor.MoveMode.KeepAnchor)
+    console.view.setTextCursor(cursor)
+
+
+def test_partial_tx_selection_expands_to_the_whole_command(console):
+    console.btn_annotate.setChecked(True)
+    console.append_message("TX", "uname -a")
+    _select(console, "uname")
+    assert console.annotate_selection("command") is True
+    assert console.annotations()[-1].text == "uname -a"
+
+
+def test_mixed_tx_rx_selection_is_rejected(console):
+    console.btn_annotate.setChecked(True)
+    console.append_message("TX", "reboot")
+    console.append_message("RX", "rebooting now")
+    _select_range(console, "reboot", "rebooting now")
+    assert console.selection_kind() == ""
+    assert console.annotate_selection("command") is False
+    assert console.annotations() == []
+
+
+def test_selection_across_two_rx_blocks_is_rejected(console):
+    console.btn_annotate.setChecked(True)
+    console.append_message("RX", "ready")
+    console.append_message("RX", "done")
+    _select_range(console, "ready", "done")
+    assert console.selection_kind() == ""
+    assert console.annotate_selection("expect_pass") is False
+    assert console.annotations() == []
