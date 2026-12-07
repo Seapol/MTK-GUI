@@ -6,7 +6,7 @@ split). It provides multi-channel serial / SSH terminals, a Linux
 command helper and pop-out console windows. FCT message tests read
 the channel read buffers to judge the DUT output.
 
-![Pop-out console window: log, Linux command helper, Send row](images/12_console.png)
+![Console window: Annotate / Record / Cmd Helper action row, log and Send row](images/12_console.png)
 
 ## Channels
 
@@ -41,8 +41,12 @@ the channel read buffers to judge the DUT output.
 - **SER1...SER4** (2x2 grid): every field is an editable dropdown -
   `Baud` (default 115200), `Data bits` (8), `Parity` (None),
   `Stop bits` (1), `Flow control`. There is **no Port field** here.
-- **SSH1** (full-width row): `Host`, `Port` (default 22), `User`,
-  `Password` (masked; stored in the OS keyring, not in YAML).
+- **SSH1** (two compact rows): `Host` and `Port` (default 22) on
+  the first row, `Username` and `Password` on the second. A fresh
+  station shows the FRDM-IMX93 example `192.168.1.100 / root / root`; all
+  fields stay editable. The password is masked and stored in the OS
+  keyring, not in YAML. A saved station keeps its own host / user;
+  a blank password there means the keyring already holds it.
 - Changes while a channel is online are applied on the next `Open`.
 
 ### Runtime COM Port
@@ -52,14 +56,17 @@ A serial COM port is runtime state, not configuration:
 - Each SER tab header has a `Port:` dropdown. It lists the COM ports
   enumerated on this PC at that moment; it is never written to the
   station file or the project YAML.
-- The Console page header has one global `Refresh ports` button. It
-  enumerates once and all four SER tabs share the result. Opening any
-  `Port:` dropdown also re-enumerates.
+- Each SER tab has a `Refresh` button immediately right of its
+  `Port:` dropdown. One click enumerates the host once and all four
+  SER tabs share the result. Opening any `Port:` dropdown also
+  re-enumerates.
 - A port already opened by this MTK process is removed from all four
-  dropdowns. `Refresh ports` never opens / closes / resets a port and
-  never steals a port from another application. A port owned by
-  another program still appears; `Open` then reports the OS error in a
-  dialog and the GUI stays alive.
+  dropdowns. The owning tab shows it as read-only `COMx (open)` in
+  place of its dropdown, so the connection stays visible without the
+  port becoming selectable again. `Refresh` never opens / closes /
+  resets a port and never steals a port from another application. A
+  port owned by another program still appears; `Open` then reports the
+  OS error in a dialog and the GUI stays alive.
 - If a project needs a SER channel and no runtime port is selected, the
   run is blocked as **ERROR** (station configuration, not a DUT FAIL)
   with `Go to Console`; it never silently falls back to COM1.
@@ -82,18 +89,19 @@ A serial COM port is runtime state, not configuration:
 
 ## Linux Command Helper
 
-The collapsible `Cmd Helper: Linux` strip sits above the Send row.
+The `Cmd Helper` button in the console action row opens a **non-modal**
+Linux command palette. The console stays interactive while the palette
+is open: you can type in the Send line, open a port, or switch tabs.
 
-- The single-line header keeps the `All` / `Diagnostics` / `Control`
-  group filter, the search box and the `Float` button available; the
-  chip viewport collapses to that one line.
+- The top row keeps the `All` / `Diagnostics` / `Control` group filter
+  and a search box.
 - `Diagnostics` commands are read-only (system / kernel / network /
   USB / PCI inspection) and only fill the Send line.
 - `Control` commands are reversible changes (link up/down, service
   restart, cache drop). They ask for confirmation before filling the
   Send line; they never send by themselves.
-- The expanded view shows up to four rows of chips; the remaining
-  commands scroll. `Float` opens the full palette in its own window.
+- The palette shows the matching command chips and its own `Close`
+  button. It remembers its size between opens.
 - Formatting, erase, reboot and flash commands are deliberately not in
   the library.
 
@@ -109,6 +117,8 @@ area offers:
 - `Filter...` - only **incoming** lines containing this text
   (case-insensitive) are appended; the already-rendered history stays
   untouched.
+- `Annotate` / `Record` - capture the session as draft FCT steps.
+- `Cmd Helper` - open the non-modal Linux command palette.
 - `Clear` - wipe the log view.
 - `Save` - write the log to a `.txt` file; the suggested name is the
   channel default plus a timestamp, e.g. `ser1_log_20260110_120000.txt`.
@@ -125,8 +135,8 @@ area offers:
 ## Pop-out Console Window
 
 Click `Float` on a tab header (or reuse the window) to pop out the
-dedicated per-channel window (minimum size 1200 x 800). It hosts the
-console log area and a send panel.
+dedicated per-channel window (minimum size 760 x 480). It hosts the
+console log area, the action row and a send panel.
 
 - **Closing the window only hides it** - the console keeps receiving
   data in the background, so a hidden channel never loses RX bytes.
@@ -274,8 +284,8 @@ with the elapsed `Duration (s)`.
 
 ## Common Errors and Recovery
 
-- **No ports in the dropdown** - click `Refresh` in the parameters
-  dialog, or reconnect the USB-serial adapter.
+- **No ports in the dropdown** - click `Refresh` beside the `Port:`
+  dropdown, or reconnect the USB-serial adapter.
 - **Channel opens but no data** - check baud rate, `CR+LF` flag and
   that the DUT is powered; try the `HEX` log view to see raw bytes.
 - **Garbled text** - mismatched baud rate is the usual cause.

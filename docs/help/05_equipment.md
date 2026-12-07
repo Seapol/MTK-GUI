@@ -228,8 +228,9 @@ station hardware in three groups - `Instruments`, `Fixture` and
 - **Instruments** - `DAQ973A Mainframe`, `U2355A` and `N5747A` each with
   a `Config` button and a real VISA identify probe (`*IDN?`). A feature
   that is not implemented never gets a placeholder row.
-- **Fixture** - the `ATE Fixture Control Board`, plus the page header's
-  `Fixture type:` selector (`ATE` / `Manual`).
+- **Fixture** - the `Fixture type:` selector (`ATE` / `Manual`) sits
+  directly above the `ATE Fixture Control Board`, so the station type
+  and the fixture hardware are configured in one place.
 - **Peripherals** - a flat list: `Console Configuration`, `RJ45 Wired
   Network`, `Wi-Fi Wireless Network`, `Bluetooth`, `Router`, `RJ45
   Ethernet`, `Wi-Fi AP`. Serial and SSH share ONE

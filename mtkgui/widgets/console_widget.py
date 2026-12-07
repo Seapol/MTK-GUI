@@ -86,6 +86,9 @@ class ConsoleWidget(QGroupBox):
     # emitted on a double-click inside the receive window (used to open
     # the per-channel connection configuration dialog)
     doubleClicked = Signal()
+    # the toolbar Cmd Helper button asks its ConsoleWindow to show the
+    # non-modal Linux command palette
+    cmdHelperRequested = Signal()
 
     def __init__(self, role_key, title, default_filename, parent=None):
         super().__init__(title, parent)
@@ -164,6 +167,17 @@ class ConsoleWidget(QGroupBox):
             "the RX after each TX is attached to that step. A Yes/No "
             "prompt becomes an operator-confirm step boundary")
 
+        # F5: a single button opens the Linux command palette in a
+        # non-modal window, so the operator can keep working in the
+        # console while the palette stays open.
+        self.btn_cmd_helper = QPushButton("Cmd Helper")
+        self.btn_cmd_helper.setObjectName("flat")
+        self.btn_cmd_helper.setToolTip(
+            "Open the Linux command helper (non-modal): Diagnostics are "
+            "read-only, Control commands ask before filling the Send line")
+        self.btn_cmd_helper.clicked.connect(
+            lambda: self.cmdHelperRequested.emit())
+
         # Annotate and Record are two capture modes; exactly one may be
         # active.  Both accept the same right-click annotations; the
         # generator decides whether to combine (Annotate) or split per
@@ -175,16 +189,26 @@ class ConsoleWidget(QGroupBox):
         self._capture_group.buttonToggled.connect(
             self._on_capture_mode_toggled)
 
+        # Two rows keep every control readable in the narrow Console
+        # column: view options above, capture / helper / file actions
+        # below.  A single row clipped Timestamp / Auto scroll / Cmd
+        # Helper once the fifth action button joined it.
         bar.addWidget(self.check_timestamp)
         bar.addWidget(self.check_hex)
         bar.addWidget(self.check_autoscroll)
         bar.addWidget(self.edit_filter)
         bar.addStretch(1)
-        bar.addWidget(self.btn_annotate)
-        bar.addWidget(self.btn_record)
-        bar.addWidget(btn_clear)
-        bar.addWidget(btn_save)
         layout.addLayout(bar)
+
+        action_bar = QHBoxLayout()
+        action_bar.setSpacing(3)
+        action_bar.addStretch(1)
+        action_bar.addWidget(self.btn_annotate)
+        action_bar.addWidget(self.btn_record)
+        action_bar.addWidget(self.btn_cmd_helper)
+        action_bar.addWidget(btn_clear)
+        action_bar.addWidget(btn_save)
+        layout.addLayout(action_bar)
 
         # F6: Generate lives only in the log's right-click menu; this
         # one-line hint tells the operator what a right-click will do in

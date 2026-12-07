@@ -5,8 +5,8 @@ Used on the Test Work Flow page, next to the FCT table:
 
 * 1-4 serial channels and 0-1 SSH channel, each hosted in its own tab
 * per-channel accent colors identify the channels at a glance
-* each tab hosts the ConsoleWidget (log), a Linux Command Helper and a
-  Send line (HEX / CR+LF, Enter or Send)
+* each tab hosts the ConsoleWidget (log), a Send line, and a toolbar
+  Cmd Helper button that opens a non-modal Linux command palette
 * a "⧉ Float" control detaches one channel's console into a floating
   window ("Dock back" returns it); channels are managed on the Equipment
   page, so this page is read-only
@@ -429,6 +429,51 @@ class CommandHelper(QWidget):
         win.deleteLater()
 
 
+# ==================================================== helper dialog
+class CommandHelperDialog(QDialog):
+    """Non-modal Linux command palette for one console channel.
+
+    F5: the palette is no longer an embedded strip.  It opens from the
+    console toolbar, stays above the console, and lets the operator
+    keep typing / opening ports while it is visible.  Chips only fill
+    the Send line - they never send.
+    """
+
+    def __init__(self, send_panel, settings_key, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Cmd Helper: Linux")
+        self.setModal(False)
+        self.setWindowFlag(Qt.WindowType.Tool, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
+        self.resize(560, 420)
+        self.setMinimumSize(480, 320)
+
+        self._settings_key = f"{settings_key}/command_helper"
+        root = QVBoxLayout(self)
+        self.helper = CommandHelper(send_panel, self._settings_key, self)
+        # A dialog owns its lifetime: the old collapse / float controls
+        # would only duplicate the close button.
+        self.helper.btn_toggle.hide()
+        self.helper.btn_float.hide()
+        self.helper.scroll.setMaximumHeight(16777215)
+        root.addWidget(self.helper, 1)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.close)
+        root.addWidget(buttons)
+
+        settings = QSettings(APP_ORG, APP_NAME)
+        geometry = settings.value(f"{self._settings_key}/geometry")
+        if geometry is not None:
+            self.restoreGeometry(geometry)
+
+    def closeEvent(self, event):                    # noqa: N802 - Qt
+        settings = QSettings(APP_ORG, APP_NAME)
+        settings.setValue(f"{self._settings_key}/geometry",
+                          self.saveGeometry())
+        super().closeEvent(event)
+
+
 # ============================================================ popup window
 class ConsoleWindow(QDialog):
     """Popup per-channel console: hosts the ConsoleWidget and a Send
@@ -482,13 +527,19 @@ class ConsoleWindow(QDialog):
 
         self._restore_window_state()
 
-        # M101-D: shared Command Helper (Linux category only) sits between
-        # the log and the Send line; it can float to its own window with
-        # a full command list.
-        self._cmd_helper = CommandHelper(self.send_panel, self._settings_key,
-                                         self)
-        layout.insertWidget(layout.indexOf(self.send_panel),
-                            self._cmd_helper)
+        # F5: Cmd Helper is a toolbar button that opens a non-modal
+        # palette.  The console stays interactive behind it.
+        console.cmdHelperRequested.connect(self._show_cmd_helper)
+        self._cmd_helper_dialog = CommandHelperDialog(
+            self.send_panel, self._settings_key, self)
+        self._cmd_helper = self._cmd_helper_dialog.helper
+
+    def _show_cmd_helper(self):
+        """Show / raise the non-modal Linux command palette."""
+        dialog = self._cmd_helper_dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     # --------------------------------------------- window state memory
     def _restore_window_state(self):
@@ -934,19 +985,11 @@ class MultiConsoleWidget(QGroupBox):
 
         # Page-level header: one Help entry shared by every tab (the
         # console chapter covers all channels and capture modes).
+        # Port Refresh is per SER tab, immediately right of its combo;
+        # it still performs one enumeration shared by all four tabs.
         page_header = QHBoxLayout()
         page_header.setContentsMargins(2, 0, 2, 0)
-        self._port_count_label = QLabel("")
-        self._port_count_label.setObjectName("muted")
-        page_header.addWidget(self._port_count_label)
         page_header.addStretch(1)
-        self.btn_refresh_ports = QPushButton("Refresh ports")
-        self.btn_refresh_ports.setObjectName("flat")
-        self.btn_refresh_ports.setToolTip(
-            "Re-enumerate the host COM ports once and share the list "
-            "with SER1-SER4. Open MTK ports are hidden and never touched.")
-        self.btn_refresh_ports.clicked.connect(self.refresh_ports)
-        page_header.addWidget(self.btn_refresh_ports)
         self.btn_help = QPushButton("Help")
         self.btn_help.setObjectName("flat")
         self.btn_help.setToolTip("Open the Console chapter of the User Guide")
@@ -1103,6 +1146,8 @@ class MultiConsoleWidget(QGroupBox):
         header.setContentsMargins(4, 2, 4, 2)
         header.addWidget(QLabel(f"{label} console"))
         port_combo = None
+        port_status = None
+        btn_refresh = None
         if kind == "serial":
             header.addWidget(QLabel("Port:"))
             port_combo = _RuntimePortCombo()
@@ -1115,6 +1160,21 @@ class MultiConsoleWidget(QGroupBox):
             port_combo.currentIndexChanged.connect(
                 lambda _idx, k=key: self._on_port_selected(k))
             header.addWidget(port_combo)
+            # A port held by this MTK tab is NOT put back into the
+            # dropdown after Refresh.  The combo is replaced by this
+            # read-only status label so the operator still sees which
+            # port the tab owns without being able to re-pick it.
+            port_status = QLabel("")
+            port_status.setObjectName("muted")
+            port_status.hide()
+            header.addWidget(port_status)
+            btn_refresh = QPushButton("Refresh")
+            btn_refresh.setObjectName("flat")
+            btn_refresh.setToolTip(
+                "Re-enumerate the host COM ports once; the result is "
+                "shared by SER1-SER4. Open MTK ports stay hidden.")
+            btn_refresh.clicked.connect(self.refresh_ports)
+            header.addWidget(btn_refresh)
         header.addStretch(1)
         btn_config = QPushButton("Config")
         btn_config.setObjectName("flat")
@@ -1163,6 +1223,7 @@ class MultiConsoleWidget(QGroupBox):
             "params": params,
             "runtime_port": "",
             "port_combo": port_combo,
+            "port_status": port_status,
             "worker": None,
             "connected": False,
             "stats": [0, 0],  # [tx, rx]
@@ -1170,6 +1231,7 @@ class MultiConsoleWidget(QGroupBox):
             "btn_open": btn_open,
             "btn_close": btn_close,
             "btn_config": btn_config,
+            "btn_refresh": btn_refresh,
         }
         self.channels[key] = channel
         self._float_win[key] = None
@@ -1511,16 +1573,16 @@ class MultiConsoleWidget(QGroupBox):
         return list(self._port_entries)
 
     def refresh_ports(self):
-        """Global Refresh: one enumeration, all four SER tabs share it."""
+        """Refresh near the active SER combo: one enumeration, all four
+        SER tabs share it."""
         entries = self._enumerate_ports()
-        self._port_count_label.setText(
-            f"{len(entries)} port(s)" if entries else "no ports")
         for key, channel in self.channels.items():
             combo = channel.get("port_combo")
             if combo is None:
                 continue
             current = str(channel.get("runtime_port") or "")
             owner = self._open_ports.get(current)
+            own_open = bool(current and owner == key)
             if owner is not None and owner != key:
                 # another MTK tab owns this port: hide it here
                 current = ""
@@ -1530,14 +1592,27 @@ class MultiConsoleWidget(QGroupBox):
                 combo.addItem(label, device)
             if current:
                 idx = combo.findData(current)
-                if idx < 0:
-                    suffix = " (open)" if owner == key else " (missing)"
-                    combo.addItem(f"{current}{suffix}", current)
-                    idx = combo.count() - 1
-                combo.setCurrentIndex(idx)
+                if idx >= 0:
+                    combo.setCurrentIndex(idx)
+                else:
+                    combo.setCurrentIndex(-1)
             else:
                 combo.setCurrentIndex(-1)
             combo.blockSignals(False)
+            status = channel.get("port_status")
+            if status is not None:
+                if own_open:
+                    # ID 6: an MTK-held port is never an option in the
+                    # list; show the active port as read-only status.
+                    status.setText(f"{current} (open)")
+                    status.setToolTip(
+                        f"{current} is held by this MTK tab; Refresh "
+                        "never re-adds it to the port list.")
+                    status.show()
+                    combo.hide()
+                else:
+                    status.hide()
+                    combo.show()
         return entries
 
     def _on_port_selected(self, key):

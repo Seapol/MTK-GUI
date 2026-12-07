@@ -405,6 +405,24 @@ _STACK_THREAD = None
 _STACK_LAST_LOG = 0.0
 
 
+def _stack_sample_text(main_id: int, late: float) -> str | None:
+    """Format one GUI-thread stack sample (ID 31).
+
+    Kept separate from the daemon loop so the evidence format can be
+    tested without spawning a long-lived thread during pytest.
+    """
+    frame = sys._current_frames().get(main_id)
+    if frame is None:
+        return None
+    try:
+        stack = traceback.format_stack(frame, limit=24)[-20:]
+        return ("[STACK] GUI thread during freeze "
+                f"({late:.3f}s, innermost last):\n"
+                + "".join(stack))
+    except Exception:                       # pragma: no cover - probe
+        return None
+
+
 def _start_stack_sampler() -> None:
     """Sample the GUI thread stack while a freeze is in progress.
 
@@ -436,19 +454,12 @@ def _start_stack_sampler() -> None:
             now = time.perf_counter()
             if now - _STACK_LAST_LOG < max(1.0, stall_threshold()):
                 continue
-            frame = sys._current_frames().get(main_id)
-            if frame is None:
+            text = _stack_sample_text(main_id, late)
+            if text is None:
                 continue
             _STACK_LAST_LOG = now
-            try:
-                stack = traceback.format_stack(frame, limit=24)[-20:]
-                text = ("[STACK] GUI thread during freeze "
-                        f"({late:.3f}s, innermost last):\n"
-                        + "".join(stack))
-                with _LOCK:
-                    _append(_fmt(now - _T0, late, "stall", text))
-            except Exception:                   # pragma: no cover - probe
-                pass
+            with _LOCK:
+                _append(_fmt(now - _T0, late, "stall", text))
 
     thread = threading.Thread(
         target=_sample, name="mtk-stack-sampler", daemon=True)

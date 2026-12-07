@@ -293,6 +293,15 @@ _SSH_CHANNEL_FIELDS = [
     ("password", "Password", ""),
 ]
 
+#: FRDM-IMX93 example values shown when an SSH field is empty.  A
+#: fresh station still pre-fills the three edits (see the dialog), so
+#: the operator can press OK and connect; editing any value wins.
+_SSH_PLACEHOLDERS = {
+    "host": "192.168.1.100",
+    "user": "root",
+    "password": "root",
+}
+
 #: M100: canonical DIO channel vocabulary of the control board - the
 #: DAQM907A exposes two 8-bit ports: one 8-channel READ group and one
 #: 8-channel WRITE group (16 names total).
@@ -2118,7 +2127,7 @@ class _ConsoleChannelsDialog(QDialog):
     def __init__(self, parent, values: dict, focus: str = ""):
         super().__init__(parent)
         self.setWindowTitle("Console Configuration")
-        fit_dialog(self, 860, 700)
+        fit_dialog(self, 860, 820)
         root = QVBoxLayout(self)
         body = QWidget()
         lay = QVBoxLayout(body)
@@ -2150,24 +2159,51 @@ class _ConsoleChannelsDialog(QDialog):
                 self._edits[channel][key] = combo
             grid.addWidget(box, idx // 2, idx % 2)
         ssh = QGroupBox("SSH1")
-        ssh_form = QFormLayout(ssh)
-        ssh_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        ssh_grid = QGridLayout(ssh)
+        ssh_grid.setHorizontalSpacing(8)
+        ssh_grid.setVerticalSpacing(6)
         ssh_values = dict(saved.get("ssh1") or {})
         self._ssh_edits = {}
-        for key, label, default in _SSH_CHANNEL_FIELDS:
+        for key, _label, default in _SSH_CHANNEL_FIELDS:
             value = ssh_values.get(key, default)
             edit = QLineEdit("" if value is None else str(value))
-            edit.setPlaceholderText(
-                "optional" if default in (None, "") else str(default))
+            placeholder = _SSH_PLACEHOLDERS.get(key, "")
+            edit.setPlaceholderText(placeholder or str(default or ""))
             if key == "password":
                 edit.setEchoMode(QLineEdit.EchoMode.Password)
-            ssh_form.addRow(f"{label}:", edit)
             self._ssh_edits[key] = edit
+        # A fresh station opens with the FRDM-IMX93 example already in
+        # the fields (not grey placeholder text): the operator can press
+        # OK and connect, or edit every value.  Saved stations keep their
+        # own host / username; a blank password there means the keyring
+        # already holds the credential.
+        if not any(str(ssh_values.get(k) or "").strip()
+                   for k in ("host", "user")):
+            self._ssh_edits["host"].setText("192.168.1.100")
+            self._ssh_edits["user"].setText("root")
+            self._ssh_edits["password"].setText("root")
+        host = self._ssh_edits["host"]
+        port = self._ssh_edits["port"]
+        user = self._ssh_edits["user"]
+        password = self._ssh_edits["password"]
+        host.setMinimumWidth(180)
+        port.setMaximumWidth(96)
+        ssh_grid.addWidget(QLabel("Host:"), 0, 0)
+        ssh_grid.addWidget(host, 0, 1)
+        ssh_grid.addWidget(QLabel("Port:"), 0, 2)
+        ssh_grid.addWidget(port, 0, 3)
+        ssh_grid.addWidget(QLabel("Username:"), 1, 0)
+        ssh_grid.addWidget(user, 1, 1)
+        ssh_grid.addWidget(QLabel("Password:"), 1, 2)
+        ssh_grid.addWidget(password, 1, 3)
+        ssh_grid.setColumnStretch(1, 3)
+        ssh_grid.setColumnStretch(3, 1)
         grid.addWidget(ssh, 2, 0, 1, 2)
         lay.addLayout(grid)
         note = QLabel("COM ports are runtime-only: select them in "
-                      "Test Work Flow > Console. SSH credentials are "
-                      "stored in the OS keyring, never in YAML.")
+                      "Test Work Flow > Console. SSH credentials live in "
+                      "the OS keyring, never in YAML. FRDM-IMX93 example: "
+                      "192.168.1.100 / root / root; fields stay editable.")
         note.setObjectName("muted")
         note.setWordWrap(True)
         lay.addWidget(note)
@@ -3049,17 +3085,6 @@ class EquipmentPage(QWidget):
 
         header = QHBoxLayout()
         header.addWidget(title)
-        header.addSpacing(18)
-        header.addWidget(QLabel("Fixture type:"))
-        self.combo_fixture_type = QComboBox()
-        self.combo_fixture_type.addItem("ATE", FIXTURE_ATE)
-        self.combo_fixture_type.addItem("Manual", FIXTURE_MANUAL)
-        self.combo_fixture_type.setToolTip(
-            "Station-owned fixture type. Manual disables fixture hardware "
-            "configuration and IO control.")
-        self.combo_fixture_type.currentIndexChanged.connect(
-            self._on_fixture_type_changed)
-        header.addWidget(self.combo_fixture_type)
         header.addStretch(1)
         header.addWidget(btn_out)
         header.addWidget(btn_in)
@@ -3118,6 +3143,11 @@ class EquipmentPage(QWidget):
         self.scene.setSceneRect(rect)
         # M34: scroll-protect the page on very small windows
         wrap_page(self)
+        # M193b: the header's minimum width is about 555 px after the
+        # fixture-type control moved out of it.  Without an explicit
+        # floor the wrapper opens at 533 px and shows a 22 px horizontal
+        # scrollbar, which the M62 layout audit (rightly) rejects.
+        self.setMinimumWidth(560)
 
     def showEvent(self, event):
         """M193: keep the station layout at LEFT 25% / RIGHT 75%.
@@ -3192,6 +3222,8 @@ class EquipmentPage(QWidget):
             gl.setSpacing(2)
             if group_title == "Instruments":
                 gl.addLayout(self._instrument_title_row())
+            if group_title == "Fixture":
+                gl.addLayout(self._fixture_type_row())
             for entry in entries:
                 gl.addLayout(self._entry_row(entry))
             body_lay.addWidget(group_box)
@@ -3215,6 +3247,26 @@ class EquipmentPage(QWidget):
              for _key, label, _kind, _source in entries] or [0])
         width = longest + 92 + 40
         return max(LEFT_COLUMN_MIN_PX, min(LEFT_COLUMN_MAX_PX, width))
+
+    def _fixture_type_row(self):
+        """Station fixture type, grouped with the Fixture hardware rows."""
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        row.addWidget(QLabel("Fixture type:"))
+        self.combo_fixture_type = QComboBox()
+        self.combo_fixture_type.addItem("ATE", FIXTURE_ATE)
+        self.combo_fixture_type.addItem("Manual", FIXTURE_MANUAL)
+        self.combo_fixture_type.setMinimumWidth(96)
+        self.combo_fixture_type.setMaximumWidth(128)
+        self.combo_fixture_type.setToolTip(
+            "Station-owned fixture type. Manual disables fixture hardware "
+            "configuration and IO control.")
+        self.combo_fixture_type.currentIndexChanged.connect(
+            self._on_fixture_type_changed)
+        row.addWidget(self.combo_fixture_type)
+        row.addStretch(1)
+        return row
 
     def _entry_row(self, entry):
         """One left-column row.  ``kind`` selects the widget set:

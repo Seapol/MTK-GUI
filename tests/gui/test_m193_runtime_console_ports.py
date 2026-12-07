@@ -70,13 +70,24 @@ def test_refresh_never_mutates_open_ports(console):
     assert console._open_ports == before
 
 
-def test_own_open_port_stays_selected_with_open_suffix(console):
+def test_own_open_port_is_not_relisted_after_refresh(console):
     console.channels["ser1"]["runtime_port"] = "COM3"
     console._open_ports["COM3"] = "ser1"
     console.refresh_ports()
-    combo = console.channels["ser1"]["port_combo"]
-    assert combo.currentData() == "COM3"
-    assert "(open)" in combo.currentText()
+    channel = console.channels["ser1"]
+    combo = channel["port_combo"]
+    status = channel["port_status"]
+    # ID 6: the MTK-held port is not an option in the dropdown any more;
+    # it is shown as read-only status instead.
+    assert combo.findData("COM3") < 0
+    assert combo.currentIndex() == -1
+    assert combo.isHidden()
+    assert not status.isHidden()
+    assert status.text() == "COM3 (open)"
+    # closing the tab releases the port and restores the dropdown
+    console.close_channel("ser1")
+    assert not combo.isHidden()
+    assert status.isHidden()
 
 
 def test_other_tab_open_port_selection_is_cleared(console):
