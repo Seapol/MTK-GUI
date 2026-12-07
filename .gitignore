@@ -34,6 +34,8 @@ config/commands.json
 # deprecated publish target - a Draft/Final built in the source tree is scratch
 config/plans/
 mtkgui/config/yamlbuild_state.json
+# per-station runtime configuration (created on first launch; never ship)
+config/Station_Equipment_config.yaml
 # per-station runtime state (SharePoint cookies / statistics) - never ship
 mtkgui/config/sharepoint_state/
 mtkgui/config/statistics/
