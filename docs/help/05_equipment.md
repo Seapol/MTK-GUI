@@ -191,6 +191,14 @@ the fields owned by that dialog:
 - RJ45: wired IPv4, LAN port and default gateway.
 - Wi-Fi: Wi-Fi IPv4 and the currently associated SSID.
 
+Both platforms probe a real wired adapter: macOS reads
+`networksetup -listallhardwareports` plus `ifconfig`, skips an
+inactive Ethernet port, and takes the Router of the active wired
+service; Windows reads the structured `Get-NetIPConfiguration` table
+and falls back to `ipconfig`. Virtual switches (Hyper-V, VPN, TAP,
+Bluetooth PAN) are ignored. A wired port with no IPv4 stays blank -
+the LAN port name may still be shown, but no address is fabricated.
+
 The probe runs off the UI thread so the window stays responsive. A
 field that is not detected keeps the operator's text; the result line
 reports exactly which fields changed, or tells the operator to fill

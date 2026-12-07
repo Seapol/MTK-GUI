@@ -31,6 +31,16 @@ def window(qapp):
     w.deleteLater()
 
 
+@pytest.fixture(autouse=True)
+def _isolated_theme_settings(tmp_path, monkeypatch):
+    """Keep apply_gui_theme's persisted choice out of the repo config.
+
+    The production setting is user-owned; a test that switches themes
+    must not rewrite ``config/settings.json`` for the next test (the
+    settings round-trip test expects the factory Light default)."""
+    monkeypatch.setenv("MTKGUI_CONFIG_DIR", str(tmp_path / "config"))
+
+
 def test_same_theme_skips_stylesheet_reset(window, monkeypatch):
     calls = []
     monkeypatch.setattr(QApplication, "setStyleSheet",

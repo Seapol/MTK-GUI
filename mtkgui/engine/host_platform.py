@@ -38,6 +38,8 @@ silent PASS, never a traceback.
 """
 from __future__ import annotations
 
+import re
+
 from .rf_adapters import PlatformBackendMissing, backend_key_for
 
 __all__ = [
@@ -54,6 +56,8 @@ __all__ = [
     # M65: wired / wireless network module helpers
     "parse_ipconfig", "parse_mac_hardware_ports", "parse_ifconfig_addresses",
     "parse_mac_default_gateway", "detect_host_network",
+    "parse_windows_network_table", "parse_mac_hardware_port_list",
+    "parse_mac_service_network",
     "parse_hostednetwork_status", "hostednetwork_status",
     "parse_hostednetwork_supported", "hostednetwork_supported",
     "hotspot_start_commands", "hotspot_stop_command", "start_hotspot",
@@ -371,6 +375,13 @@ def _assoc_ssid(assoc_text: str):
 
 
 _IPV4_RE = r"([0-9]{1,3}(?:\.[0-9]{1,3}){3})"
+
+#: Windows adapter names that must never win the wired Auto Detect:
+#: virtual switches, VPN/TAP clients, loopback and Bluetooth PAN.
+_VIRTUAL_ADAPTER_RE = re.compile(
+    r"vEthernet|hyper-v|virtual|vmware|virtualbox|docker|tailscale|zerotier|"
+    r"vpn|tap[- ]|wintun|npcap|loopback|bluetooth|wan miniport|"
+    r"wi-fi direct|hosted network|teredo|isatap", re.I)
 
 
 def parse_current_wifi(key: str, assoc_text: str, ip_text: str,
@@ -848,47 +859,147 @@ def serial_port_devices(devices, key: str | None = None) -> list:
 # ---------------------------------------------------------------------------
 def parse_ipconfig(text: str) -> dict:
     """Windows ``ipconfig`` -> wired / Wi-Fi adapter IPs, port names and
-    the default gateway.  Missing values stay empty (never fabricated)."""
+    the default gateway.  Missing values stay empty (never fabricated).
+
+    Only a real wired adapter may win ``wired_ip``: virtual switches,
+    VPN/TAP clients, Bluetooth PAN and loopback adapter names are
+    skipped, and a section with a gateway is preferred over one
+    without."""
     import re
     result = {"wired_ip": "", "wifi_ip": "", "wired_port": "",
               "wifi_port": "", "gateway": ""}
-    section = ""
-    is_wifi_section = False
+    sections = []
+    current = None
     for raw in str(text or "").splitlines():
         line = raw.strip()
         if not line:
             continue
-        if re.search(r"adapter\s+", line, re.I) and line.endswith(":"):
-            section = line[:-1].split("adapter", 1)[-1].strip()
-            is_wifi_section = bool(re.search(r"wireless|wi-fi|wlan", section,
-                                             re.I))
+        if line.endswith(":") and (
+                "adapter" in line.lower() or "适配器" in line):
+            name = re.split(r"adapter|适配器", line, maxsplit=1,
+                            flags=re.I)[-1].strip().rstrip(":")
+            current = {
+                "name": name,
+                "wifi": bool(re.search(r"wireless|wi-fi|wlan|无线",
+                                       name, re.I)),
+                "ipv4": [],
+                "gateway": "",
+            }
+            sections.append(current)
             continue
-        if ":" not in line:
+        if current is None or ":" not in line:
             continue
         label, value = line.split(":", 1)
         low = label.lower()
         if "ipv4" in low:
             found = re.search(_IPV4_RE, value)
-            if not found:
-                continue
-            if is_wifi_section:
-                result["wifi_ip"] = result["wifi_ip"] or found.group(1)
-                result["wifi_port"] = result["wifi_port"] or section
-            else:
-                result["wired_ip"] = result["wired_ip"] or found.group(1)
-                result["wired_port"] = result["wired_port"] or section
-        elif "default gateway" in low:
+            if found and is_lan_ipv4(found.group(1)):
+                current["ipv4"].append(found.group(1))
+        elif "default gateway" in low or "默认网关" in label:
             found = re.search(_IPV4_RE, value)
-            if found and not result["gateway"]:
-                result["gateway"] = found.group(1)
+            if found and not current["gateway"]:
+                current["gateway"] = found.group(1)
+
+    def _pick(items):
+        valid = [item for item in items
+                 if item["ipv4"] and not _VIRTUAL_ADAPTER_RE.search(
+                     item["name"])]
+        if not valid:
+            return None
+        return sorted(valid, key=lambda item: 0 if item["gateway"] else 1)[0]
+
+    wired = _pick([item for item in sections if not item["wifi"]])
+    wifi = _pick([item for item in sections if item["wifi"]])
+    if wired:
+        result["wired_ip"] = wired["ipv4"][0]
+        result["wired_port"] = wired["name"]
+    if wifi:
+        result["wifi_ip"] = wifi["ipv4"][0]
+        result["wifi_port"] = wifi["name"]
+    result["gateway"] = ((wired or {}).get("gateway")
+                         or (wifi or {}).get("gateway") or "")
     return result
 
 
-def parse_mac_hardware_ports(text: str) -> dict:
-    """``networksetup -listallhardwareports`` -> {"wired": dev,
-    "wifi": dev} (device names for the Ethernet / Wi-Fi hardware ports)."""
+#: PowerShell table used by :func:`detect_host_network` on Windows.
+#: One line per active IPv4 configuration:
+#: ``alias|description|physical media|IPv4|gateway``.  The physical
+#: media separates a real Ethernet NIC (802.3) from Wi-Fi (802.11).
+_WIN_NET_TABLE_CMD = (
+    'powershell -NoProfile -Command "'
+    "Get-NetIPConfiguration | ForEach-Object { "
+    "$_.InterfaceAlias + '|' + $_.InterfaceDescription + '|' + "
+    "$_.NetAdapter.PhysicalMediaType + '|' + "
+    "$_.IPv4Address.IPAddress + '|' + "
+    "$_.IPv4DefaultGateway.NextHop }"
+    " | Out-String -Width 4096"
+    '"'
+)
+
+
+def parse_windows_network_table(text: str) -> dict:
+    """Parse the PowerShell table emitted by ``Get-NetIPConfiguration``.
+
+    Wired candidates must look like a physical Ethernet NIC (media
+    ``802.3`` or an Ethernet / USB-LAN description).  Virtual switches,
+    VPN/TAP and Bluetooth PAN are rejected by name.  A candidate with a
+    default gateway wins over one without."""
     import re
-    ports: dict = {}
+    result = {"wired_ip": "", "wifi_ip": "", "wired_port": "",
+              "wifi_port": "", "gateway": ""}
+    wired, wifi = [], []
+    for raw in str(text or "").splitlines():
+        parts = [part.strip() for part in raw.split("|")]
+        if len(parts) < 4:
+            continue
+        alias, desc, media, ip_text = parts[:4]
+        gateway = parts[4] if len(parts) > 4 else ""
+        found = [tok for tok in re.findall(_IPV4_RE, ip_text)
+                 if is_lan_ipv4(tok)]
+        if not found:
+            continue
+        low_media = media.lower()
+        low_desc = desc.lower()
+        is_wifi = ("802.11" in low_media
+                   or bool(re.search(r"wi-fi|wireless|wlan|wifi",
+                                     low_desc)))
+        is_wired = ("802.3" in low_media
+                    or bool(re.search(r"ethernet|usb.*lan|gbe|gigabit",
+                                      low_desc)))
+        record = {"name": alias, "ip": found[0],
+                  "gateway": gateway if is_lan_ipv4(gateway) else ""}
+        if is_wifi and not _VIRTUAL_ADAPTER_RE.search(alias):
+            wifi.append(record)
+        elif is_wired and not _VIRTUAL_ADAPTER_RE.search(alias):
+            wired.append(record)
+
+    def _pick(items):
+        if not items:
+            return None
+        return sorted(items, key=lambda item: 0 if item["gateway"] else 1)[0]
+
+    wired_row = _pick(wired)
+    wifi_row = _pick(wifi)
+    if wired_row:
+        result["wired_ip"] = wired_row["ip"]
+        result["wired_port"] = wired_row["name"]
+    if wifi_row:
+        result["wifi_ip"] = wifi_row["ip"]
+        result["wifi_port"] = wifi_row["name"]
+    result["gateway"] = ((wired_row or {}).get("gateway")
+                         or (wifi_row or {}).get("gateway") or "")
+    return result
+
+
+def parse_mac_hardware_port_list(text: str) -> list:
+    """``networksetup -listallhardwareports`` -> every hardware port.
+
+    Each row is ``{"kind": "wired"|"wifi", "name": <service name>,
+    "device": <enN>}``.  Keeping all rows lets Auto Detect skip an
+    inactive Ethernet port and pick the one that actually has an IPv4.
+    """
+    import re
+    rows = []
     blocks = re.split(r"\n\s*\n", str(text or ""))
     for block in blocks:
         lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
@@ -901,10 +1012,31 @@ def parse_mac_hardware_ports(text: str) -> dict:
         name = hardware.split(":", 1)[1].strip()
         dev = device.split(":", 1)[1].strip()
         if re.search(r"wi-fi|airport|wireless", name, re.I):
-            ports.setdefault("wifi", dev)
+            rows.append({"kind": "wifi", "name": name, "device": dev})
         elif re.search(r"ethernet|lan", name, re.I):
-            ports.setdefault("wired", dev)
+            rows.append({"kind": "wired", "name": name, "device": dev})
+    return rows
+
+
+def parse_mac_hardware_ports(text: str) -> dict:
+    """``networksetup -listallhardwareports`` -> {"wired": dev,
+    "wifi": dev} (the first device of each kind)."""
+    ports: dict = {}
+    for row in parse_mac_hardware_port_list(text):
+        ports.setdefault(row["kind"], row["device"])
     return ports
+
+
+def parse_mac_service_network(text: str) -> dict:
+    """``networksetup -getinfo "<service>"`` -> IP address + Router.
+
+    The per-service Router is the correct LAN gateway for a wired
+    adapter even when the system default route points at Wi-Fi."""
+    import re
+    ip = re.search(r"IP address\s*:\s*" + _IPV4_RE, str(text or ""), re.I)
+    router = re.search(r"Router\s*:\s*" + _IPV4_RE, str(text or ""), re.I)
+    return {"ip": ip.group(1) if ip else "",
+            "router": router.group(1) if router else ""}
 
 
 def parse_ifconfig_addresses(text: str) -> dict:
@@ -934,28 +1066,77 @@ def detect_host_network() -> dict:
 
     Returns the same keys as :func:`parse_ipconfig`; a platform without
     the commands returns empty values (the operator fills by hand).
+    Windows uses the structured ``Get-NetIPConfiguration`` table first
+    and falls back to ``ipconfig``; macOS reads the hardware-port list,
+    picks the Ethernet port that owns an IPv4, and asks that service
+    for its Router so a Wi-Fi default route cannot supply the wired
+    gateway.  Values that cannot be detected stay empty - never
+    fabricated.
     M80-10: ``wifi_ssid`` is the SSID the Host PC is currently
     associated to (the Router AP of the ``router`` mode)."""
+    import shlex
     key = platform_key()
     if key == "windows":
-        data = parse_ipconfig(run_link_cmd("ipconfig"))
+        table_text = run_link_cmd(_WIN_NET_TABLE_CMD)
+        data = parse_windows_network_table(table_text)
+        if not data["wired_ip"]:
+            # The PowerShell table can be unavailable (older host,
+            # restricted policy).  Merge the English/Chinese
+            # ``ipconfig`` fallback for fields still missing.
+            fallback = parse_ipconfig(run_link_cmd("ipconfig"))
+            for field, value in fallback.items():
+                if value and not data.get(field):
+                    data[field] = value
         ssid = _parse_win_ssid(
             run_link_cmd("netsh wlan show interfaces"))
         data["wifi_ssid"] = ssid or ""
         return data
     if key == "mac":
-        ports = parse_mac_hardware_ports(
+        rows = parse_mac_hardware_port_list(
             run_link_cmd("networksetup -listallhardwareports"))
         addresses = parse_ifconfig_addresses(run_link_cmd("ifconfig"))
-        gateway = parse_mac_default_gateway(
+        wired_rows = [row for row in rows if row["kind"] == "wired"]
+        wifi_rows = [row for row in rows if row["kind"] == "wifi"]
+        wired_row = next(
+            (row for row in wired_rows
+             if is_lan_ipv4(addresses.get(row["device"], ""))), None)
+        wired_ip = (addresses.get(wired_row["device"], "")
+                    if wired_row else "")
+        wired_gateway = ""
+        if not wired_row:
+            # ``ifconfig`` may miss a just-connected USB Ethernet;
+            # ask each wired service directly before giving up.
+            for row in wired_rows:
+                info = parse_mac_service_network(run_link_cmd(
+                    "networksetup -getinfo " + shlex.quote(row["name"])))
+                if is_lan_ipv4(info["ip"]):
+                    wired_row = row
+                    wired_ip = info["ip"]
+                    wired_gateway = info["router"]
+                    break
+        if wired_row is None and wired_rows:
+            wired_row = wired_rows[0]
+        if wired_row and not wired_gateway:
+            info = parse_mac_service_network(run_link_cmd(
+                "networksetup -getinfo " + shlex.quote(wired_row["name"])))
+            if is_lan_ipv4(info["ip"]):
+                wired_ip = info["ip"]
+            wired_gateway = info["router"]
+        wifi_row = next(
+            (row for row in wifi_rows
+             if is_lan_ipv4(addresses.get(row["device"], ""))), None)
+        if wifi_row is None and wifi_rows:
+            wifi_row = wifi_rows[0]
+        wifi_ip = (addresses.get(wifi_row["device"], "")
+                   if wifi_row else "")
+        gateway = wired_gateway or parse_mac_default_gateway(
             run_link_cmd("route -n get default"))
-        wired_dev = ports.get("wired", "")
-        wifi_dev = ports.get("wifi", "")
         ssid, _iface = parse_mac_wifi(run_link_cmd(
             "system_profiler SPAirPortDataType", timeout_s=20))
-        return {"wired_ip": addresses.get(wired_dev, ""),
-                "wifi_ip": addresses.get(wifi_dev, ""),
-                "wired_port": wired_dev, "wifi_port": wifi_dev,
+        return {"wired_ip": wired_ip,
+                "wifi_ip": wifi_ip,
+                "wired_port": wired_row["device"] if wired_row else "",
+                "wifi_port": wifi_row["device"] if wifi_row else "",
                 "gateway": gateway, "wifi_ssid": ssid or ""}
     return {"wired_ip": "", "wifi_ip": "", "wired_port": "",
             "wifi_port": "", "gateway": "", "wifi_ssid": ""}
