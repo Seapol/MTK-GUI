@@ -172,25 +172,34 @@ and a `Close` button. What each block is FOR and its integration
 status (including the not-yet-developed placeholders) is covered in
 chapter `07_station_equipment.md` (Station Equipment).
 
-## Wired & Wireless Network
+## Host PC and Router Network
 
-The `Wired & Wireless Network` block chooses how the DUT reaches the
-network. Its window carries two modules - `Wired (RJ45)` and
-`Wireless (AP hotspot)` - each with its own mode cards, and each mode
-has its own configuration window that edits only that mode's fields:
+The `Peripherals` list edits the Host PC network side and the Router
+side separately. There is no combined mode-card window any more.
 
-- `Wired (RJ45)`: `Direct (no router)` (DUT -- RJ45 -- host LAN port)
-  and `LAN via router` (DUT -> switch / router -> host RJ45).
-- `Wireless (AP hotspot)`: `Host PC hotspot (no router)` (the Windows
-  host runs the AP via `netsh`) and `Wi-Fi router` (the DUT and the
-  host both join a router AP).
+- `RJ45 Wired Network` edits `Host PC wired IP`, `Host PC LAN port`
+  and `Gateway`.
+- `Wi-Fi Wireless Network` edits `Host PC Wi-Fi IP`, `Hotspot SSID`
+  and `Hotspot password`.
+- `Router` carries its own `RJ45 Ethernet` (`Router IP`, `Gateway`)
+  and `Wi-Fi AP` (`Router AP SSID`, `Router AP password`) entries.
 
-Click a card to select the mode, double-click it (or press `Edit`) to
-open its configuration. The fields of one mode are never mixed into
-another mode's window, and the values are saved with the station file
-(`Station_Equipment_config.yaml`) via `Apply Save Station Config`. The
-station-side Wi-Fi values are the same four values the DUT script reads
-- see chapter `07_station_equipment.md`.
+The two Host PC dialogs carry an `Auto Detect` button. It asks the
+running Host PC for its current wired / Wi-Fi addresses and fills only
+the fields owned by that dialog:
+
+- RJ45: wired IPv4, LAN port and default gateway.
+- Wi-Fi: Wi-Fi IPv4 and the currently associated SSID.
+
+The probe runs off the UI thread so the window stays responsive. A
+field that is not detected keeps the operator's text; the result line
+reports exactly which fields changed, or tells the operator to fill
+them by hand. `Auto Detect` only edits the form - press `OK` to apply
+the values to the station / project configuration. Values are saved
+with the station file (`Station_Equipment_config.yaml`) via
+`Apply Save Station Config`. The station-side Wi-Fi values are the
+same values the DUT script reads - see chapter
+`07_station_equipment.md`.
 
 ## Connection Status Indicators
 
@@ -237,10 +246,12 @@ station hardware in three groups - `Instruments`, `Fixture` and
   `Console Configuration` dialog.
 
 `Console Configuration` edits only framing (baud / data / parity / stop /
-flow) and the SSH host / port / user. It deliberately has **no COM Port
-field**: a COM port is runtime state, selected in Test Work Flow >
+flow) and the SSH **DUT Host** / port / user. It deliberately has **no
+COM Port field**: a COM port is runtime state, selected in Test Work Flow >
 Console, and never written to the project YAML or the station file.
-SSH passwords live in the OS keyring, never in YAML.
+The SSH host is the DUT, not the Host PC. The password starts blank;
+the eye button shows/hides it, and it is stored in the OS keyring,
+never in YAML.
 
 The Equipment page uses a 25 % left / 75 % right split and the block
 diagram opens at 75 % zoom with a `Fit` button.

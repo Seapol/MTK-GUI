@@ -24,10 +24,12 @@ from PySide6.QtGui import (
     QFont,
     QFontMetrics,
     QGuiApplication,
+    QIcon,
     QImage,
     QPainter,
     QPainterPath,
     QPen,
+    QPixmap,
 )
 from .functions import TOKENS as FUNCTION_TOKENS
 
@@ -70,6 +72,7 @@ import random
 from .permissions import (FIXTURE_ATE, FIXTURE_MANUAL,
                           MANUAL_FIXTURE_NOTICE, MODE_VIRTUAL)
 from .qt_guard import qt_safe
+from .style import gui_theme_color
 from mtkgui.gui.dialog_sizing import (apply_scroll_to_dialog,
                                       enable_dialog_controls, fit_dialog,
                                       wrap_page)
@@ -276,6 +279,22 @@ GROUP_FIELDS = {
     ],
 }
 
+#: Host PC network groups expose Auto Detect: the field key in the
+#: dialog -> the key returned by host_platform.detect_host_network().
+#: Only non-empty detected values overwrite; a missing value keeps the
+#: operator's text (never a fabricated address).
+_NETWORK_AUTODETECT_FIELDS = {
+    ("host_pc", "rj45"): (
+        ("host_ip", "wired_ip"),
+        ("lan_port", "wired_port"),
+        ("gateway", "gateway"),
+    ),
+    ("host_pc", "wifi"): (
+        ("host_ip", "wifi_ip"),
+        ("hotspot_ssid", "wifi_ssid"),
+    ),
+}
+
 #: station serial console channel fields (snake_case, nested per channel)
 _SERIAL_CHANNEL_FIELDS = [
     ("baud", "Baud", "115200"),
@@ -287,19 +306,20 @@ _SERIAL_CHANNEL_FIELDS = [
 
 #: station SSH console channel fields
 _SSH_CHANNEL_FIELDS = [
-    ("host", "Host", ""),
+    ("host", "DUT Host", ""),
     ("port", "Port", "22"),
     ("user", "Username", ""),
     ("password", "Password", ""),
 ]
 
 #: FRDM-IMX93 example values shown when an SSH field is empty.  A
-#: fresh station still pre-fills the three edits (see the dialog), so
-#: the operator can press OK and connect; editing any value wins.
+#: fresh station pre-fills the host and username only; the password
+#: stays blank so no default credential ships with the tool.  Editing
+#: any value wins.
 _SSH_PLACEHOLDERS = {
-    "host": "192.168.1.100",
-    "user": "root",
-    "password": "root",
+    "host": "DUT IP, e.g. 192.168.1.100",
+    "user": "DUT login, e.g. root",
+    "password": "Enter DUT password",
 }
 
 #: M100: canonical DIO channel vocabulary of the control board - the
@@ -1956,7 +1976,8 @@ class _GroupConfigDialog(QDialog):
     """M49a: small editable form for one grouped config (DUT Wi-Fi /
     SSH Login / Ethernet Router / ... or the control-board DIO map)."""
 
-    def __init__(self, parent, title, spec, values, test_probe=None):
+    def __init__(self, parent, title, spec, values, test_probe=None,
+                 autodetect_map=None):
         super().__init__(parent)
         self.setWindowTitle(f"{title} - Configuration")
         fit_dialog(self, 560, 360)
@@ -1967,12 +1988,22 @@ class _GroupConfigDialog(QDialog):
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         self._edits = {}
+        self._labels = {}
         for key, label, default in spec:
             edit = QLineEdit(str((values or {}).get(key, default)))
             edit.setPlaceholderText(default or "optional")
             self._edits[key] = edit
+            self._labels[key] = label
             form.addRow(f"{label}:", edit)
         body_lay.addLayout(form)
+        # M65 Auto Detect, restored after the M100 split: query the
+        # running Host PC and fill only the fields the group owns.  It
+        # runs off the UI thread because system_profiler / ipconfig can
+        # take several seconds.
+        self._autodetect_map = tuple(autodetect_map or ())
+        self._detected_info: dict = {}
+        if self._autodetect_map:
+            body_lay.addWidget(self._autodetect_box())
         # M54 §1: the row-level Test button moved here for the peripheral
         # / DUT configs (Test Connection inside the Config dialog)
         if test_probe is not None:
@@ -1990,6 +2021,75 @@ class _GroupConfigDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
+
+    def _autodetect_box(self) -> QWidget:
+        """Host PC Auto Detect row + result label."""
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        self.detect_button = QPushButton("Auto Detect")
+        self.detect_button.setToolTip(
+            "Query the running Host PC and fill the detected network "
+            "fields; empty results never overwrite your text")
+        self.detect_result = QLabel("")
+        self.detect_result.setObjectName("muted")
+        self.detect_result.setWordWrap(True)
+        row.addWidget(self.detect_button)
+        row.addStretch(1)
+        lay.addLayout(row)
+        lay.addWidget(self.detect_result)
+        self.detect_button.clicked.connect(self._run_autodetect)
+        return box
+
+    def _run_autodetect(self) -> None:
+        worker = getattr(self, "_detect_worker", None)
+        if worker is not None and worker.isRunning():
+            return
+        self.detect_button.setEnabled(False)
+        self.detect_result.setStyleSheet("")
+        self.detect_result.setText("Auto Detect ...")
+        self._detected_info = {}
+
+        def work():
+            from .engine import host_platform
+            info = host_platform.detect_host_network() or {}
+            self._detected_info = dict(info)
+            found = any(str(value or "").strip()
+                        for value in self._detected_info.values())
+            return bool(found), "Auto Detect finished"
+
+        worker = _PeripheralTestWorker(work, self)
+
+        def _done(_ok, _message, thread=worker):
+            self.detect_button.setEnabled(True)
+            self._apply_detected(self._detected_info)
+            self._detect_worker = None
+            thread.deleteLater()
+
+        self._detect_worker = worker
+        worker.done.connect(_done)
+        worker.start()
+
+    def _apply_detected(self, info: dict) -> None:
+        """Set every mapped field that produced a non-empty value."""
+        updated = []
+        for key, source in self._autodetect_map:
+            value = str((info or {}).get(source) or "").strip()
+            edit = self._edits.get(key)
+            if value and edit is not None:
+                edit.setText(value)
+                updated.append(self._labels.get(key, key))
+        if updated:
+            self.detect_result.setStyleSheet(
+                f"color: {gui_theme_color('ok')};")
+            self.detect_result.setText(
+                "Auto Detect: updated " + ", ".join(updated) + ".")
+        else:
+            self.detect_result.setStyleSheet(
+                f"color: {gui_theme_color('bad')};")
+            self.detect_result.setText(
+                "Auto Detect found nothing - fill the fields by hand.")
 
     def values(self):
         return {key: edit.text().strip()
@@ -2115,6 +2215,29 @@ _SERIAL_OPTIONS = {
 }
 
 
+def _eye_icon(slashed: bool = False) -> QIcon:
+    """A small painted eye icon (no external SVG/font dependency).
+
+    ``slashed`` is used after the password is revealed: the next click
+    hides it again.  Painting here keeps the Windows/macOS rendering
+    identical and avoids a platform emoji fallback.
+    """
+    pixmap = QPixmap(20, 20)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    ink = QColor(gui_theme_color("neutral"))
+    painter.setPen(QPen(ink, 1.4))
+    painter.drawEllipse(QRectF(1.5, 5.0, 17.0, 10.0))
+    painter.setBrush(ink)
+    painter.drawEllipse(QRectF(7.5, 8.0, 5.0, 5.0))
+    if slashed:
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(2.5, 2.5), QPointF(17.5, 17.5))
+    painter.end()
+    return QIcon(pixmap)
+
+
 class _ConsoleChannelsDialog(QDialog):
     """One compact dialog for all five station console channels.
 
@@ -2181,29 +2304,52 @@ class _ConsoleChannelsDialog(QDialog):
                    for k in ("host", "user")):
             self._ssh_edits["host"].setText("192.168.1.100")
             self._ssh_edits["user"].setText("root")
-            self._ssh_edits["password"].setText("root")
+            # Password intentionally stays blank: never ship a default
+            # credential.  The operator types the DUT's own password.
         host = self._ssh_edits["host"]
         port = self._ssh_edits["port"]
         user = self._ssh_edits["user"]
         password = self._ssh_edits["password"]
         host.setMinimumWidth(180)
+        host.setToolTip(
+            "IP address of the DUT's SSH server. This is the DUT, not "
+            "the Host PC test controller.")
         port.setMaximumWidth(96)
-        ssh_grid.addWidget(QLabel("Host:"), 0, 0)
+        self._ssh_eye = QToolButton()
+        self._ssh_eye.setObjectName("flat")
+        self._ssh_eye.setAutoRaise(True)
+        self._ssh_eye.setCheckable(True)
+        self._ssh_eye.setIcon(_eye_icon())
+        self._ssh_eye.setIconSize(QSize(18, 18))
+        self._ssh_eye.setFixedSize(26, 26)
+        self._ssh_eye.setToolTip("Show DUT password")
+        self._ssh_eye.setAccessibleName("Show DUT password")
+        self._ssh_eye.toggled.connect(self._set_ssh_password_visible)
+        password_row = QHBoxLayout()
+        password_row.setContentsMargins(0, 0, 0, 0)
+        password_row.setSpacing(2)
+        password_row.addWidget(password, 1)
+        password_row.addWidget(self._ssh_eye)
+        password_box = QWidget()
+        password_box.setLayout(password_row)
+        ssh_grid.addWidget(QLabel("DUT Host:"), 0, 0)
         ssh_grid.addWidget(host, 0, 1)
         ssh_grid.addWidget(QLabel("Port:"), 0, 2)
         ssh_grid.addWidget(port, 0, 3)
         ssh_grid.addWidget(QLabel("Username:"), 1, 0)
         ssh_grid.addWidget(user, 1, 1)
         ssh_grid.addWidget(QLabel("Password:"), 1, 2)
-        ssh_grid.addWidget(password, 1, 3)
+        ssh_grid.addWidget(password_box, 1, 3)
         ssh_grid.setColumnStretch(1, 3)
         ssh_grid.setColumnStretch(3, 1)
         grid.addWidget(ssh, 2, 0, 1, 2)
         lay.addLayout(grid)
         note = QLabel("COM ports are runtime-only: select them in "
-                      "Test Work Flow > Console. SSH credentials live in "
-                      "the OS keyring, never in YAML. FRDM-IMX93 example: "
-                      "192.168.1.100 / root / root; fields stay editable.")
+                      "Test Work Flow > Console. The SSH target is the "
+                      "DUT, not the Host PC. Enter the DUT password; it "
+                      "is masked (use the eye button) and stored in the "
+                      "OS keyring, never in YAML. FRDM-IMX93 example: "
+                      "192.168.1.100 / root.")
         note.setObjectName("muted")
         note.setWordWrap(True)
         lay.addWidget(note)
@@ -2219,6 +2365,19 @@ class _ConsoleChannelsDialog(QDialog):
                 self._edits.get("ser1", {}).get("baud")
             if target is not None:
                 target.setFocus()
+
+    def _set_ssh_password_visible(self, shown: bool) -> None:
+        """Toggle the SSH password echo mode and the eye/slash icon."""
+        edit = self._ssh_edits.get("password")
+        if edit is None:
+            return
+        edit.setEchoMode(
+            QLineEdit.EchoMode.Normal if shown
+            else QLineEdit.EchoMode.Password)
+        self._ssh_eye.setIcon(_eye_icon(slashed=shown))
+        tip = "Hide DUT password" if shown else "Show DUT password"
+        self._ssh_eye.setToolTip(tip)
+        self._ssh_eye.setAccessibleName(tip)
 
     def values(self) -> dict:
         out = {channel: {key: combo.currentText().strip()
@@ -3918,7 +4077,9 @@ class EquipmentPage(QWidget):
             return
         values = groups.setdefault(group, _default_group(owner, group))
         spec = GROUP_FIELDS[(owner, group)]
-        dlg = _GroupConfigDialog(self, title, spec, values)
+        dlg = _GroupConfigDialog(
+            self, title, spec, values,
+            autodetect_map=_NETWORK_AUTODETECT_FIELDS.get((owner, group)))
         if dlg.exec() == QDialog.DialogCode.Accepted:
             groups[group] = dlg.values()
             self.mark_dirty()

@@ -41,12 +41,14 @@ the channel read buffers to judge the DUT output.
 - **SER1...SER4** (2x2 grid): every field is an editable dropdown -
   `Baud` (default 115200), `Data bits` (8), `Parity` (None),
   `Stop bits` (1), `Flow control`. There is **no Port field** here.
-- **SSH1** (two compact rows): `Host` and `Port` (default 22) on
-  the first row, `Username` and `Password` on the second. A fresh
-  station shows the FRDM-IMX93 example `192.168.1.100 / root / root`; all
-  fields stay editable. The password is masked and stored in the OS
-  keyring, not in YAML. A saved station keeps its own host / user;
-  a blank password there means the keyring already holds it.
+- **SSH1** (two compact rows): `DUT Host` and `Port` (default 22) on
+  the first row, `Username` and `Password` on the second. The host is
+  the DUT's SSH server, not the Host PC test controller. A fresh
+  station shows the FRDM-IMX93 example `192.168.1.100 / root`; all
+  fields stay editable. The password starts blank, has an eye button
+  to show/hide it, and is stored in the OS keyring, not in YAML. A
+  saved station keeps its own host / user; a blank password there
+  means the keyring already holds it.
 - Changes while a channel is online are applied on the next `Open`.
 
 ### Runtime COM Port
@@ -76,7 +78,7 @@ A serial COM port is runtime state, not configuration:
 - `Open` copies the configured parameters into the channel before
   starting the worker.
 - In Real mode the endpoint must be configured: with no serial port
-  (or no SSH host), the Equipment Console Config opens automatically
+  (or no DUT Host), the Equipment Console Config opens automatically
   and the channel is not opened until a valid endpoint exists.
 - The connection runs in a background worker thread; the console log
   shows `Connected <port> @ <baud>` (serial) or
