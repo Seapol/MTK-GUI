@@ -199,7 +199,11 @@ covers the file formats).
 
 - **User Guide** - renders the all-in-one guide (this document,
   every chapter on one page with a sidebar TOC) into a temporary
-  HTML file and opens it in the system web browser.
+  HTML file and opens it in the system web browser.  Rendering runs in
+  the background; if it takes longer than 300 ms, the status bar shows
+  an indeterminate `Rendering Help` progress bar.  The action is
+  disabled until the browser opens, so a double-click cannot start two
+  renders.
 - **About** - opens the About dialog with the version, branch and
   build information (silently degraded when the build metadata is
   unavailable). *Dialog: About window.*

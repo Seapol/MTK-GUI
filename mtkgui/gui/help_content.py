@@ -328,15 +328,12 @@ def topic_temp_path(key: str) -> Path:
     return out_dir / (Path(filename).stem + ".html")
 
 
-def open_topic(key: str) -> bool:
-    """Render one chapter to HTML and open it in the system web
-    browser; returns False for an unknown topic (never a dead link).
-    All chapter pages are written so the prev / next / top-nav links
-    always point at existing sibling files."""
+def render_topic(key: str) -> Path | None:
+    """Render one chapter (and its sibling pages) without opening a
+    browser.  Safe to run in a worker thread; returns the HTML path or
+    ``None`` for an unknown topic."""
     if key not in HELP_TOPICS:
-        return False
-    from PySide6.QtCore import QUrl
-    from PySide6.QtGui import QDesktopServices
+        return None
     page = topic_page_html(key)
     # rewrite the self-referencing chapter links to sibling temp files
     page = page.replace(
@@ -346,6 +343,17 @@ def open_topic(key: str) -> bool:
         topic_temp_path(k).write_text(topic_page_html(k), encoding="utf-8")
     path = topic_temp_path(key)
     path.write_text(page, encoding="utf-8")
+    return path
+
+
+def open_topic(key: str) -> bool:
+    """Render one chapter to HTML and open it in the system web
+    browser; returns False for an unknown topic (never a dead link)."""
+    path = render_topic(key)
+    if path is None:
+        return False
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
     return True
 
@@ -396,17 +404,25 @@ def step_page_html(key: str) -> str:
             f"</body></html>")
 
 
-def open_step_help(key: str) -> bool:
-    """Render the step page to a temp file and open it in the browser.
-    False when the key has no page (never a dead link)."""
+def render_step_help(key: str) -> Path | None:
+    """Render one step page (and its pager pages) without opening a
+    browser; returns the HTML path or ``None`` for an unknown key."""
     if key not in STEP_TOPICS:
-        return False
-    from PySide6.QtCore import QUrl
-    from PySide6.QtGui import QDesktopServices
+        return None
     for other in STEP_TOPICS:
         step_temp_path(other).write_text(step_page_html(other),
                                          encoding="utf-8")
-    path = step_temp_path(key)
+    return step_temp_path(key)
+
+
+def open_step_help(key: str) -> bool:
+    """Render the step page to a temp file and open it in the browser.
+    False when the key has no page (never a dead link)."""
+    path = render_step_help(key)
+    if path is None:
+        return False
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
     return True
 
@@ -461,11 +477,8 @@ def guide_temp_path() -> Path:
     return out_dir / "User_Guide.html"
 
 
-def open_guide() -> None:
-    """Render the all-in-one User Guide and open it in the system web
-    browser (the sidebar TOC scrolls to each chapter)."""
-    from PySide6.QtCore import QUrl
-    from PySide6.QtGui import QDesktopServices
+def render_guide() -> Path:
+    """Render the all-in-one User Guide without opening a browser."""
     page = guide_page_html()
     # the per-chapter links inside a chapter body (if any) resolve to
     # the sibling single-chapter pages, so also render those
@@ -473,6 +486,15 @@ def open_guide() -> None:
         topic_temp_path(k).write_text(topic_page_html(k), encoding="utf-8")
     path = guide_temp_path()
     path.write_text(page, encoding="utf-8")
+    return path
+
+
+def open_guide() -> None:
+    """Render the all-in-one User Guide and open it in the system web
+    browser (the sidebar TOC scrolls to each chapter)."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+    path = render_guide()
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 

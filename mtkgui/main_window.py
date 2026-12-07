@@ -95,6 +95,7 @@ from .startup_timing import (
 from .test_workflow_page import TestWorkFlowPage
 from .version_info import get_version_info
 from .yaml_build_page import YamlBuildPage
+from .gui.help_launcher import HelpLauncher
 from .style import (
     APP_NAME,
     APP_ORG,
@@ -995,6 +996,12 @@ class MainWindow(QMainWindow):
         self.status_user.setObjectName("muted")
         self.status_user.setStyleSheet("padding: 0 6px;")
         sb.addWidget(self.status_user)
+        # M196: Help menu progress (only visible when rendering exceeds
+        # the 300 ms delay); page-level Help buttons use their own inline bar.
+        self.help_progress = QProgressBar()
+        self.help_progress.setObjectName("helpProgress")
+        self.help_progress.setVisible(False)
+        sb.addWidget(self.help_progress)
 
         # global test-task progress: gray/empty when idle, live
         # 0-100% while running, fills full then auto-resets to 0 when
@@ -1595,7 +1602,9 @@ class MainWindow(QMainWindow):
         # User Guide opens ONE web page containing every chapter and
         # Version History opens the release log (releases only).
         self.help_menu = self.menuBar().addMenu("Help")
-        self.help_menu.addAction("User Guide", self._open_help)
+        self.help_action = self.help_menu.addAction(
+            "User Guide", self._open_help)
+        self._help_launcher = None
         self.help_menu.addAction("Version History",
                                  self._open_version_history)
         self.help_menu.addSeparator()
@@ -1676,11 +1685,12 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------- V4.0 Help/Report
     def _open_help(self):
-        """Help > User Guide: render the all-in-one User Guide (Module
-        C, every docs/help/ chapter with a sidebar TOC) into a styled
-        HTML page and open it in the system web browser."""
-        from .gui.help_content import open_guide
-        open_guide()
+        """Help > User Guide: render the guide without blocking the UI."""
+        from .gui import help_content as hc
+        if self._help_launcher is None:
+            self._help_launcher = HelpLauncher(
+                self.help_action, self.help_progress, self)
+        self._help_launcher.open(hc.render_guide)
 
     def _open_version_history(self):
         """Help > Version History: render the release log (one entry

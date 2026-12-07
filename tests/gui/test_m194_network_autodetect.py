@@ -37,7 +37,7 @@ def _wait_for_detect(qapp, dlg, timeout=5.0):
 
 def test_rj45_dialog_has_auto_detect(qapp):
     dlg = ep._GroupConfigDialog(
-        None, "RJ45 Wired Network",
+        None, "Host PC RJ45 Wired Network",
         ep.GROUP_FIELDS[("host_pc", "rj45")], {},
         autodetect_map=ep._NETWORK_AUTODETECT_FIELDS[("host_pc", "rj45")])
     try:
@@ -53,7 +53,7 @@ def test_auto_detect_fills_rj45_fields(qapp, monkeypatch):
     monkeypatch.setattr(host_platform, "detect_host_network",
                         lambda: dict(info))
     dlg = ep._GroupConfigDialog(
-        None, "RJ45 Wired Network",
+        None, "Host PC RJ45 Wired Network",
         ep.GROUP_FIELDS[("host_pc", "rj45")], {},
         autodetect_map=ep._NETWORK_AUTODETECT_FIELDS[("host_pc", "rj45")])
     try:
@@ -76,7 +76,7 @@ def test_auto_detect_fills_wifi_without_touching_password(
     monkeypatch.setattr(host_platform, "detect_host_network",
                         lambda: dict(info))
     dlg = ep._GroupConfigDialog(
-        None, "Wi-Fi Wireless Network",
+        None, "Host PC Wi-Fi Wireless Network",
         ep.GROUP_FIELDS[("host_pc", "wifi")],
         {"hotspot_password": "keep-me"},
         autodetect_map=ep._NETWORK_AUTODETECT_FIELDS[("host_pc", "wifi")])
@@ -98,7 +98,7 @@ def test_auto_detect_keeps_manual_text_when_nothing_is_found(
         lambda: {"wired_ip": "", "wired_port": "", "gateway": "",
                  "wifi_ip": "", "wifi_ssid": ""})
     dlg = ep._GroupConfigDialog(
-        None, "RJ45 Wired Network",
+        None, "Host PC RJ45 Wired Network",
         ep.GROUP_FIELDS[("host_pc", "rj45")],
         {"host_ip": "manual.example", "lan_port": "en7",
          "gateway": "manual.gw"},
@@ -140,6 +140,6 @@ def test_equipment_page_wires_rj45_autodetect(qapp, monkeypatch):
         page.open_entry("rj45_wired")
     finally:
         page.deleteLater()
-    assert captured["title"] == "RJ45 Wired Network"
+    assert captured["title"] == "Host PC RJ45 Wired Network"
     assert captured["map"] == \
         ep._NETWORK_AUTODETECT_FIELDS[("host_pc", "rj45")]

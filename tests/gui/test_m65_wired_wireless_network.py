@@ -66,7 +66,7 @@ def test_group_field_defaults_match_the_yaml_contract():
     assert _default_group("host_pc", "wifi") == {
         "host_ip": "", "hotspot_ssid": "", "hotspot_password": ""}
     assert _default_group("host_pc", "bluetooth") == {
-        "adapter": "", "scan_targets": ""}
+        "host_name": "", "host_address": "", "dut_name": "", "dut_address": ""}
     assert _default_group("router", "ethernet") == {
         "router_ip": "", "gateway": ""}
     assert _default_group("router", "ap") == {"ssid": "", "password": ""}
@@ -138,14 +138,15 @@ def test_ssh_dialog_round_trips_single_channel(qapp):
         dlg.deleteLater()
 
 
-def test_bluetooth_dialog_read_only_adapter(qapp, monkeypatch):
-    monkeypatch.setattr(host_platform, "host_bt_identity",
-                        lambda: ("PC-BT", "AA:BB:CC:DD:EE:FF"))
-    dlg = _HostBluetoothDialog(None, {"adapter": "", "scan_targets": ""})
+def test_bluetooth_dialog_read_only_host_identity(qapp):
+    dlg = _HostBluetoothDialog(None, {
+        "host_name": "PC-BT", "host_address": "AA:BB:CC:DD:EE:FF",
+        "dut_name": "DUT-BT", "dut_address": ""})
     try:
-        assert dlg.edit_adapter.isReadOnly() is True
-        assert dlg.edit_adapter.text() == "PC-BT"
-        dlg.edit_scan.setText("DUT-BT")
+        assert dlg.edit_host_name.isReadOnly() is True
+        assert dlg.edit_host_name.text() == "PC-BT"
+        assert dlg.edit_host_address.isReadOnly() is True
+        assert dlg.edit_host_address.text() == "AA:BB:CC:DD:EE:FF"
         values = dlg.values()
         assert values["adapter"] == "PC-BT"
         assert values["scan_targets"] == "DUT-BT"
@@ -175,7 +176,8 @@ def test_legacy_peripherals_yaml_migrates_to_host_pc_router():
     assert host["rj45"]["gateway"] == "10.0.0.1"
     assert host["wifi"]["host_ip"] == "10.0.0.6"
     assert host["wifi"]["hotspot_ssid"] == "AP"
-    assert host["bluetooth"]["adapter"] == "PC-BT"
+    assert host["bluetooth"]["host_name"] == "PC-BT"
+    assert host["bluetooth"]["dut_name"] == "DUT-BT"
     assert host["bluetooth"]["scan_targets"] == "DUT-BT"
     router = configs["router"]["groups"]
     assert router["ethernet"]["router_ip"] == "10.0.0.1"

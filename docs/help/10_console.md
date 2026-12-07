@@ -15,7 +15,9 @@ the channel read buffers to judge the DUT output.
   operator to open `Config`.
 - Per-channel accent colors identify the channels at a glance:
   `SER1` green, `SER2` yellow, `SER3` orange, `SER4` red, `SSH1` blue.
-- **Help** in the panel header opens this page.
+- **Help** in the panel header opens this page.  It renders in the
+  background and shows an inline progress bar only when rendering takes
+  longer than 300 ms; the button is disabled until the browser opens.
 - Each tab header carries four actions:
   - **Config** - jumps to Equipment > Host PC > serial / ssh and opens
     the matching Console Config dialog. Saving there updates the tab

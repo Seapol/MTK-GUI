@@ -177,19 +177,31 @@ chapter `07_station_equipment.md` (Station Equipment).
 The `Peripherals` list edits the Host PC network side and the Router
 side separately. There is no combined mode-card window any more.
 
-- `RJ45 Wired Network` edits `Host PC wired IP`, `Host PC LAN port`
-  and `Gateway`.
-- `Wi-Fi Wireless Network` edits `Host PC Wi-Fi IP`, `Hotspot SSID`
-  and `Hotspot password`.
+- `Host PC RJ45 Wired Network` edits `Host PC wired IP`, `Host PC LAN
+  port` and `Gateway`.
+- `Host PC Wi-Fi Wireless Network` edits `Host PC Wi-Fi IP`, `Wi-Fi SSID`
+  and `Wi-Fi password`.
+- `Host PC Bluetooth` edits `Host BT Name`, `Host BT Address`,
+  `DUT BT Name` and `DUT BT Address`.
 - `Router` carries its own `RJ45 Ethernet` (`Router IP`, `Gateway`)
   and `Wi-Fi AP` (`Router AP SSID`, `Router AP password`) entries.
 
-The two Host PC dialogs carry an `Auto Detect` button. It asks the
-running Host PC for its current wired / Wi-Fi addresses and fills only
-the fields owned by that dialog:
+The Host PC dialogs carry `Auto Detect`; Wi-Fi and Bluetooth also carry
+`Scan` (with `Refresh` / filter where relevant). `Auto Detect` is read-only
+and never changes the Host PC network. It fills only fields owned by that
+dialog:
 
 - RJ45: wired IPv4, LAN port and default gateway.
 - Wi-Fi: Wi-Fi IPv4 and the currently associated SSID.
+- Bluetooth: Host BT Name and Host BT Address.  Windows offers the
+  known / paired device list and labels it `known`; it never claims to
+  show nearby devices that the OS cannot enumerate.
+- Router RJ45 Ethernet: `Router IP` and `Gateway` are filled from the
+  Host PC default gateway **only when the Host PC is routed through this
+  Router**; otherwise the fields stay unchanged and the result line says
+  `Host PC is not routed through this Router`.  Router passwords are
+  never auto-filled.  Router Wi-Fi AP takes the SSID the Host PC is
+  currently associated to.
 
 Both platforms probe a real wired adapter: macOS reads
 `networksetup -listallhardwareports` plus `ifconfig`, skips an
@@ -199,13 +211,25 @@ and falls back to `ipconfig`. Virtual switches (Hyper-V, VPN, TAP,
 Bluetooth PAN) are ignored. A wired port with no IPv4 stays blank -
 the LAN port name may still be shown, but no address is fabricated.
 
-The probe runs off the UI thread so the window stays responsive. A
+Wi-Fi has three separate controls: `Auto Detect` reports the current
+association, `Scan` lists the SSIDs the Host PC can currently see, and
+`Connect` joins the selected SSID, waits up to 15 s for DHCP, then fills
+`Host PC Wi-Fi IP`.  The filter box narrows the scanned list but the
+SSID field stays editable, so a hidden network can be typed.  Connect
+uses the `Wi-Fi password` field; it never runs as a side effect of Scan
+or Auto Detect.
+
+Bluetooth has one DUT target only: `DUT BT Name` + `DUT BT Address`.
+`Scan` fills the candidate list and selecting a row fills both fields;
+the fields remain editable for a device that is not listed.
+
+The probes run off the UI thread so the window stays responsive. A
 field that is not detected keeps the operator's text; the result line
 reports exactly which fields changed, or tells the operator to fill
-them by hand. `Auto Detect` only edits the form - press `OK` to apply
-the values to the station / project configuration. Values are saved
-with the station file (`Station_Equipment_config.yaml`) via
-`Apply Save Station Config`. The station-side Wi-Fi values are the
+them by hand. `Auto Detect` / `Scan` / `Connect` only edit the form -
+press `OK` to apply the values to the station / project configuration.
+Values are saved with the station file (`Station_Equipment_config.yaml`)
+via `Apply Save Station Config`. The station-side Wi-Fi values are the
 same values the DUT script reads - see chapter
 `07_station_equipment.md`.
 
@@ -248,9 +272,9 @@ station hardware in three groups - `Instruments`, `Fixture` and
 - **Fixture** - the `Fixture type:` selector (`ATE` / `Manual`) sits
   directly above the `ATE Fixture Control Board`, so the station type
   and the fixture hardware are configured in one place.
-- **Peripherals** - a flat list: `Console Configuration`, `RJ45 Wired
-  Network`, `Wi-Fi Wireless Network`, `Bluetooth`, `Router`, `RJ45
-  Ethernet`, `Wi-Fi AP`. Serial and SSH share ONE
+- **Peripherals** - a flat list: `Console Configuration`, `Host PC RJ45
+  Wired Network`, `Host PC Wi-Fi Wireless Network`, `Host PC Bluetooth`,
+  `Router` (`RJ45 Ethernet`, `Wi-Fi AP`). Serial and SSH share ONE
   `Console Configuration` dialog.
 
 `Console Configuration` edits only framing (baud / data / parity / stop /

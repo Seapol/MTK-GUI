@@ -21,7 +21,7 @@ This node authors the FCT test sequence: message tests (console Wait → Send �
 3. For a `FLASH` step, also pick `Slot` (`fat` / `oobe`) and `Flash mode`.
 4. Remove a step with `Delete`; reorder with `Move up` / `Move down`.
 5. Give every console row its judge - `Expect pass` for the message that must be found, `Expect fail` for the one that must not.
-6. Press `Lock & Next: 07 · Apply & Save`.
+6. Press `Lock & Next  →`.
 
 ### Check before you lock
 

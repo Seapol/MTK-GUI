@@ -7,6 +7,7 @@ opens the all-in-one guide web page, and the About body carries
 version + branch."""
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from mtkgui.gui.help_content import (
@@ -165,8 +166,13 @@ def test_help_menu_mounts_guide_and_opens_browser(qapp, monkeypatch):
              if not a.isSeparator()]
     # ONE User Guide entry + the standalone Version History release log
     assert texts == ["User Guide", "Version History", "About"]
-    # _open_help renders the all-in-one guide and opens the browser
+    # _open_help renders the all-in-one guide off the UI thread and opens
+    # the browser when the HTML is ready.
     window._open_help()
+    deadline = time.time() + 5.0
+    while not opened and time.time() < deadline:
+        qapp.processEvents()
+        time.sleep(0.02)
     assert len(opened) == 1
     assert Path(opened[0].toLocalFile()) == guide_temp_path()
     page = guide_temp_path()

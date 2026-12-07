@@ -5,7 +5,7 @@ The page hosts the seven steps of ``mtkgui/gui/yamlbuild/steps_v2.py``:
 a horizontal flowchart (node 01 on the left, node 07 on the right) and
 nothing else.  Clicking a node opens a modal dialog that hosts that node's
 panel together with the node's own actions - ``Save Draft`` and, for every
-node but the last, ``Next: <node> ->``.  (M127: the page-level
+node but the last, the route-neutral ``Lock & Next  ->``.  (M127: the page-level
 ``[Cancel] [Save Draft] [Next]`` footer and the in-page
 ``Export to Excel`` strip were removed; the workbook export lives in
 ``File > Export Config Workbook...``.)
@@ -41,6 +41,7 @@ from mtkgui.gui.yamlbuild import model as model_module
 from mtkgui.gui.yamlbuild.model import YamlBuildModel
 from mtkgui.gui.yamlbuild import steps_v2 as sv
 from mtkgui.gui.yamlbuild import flow_view
+from mtkgui.gui.dialog_sizing import enable_dialog_controls
 
 #: object name of the footer padlock (M154) - the button carries no text any
 #: more, so tests and QSS address it by name.
@@ -49,7 +50,6 @@ LOCK_BUTTON_NAME = "nodeLockButton"
 #: M156: footer helpers - one node backwards, and this node's own step page.
 BACK_BUTTON_NAME = "nodeBackButton"
 HELP_BUTTON_NAME = "nodeHelpButton"
-MAXIMIZE_BUTTON_NAME = "nodeMaximizeButton"
 
 
 def lock_icon(locked: bool, color: str = "#ffffff", size: int = 20) -> QIcon:
@@ -307,6 +307,11 @@ class YamlBuildWizard(QWidget):
         # must skip the model write.  Keyed by the dialog so a node
         # opened from Back still saves its own close normally.
         self._back_dialog: QDialog | None = None
+        # M196: the node dialog currently in exec(), and the special
+        # "open Equipment page" close path that must preserve memory.
+        self._active_dialog: QDialog | None = None
+        self._active_dialog_key = ""
+        self._jump_to_equipment = False
         #: M158a: callable returning the current project Equipment node
         #: (``equipment:`` dict); wired by the main window.  None = the
         #: node-04 panel runs standalone (tests / layout audit).
@@ -441,7 +446,7 @@ class YamlBuildWizard(QWidget):
             panel = EquipmentConfigPanel(
                 equipment_provider=self.equipment_provider)
             panel.equipment_page_requested.connect(
-                self.equipment_page_requested)
+                self._on_equipment_page_request)
             # v2-10: node 04 reaches the model - load the persisted
             # equipment config, then write back on every change.
             panel.set_values(self.model.get_equipment_config())
@@ -1338,6 +1343,9 @@ class YamlBuildWizard(QWidget):
         editable = self._is_editable(key) and not skipped
         dlg = QDialog(self)
         dlg.setWindowTitle(sv.step_label(key))
+        # M196: native macOS / Windows title-bar minimize + maximize;
+        # the custom in-window Maximize button is gone.
+        enable_dialog_controls(dlg)
         lay = QVBoxLayout(dlg)
         if editable:
             product = self._product_line()
@@ -1436,17 +1444,6 @@ class YamlBuildWizard(QWidget):
         btn_help.setMaximumWidth(56)
         btn_help.setIcon(help_icon())
         btn_help.clicked.connect(lambda: self._open_node_help(key))
-        # M185 A: Maximize fills the screen with this node and restores the
-        # previous size - the same plain-button family as Save Draft.
-        btn_maximize = QPushButton("⤢ Maximize")
-        btn_maximize.setObjectName(MAXIMIZE_BUTTON_NAME)
-        btn_maximize.setMinimumSize(109, 30)
-        btn_maximize.setMaximumWidth(109)
-        btn_maximize.setToolTip(
-            "Fill the screen with this node; click again to restore the "
-            "previous size")
-        btn_maximize.clicked.connect(
-            lambda: self._toggle_maximize(dlg, btn_maximize))
         btn_next = None
         if next_step:
             btn_next = QPushButton("Lock & Next  →")
@@ -1459,7 +1456,6 @@ class YamlBuildWizard(QWidget):
             actions.addWidget(btn_back)
         actions.addWidget(btn_lock)
         actions.addWidget(btn_help)
-        actions.addWidget(btn_maximize)
         actions.addWidget(btn_draft)
         actions.addWidget(status, 1)
         if btn_next is not None:
@@ -1492,11 +1488,11 @@ class YamlBuildWizard(QWidget):
             btn_draft.setEnabled(can_edit)
             if btn_next is not None:
                 btn_next.setEnabled(editable)
-                btn_next.setText(
-                    f"Next: {sv.step_label(next_step)} →" if locked_now
-                    else "Lock & Next  →")
+                # M196: the caption is route-neutral and constant on
+                # nodes 01-06; the real successor stays in ``next_step``.
+                btn_next.setText("Lock & Next  →")
                 btn_next.setToolTip(
-                    f"Open {sv.step_label(next_step)}" if locked_now
+                    "Open the next step for this plan" if locked_now
                     else "Check this module, lock it, then open the next step")
 
         btn_lock.clicked.connect(
@@ -1567,14 +1563,29 @@ class YamlBuildWizard(QWidget):
             dlg.setMinimumSize(min(int(minimum[0]), width),
                                min(int(minimum[1]), height))
         dlg.resize(width, height)
-        accepted = bool(dlg.exec())        # 1 = Apply_Save yaml, 0 = Exit
+        self._active_dialog = dlg
+        self._active_dialog_key = key
+        self._jump_to_equipment = False
+        try:
+            accepted = bool(dlg.exec())    # 1 = Apply_Save yaml, 0 = Exit
+        finally:
+            self._active_dialog = None
+            self._active_dialog_key = ""
+        # M196: Open Equipment page closes through the special path; it
+        # keeps the panel values in the model but writes no draft / YAML.
+        jumped_to_equipment = self._jump_to_equipment
+        self._jump_to_equipment = False
         # M156: Back closes the window to open the previous node - it
         # writes NOTHING (no panel collect, no lock restore).
         went_back = self._back_dialog is dlg
         if went_back:
             self._back_dialog = None
         if not went_back:
-            if accepted:
+            if jumped_to_equipment:
+                # The jump is an accepted close: keep the current node
+                # values in memory, but never restore / save them.
+                self._collect_panel_values(key)
+            elif accepted:
                 # ``Lock & Next`` / the padlock close with accept: the live
                 # panel values reach the model on that close.
                 self._collect_panel_values(key)
@@ -1592,6 +1603,9 @@ class YamlBuildWizard(QWidget):
         scroll.takeWidget()
         self._panel_host_lay.addWidget(panel)   # re-parent back after close
         self._refresh()
+        if jumped_to_equipment:
+            QTimer.singleShot(
+                0, self.equipment_page_requested.emit)
 
     # --------------------------------------------------------- navigation
     def _on_next(self) -> None:
@@ -1674,24 +1688,25 @@ class YamlBuildWizard(QWidget):
         QTimer.singleShot(
             0, lambda target=prev_key: self._open_step_dialog(target))
 
+    def _on_equipment_page_request(self) -> None:
+        """Close the active node-04 window, then emit the page request.
+
+        The Equipment page must be operable immediately; a modal node
+        dialog left open would block it.  Values already flowed through
+        ``content_changed`` and are collected on close, so reopening 04
+        resumes from the model (no draft / YAML write).
+        """
+        dlg = self._active_dialog
+        if dlg is not None and self._active_dialog_key == "equipment":
+            self._jump_to_equipment = True
+            dlg.accept()
+            return
+        self.equipment_page_requested.emit()
+
     def _open_node_help(self, key: str) -> None:
         """Open the step-by-step page of THIS node (M156)."""
         from mtkgui.gui.help_content import open_step_help
         open_step_help(key)
-
-    def _toggle_maximize(self, dlg: QDialog, button: QPushButton) -> None:
-        """Maximize this node's window, or restore its previous size (M185 A).
-
-        Never touches ``setWindowFlags`` and never adds a title-bar
-        maximize hint: the control must look identical on Windows and
-        macOS.
-        """
-        if dlg.isMaximized():
-            dlg.showNormal()
-            button.setText("⤢ Maximize")
-        else:
-            dlg.showMaximized()
-            button.setText("⤢ Restore")
 
     def _panel_values(self, key: str) -> dict:
         """Snapshot of what the node panel currently shows (M139)."""

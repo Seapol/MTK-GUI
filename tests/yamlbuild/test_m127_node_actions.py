@@ -195,7 +195,8 @@ def test_next_saves_and_opens_the_successor(qapp, monkeypatch):
                             lambda ms, fn: fn())
 
         buttons = {b.text(): b for b in _dialog_buttons(dialog)}
-        next_button = next(b for t, b in buttons.items() if t.startswith("Next:"))
+        next_button = next(b for t, b in buttons.items()
+                          if t.startswith("Lock & Next"))
         next_button.click()
 
         assert saved and saved[0] is wizard.model

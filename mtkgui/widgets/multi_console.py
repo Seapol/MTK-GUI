@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFontDialog,
     QFormLayout,
     QFrame, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-    QGridLayout, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox,
+    QGridLayout, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
+    QSpinBox,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -35,6 +36,7 @@ from ..serial_worker import SerialWorker
 from ..ssh_worker import SshWorker
 from ..style import APP_NAME, APP_ORG
 from ..gui.dialog_sizing import enable_dialog_controls
+from ..gui.help_launcher import HelpLauncher
 from ..virtual_dut import VirtualDutWorker, load_dut_profile
 from ..theme import (
     DEFAULT_BACKGROUND,
@@ -995,6 +997,12 @@ class MultiConsoleWidget(QGroupBox):
         self.btn_help.setToolTip("Open the Console chapter of the User Guide")
         self.btn_help.clicked.connect(self._open_help)
         page_header.addWidget(self.btn_help)
+        self.help_progress = QProgressBar()
+        self.help_progress.setObjectName("helpProgress")
+        self.help_progress.setVisible(False)
+        page_header.addWidget(self.help_progress)
+        self._help_launcher = HelpLauncher(
+            self.btn_help, self.help_progress, self)
         layout.addLayout(page_header)
 
         # M101-D: the page is read-only - channels are defined on the
@@ -1041,9 +1049,9 @@ class MultiConsoleWidget(QGroupBox):
             channel["console"].set_capture_buffer(buffer)
 
     def _open_help(self):
-        """Open the Console chapter of the User Guide."""
-        from ..gui.help_content import open_topic
-        open_topic("console")
+        """Open the Console chapter without blocking the UI."""
+        from ..gui import help_content as hc
+        self._help_launcher.open(lambda: hc.render_topic("console"))
 
     # ---------------------------------------------------------- channels
     def ensure_station_channels(self):

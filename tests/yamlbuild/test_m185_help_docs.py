@@ -26,9 +26,9 @@ def test_node07_page_drops_the_removed_buttons():
 def test_yaml_build_page_documents_the_window_controls():
     text = _read(YAML_BUILD)
     assert "### Node window controls" in text
-    for caption in ("← Back", "Lock & Next →", "⤢ Maximize",
-                    "Save Draft", "Exit"):
+    for caption in ("← Back", "Lock & Next  →", "Save Draft", "Exit"):
         assert caption in text, caption
+    assert "⤢ Maximize" not in text
     assert "Draft NOT saved: <reason>" in text
 
 

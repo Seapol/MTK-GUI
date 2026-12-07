@@ -17,17 +17,13 @@ from PySide6.QtWidgets import (  # noqa: E402
     QAbstractScrollArea,
     QApplication,
     QDialog,
-    QPushButton,
 )
 
 from mtkgui.gui import layout_audit  # noqa: E402
 from mtkgui.gui.layout_audit import audit_widget  # noqa: E402
 from mtkgui.gui.layout_audit_known_issues import is_whitelisted  # noqa: E402
 from mtkgui.gui.yamlbuild import steps_v2 as sv  # noqa: E402
-from mtkgui.gui.yamlbuild.wizard_shell import (  # noqa: E402
-    MAXIMIZE_BUTTON_NAME,
-    YamlBuildWizard,
-)
+from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
 
 
 class _Screen:
@@ -79,13 +75,6 @@ def _new_issues(issues) -> list:
     return [issue for issue in issues if not is_whitelisted(issue)]
 
 
-def _maximize_button(dialog: QDialog) -> QPushButton:
-    for button in dialog.findChildren(QPushButton):
-        if button.objectName() == MAXIMIZE_BUTTON_NAME:
-            return button
-    raise AssertionError("nodeMaximizeButton not found")
-
-
 def test_seven_node_dialogs_fit_at_1440x900(qapp, monkeypatch):
     """All seven nodes audit clean at 1440x900 - no unwhitelisted issue."""
     wizard = _wizard(qapp)
@@ -98,46 +87,6 @@ def test_seven_node_dialogs_fit_at_1440x900(qapp, monkeypatch):
                 f"{key}: {len(issues)} layout issue(s) not in the "
                 "known-issues whitelist\n"
                 + "\n".join(str(issue) for issue in issues))
-    finally:
-        wizard.deleteLater()
-
-
-def test_maximize_keeps_the_dialog_on_screen(qapp, monkeypatch):
-    """Maximize fills the screen and Restore returns to the computed size."""
-    wizard = _wizard(qapp)
-    monkeypatch.setattr(wizard, "screen", lambda: _Screen(1440, 900))
-    try:
-        captured: dict = {}
-        real_exec = QDialog.exec
-
-        def fake_exec(dlg):
-            dlg.show()
-            qapp.processEvents()
-            captured["dlg"] = dlg
-            button = _maximize_button(dlg)
-            button.click()
-            qapp.processEvents()
-            captured["maximized"] = dlg.isMaximized()
-            captured["caption_after"] = button.text()
-            captured["geometry"] = dlg.geometry()
-            button.click()
-            qapp.processEvents()
-            captured["caption_restored"] = button.text()
-            dlg.reject()
-            return 0
-
-        QDialog.exec = fake_exec
-        try:
-            wizard._open_step_dialog("equipment")
-        finally:
-            QDialog.exec = real_exec
-
-        assert captured["maximized"] is True
-        assert captured["caption_after"] == "⤢ Restore"
-        assert captured["caption_restored"] == "⤢ Maximize"
-        screen_rect = QRect(0, 0, 1440, 900)
-        assert screen_rect.contains(captured["geometry"]), (
-            f"dialog {captured['geometry']} escaped the screen {screen_rect}")
     finally:
         wizard.deleteLater()
 

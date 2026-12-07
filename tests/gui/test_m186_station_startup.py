@@ -58,9 +58,12 @@ def test_help_button_opens_station_topic(qapp, monkeypatch):
     page = EquipmentPage()
     try:
         seen = []
+        from mtkgui.gui import help_content as hc
+        monkeypatch.setattr(hc, "render_topic",
+                            lambda key: seen.append(key) or None)
         monkeypatch.setattr(
-            "mtkgui.gui.help_content.open_topic",
-            lambda key: seen.append(key) or True)
+            page._help_launcher, "open",
+            lambda fn: fn())
         page.btn_help.click()
         assert seen == ["station_equipment"]
     finally:

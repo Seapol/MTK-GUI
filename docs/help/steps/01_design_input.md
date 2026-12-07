@@ -16,8 +16,8 @@ This is the entry point. You define the project here - the five product fields, 
 3. For `SPF + NET + BoM`, press `Import SPF…`, then `Import NET…`, then `Import BOM…` when you have one. The status lines read `SPF: …`, `NET: …`, `BOM: …`.
 4. For `ICT Excel Spreadsheet (Traditional)`, press `Import ICT Excel…`.
 5. For `MTK ICT Excel Sheet`, press `Import MTK ICT Excel Sheet…`.
-6. In `Pre-Configure for FCT`, pick `DUT Board Software` and tick the test types; `Select all` and `Select none` are shortcuts.
-7. Press `Lock & Next: 02 · Parse nets for ICT` when the node is complete.
+6. In `Pre-Configure for FCT`, pick `DUT Board Software` and tick the test types; `Select all` and `Select none` are shortcuts.  The `Assets` button beside `Enable` opens the generated project `assets/` folder; it stays grey with the tooltip `Generate Project Folder first` until the folder exists.
+7. Press `Lock & Next  →` when the node is complete; the wizard resolves the route-specific successor internally.
 
 ### Check before you lock
 

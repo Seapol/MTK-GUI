@@ -62,6 +62,10 @@ __all__ = [
     "parse_hostednetwork_supported", "hostednetwork_supported",
     "hotspot_start_commands", "hotspot_stop_command", "start_hotspot",
     "stop_hotspot", "test_router_gateway",
+    # M196: Equipment page Wi-Fi / Bluetooth scan + connect helpers
+    "parse_wifi_scan", "scan_nearby_wifi", "connect_host_wifi",
+    "wait_for_wifi_ip", "parse_bt_device_records", "scan_host_bluetooth",
+    "split_bt_target",
 ]
 
 
@@ -523,6 +527,265 @@ def probe_host_ap_link(gateway: str, progress=None,
         progress(3, 3)
     return {"ok": ok, "rssi": rssi, "pct": pct, "lines": lines,
             "quality": quality, "error": error}
+
+
+# ---------------------------------------------------------------------------
+# M196: Equipment page Wi-Fi scan / connect and Bluetooth device records.
+# The UI never guesses a network or a device: it lists only what the Host
+# PC reported, and a failed command is shown as a failure.
+# ---------------------------------------------------------------------------
+def parse_wifi_scan(text: str, key: str | None = None) -> list:
+    """Return the visible SSIDs from a platform scan output.
+
+    macOS: immediate children of ``Current Network Information:`` and
+    ``Other Local Wi-Fi Networks:`` in ``system_profiler
+    SPAirPortDataType``.  Windows: ``netsh wlan show networks`` lines
+    ``SSID N : ...``.  Duplicates are removed; empty names are skipped.
+    """
+    import re
+    key = key or platform_key()
+    found: list = []
+    if key == "windows":
+        for raw in str(text or "").splitlines():
+            m = re.match(r"^\s*SSID\s+\d+\s*:\s*(.+)$", raw)
+            if m:
+                name = m.group(1).strip()
+                if name and name not in found:
+                    found.append(name)
+        return found
+    heading_indent = None
+    entry_indent = None
+    headings = {"Current Network Information:",
+                "Other Local Wi-Fi Networks:"}
+    for raw in str(text or "").splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        if stripped in headings:
+            heading_indent = indent
+            entry_indent = None
+            continue
+        if heading_indent is None:
+            continue
+        if indent <= heading_indent:
+            heading_indent = None
+            entry_indent = None
+            continue
+        if entry_indent is None:
+            entry_indent = indent
+        if indent == entry_indent and stripped.endswith(":"):
+            name = stripped[:-1].strip()
+            if name and name not in found:
+                found.append(name)
+    return found
+
+
+def scan_nearby_wifi() -> dict:
+    """Scan the SSIDs visible to the Host PC.
+
+    Returns ``{"networks": [...], "message": str}``.  macOS uses
+    ``system_profiler``; Windows uses ``netsh wlan show networks`` (the
+    same built-in backend the FCT Wi-Fi step already uses).  The caller
+    runs this off the UI thread because the macOS command can take
+    several seconds.
+    """
+    key = platform_key()
+    if key == "mac":
+        cmd = "system_profiler SPAirPortDataType"
+    elif key == "windows":
+        cmd = "netsh wlan show networks"
+    else:
+        raise PlatformBackendMissing(
+            "Wi-Fi scan: no built-in Linux host-side command")
+    out = run_link_cmd(cmd, timeout_s=25)
+    networks = parse_wifi_scan(out, key)
+    if networks:
+        return {"networks": networks,
+                "message": f"Scan found {len(networks)} Wi-Fi network(s)."}
+    return {"networks": [],
+            "message": "Scan found no Wi-Fi network."}
+
+
+def _quote_windows_arg(value: str) -> str:
+    """Double-quote one argument for a ``netsh`` command line."""
+    return '"' + str(value or "").replace('"', '\"') + '"'
+
+
+def connect_host_wifi(ssid: str, password: str = "",
+                      interface: str = "") -> tuple:
+    """Ask the Host PC to join *ssid*; ``(ok, message)``.
+
+    macOS uses ``networksetup -setairportnetwork`` and accepts the
+    password.  Windows uses ``netsh wlan connect`` and therefore needs
+    an existing WLAN profile; a missing profile is reported instead of
+    pretending the connection worked.  This function does NOT wait for
+    DHCP - the caller polls :func:`wait_for_wifi_ip`.
+    """
+    import shlex
+    ssid = str(ssid or "").strip()
+    if not ssid:
+        return False, "Enter a Wi-Fi SSID first."
+    key = platform_key()
+    if key == "mac":
+        iface = str(interface or "").strip()
+        if not iface:
+            rows = parse_mac_hardware_port_list(
+                run_link_cmd("networksetup -listallhardwareports"))
+            iface = next((row["device"] for row in rows
+                          if row["kind"] == "wifi"), "en0")
+        cmd = (f"networksetup -setairportnetwork {shlex.quote(iface)} "
+               f"{shlex.quote(ssid)}")
+        if str(password or ""):
+            cmd += " " + shlex.quote(str(password))
+        out = run_link_cmd(cmd, timeout_s=25)
+        low = out.lower()
+        if any(word in low for word in ("could not find", "not find",
+                                        "error", "failed", "invalid")):
+            return False, out.strip() or "The Wi-Fi join command failed."
+        return True, out.strip() or f"Join request sent for {ssid}."
+    if key == "windows":
+        cmd = ("netsh wlan connect "
+               f"name={_quote_windows_arg(ssid)} "
+               f"ssid={_quote_windows_arg(ssid)}")
+        out = run_link_cmd(cmd, timeout_s=25)
+        low = out.lower()
+        if ("completed successfully" in low or "已成功" in out
+                or "connection request" in low):
+            return True, out.strip()
+        if "profile" in low or "配置文件" in out:
+            return False, (
+                "Windows has no WLAN profile for this SSID. Create it once "
+                "in Windows Wi-Fi settings, then press Connect again.\n"
+                + out.strip())
+        return False, out.strip() or "The Wi-Fi join command failed."
+    raise PlatformBackendMissing(
+        "Wi-Fi connect: no built-in Linux host-side command")
+
+
+def wait_for_wifi_ip(timeout_s: float = 15.0, interval_s: float = 1.0,
+                    detector=None) -> dict:
+    """Poll until the Host PC has a Wi-Fi IPv4, or *timeout_s* expires.
+
+    Returns the last :func:`detect_current_wifi` result.  An empty
+    result is never turned into a fabricated IP.
+    """
+    import time
+    deadline = time.monotonic() + max(0.0, float(timeout_s))
+    probe = detector or detect_current_wifi
+    last: dict = {}
+    while True:
+        try:
+            last = dict(probe() or {})
+        except Exception:                    # noqa: BLE001 - best effort
+            last = {}
+        if is_lan_ipv4(str(last.get("ip") or "")):
+            return last
+        if time.monotonic() >= deadline:
+            return last
+        time.sleep(max(0.2, float(interval_s)))
+
+
+def parse_bt_device_records(text: str) -> list:
+    """Return ``[{"name", "address", "label"}]`` from a BT scan output.
+
+    Handles ``blueutil --inquiry`` (one ``address: .., name: ..`` line
+    per device), ``system_profiler SPBluetoothDataType`` (a device name
+    line followed by ``Address:``), and the Windows known/paired
+    friendly-name list (name only, address empty).
+    """
+    import re
+    raw = str(text or "")
+    mac_re = re.compile(r"\b([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
+    records: list = []
+    seen: set = set()
+    current_name = None
+    skip_names = {
+        "bluetooth", "bluetooth controller", "not connected", "connected",
+        "address", "vendor id", "product id", "firmware version",
+        "minor type", "major type", "services", "paired", "configured",
+        "rssi", "state", "chipset", "discoverable", "transport",
+        "supported services",
+    }
+
+    def add(name: str, address: str) -> None:
+        name = str(name or "").strip().strip('"')
+        address = str(address or "").strip().replace("-", ":").upper()
+        key = (name.lower(), address)
+        if not name and not address:
+            return
+        if key in seen:
+            return
+        seen.add(key)
+        label = f"{name} ({address})" if name and address else (
+            name or address)
+        records.append({"name": name, "address": address,
+                        "label": label})
+
+    for raw_line in raw.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        addr_m = mac_re.search(line)
+        if addr_m:
+            address = addr_m.group(0)
+            name_m = re.search(r'name:\s*(?:"([^"]+)"|([^,]+))',
+                               line, re.I)
+            # The controller's own Address line is not a device.
+            if re.match(r"(?i)^address\s*:", line) and not current_name \
+                    and not name_m:
+                continue
+            name = ""
+            if name_m:
+                name = name_m.group(1) or name_m.group(2) or ""
+            elif current_name:
+                name = current_name
+            add(name, address)
+            current_name = None
+            continue
+        if line.endswith(":"):
+            candidate = line[:-1].strip()
+            if candidate and candidate.lower() not in skip_names:
+                current_name = candidate
+    if not records:
+        for line in raw.splitlines():
+            name = line.strip()
+            if name and name.lower() not in skip_names:
+                add(name, "")
+    return records
+
+
+def scan_host_bluetooth() -> dict:
+    """List the Bluetooth devices the Host PC can see.
+
+    macOS runs a real inquiry; Windows has no nearby scan API, so the
+    result is the known / paired list and ``known_only`` is True.  The
+    UI states that fact; this helper never calls the list "nearby".
+    """
+    key = platform_key()
+    out = run_link_cmd(host_bt_scan_cmd(), timeout_s=25)
+    records = parse_bt_device_records(out)
+    if key == "windows":
+        message = ("Windows has no nearby-device scan API; showing the "
+                   "known / paired Bluetooth devices.")
+    else:
+        message = (f"Scan found {len(records)} Bluetooth device(s)."
+                   if records else "Scan found no Bluetooth device.")
+    return {"devices": records, "known_only": key == "windows",
+            "message": message}
+
+
+def split_bt_target(text: str) -> tuple:
+    """Split a legacy ``Name (AA:BB:...)`` / address / name target."""
+    import re
+    raw = str(text or "").strip()
+    m = re.search(r"\b([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b", raw)
+    address = m.group(0).replace("-", ":").upper() if m else ""
+    name = raw
+    if m:
+        name = (raw[:m.start()] + raw[m.end():]).strip(" ()[]-,")
+        name = re.sub(r"\s{2,}", " ", name).strip()
+    return name, address
 
 
 # ---------------------------------------------------------------------------

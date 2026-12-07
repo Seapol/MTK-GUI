@@ -30,7 +30,8 @@ from pathlib import Path
 
 from mtkgui.startup_timing import begin, end
 
-from PySide6.QtCore import QThread, Qt, Signal
+from PySide6.QtCore import QThread, Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -581,9 +582,20 @@ class DesignInputPanel(QWidget):
         box = QGroupBox("Pre-Configure for FCT")
         self._fct_box = box
         lay = QVBoxLayout(box)
+        # M196: Enable + Assets share one row; Assets stays disabled until
+        # Generate Project Folder has produced the project workspace.
+        enable_row = QHBoxLayout()
         self.chk_fct = QCheckBox("Enable")
         self.chk_fct.setChecked(True)
-        lay.addWidget(self.chk_fct)
+        enable_row.addWidget(self.chk_fct)
+        enable_row.addStretch(1)
+        self.btn_assets = QPushButton("Assets")
+        self.btn_assets.setObjectName("btn_project_assets")
+        self.btn_assets.setEnabled(False)
+        self.btn_assets.setToolTip("Generate Project Folder first")
+        self.btn_assets.clicked.connect(self._open_fct_assets)
+        enable_row.addWidget(self.btn_assets)
+        lay.addLayout(enable_row)
 
         self._fct_body = QWidget()
         body = QVBoxLayout(self._fct_body)
@@ -1308,6 +1320,7 @@ class DesignInputPanel(QWidget):
         self._refresh_route_state()
         _grey_card(self._fct_box, self._fct_body,
                    not self.chk_fct.isChecked())
+        self._refresh_assets_button()
 
     def _set_values(self, params: dict) -> None:
         self.edit_part_number.setText(
@@ -1410,6 +1423,7 @@ class DesignInputPanel(QWidget):
         except Exception:             # noqa: BLE001 - a UI helper never raises
             ready = False
         self.btn_project_folder.setEnabled(ready)
+        self._refresh_assets_button(values if ready else {})
 
     def _set_project_folder_status(self, text: str) -> None:
         """Show *text* on the status label, elided to the available width."""
@@ -1465,7 +1479,36 @@ class DesignInputPanel(QWidget):
                         f"Project folder could not be created:\n{message}")
             except Exception:         # noqa: BLE001 - dialog failure is harmless
                 pass
+        result = result if isinstance(result, dict) else {}
+        if result.get("status") in (project_folder.STATUS_CREATED,
+                                    project_folder.STATUS_EXISTS):
+            self._refresh_project_folder_button()
         return result
+
+    def _assets_dir(self, values: dict):
+        """The generated ``assets`` folder, or ``None`` (never creates)."""
+        from mtkgui.gui.yamlbuild.spf_flow import project_assets_dir
+        try:
+            return project_assets_dir(values)
+        except Exception:             # noqa: BLE001 - a UI helper never raises
+            return None
+
+    def _refresh_assets_button(self, values: dict | None = None) -> None:
+        path = self._assets_dir(values if values is not None else self.values())
+        button = getattr(self, "btn_assets", None)
+        if button is None:
+            return
+        button.setEnabled(path is not None)
+        button.setToolTip("Open the project assets folder"
+                          if path is not None else "Generate Project Folder first")
+
+    def _open_fct_assets(self) -> None:
+        """Open ``<project>/assets``; never creates it."""
+        path = self._assets_dir(self.values())
+        if path is None:
+            self._refresh_assets_button()
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _reload_bom_label(self) -> None:
         """Restore the BOM caption after a project load: parse the

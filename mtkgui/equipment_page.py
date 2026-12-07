@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPlainTextEdit,
+    QProgressBar,
     QPushButton,
     QRadioButton,
     QScrollArea,
@@ -76,6 +77,7 @@ from .style import gui_theme_color
 from mtkgui.gui.dialog_sizing import (apply_scroll_to_dialog,
                                       enable_dialog_controls, fit_dialog,
                                       wrap_page)
+from mtkgui.gui.help_launcher import HelpLauncher
 
 # ---------------------------------------------------------------- palette
 BLUE = "#2563eb"
@@ -222,10 +224,12 @@ LEFT_ENTRIES = (
     ("Peripherals", (
         ("serial_console", "Console Configuration", "sub",
          ("host_pc", "serial")),
-        ("rj45_wired", "RJ45 Wired Network", "sub", ("host_pc", "rj45")),
-        ("wifi_wireless", "Wi-Fi Wireless Network", "sub",
+        ("rj45_wired", "Host PC RJ45 Wired Network", "sub",
+         ("host_pc", "rj45")),
+        ("wifi_wireless", "Host PC Wi-Fi Wireless Network", "sub",
          ("host_pc", "wifi")),
-        ("host_bt", "Bluetooth", "sub", ("host_pc", "bluetooth")),
+        ("host_bt", "Host PC Bluetooth", "sub",
+         ("host_pc", "bluetooth")),
         ("router", "Router", "group_toggle", None),
         ("router_ethernet", "RJ45 Ethernet", "sub", ("router", "ethernet")),
         ("router_ap", "Wi-Fi AP", "sub", ("router", "ap")),
@@ -259,12 +263,14 @@ GROUP_FIELDS = {
     ],
     ("host_pc", "wifi"): [
         ("host_ip", "Host PC Wi-Fi IP", ""),
-        ("hotspot_ssid", "Hotspot SSID", ""),
-        ("hotspot_password", "Hotspot password", ""),
+        ("hotspot_ssid", "Wi-Fi SSID", ""),
+        ("hotspot_password", "Wi-Fi password", ""),
     ],
     ("host_pc", "bluetooth"): [
-        ("adapter", "Host adapter", ""),
-        ("scan_targets", "Scan targets", ""),
+        ("host_name", "Host BT Name", ""),
+        ("host_address", "Host BT Address", ""),
+        ("dut_name", "DUT BT Name", ""),
+        ("dut_address", "DUT BT Address", ""),
     ],
     ("router", "enabled"): [
         ("enabled", "Enabled", True),
@@ -292,6 +298,18 @@ _NETWORK_AUTODETECT_FIELDS = {
     ("host_pc", "wifi"): (
         ("host_ip", "wifi_ip"),
         ("hotspot_ssid", "wifi_ssid"),
+    ),
+    # Router Auto Detect uses the Host PC default gateway: when the
+    # Host PC is routed through this bench router, its LAN address is
+    # both the Router IP and the Gateway.  The AP SSID is the SSID the
+    # Host PC is currently associated to.  Router passwords are never
+    # auto-filled.
+    ("router", "ethernet"): (
+        ("router_ip", "gateway"),
+        ("gateway", "gateway"),
+    ),
+    ("router", "ap"): (
+        ("ssid", "wifi_ssid"),
     ),
 }
 
@@ -412,9 +430,16 @@ def _migrate_peripherals(configs: dict) -> dict:
     bt = host_groups.setdefault("bluetooth",
                                 _default_group("host_pc", "bluetooth"))
     if old_bt.get("adapter"):
-        bt["adapter"] = str(old_bt["adapter"])
-    if old_bt.get("scan_targets"):
-        bt["scan_targets"] = str(old_bt["scan_targets"])
+        bt["host_name"] = str(old_bt["adapter"])
+    old_target = str(old_bt.get("scan_targets") or "")
+    if old_target:
+        name, address = _split_bt_target(old_target)
+        if name:
+            bt["dut_name"] = name
+        if address:
+            bt["dut_address"] = address
+        # keep the legacy string as a read-only alias for old FCT steps
+        bt["scan_targets"] = old_target
 
     ethernet = router_groups.setdefault("ethernet",
                                         _default_group("router", "ethernet"))
@@ -1977,7 +2002,7 @@ class _GroupConfigDialog(QDialog):
     SSH Login / Ethernet Router / ... or the control-board DIO map)."""
 
     def __init__(self, parent, title, spec, values, test_probe=None,
-                 autodetect_map=None):
+                 autodetect_map=None, gateway_route_check=False):
         super().__init__(parent)
         self.setWindowTitle(f"{title} - Configuration")
         fit_dialog(self, 560, 360)
@@ -2001,6 +2026,9 @@ class _GroupConfigDialog(QDialog):
         # runs off the UI thread because system_profiler / ipconfig can
         # take several seconds.
         self._autodetect_map = tuple(autodetect_map or ())
+        # Router Ethernet only: fill Router IP / Gateway from the Host
+        # PC default gateway ONLY when the Host PC is routed through it.
+        self._gateway_route_check = bool(gateway_route_check)
         self._detected_info: dict = {}
         if self._autodetect_map:
             body_lay.addWidget(self._autodetect_box())
@@ -2073,6 +2101,36 @@ class _GroupConfigDialog(QDialog):
 
     def _apply_detected(self, info: dict) -> None:
         """Set every mapped field that produced a non-empty value."""
+        if self._gateway_route_check:
+            gateway = str((info or {}).get("gateway") or "").strip()
+            current_router = self._edits["router_ip"].text().strip() \
+                if "router_ip" in self._edits else ""
+            current_gateway = self._edits["gateway"].text().strip() \
+                if "gateway" in self._edits else ""
+            existing = current_router or current_gateway
+            if gateway and (not existing or existing == gateway):
+                if "router_ip" in self._edits:
+                    self._edits["router_ip"].setText(gateway)
+                if "gateway" in self._edits:
+                    self._edits["gateway"].setText(gateway)
+                self.detect_result.setStyleSheet(
+                    f"color: {gui_theme_color('ok')};")
+                self.detect_result.setText(
+                    "Auto Detect: Host PC is routed through this Router; "
+                    f"Router IP / Gateway = {gateway}.")
+            elif gateway:
+                self.detect_result.setStyleSheet(
+                    f"color: {gui_theme_color('bad')};")
+                self.detect_result.setText(
+                    "Host PC is not routed through this Router - Router IP / "
+                    "Gateway left unchanged.")
+            else:
+                self.detect_result.setStyleSheet(
+                    f"color: {gui_theme_color('bad')};")
+                self.detect_result.setText(
+                    "Auto Detect found no default gateway - fill the Router "
+                    "IP / Gateway by hand.")
+            return
         updated = []
         for key, source in self._autodetect_map:
             value = str((info or {}).get(source) or "").strip()
@@ -2420,38 +2478,87 @@ class _SshChannelDialog(_ConsoleChannelsDialog):
         return self.ssh_values()
 
 
-class _HostBluetoothDialog(QDialog):
-    """Host PC Bluetooth: read-only adapter + editable scan targets."""
+def _split_bt_target(text: str) -> tuple:
+    """Local wrapper so the dialog can run without an engine import."""
+    from .engine.host_platform import split_bt_target
+    return split_bt_target(text)
+
+
+class _HostWifiDialog(QDialog):
+    """M196: Host PC Wi-Fi - scan nearby SSIDs, Connect, then read the IP.
+
+    ``Auto Detect`` is read-only: it reports the CURRENT association and
+    never changes the Host PC network.  ``Connect`` is the explicit
+    action that joins the selected SSID and waits for DHCP.
+    """
 
     def __init__(self, parent, values: dict):
         super().__init__(parent)
-        self.setWindowTitle("Bluetooth - Configuration")
-        fit_dialog(self, 560, 340)
+        self.setWindowTitle("Host PC Wi-Fi Wireless Network - Configuration")
+        fit_dialog(self, 640, 470)
         root = QVBoxLayout(self)
         body = QWidget()
         body_lay = QVBoxLayout(body)
         body_lay.setContentsMargins(0, 0, 0, 0)
+        saved = dict(values or {})
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
-        saved = dict(values or {})
-        adapter = str(saved.get("adapter") or "")
-        try:
-            from .engine import host_platform
-            detected, _address = host_platform.host_bt_identity()
-        except Exception:                        # noqa: BLE001 - best effort
-            detected = ""
-        if not adapter and detected:
-            adapter = str(detected)
-        self.edit_adapter = QLineEdit(adapter or "unavailable")
-        self.edit_adapter.setReadOnly(True)
-        form.addRow("Host adapter:", self.edit_adapter)
-        self.edit_scan = QLineEdit(str(saved.get("scan_targets") or ""))
-        self.edit_scan.setPlaceholderText("DUT-BT or AA:BB:CC:DD:EE:FF")
-        form.addRow("Scan targets:", self.edit_scan)
+        self.edit_ip = QLineEdit(str(saved.get("host_ip") or ""))
+        self.edit_ip.setPlaceholderText("Auto Detect / Connect fills this")
+        form.addRow("Host PC Wi-Fi IP:", self.edit_ip)
+        self.combo_ssid = QComboBox()
+        self.combo_ssid.setEditable(True)
+        self.combo_ssid.setInsertPolicy(QComboBox.NoInsert)
+        self.combo_ssid.setMinimumWidth(260)
+        ssid = str(saved.get("hotspot_ssid") or "")
+        if ssid:
+            self.combo_ssid.addItem(ssid)
+            self.combo_ssid.setCurrentText(ssid)
+        self.combo_ssid.setPlaceholderText("Select a scanned SSID or type one")
+        form.addRow("Wi-Fi SSID:", self.combo_ssid)
+        self.edit_password = QLineEdit(
+            str(saved.get("hotspot_password") or ""))
+        self.edit_password.setPlaceholderText("optional - used by Connect")
+        form.addRow("Wi-Fi password:", self.edit_password)
         body_lay.addLayout(form)
-        note = QLabel("Saved in the project yaml and referenced by test "
-                      "steps at runtime.")
+
+        scan_row = QHBoxLayout()
+        self.edit_filter = QLineEdit()
+        self.edit_filter.setPlaceholderText("Filter SSIDs (optional)")
+        self.edit_filter.setClearButtonEnabled(True)
+        scan_row.addWidget(self.edit_filter, 1)
+        self.btn_scan = QPushButton("Scan")
+        self.btn_scan.setToolTip(
+            "Scan the SSIDs the Host PC can currently see; the list stays "
+            "editable")
+        self.btn_scan.clicked.connect(self._start_scan)
+        scan_row.addWidget(self.btn_scan)
+        body_lay.addLayout(scan_row)
+
+        action_row = QHBoxLayout()
+        self.btn_auto = QPushButton("Auto Detect")
+        self.btn_auto.setToolTip(
+            "Read the CURRENT Host PC Wi-Fi association; this never changes "
+            "the network")
+        self.btn_auto.clicked.connect(self._start_autodetect)
+        self.btn_connect = QPushButton("Connect")
+        self.btn_connect.setToolTip(
+            "Join the selected SSID, wait for DHCP, then fill the Wi-Fi IP")
+        self.btn_connect.clicked.connect(self._start_connect)
+        action_row.addWidget(self.btn_auto)
+        action_row.addWidget(self.btn_connect)
+        action_row.addStretch(1)
+        body_lay.addLayout(action_row)
+
+        self.status = QLabel("")
+        self.status.setObjectName("muted")
+        self.status.setWordWrap(True)
+        body_lay.addWidget(self.status)
+        note = QLabel(
+            "Saved in the project yaml and referenced by test steps at "
+            "runtime. Auto Detect never switches the Host PC network.")
         note.setObjectName("muted")
+        note.setWordWrap(True)
         body_lay.addWidget(note)
         apply_scroll_to_dialog(self, body)
         buttons = QDialogButtonBox(
@@ -2461,9 +2568,376 @@ class _HostBluetoothDialog(QDialog):
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
 
+        self._all_networks: list[str] = []
+        self._scan_result: dict = {}
+        self._detect_result: dict = {}
+        self._connect_result: dict = {}
+        self._worker = None
+        self.edit_filter.textChanged.connect(self._apply_filter)
+
+    # ------------------------------------------------------------- helpers
+    def _set_status(self, text: str, ok: bool | None = None) -> None:
+        self.status.setText(str(text or ""))
+        if ok is True:
+            self.status.setStyleSheet(f"color: {gui_theme_color('ok')};")
+        elif ok is False:
+            self.status.setStyleSheet(f"color: {gui_theme_color('bad')};")
+        else:
+            self.status.setStyleSheet("")
+
+    def _set_busy(self, busy: bool) -> None:
+        for button in (self.btn_scan, self.btn_auto, self.btn_connect):
+            button.setEnabled(not busy)
+
+    def _apply_filter(self, *_args) -> None:
+        needle = self.edit_filter.text().strip().lower()
+        current = self.combo_ssid.currentText().strip()
+        names = [name for name in self._all_networks
+                 if not needle or needle in name.lower()]
+        # Keep a manually typed SSID (never in a scan result) selectable;
+        # a scanned SSID must still obey the filter.
+        if (current and current not in names
+                and current not in self._all_networks):
+            names.insert(0, current)
+        self.combo_ssid.blockSignals(True)
+        self.combo_ssid.clear()
+        self.combo_ssid.addItems(names)
+        if current:
+            self.combo_ssid.setCurrentText(current)
+        elif names:
+            self.combo_ssid.setCurrentIndex(0)
+        self.combo_ssid.blockSignals(False)
+
+    def _fill_networks(self, networks: list, message: str = "") -> None:
+        self._all_networks = [str(name) for name in networks or []]
+        self._apply_filter()
+        self.btn_scan.setText("Refresh")
+        self.btn_scan.setToolTip(
+            "Refresh the scanned SSID list; the list stays editable")
+        if self._all_networks:
+            self._set_status(message or (
+                f"Found {len(self._all_networks)} SSID(s); choose one or "
+                "type an SSID."), True)
+        else:
+            self._set_status(message or "No SSID found. Type one by hand.",
+                             False)
+
+    def _apply_detected(self, info: dict) -> None:
+        updated = []
+        ip = str((info or {}).get("ip") or "").strip()
+        ssid = str((info or {}).get("ssid") or "").strip()
+        if ip:
+            self.edit_ip.setText(ip)
+            updated.append("Wi-Fi IP")
+        if ssid:
+            self.combo_ssid.setCurrentText(ssid)
+            updated.append("SSID")
+        if updated:
+            self._set_status("Auto Detect: updated " + ", ".join(updated) +
+                             ".", True)
+        else:
+            self._set_status(
+                "Auto Detect found no current Wi-Fi association; nothing "
+                "was changed.", False)
+
+    # ------------------------------------------------------------- workers
+    def _run_worker(self, fn, on_done) -> None:
+        if self._worker is not None and self._worker.isRunning():
+            return
+        self._set_busy(True)
+        worker = _PeripheralTestWorker(fn, self)
+        result = {"ok": False, "message": ""}
+
+        def _collect(ok, message):
+            result["ok"] = bool(ok)
+            result["message"] = str(message)
+
+        def _finished():
+            self._set_busy(False)
+            self._worker = None
+            on_done(result["ok"], result["message"])
+
+        self._worker = worker
+        worker.done.connect(_collect)
+        worker.finished.connect(_finished)
+        # Delete only after the thread has really stopped.
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _start_scan(self) -> None:
+        self._scan_result = {}
+
+        def work():
+            from .engine import host_platform
+            info = host_platform.scan_nearby_wifi() or {}
+            self._scan_result = dict(info)
+            return bool(info.get("networks")), str(info.get("message") or "")
+
+        def done(_ok, message):
+            self._fill_networks(self._scan_result.get("networks") or [],
+                                message)
+
+        self._set_status("Scanning Wi-Fi networks ...")
+        self._run_worker(work, done)
+
+    def _start_autodetect(self) -> None:
+        self._detect_result = {}
+
+        def work():
+            from .engine import host_platform
+            info = host_platform.detect_current_wifi() or {}
+            self._detect_result = dict(info)
+            return bool(info.get("ip") or info.get("ssid")), ""
+
+        def done(_ok, _message):
+            self._apply_detected(self._detect_result)
+
+        self._set_status("Auto Detect ...")
+        self._run_worker(work, done)
+
+    def _start_connect(self) -> None:
+        ssid = self.combo_ssid.currentText().strip()
+        password = self.edit_password.text().strip()
+        if not ssid:
+            self._set_status("Choose or type a Wi-Fi SSID first.", False)
+            return
+        self._connect_result = {}
+
+        def work():
+            from .engine import host_platform
+            ok, message = host_platform.connect_host_wifi(ssid, password)
+            if not ok:
+                return False, message
+            info = host_platform.wait_for_wifi_ip(15.0, 1.0) or {}
+            self._connect_result = dict(info)
+            if not info.get("ip"):
+                return False, ("Connect request sent, but no Wi-Fi IPv4 "
+                               "appeared within 15 s. Check the password / "
+                               "DHCP, then Auto Detect again.")
+            return True, message
+
+        def done(ok, message):
+            if ok:
+                self._apply_detected(self._connect_result)
+                self._set_status(
+                    f"Connected to {ssid}; Wi-Fi IP filled from DHCP.", True)
+            else:
+                self._set_status(message, False)
+
+        self._set_status(f"Connecting to {ssid} ...")
+        self._run_worker(work, done)
+
     def values(self) -> dict:
-        return {"adapter": self.edit_adapter.text().strip(),
-                "scan_targets": self.edit_scan.text().strip()}
+        return {"host_ip": self.edit_ip.text().strip(),
+                "hotspot_ssid": self.combo_ssid.currentText().strip(),
+                "hotspot_password": self.edit_password.text().strip()}
+
+
+class _HostBluetoothDialog(QDialog):
+    """M196: Host PC Bluetooth identity plus ONE DUT target.
+
+    Host BT Name / Address are separate read-only fields filled by
+    Auto Detect.  The DUT target is one device, split into name and
+    address; Scan fills a candidate list, and the two fields stay
+    editable for a device that is not listed.
+    """
+
+    def __init__(self, parent, values: dict):
+        super().__init__(parent)
+        self.setWindowTitle("Host PC Bluetooth - Configuration")
+        fit_dialog(self, 620, 470)
+        root = QVBoxLayout(self)
+        body = QWidget()
+        body_lay = QVBoxLayout(body)
+        body_lay.setContentsMargins(0, 0, 0, 0)
+        saved = dict(values or {})
+        old_target = str(saved.get("scan_targets") or "")
+        dut_name = str(saved.get("dut_name") or "")
+        dut_addr = str(saved.get("dut_address") or "")
+        if not dut_name and not dut_addr and old_target:
+            dut_name, dut_addr = _split_bt_target(old_target)
+
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        self.edit_host_name = QLineEdit(
+            str(saved.get("host_name") or saved.get("adapter") or ""))
+        self.edit_host_name.setReadOnly(True)
+        self.edit_host_name.setPlaceholderText("Auto Detect")
+        form.addRow("Host BT Name:", self.edit_host_name)
+        self.edit_host_address = QLineEdit(
+            str(saved.get("host_address") or ""))
+        self.edit_host_address.setReadOnly(True)
+        self.edit_host_address.setPlaceholderText("Auto Detect")
+        form.addRow("Host BT Address:", self.edit_host_address)
+        body_lay.addLayout(form)
+
+        host_row = QHBoxLayout()
+        self.btn_auto = QPushButton("Auto Detect")
+        self.btn_auto.setToolTip(
+            "Read this Host PC's Bluetooth name and adapter address")
+        self.btn_auto.clicked.connect(self._start_autodetect)
+        host_row.addWidget(self.btn_auto)
+        host_row.addStretch(1)
+        body_lay.addLayout(host_row)
+
+        target_row = QHBoxLayout()
+        target_row.addWidget(QLabel("DUT target:"))
+        self.combo_target = QComboBox()
+        self.combo_target.setEditable(True)
+        self.combo_target.setInsertPolicy(QComboBox.NoInsert)
+        self.combo_target.setMinimumWidth(260)
+        self.combo_target.setPlaceholderText("Scan and select one DUT")
+        target_row.addWidget(self.combo_target, 1)
+        self.btn_scan = QPushButton("Scan")
+        self.btn_scan.setToolTip(
+            "Scan Bluetooth devices; Windows has no nearby scan API and "
+            "shows the known / paired list")
+        self.btn_scan.clicked.connect(self._start_scan)
+        target_row.addWidget(self.btn_scan)
+        body_lay.addLayout(target_row)
+
+        dut_form = QFormLayout()
+        dut_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        self.edit_dut_name = QLineEdit(dut_name)
+        self.edit_dut_name.setPlaceholderText("DUT BT name")
+        dut_form.addRow("DUT BT Name:", self.edit_dut_name)
+        self.edit_dut_address = QLineEdit(dut_addr)
+        self.edit_dut_address.setPlaceholderText("AA:BB:CC:DD:EE:FF")
+        dut_form.addRow("DUT BT Address:", self.edit_dut_address)
+        body_lay.addLayout(dut_form)
+
+        self.status = QLabel("")
+        self.status.setObjectName("muted")
+        self.status.setWordWrap(True)
+        body_lay.addWidget(self.status)
+        note = QLabel(
+            "Saved in the project yaml and referenced by test steps at "
+            "runtime. Windows Bluetooth scan lists known / paired devices; "
+            "it does not claim to find nearby devices.")
+        note.setObjectName("muted")
+        note.setWordWrap(True)
+        body_lay.addWidget(note)
+        apply_scroll_to_dialog(self, body)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        root.addWidget(buttons)
+
+        self._devices: list[dict] = []
+        self._worker = None
+        self.combo_target.activated.connect(self._on_target_activated)
+
+    def _set_status(self, text: str, ok: bool | None = None) -> None:
+        self.status.setText(str(text or ""))
+        if ok is True:
+            self.status.setStyleSheet(f"color: {gui_theme_color('ok')};")
+        elif ok is False:
+            self.status.setStyleSheet(f"color: {gui_theme_color('bad')};")
+        else:
+            self.status.setStyleSheet("")
+
+    def _set_busy(self, busy: bool) -> None:
+        for button in (self.btn_auto, self.btn_scan):
+            button.setEnabled(not busy)
+
+    def _on_target_activated(self, _index: int) -> None:
+        label = self.combo_target.currentText().strip()
+        for device in self._devices:
+            if device.get("label") == label:
+                self.edit_dut_name.setText(str(device.get("name") or ""))
+                self.edit_dut_address.setText(
+                    str(device.get("address") or ""))
+                return
+        name, address = _split_bt_target(label)
+        if name:
+            self.edit_dut_name.setText(name)
+        if address:
+            self.edit_dut_address.setText(address)
+
+    def _run_worker(self, fn, on_done) -> None:
+        if self._worker is not None and self._worker.isRunning():
+            return
+        self._set_busy(True)
+        worker = _PeripheralTestWorker(fn, self)
+        result = {"ok": False, "message": ""}
+
+        def _collect(ok, message):
+            result["ok"] = bool(ok)
+            result["message"] = str(message)
+
+        def _finished():
+            self._set_busy(False)
+            self._worker = None
+            on_done(result["ok"], result["message"])
+
+        self._worker = worker
+        worker.done.connect(_collect)
+        worker.finished.connect(_finished)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _start_autodetect(self) -> None:
+        def work():
+            from .engine import host_platform
+            name, address = host_platform.host_bt_identity()
+            return bool(name or address), f"{name}|{address}"
+
+        def done(ok, message):
+            if not ok:
+                self._set_status(
+                    "Auto Detect found no Bluetooth identity; nothing was "
+                    "changed.", False)
+                return
+            name, _sep, address = message.partition("|")
+            self.edit_host_name.setText(name)
+            self.edit_host_address.setText(address)
+            self._set_status("Auto Detect: updated Host BT Name and Address.",
+                             True)
+
+        self._set_status("Auto Detect ...")
+        self._run_worker(work, done)
+
+    def _start_scan(self) -> None:
+        def work():
+            from .engine import host_platform
+            info = host_platform.scan_host_bluetooth() or {}
+            self._devices = list(info.get("devices") or [])
+            return bool(self._devices), str(info.get("message") or "")
+
+        def done(_ok, message):
+            self.btn_scan.setText("Refresh")
+            self.combo_target.blockSignals(True)
+            current = self.combo_target.currentText().strip()
+            self.combo_target.clear()
+            self.combo_target.addItems(
+                [str(device.get("label") or "") for device in self._devices])
+            if current:
+                self.combo_target.setCurrentText(current)
+            self.combo_target.blockSignals(False)
+            self._set_status(message, bool(self._devices))
+
+        self._devices = []
+        self._set_status("Scanning Bluetooth devices ...")
+        self._run_worker(work, done)
+
+    def values(self) -> dict:
+        name = self.edit_dut_name.text().strip()
+        address = self.edit_dut_address.text().strip().upper()
+        host_name = self.edit_host_name.text().strip()
+        host_address = self.edit_host_address.text().strip().upper()
+        legacy_target = (f"{name} ({address})" if name and address
+                         else name or address)
+        return {
+            "host_name": host_name,
+            "host_address": host_address,
+            "dut_name": name,
+            "dut_address": address,
+            # Legacy aliases read by older FCT steps and existing YAML.
+            "adapter": host_name,
+            "scan_targets": legacy_target,
+        }
 
 
 class _DeviceEditDialog(QDialog):
@@ -3176,9 +3650,10 @@ class EquipmentPage(QWidget):
             label.setText(str(text or ""))
 
     def _open_help(self):
-        """Open the Station Equipment chapter of the User Guide."""
-        from .gui.help_content import open_topic
-        open_topic("station_equipment")
+        """Open the Station Equipment chapter without blocking the UI."""
+        from .gui import help_content as hc
+        self._help_launcher.open(
+            lambda: hc.render_topic("station_equipment"))
 
     def _identify_instruments(self):
         """Probe the three station instruments for real (ID 18).
@@ -3294,6 +3769,12 @@ class EquipmentPage(QWidget):
         self.btn_help = QPushButton("Help")
         self.btn_help.clicked.connect(self._open_help)
         bar.addWidget(self.btn_help)
+        self.help_progress = QProgressBar()
+        self.help_progress.setObjectName("helpProgress")
+        self.help_progress.setVisible(False)
+        bar.addWidget(self.help_progress)
+        self._help_launcher = HelpLauncher(
+            self.btn_help, self.help_progress, self)
         layout.addLayout(bar)
 
         self._populate()
@@ -4068,6 +4549,13 @@ class EquipmentPage(QWidget):
                 self.mark_dirty()
                 self.console_config_changed.emit()
             return
+        if (owner, group) == ("host_pc", "wifi"):
+            values = groups.setdefault(group, _default_group(owner, group))
+            dlg = _HostWifiDialog(self, values)
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                groups[group] = dlg.values()
+                self.mark_dirty()
+            return
         if (owner, group) == ("host_pc", "bluetooth"):
             values = groups.setdefault(group, _default_group(owner, group))
             dlg = _HostBluetoothDialog(self, values)
@@ -4079,7 +4567,8 @@ class EquipmentPage(QWidget):
         spec = GROUP_FIELDS[(owner, group)]
         dlg = _GroupConfigDialog(
             self, title, spec, values,
-            autodetect_map=_NETWORK_AUTODETECT_FIELDS.get((owner, group)))
+            autodetect_map=_NETWORK_AUTODETECT_FIELDS.get((owner, group)),
+            gateway_route_check=((owner, group) == ("router", "ethernet")))
         if dlg.exec() == QDialog.DialogCode.Accepted:
             groups[group] = dlg.values()
             self.mark_dirty()

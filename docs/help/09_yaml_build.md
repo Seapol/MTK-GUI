@@ -48,10 +48,11 @@ quietly.
   the full validation behind a foreground progress
   bar, so a long check never freezes the window; a failed check lists the
   findings in a message box and leaves the node unlocked and editable.
-  Locking means *this module's input is finished and still valid*.  `Next`
-  no longer waits for the padlock (M139): while the node is open it reads
-  `Lock & Next: <target>` and performs the check, the lock and the jump in
-  one click; once locked it reads `Next: <target>`.
+  Locking means *this module's input is finished and still valid*.  The
+  `Lock & Next  →` caption is fixed on nodes 01-06: it performs the check,
+  the lock and the jump in one click, and never names a particular successor
+  because ICT-only / FCT-only / Full choose different routes.  The real
+  successor is resolved internally from the plan.
 - **Gating follows the padlocks, not the clock**: node 01 unlocks both
   02 and 03; either branch (02 parse or 03 firmware) unlocks 04
   Station Resources; 04 unlocks 05 and 06 together; 05 or 06 unlocks 07.
@@ -109,12 +110,14 @@ quietly.
 | Control | Behaviour |
 |---|---|
 | `← Back` | previous step, writes nothing; absent on node 01 |
-| `Lock & Next →` | validate, lock, save the draft, open the next step; no node name in the caption because ICT-only / FCT-only skip nodes |
-| `⤢ Maximize` | fills the screen; click again (`⤢ Restore`) returns to the computed size |
+| `Lock & Next  →` | validate, lock, save the draft, open the next step for the current plan; the caption is constant because ICT-only / FCT-only skip nodes |
 | `Save Draft` | writes the project draft YAML now, stays open, no validation |
 | `Exit` | closes and discards edits made after the last Save Draft |
 
 If the draft write fails the window stays open and the status line reads `Draft NOT saved: <reason>.`
+
+The window uses the native macOS / Windows title bar for minimize and
+maximize; there is no custom in-window Maximize button.
 
 ### Resume a saved draft (M187)
 
@@ -250,7 +253,11 @@ projects/<Core ID>_<Product Part#>_<FSW Revision>/
   identity values and the folder name. It is written once, atomically,
   inside the newly created folder only.
 - `assets/` holds the project's scripts and files, `runs/` the per-run
-  evidence folders and `exports/` the archived plan copies.
+  evidence folders and `exports/` the archived plan copies.  After the
+  folder exists, the `Assets` button beside `Enable` in
+  `Pre-Configure for FCT` opens it directly.  Before generation the button
+  is grey and its tooltip reads `Generate Project Folder first`; opening
+  the folder never creates it.
 - An existing folder is left untouched: the button reports
   `Project folder already exists - nothing was changed` and writes
   nothing at all.
