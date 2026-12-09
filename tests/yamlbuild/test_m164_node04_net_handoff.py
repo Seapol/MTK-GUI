@@ -14,8 +14,8 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
-    EquipmentConfig,
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
+    StationResource,
     PowerRow,
     RailRow,
 )
@@ -38,7 +38,7 @@ def _seed(wizard, power, clock, equipment=None):
                                   "clock_nets": list(clock),
                                   "gnd_nets": [], "other_nets": []})
     if equipment is not None:
-        wizard.model.set_equipment_config(equipment)
+        wizard.model.set_station_resource(equipment)
 
 
 def _panel(wizard):
@@ -49,7 +49,7 @@ def _panel(wizard):
 def _checked():
     """An equipment config whose instrument check already ran (the tile
     gate shows counts only after it - M131)."""
-    config = EquipmentConfig()
+    config = StationResource()
     config.check_run = True
     return config
 
@@ -66,7 +66,7 @@ def test_node04_power_table_follows_node02_nets_on_open(qapp):
         assert [r.channel for r in panel._config.power_rows] == \
             ["daqm908a_1:1", "daqm908a_1:2"]
         assert panel.rgnd_table.item(0, 0).text() == "VDD_3V3"
-        assert panel.rgnd_table.cellWidget(0, 6).currentText() == \
+        assert panel.rgnd_table.cellWidget(0, 3).currentText() == \
             "daqm908a_1:1"
     finally:
         wizard.deleteLater()
@@ -104,9 +104,9 @@ def test_node04_rail_rows_get_unique_ai_channels_and_sequence_order(qapp):
         assert all(not r.ai_channel for r in rows[12:])
         assert all(r.not_tested for r in rows[12:])
         assert panel.rails_table.rowCount() == 14
-        assert panel.rails_table.cellWidget(0, 4).currentText() == \
+        assert panel.rails_table.cellWidget(0, 2).currentText() == \
             "U2355A AI01"
-        assert panel.rails_table.cellWidget(0, 5) is not None
+        assert panel.rails_table.cellWidget(0, 3) is not None
     finally:
         wizard.deleteLater()
 

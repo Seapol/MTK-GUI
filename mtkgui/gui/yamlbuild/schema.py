@@ -171,6 +171,14 @@ MODULE_FIELDS: dict[str, tuple[FieldSpec, ...]] = {
            default="linux"),
         _f("fct_supported_tests", "FCT Supported Tests", ftype=T_TEXT,
            remarks="one supported test type per line"),
+        _f("fct_asset_root", "DUT Asset Root", ftype=T_TEXT,
+           default="/root/fct_assets",
+           remarks="destination folder on the DUT Linux side for the "
+                   "project assets/ tree (scripts, media)"),
+        _f("fct_asset_baud", "Asset Transfer Baud", ftype=T_TEXT,
+           default="115200",
+           remarks="suggested serial rate for the asset push; the "
+                   "station may adjust it later"),
         _f("spf_file", "SPF File",
            remarks="Allegro Smart PDF imported via Import SPF"),
         _f("net_file", "NET File",

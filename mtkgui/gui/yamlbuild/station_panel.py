@@ -13,6 +13,8 @@ The panel still exposes ``validate()`` so the wizard can block
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 
 from PySide6.QtCore import QEvent, QRect, QSignalBlocker, Qt, Signal
@@ -34,6 +36,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
@@ -49,19 +53,17 @@ from PySide6.QtWidgets import (
 )
 
 from mtkgui.gui.yamlbuild.dialog_layout import hint
-from mtkgui.gui.yamlbuild.equipment_config import (
+from mtkgui.gui.yamlbuild.station_resource import (
     COUNTER_MAX_HZ, DEFAULT_PROMPT_FCT_ON, DEFAULT_PROMPT_OFF,
     DEFAULT_PROMPT_ON, FIXTURE_SIGNALS,
     FIXTURE_TYPE_ATE, INSTRUMENT_KEYS, INSTRUMENT_LABEL,
     INSTRUMENT_PARENT, RESOURCE_COUNTER,
-    RESOURCE_TOTALIZER, SOURCE_ADAPTER, SOURCE_PSU, VOLTAGE_TOLERANCE_PCT,
-    ClockRow, EquipmentConfig, PowerRow,
-    RailRow, capacity_line, clock_limits_hz, map_clock_resource,
+    RESOURCE_TOTALIZER, SOURCE_ADAPTER, SOURCE_PSU,
+    WIFI_PATH_HOST, WIFI_PATH_ROUTER, WIFI_PATHS,
+    ClockRow, StationResource, PowerRow,
+    RailRow, capacity_line, map_clock_resource,
     looks_like_component_description, power_point_channel,
-    power_voltage_window, r_gnd_threshold,
     rail_ai_channel, validate)
-
-TABS_LOCKED_TEXT = "Run Check availability first"
 
 #: M167: the 80 offered DAQM908A points (node-04 spelling)
 POWER_CHANNELS: tuple[str, ...] = tuple(
@@ -113,6 +115,54 @@ def _positive_from(text) -> float | None:
         return None
     value = float(match.group(1))
     return value if value > 0 else None
+
+
+def _volts_from_nominal(text) -> float | None:
+    """Node 02 stores volts as ``5.000 V``; keep the SI value."""
+    return _positive_from(text)
+
+
+def _hz_from_nominal(text) -> float | None:
+    """Node 02 stores clock nominal in kHz (``24000.000 kHz``)."""
+    match = re.search(r"(\d+(?:\.\d+)?)", str(text or ""))
+    if not match:
+        return None
+    value = float(match.group(1))
+    unit = str(text or "").lower()
+    if "ghz" in unit:
+        value *= 1e9
+    elif "mhz" in unit:
+        value *= 1e6
+    elif "khz" in unit:
+        value *= 1e3
+    elif "hz" not in unit:
+        # The node-02 contract is kHz when no unit is present.
+        value *= 1e3
+    return value if value > 0 else None
+
+
+def _upstream_signature(route, power: list[str], clock: list[str],
+                        details: dict) -> str:
+    """Stable digest of the node-02 fields node 04 consumes.
+
+    A changed digest means node 02 was re-parsed or edited: node 04 then
+    rebuilds its tables and re-runs the channel allocation instead of
+    keeping stale downstream assignments.
+    """
+    def row(name: str) -> list[str]:
+        info = details.get(name) or {}
+        return [name,
+                str(info.get("test_point") or "").strip(),
+                str(info.get("nominal") or "").strip()]
+
+    payload = {
+        "route": str(route or "").strip(),
+        "power": [row(name) for name in power],
+        "clock": [row(name) for name in clock],
+    }
+    encoded = json.dumps(payload, ensure_ascii=True,
+                         separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _wrapped_height(label: QLabel, width: int) -> int:
@@ -209,9 +259,9 @@ class _ModuleHeader(QWidget):
 
 
 class _SectionCard(QFrame):
-    """A titled card: title + Use-in-this-plan + right badge, then a muted
-    subtitle and a body.  ``badge`` / ``lbl_sub`` mirror the old tile
-    surface so the node-04 status text stays reachable."""
+    """A titled card: title + right badge, then a muted subtitle and a
+    body.  ``badge`` / ``lbl_sub`` mirror the old tile surface so the
+    node-04 status text stays reachable."""
 
     def __init__(self, title: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -223,15 +273,11 @@ class _SectionCard(QFrame):
         bar.setSpacing(8)
         self.lbl_title = QLabel(title, self)
         self.lbl_title.setObjectName("cardTitle")
-        self.chk_use = QCheckBox("Use in this plan", self)
-        self.chk_use.setChecked(True)
         self.badge = QLabel("", self)
         self.badge.setObjectName("moduleBadge")
         self.badge.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         bar.addWidget(self.lbl_title)
-        bar.addSpacing(10)
-        bar.addWidget(self.chk_use)
         bar.addStretch(1)
         bar.addWidget(self.badge)
         lay.addLayout(bar)
@@ -273,8 +319,6 @@ class _FoldedBar(QFrame):
         hl.setSpacing(8)
         self.lbl_title = QLabel(title, self.header)
         self.lbl_title.setObjectName("cardTitle")
-        self.chk_use = QCheckBox("Use in this plan", self.header)
-        self.chk_use.setChecked(True)
         self.lbl_sub = QLabel("", self.header)
         self.lbl_sub.setObjectName("muted")
         self.badge = QLabel("", self.header)
@@ -286,7 +330,6 @@ class _FoldedBar(QFrame):
                 Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         hl.addWidget(self.lbl_title)
         hl.addSpacing(10)
-        hl.addWidget(self.chk_use)
         hl.addWidget(self.lbl_sub, 1)
         hl.addWidget(self.badge)
         self.body = QWidget(self)
@@ -335,14 +378,13 @@ PERIPHERAL_LABELS = (
     ("wifi", "Wi-Fi (Host PC Wi-Fi adapter)"),
     ("bt", "Bluetooth (Host PC Bluetooth adapter)"),
     ("router", "Router (bench router)"),
-    ("dut_console", "DUT serial console (USB on Host PC)"),
 )
 #: short forms for the tile badge line
 _PERIPHERAL_SHORT = {"wifi": "Wi-Fi", "bt": "Bluetooth",
-                     "router": "Router", "dut_console": "Console"}
+                     "router": "Router"}
 
 
-class EquipmentConfigPanel(QWidget):
+class StationResourcePanel(QWidget):
     """Node 04: single-screen Station Resources grid."""
 
     content_changed = Signal()
@@ -352,14 +394,24 @@ class EquipmentConfigPanel(QWidget):
     def __init__(self, parent: QWidget | None = None,
                  equipment_provider=None, station_provider=None) -> None:
         super().__init__(parent)
-        self._config = EquipmentConfig()
+        self._config = StationResource()
         #: M158a: callable returning the Equipment-page node (None = the
         #: panel runs standalone and falls back to its own config).
         self.equipment_provider = equipment_provider
         #: M188 C: callable returning the full station dict, or None.
         self.station_provider = station_provider
+        #: M197: station auto-load / unsaved-edit state.  Station values
+        #: are read-only mirrors; project values are never overwritten by
+        #: a refresh.
+        self._dirty = False
+        self._station_loaded = False
+        self._flow_ict_on = True
+        self._flow_fct_on = True
         #: M158a: the last Check availability result (read-only text).
         self._check_status: str = ""
+        #: M197: Virtual mode answers all instruments available; the
+        #: panel can still be used headless / on a bench-less machine.
+        self._virtual: bool = False
         #: M167: seed provenance and the TBD lists shown in the footers
         self._rgnd_note: dict[str, str] = {}
         self._tbd_power: set[str] = set()
@@ -412,6 +464,16 @@ class EquipmentConfigPanel(QWidget):
         self.ict_card.setFixedHeight(354)
         root.addWidget(self.ict_card)
 
+        # M197: Console and Networking are the two halves of the FCT
+        # module; the group label keeps that relationship visible while
+        # both bars stay folded until opened.
+        fct_group = QWidget()
+        fct_lay = QVBoxLayout(fct_group)
+        fct_lay.setContentsMargins(0, 0, 0, 0)
+        fct_lay.setSpacing(4)
+        fct_title = QLabel("FCT")
+        fct_title.setObjectName("SectionTitle")
+        fct_lay.addWidget(fct_title)
         row3 = QHBoxLayout()
         row3.setSpacing(12)
         self.console_bar = _FoldedBar("CONSOLE")
@@ -420,7 +482,9 @@ class EquipmentConfigPanel(QWidget):
         self.networking_bar.set_body(self._pages["periph"])
         row3.addWidget(self.console_bar, 1)
         row3.addWidget(self.networking_bar, 1)
-        root.addLayout(row3)
+        fct_lay.addLayout(row3)
+        root.addWidget(fct_group)
+        self.fct_group = fct_group
 
         root.addWidget(self._build_bottom_bar())
 
@@ -436,32 +500,46 @@ class EquipmentConfigPanel(QWidget):
             "periph": self.networking_bar,
         }
 
-        for card in (self.ate_fixture_card, self.power_card, self.ict_card,
-                     self.console_bar, self.networking_bar):
-            card.chk_use.toggled.connect(
-                lambda _checked=False: self.content_changed.emit())
-
+        self.set_flow_flags(True, True)
         self._sync_gating()
         self.refresh_tiles()
 
     # ------------------------------------------------------------- layout
+    def showEvent(self, event) -> None:
+        """Auto-load station resources the first time this node is shown.
+
+        M197: the station file is read on entry.  The load only paints the
+        read-only station mirrors; it never overwrites the project plan.
+        """
+        super().showEvent(event)
+        if not self._station_loaded:
+            self._load_station(silent=True)
+
     def _build_top_strip(self) -> QWidget:
-        """The sticky header: mono plan/station line, match strip,
-        capacity line and the two actions."""
+        """The sticky header: mono plan/station line, match strip and the
+        station refresh action.  Instrument availability lives inside the
+        INSTRUMENTS block."""
         strip = QWidget()
         lay = QVBoxLayout(strip)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
 
+        top = QHBoxLayout()
+        top.setSpacing(8)
         self.lbl_plan_line = QLabel("", strip)
         self.lbl_plan_line.setObjectName("mono")
         self.lbl_plan_line.setTextFormat(Qt.TextFormat.PlainText)
-        lay.addWidget(self.lbl_plan_line)
+        self.btn_refresh_station = QPushButton("Refresh from Station", strip)
+        self.btn_refresh_station.setToolTip(
+            "Reload the station identity and resource status.  Project "
+            "values in this node are kept.")
+        self.btn_refresh_station.clicked.connect(self._on_refresh_station)
+        top.addWidget(self.lbl_plan_line, 1)
+        top.addWidget(self.btn_refresh_station)
+        lay.addLayout(top)
 
         self.match_strip = _MatchStrip(strip)
-        # M157: the match strip is the gate of the node (keeps the QSS
-        # emphasis the old launcher tile carried via the ``gate`` property)
-        self.match_strip.setProperty("gate", True)
+        self.match_strip.setProperty("gate", False)
         lay.addWidget(self.match_strip)
 
         # M188 C: the plan-vs-station requirements diff (red strip)
@@ -473,25 +551,7 @@ class EquipmentConfigPanel(QWidget):
             "border: 1px solid #b91c1c; padding: 6px; }")
         self.red_strip.setVisible(False)
         lay.addWidget(self.red_strip)
-
         lay.addWidget(self._pages["instruments"])
-
-        actions = QHBoxLayout()
-        actions.setSpacing(8)
-        self.btn_details = QPushButton("Details", strip)
-        self.btn_details.setObjectName("flat")
-        self.btn_check = QPushButton("Check availability", strip)
-        self.btn_check.setObjectName("primary")
-        self.btn_check.setMinimumHeight(30)
-        self.btn_check.clicked.connect(self._on_check)
-        self.btn_acquire = QPushButton(
-            "Acquire configuration from Station", strip)
-        self.btn_acquire.setMinimumHeight(30)
-        actions.addWidget(self.btn_details)
-        actions.addStretch(1)
-        actions.addWidget(self.btn_check)
-        actions.addWidget(self.btn_acquire)
-        lay.addLayout(actions)
         return strip
 
     def _build_ict_card(self):
@@ -571,8 +631,49 @@ class EquipmentConfigPanel(QWidget):
         lay.addWidget(self.lbl_plan_summary, 1)
         return bar
 
+    # ------------------------------------------------------------- station
+    def _station_dict(self) -> dict:
+        """The full station dict (provider first, station file fallback)."""
+        if callable(self.station_provider):
+            try:
+                data = self.station_provider()
+            except Exception:                     # noqa: BLE001 - never crash
+                data = None
+            if isinstance(data, dict):
+                return data
+        return {}
+
+    def _load_station(self, silent: bool = False) -> None:
+        """Load the station mirrors (identity + resource status).
+
+        Only station-owned read-only fields are refreshed.  Project
+        values (source, PSU, nets, clocks, rails, peripheral use) stay.
+        """
+        self._station_loaded = True
+        self._refresh_mirrors()
+        self.refresh_tiles()
+        if not silent and callable(self.station_provider):
+            self._set_footer(
+                getattr(self, "lbl_plan_summary", None),
+                "Station resources reloaded; project values kept.")
+
+    def _on_refresh_station(self) -> None:
+        """Manual refresh; ask before touching a node with edits."""
+        if self._dirty:
+            answer = QMessageBox.question(
+                self, "Refresh from Station",
+                "Reload station identity and resource status?\n\n"
+                "Your project edits in this node are kept.",
+                QMessageBox.StandardButton.Yes
+                | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        self._load_station(silent=False)
+
     # ------------------------------------------------------------- helpers
     def _changed(self) -> None:
+        self._dirty = True
         self.refresh_tiles()
         # M165: the rail caption follows the U2355A enable state
         if hasattr(self, "rails_table"):
@@ -581,11 +682,18 @@ class EquipmentConfigPanel(QWidget):
         self._sync_gating()
 
     def _sync_gating(self) -> None:
-        """The editable assignment sections unlock after the check; the
-        read-only mirrors (instruments / fixture / peripherals) stay on."""
-        for tile in (self.power_card, self.ict_card):
-            tile.setEnabled(self._config.check_run)
-            tile.setToolTip("" if self._config.check_run else TABS_LOCKED_TEXT)
+        """Node 01 owns the ICT / FCT enable state.
+
+        Availability is not an edit lock: an unchecked plan is still
+        editable.  When node 01 disables ICT or FCT, the whole group is
+        greyed (not hidden).
+        """
+        self.ict_card.setEnabled(self._flow_ict_on)
+        self.ict_card.setToolTip(
+            "" if self._flow_ict_on else "ICT disabled in node 01")
+        self.fct_group.setEnabled(self._flow_fct_on)
+        self.fct_group.setToolTip(
+            "" if self._flow_fct_on else "FCT disabled in node 01")
 
     def _badge(self, key: str, text: str, tone: str) -> None:
         tile = self.tiles.get(key)
@@ -620,13 +728,12 @@ class EquipmentConfigPanel(QWidget):
 
         self.tiles["rgnd"].set_status(
             f"{len(cfg.power_rows)} NETS",
-            "2-wire R-GND across 80 points, then the rail voltage window",
+            "2-wire R-GND allocation; limits are edited in 05 Build ICT",
             "muted")
 
         self.tiles["clock"].set_status(
             f"{len(cfg.clock_rows)} CLOCKS",
-            f"tolerance {self.ppm_spin.value()} ppm · gate "
-            f"{self.gate_spin.value():g} s",
+            "resource mapping and nominal only; limits are edited in 05",
             "muted")
 
         self.tiles["rails"].set_status(
@@ -650,11 +757,6 @@ class EquipmentConfigPanel(QWidget):
             " · ".join(names) if names else "no bench peripheral selected",
             "muted")
 
-        if not cfg.check_run:
-            # a locked assignment says so instead of showing stale numbers
-            for key in ("power", "rgnd", "clock", "rails"):
-                self.tiles[key].set_status("LOCKED", TABS_LOCKED_TEXT, "muted")
-
         self.console_bar.set_status(
             "—", "serial / SSH channels configured on the Equipment page",
             "muted")
@@ -667,6 +769,9 @@ class EquipmentConfigPanel(QWidget):
         lbl_status = getattr(self, "lbl_psu_status", None)
         if lbl_status is not None:
             lbl_status.setText(self._check_status or "Not checked yet")
+        check_status = getattr(self, "lbl_check_status", None)
+        if check_status is not None:
+            check_status.setText(self._check_status or "Not checked yet")
         self._refresh_mirrors()
         self._refresh_requirements()
 
@@ -697,13 +802,8 @@ class EquipmentConfigPanel(QWidget):
 
     def _plan_identity_line(self) -> str:
         """The mono plan / station / config-time line (best effort)."""
-        station = None
-        if callable(self.station_provider):
-            try:
-                station = self.station_provider()
-            except Exception:                     # noqa: BLE001 - never crash
-                station = None
-        if not isinstance(station, dict):
+        station = self._station_dict()
+        if not station:
             return "station: not loaded"
         info = station.get("station") or {}
         parts = []
@@ -713,6 +813,7 @@ class EquipmentConfigPanel(QWidget):
             parts.append(f"host {info['host']}")
         if str(info.get("saved_at") or "").strip():
             parts.append(f"config {info['saved_at']}")
+        parts.append("loaded" if self._station_loaded else "not loaded")
         return " · ".join(parts)
 
 
@@ -738,23 +839,60 @@ class EquipmentConfigPanel(QWidget):
 
     # ------------------------------------------------------------- page 1
     def _build_instruments_page(self) -> QWidget:
-        """Read-only capability line (FV-34).  The enable boxes are gone;
-        Check availability / Acquire live in the top strip."""
+        """INSTRUMENTS block: capacity line + the status-only check.
+
+        M197: Check availability is an instrument status probe.  It does
+        not unlock or lock any editor and does not participate in
+        ``validate`` / the node gate.
+        """
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(4)
+        lay.setSpacing(5)
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        title = QLabel("INSTRUMENTS", page)
+        title.setObjectName("cardTitle")
+        self.lbl_check_status = QLabel("Not checked yet", page)
+        self.lbl_check_status.setObjectName("muted")
+        self.lbl_check_status.setWordWrap(True)
+        self.btn_check = QPushButton("Check availability", page)
+        self.btn_check.setObjectName("primary")
+        self.btn_check.setMinimumHeight(30)
+        self.btn_check.setToolTip(
+            "Read each enabled instrument's status.  This is informational "
+            "only; it does not gate the node.")
+        self.btn_check.clicked.connect(self._on_check)
+        head.addWidget(title)
+        head.addWidget(self.lbl_check_status, 1)
+        head.addWidget(self.btn_check)
+        lay.addLayout(head)
         self.lbl_capacity = self._wrap_label(
             QLabel(capacity_line(self._config.instruments), page), 1200)
         self.lbl_capacity.setObjectName("muted")
         lay.addWidget(self.lbl_capacity)
-        lay.addStretch(1)
         return page
+
+    def set_virtual_mode(self, virtual: bool) -> None:
+        """Virtual mode makes ``Check availability`` answer available.
+
+        The check is still a read-only status: it never locks the editor
+        and never participates in ``validate()`` / Lock & Next.
+        """
+        self._virtual = bool(virtual)
+        if self._virtual:
+            self._check_status = "virtual mode · all instruments available"
+            self.refresh_tiles()
 
     def _on_check(self) -> None:
         self._config.check_run = True
-        self._check_status = self._probe_status()
-        self._changed()
+        self._check_status = (
+            "virtual mode · all instruments available"
+            if self._virtual else self._probe_status())
+        # M197: this is a read-only status probe.  It must not mark the
+        # project dirty (otherwise a later station refresh would prompt
+        # for unsaved edits) and must not emit a config change.
+        self.refresh_tiles()
 
     def _equipment_node(self) -> dict:
         """The current Equipment-page node (empty when not wired)."""
@@ -778,6 +916,10 @@ class EquipmentConfigPanel(QWidget):
         (standalone panel, older station files).
         """
         node = self._equipment_node()
+        if not node:
+            station = self._station_dict()
+            node = station.get("equipment") if isinstance(
+                station.get("equipment"), dict) else {}
         fixture = node.get("fixture") if isinstance(
             node.get("fixture"), dict) else {}
         periph = node.get("peripherals") if isinstance(
@@ -812,7 +954,7 @@ class EquipmentConfigPanel(QWidget):
                 "signals": signals, "peripherals": peripherals}
 
     def _refresh_mirrors(self) -> None:
-        """Paint the read-only fixture / peripheral station mirrors."""
+        """Paint the read-only fixture / peripheral / identity mirrors."""
         station = self._station()
         if hasattr(self, "port1"):
             self.port1.setText(station["port1"] or "—")
@@ -823,6 +965,23 @@ class EquipmentConfigPanel(QWidget):
             for key, _label in PERIPHERAL_LABELS:
                 self.periph_states[key].setText(
                     "on" if station["peripherals"].get(key) else "off")
+        from mtkgui import station_config
+        identity = station_config.host_identity(self._station_dict())
+        for attr, key in (("lbl_host_ip", "host_ip"),
+                          ("lbl_host_bt", "host_bt_mac"),
+                          ("lbl_dut_target", "dut_target")):
+            label = getattr(self, attr, None)
+            if label is not None:
+                label.setText(str(identity.get(key) or "—"))
+        router_state = getattr(self, "lbl_router_state", None)
+        if router_state is not None:
+            ok = bool(station["peripherals"].get("router"))
+            router_state.setText("available" if ok else "not available")
+            _apply_tone(router_state, "ok" if ok else "warn")
+            router_state.setText(
+                ("available" if ok else "not available")
+                + ("" if ok or self._config.peripherals.wifi_path
+                   != WIFI_PATH_ROUTER else " — Wi-Fi path needs a router"))
 
     def _probe_status(self) -> str:
         """One read-only line from the availability check (never raises).
@@ -1110,11 +1269,21 @@ class EquipmentConfigPanel(QWidget):
         return box
 
     def set_flow_flags(self, ict_on: bool, fct_on: bool) -> None:
-        """M179: grey a prompt whose block node 01 disabled."""
+        """Node 01 owns the ICT / FCT enable state.
+
+        M197: grey the whole ICT card and both FCT folded bars, not just
+        the prompt boxes.  The assignment remains visible so the operator
+        can see what node 01 disabled.
+        """
         self._flow_ict_on = bool(ict_on)
         self._flow_fct_on = bool(fct_on)
-        self.prompt_on.setEnabled(self._flow_ict_on)
-        self.prompt_fct_on.setEnabled(self._flow_fct_on)
+        for widget in (getattr(self, "prompt_on", None),
+                       getattr(self, "prompt_fct_on", None)):
+            if widget is not None:
+                widget.setEnabled(self._flow_ict_on
+                                  if widget is self.prompt_on
+                                  else self._flow_fct_on)
+        self._sync_gating()
 
     # ------------------------------------------------- M171 power inputs
     def set_power_input_context(self, testable_nets: dict,
@@ -1155,8 +1324,8 @@ class EquipmentConfigPanel(QWidget):
         self.lbl_rgnd = QLabel("Source: no power nets", page)
         self.lbl_rgnd.setObjectName("muted")
         lay.addWidget(self.lbl_rgnd)
-        columns = ("Net", "Test Point", "R-GND min (ohm)", "Nominal (V)",
-                   "Min (V)", "Max (V)", "Channel", "Not tested")
+        columns = ("Net", "Test Point", "Nominal (V)", "Channel",
+                   "Not tested")
         self.rgnd_table = self._table(page, columns)
         self.rgnd_table.itemChanged.connect(self._on_rgnd_item_changed)
         lay.addWidget(self.rgnd_table, 1)
@@ -1164,8 +1333,9 @@ class EquipmentConfigPanel(QWidget):
         self.lbl_rgnd_footer.setObjectName("muted")
         lay.addWidget(self.lbl_rgnd_footer)
         lay.addWidget(self._hint(
-            "step 1 measures two-wire R-GND on all 80 points; step 2 applies "
-            "the rail and judges the voltage window (±0.1 %)", 1140))
+            "station resources only: net, test point, nominal and the "
+            "DAQM908A point.  R-GND / voltage limits are edited in 05 Build "
+            "ICT.", 1140))
         return page
 
     def _table(self, parent: QWidget, columns: tuple[str, ...]) -> QTableWidget:
@@ -1197,26 +1367,8 @@ class EquipmentConfigPanel(QWidget):
         self.lbl_clock.setObjectName("muted")
         lay.addWidget(self.lbl_clock)
 
-        params = QGridLayout()
-        params.setHorizontalSpacing(12)
-        params.setVerticalSpacing(6)
-        params.addWidget(QLabel("Tolerance (ppm)", page), 0, 0)
-        self.ppm_spin = QSpinBox(page)
-        self.ppm_spin.setRange(1, 100_000)
-        self.ppm_spin.setValue(50)
-        self.ppm_spin.valueChanged.connect(self._on_ppm)
-        params.addWidget(self.ppm_spin, 0, 1)
-        params.addWidget(QLabel("Gate time (totalizer, s)", page), 0, 2)
-        self.gate_spin = QDoubleSpinBox(page)
-        self.gate_spin.setRange(0.1, 10.0)
-        self.gate_spin.setValue(1.0)
-        self.gate_spin.valueChanged.connect(self._on_gate)
-        params.addWidget(self.gate_spin, 0, 3)
-        params.setColumnStretch(4, 1)
-        lay.addLayout(params)
-
-        columns = ("Net", "Test Point", "Nominal (kHz)", "Min (kHz)",
-                   "Max (kHz)", "Resource", "Not tested")
+        columns = ("Net", "Test Point", "Nominal (kHz)", "Resource",
+                   "Not tested")
         self.clock_table = self._table(page, columns)
         self.clock_table.itemChanged.connect(self._on_clock_item_changed)
         lay.addWidget(self.clock_table, 1)
@@ -1224,24 +1376,10 @@ class EquipmentConfigPanel(QWidget):
         self.lbl_clock_footer.setObjectName("muted")
         lay.addWidget(self.lbl_clock_footer)
         lay.addWidget(self._hint(
-            "resources map by nominal frequency: U2355A counter below 6 MHz, "
-            "DAQM907A totalizer below 100 kHz", 1140))
+            "resource maps by nominal frequency: U2355A counter below 6 MHz, "
+            "DAQM907A totalizer below 100 kHz.  Tolerance / gate time / "
+            "min-max are edited in 05 Build ICT.", 1140))
         return page
-
-    def _on_ppm(self) -> None:
-        ppm = self.ppm_spin.value()
-        for row in self._config.clock_rows:
-            row.ppm = ppm
-            if row.nominal_hz:
-                row.min_hz, row.max_hz = clock_limits_hz(
-                    row.nominal_hz, ppm)
-        self._refresh_clock_table()
-        self.refresh_tiles()
-        self.content_changed.emit()
-
-    def _on_gate(self) -> None:
-        self._refresh_clock_table()
-        self.refresh_tiles()
 
     # ------------------------------------------------------------- page 5
     def _build_rails_page(self) -> QWidget:
@@ -1274,8 +1412,8 @@ class EquipmentConfigPanel(QWidget):
         params.setColumnStretch(6, 1)
         lay.addLayout(params)
 
-        columns = ("Rail", "Nominal (V)", "Min (V)", "Max (V)",
-                   "AI channel (U2355A)", "Move", "Not tested")
+        columns = ("Rail", "Nominal (V)", "AI channel (U2355A)", "Move",
+                   "Not tested")
         self.lbl_rails_caption = self._wrap_label(
             QLabel(self._rails_caption(), page), 1100)
         self.lbl_rails_caption.setObjectName("muted")
@@ -1341,47 +1479,137 @@ class EquipmentConfigPanel(QWidget):
 
     # ------------------------------------------------------------- page 7
     def _build_peripherals_page(self) -> QWidget:
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(12)
-        lay.addWidget(self._hint(
-            "Station-level settings — configured on the Equipment page.",
-            660))
+        """NETWORKING: station identity, Wi-Fi path and peripheral use.
 
-        found = QGroupBox("Benched peripherals", page)
+        Station values are read-only mirrors.  The project owns the
+        ``Use`` flags, the Wi-Fi path and the optional DUT MAC.
+        """
+        page = QWidget()
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        scroll = QScrollArea(page)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        content = QWidget()
+        lay = QVBoxLayout(content)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(10)
+        lay.addWidget(self._hint(
+            "Station identity is read-only; project choices are editable. "
+            "The bench router is the default Wi-Fi path.", 660))
+
+        identity = QGroupBox("Host / DUT identity", page)
+        form = QFormLayout(identity)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(6)
+        self.lbl_host_ip = QLabel("—", identity)
+        self.lbl_host_bt = QLabel("—", identity)
+        self.lbl_dut_target = QLabel("—", identity)
+        self.edit_dut_mac = QLineEdit(identity)
+        self.edit_dut_mac.setPlaceholderText("Optional DUT MAC")
+        self.edit_dut_mac.textChanged.connect(self._on_dut_mac)
+        form.addRow(QLabel("Host IP", identity), self.lbl_host_ip)
+        form.addRow(QLabel("Host BT MAC", identity), self.lbl_host_bt)
+        form.addRow(QLabel("DUT target", identity), self.lbl_dut_target)
+        form.addRow(QLabel("DUT MAC (optional)", identity), self.edit_dut_mac)
+        lay.addWidget(identity)
+
+        path = QGroupBox("Wi-Fi path", page)
+        path_lay = QVBoxLayout(path)
+        self.radio_wifi_router = QRadioButton(
+            "Bench router (default: Host PC -> Router -> DUT)", path)
+        self.radio_wifi_host = QRadioButton(
+            "Host PC hotspot (Host PC -> DUT)", path)
+        path_group = QButtonGroup(self)
+        path_group.addButton(self.radio_wifi_router)
+        path_group.addButton(self.radio_wifi_host)
+        self.radio_wifi_router.setChecked(True)
+        self.radio_wifi_router.toggled.connect(self._on_wifi_path)
+        self.lbl_router_state = QLabel("", path)
+        self.lbl_router_state.setObjectName("muted")
+        self.lbl_router_state.setWordWrap(True)
+        path_lay.addWidget(self.radio_wifi_router)
+        path_lay.addWidget(self.radio_wifi_host)
+        path_lay.addWidget(self.lbl_router_state)
+        path_lay.addWidget(self._hint(
+            "Router NOT AVAILABLE is a warning only.  MTK never falls back "
+            "to the hotspot automatically.", 620))
+        lay.addWidget(path)
+
+        found = QGroupBox("Peripheral use", page)
         grid = QGridLayout(found)
-        grid.setHorizontalSpacing(24)
-        grid.setVerticalSpacing(8)
+        grid.setHorizontalSpacing(20)
+        grid.setVerticalSpacing(6)
         self.periph_labels: dict[str, QLabel] = {}
         self.periph_states: dict[str, QLabel] = {}
+        self.periph_use: dict[str, QCheckBox] = {}
         for index, (key, label) in enumerate(PERIPHERAL_LABELS):
+            use = QCheckBox(f"Use {_PERIPHERAL_SHORT[key]}", found)
+            use.toggled.connect(
+                lambda checked, k=key: self._on_periph_use(k, checked))
             name = self._wrap_label(QLabel(label, found), 640)
-            name.setMinimumHeight(30)
+            # Two text lines must stay readable; QSS font metrics vary
+            # between platforms, so derive the floor instead of hard-coding 32.
+            row_min = max(32, 2 * name.fontMetrics().lineSpacing() + 4)
+            name.setMinimumHeight(row_min)
             state = QLabel("off", found)
-            state.setProperty("tone", "muted")
+            state.setObjectName("muted")
             state.setAlignment(Qt.AlignmentFlag.AlignRight
                                | Qt.AlignmentFlag.AlignVCenter)
+            self.periph_use[key] = use
             self.periph_labels[key] = name
             self.periph_states[key] = state
-            grid.addWidget(name, index // 2, (index % 2) * 2)
-            grid.addWidget(state, index // 2, (index % 2) * 2 + 1)
-            grid.setRowMinimumHeight(index // 2, 30)
+            grid.addWidget(use, index, 0)
+            grid.addWidget(name, index, 1)
+            grid.addWidget(state, index, 2)
+            grid.setRowMinimumHeight(index, row_min)
         grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(3, 1)
         lay.addWidget(found)
+
+        note = QLabel(
+            "Bluetooth and Console are fixed Host PC <-> DUT links; "
+            "Console channels are configured on the Equipment page.",
+            page)
+        note.setObjectName("muted")
+        note.setWordWrap(True)
+        lay.addWidget(note)
 
         btn = QPushButton("Open Equipment page", page)
         btn.clicked.connect(lambda: self.equipment_page_requested.emit())
         lay.addWidget(btn, 0, Qt.AlignmentFlag.AlignLeft)
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
         return page
+
+    # ------------------------------------------------------ networking
+    def _on_periph_use(self, key: str, checked: bool) -> None:
+        setattr(self._config.peripherals, key, bool(checked))
+        self._changed()
+
+    def _on_wifi_path(self) -> None:
+        path = (WIFI_PATH_ROUTER if self.radio_wifi_router.isChecked()
+                else WIFI_PATH_HOST)
+        if path not in WIFI_PATHS:
+            path = WIFI_PATH_ROUTER
+        self._config.peripherals.wifi_path = path
+        self._refresh_mirrors()
+        self._changed()
+
+    def _on_dut_mac(self, text: str) -> None:
+        self._config.peripherals.dut_mac = str(text or "").strip()
+        self._dirty = True
+        self.content_changed.emit()
 
     # ------------------------------------------------------------- load
     def set_power_nets(self, nets: list[dict]) -> None:
         """Populate the R-GND table from node 02's parsed power nets."""
         self._config.power_rows = []
         for i, net in enumerate(nets, start=1):
-            from mtkgui.gui.yamlbuild.equipment_config import PowerRow
+            from mtkgui.gui.yamlbuild.station_resource import PowerRow
             self._config.power_rows.append(PowerRow(
                 net=net.get("name", ""), tp=net.get("test_point", ""),
                 channel=power_point_channel(i)))
@@ -1389,7 +1617,7 @@ class EquipmentConfigPanel(QWidget):
 
     def set_clock_nets(self, nets: list[dict]) -> None:
         """Populate the Clock table from node 02's parsed clock nets."""
-        from mtkgui.gui.yamlbuild.equipment_config import ClockRow
+        from mtkgui.gui.yamlbuild.station_resource import ClockRow
         self._config.clock_rows = []
         for net in nets:
             self._config.clock_rows.append(ClockRow(
@@ -1401,16 +1629,16 @@ class EquipmentConfigPanel(QWidget):
     def apply_parsed_nets(self, parsed: dict | None) -> None:
         """Fill node 04 from node 02's parse (M164/M167/M173).
 
-        The three tables follow the parsed nets: power rows (and one rail
-        per power net) plus clock rows.  A fresh row is seeded with the
-        parser's lookup (test point, nominal, R-GND rule) so a new
-        project never opens with zeros (M167); an operator choice already
-        stored in the persisted config wins for the nets that survive.
-        M173: the lookup is ``power`` / ``clock`` (``{net, test_point,
-        impedance_expect}``); the older ``power_nets`` + ``net_details``
-        shape keeps working.  An empty parse dict (no net list at all) is
-        a fresh project and leaves the tables alone; a parse that
-        produced zero nets replaces them with zero rows (never stale).
+        Node 02 is the upstream source of net names, test points and
+        nominal values.  On the first hand-off, surviving operator rows
+        are kept and node 02 overwrites their nominal; when node 02's
+        signature changes, every downstream row/allocation is discarded
+        and rebuilt from the new parse.  M173: the lookup is ``power`` /
+        ``clock`` (``{net, test_point, nominal}``); the older
+        ``power_nets`` + ``net_details`` shape keeps working.  An
+        empty parse dict (no net list at all) is a fresh project and
+        leaves the tables alone; a parse that produced zero nets replaces
+        them with zero rows (never stale).
         """
         if not isinstance(parsed, dict):
             return
@@ -1435,8 +1663,8 @@ class EquipmentConfigPanel(QWidget):
         details = parsed.get("net_details")
         if not isinstance(details, dict):
             details = {}
-        # M173 §1: the lookup entries carry the test point and the
-        # workbook's impedance expectation per net
+        # M198: node 02 owns net name, test point and nominal only.
+        # The impedance expectation is no longer parsed or handed off.
         for entries in (power_entries, clock_entries):
             for entry in entries or []:
                 if not isinstance(entry, dict):
@@ -1445,11 +1673,23 @@ class EquipmentConfigPanel(QWidget):
                 if not net:
                     continue
                 merged = dict(details.get(net) or {})
-                for key in ("test_point", "impedance_expect"):
+                for key in ("test_point", "nominal"):
                     value = entry.get(key)
                     if value not in (None, ""):
                         merged[key] = value
                 details[net] = merged
+        # The 02 signature covers only the fields 04 consumes.  On a
+        # changed signature, 04 discards its rows and downstream
+        # channel/rail allocation, then rebuilds from the new parse.
+        signature = _upstream_signature(parsed.get("route"), power, clock,
+                                        details)
+        upstream_changed = bool(self._config.source_signature) and \
+            self._config.source_signature != signature
+        if upstream_changed:
+            self._config.power_rows = []
+            self._config.clock_rows = []
+            self._config.rails.rows = []
+        self._config.source_signature = signature
         self._rgnd_note = {}
         self._tbd_power = set()
         self._tbd_clock = set()
@@ -1468,14 +1708,15 @@ class EquipmentConfigPanel(QWidget):
 
     def _seed_footer(self, power: int, clock: int) -> None:
         """Name where the seeded values came from and what is still TBD."""
-        note = (f"Seeded {power} power nets from 02: test point, nominal "
-                "and the ±0.1 % window")
+        note = (f"Seeded {power} power nets from 02: test point and nominal; "
+                "limits are owned by 05")
         tbd = sorted(self._tbd_power)
         if tbd:
             note += "; nominal (TBD): " + ", ".join(tbd)
         self._set_footer(self.lbl_rgnd_footer, note)
         note = (f"Seeded {clock} clock nets from 02 - nominal and resource "
-                "are derived only when the net name carries a number + unit")
+                "are derived only when the net name carries a number + unit; "
+                "limits are owned by 05")
         tbd = sorted(self._tbd_clock)
         if tbd:
             note += "; type a nominal for: " + ", ".join(tbd)
@@ -1488,63 +1729,40 @@ class EquipmentConfigPanel(QWidget):
     def _merge_power_nets(self, names: list[str], details: dict) -> None:
         from mtkgui.gui.yamlbuild.ict_sequence import expected_voltage
 
-        #: M173 §4: I_allow = the Power On/Off current limit
-        current = float(self._config.psu_current_limit or 0.0)
         previous = {r.net: r for r in self._config.power_rows}
         rows: list = []
         for name in names:
             info = details.get(name) or {}
-            expect = _positive_from(info.get("impedance_expect"))
-            if expect is None and "impedance_expect" not in info:
-                # legacy lookup (M167): the expectation lived in the
-                # limits text ("> 10"); a voltage window never counts
-                limits = str(info.get("limits") or "")
-                if "V" not in limits.upper():
-                    expect = _positive_from(limits)
             old = previous.get(name)
             if old is not None:
-                # operator/config values win (M164 merge rule); only the
-                # blanks a pre-M167 project carries are back-filled
+                # node 02 owns the nominal; operator edits survive only
+                # while the upstream source is unchanged
                 if not old.tp:
                     old.tp = str(info.get("test_point") or "")
-                if not old.nominal_v:
-                    volts = expected_voltage(name)
-                    if volts is not None:
-                        old.nominal_v = volts
+                volts = _volts_from_nominal(info.get("nominal"))
+                if volts is not None:
+                    old.nominal_v = volts
+                    self._tbd_power.discard(name)
+                elif not old.nominal_v:
+                    fallback = expected_voltage(name)
+                    if fallback is not None:
+                        old.nominal_v = fallback
                     else:
                         self._tbd_power.add(name)
-                if old.nominal_v and not old.min_v and not old.max_v:
-                    old.min_v, old.max_v = power_voltage_window(
-                        old.nominal_v)
-                if expect is not None and not old.impedance_expect:
-                    old.impedance_expect = expect
-                self._rgnd_note[name] = self._rgnd_note_for(old, current)
                 rows.append(old)
                 continue
             row = PowerRow(net=name)
             row.tp = str(info.get("test_point") or "")
-            row.impedance_expect = expect or 0.0
-            volts = expected_voltage(name)
+            volts = _volts_from_nominal(info.get("nominal"))
+            if volts is None:
+                volts = expected_voltage(name)
             if volts is not None:
                 row.nominal_v = volts
-                row.min_v, row.max_v = power_voltage_window(volts)
             else:
                 self._tbd_power.add(name)
-            # M173 §4: the threshold comes from the rail, never from a
-            # constant nor from the workbook's expectation
-            row.r_gnd_min_ohm, note = r_gnd_threshold(row.nominal_v,
-                                                      current)
-            self._rgnd_note[name] = note
             rows.append(row)
         self._assign_power_channels(rows)
         self._config.power_rows = rows
-
-    def _rgnd_note_for(self, row, current: float) -> str:
-        """The R-GND cell tooltip: derived source or the kept value."""
-        value, note = r_gnd_threshold(row.nominal_v, current)
-        if abs(float(row.r_gnd_min_ohm or 0.0) - value) < 1e-9:
-            return note
-        return f"kept {row.r_gnd_min_ohm:g} Ω (operator value)"
 
     @staticmethod
     def _assign_power_channels(rows: list) -> None:
@@ -1569,7 +1787,6 @@ class EquipmentConfigPanel(QWidget):
     def _merge_clock_nets(self, names: list[str], details: dict) -> None:
         from mtkgui.gui.yamlbuild.ict_sequence import expected_hz
 
-        ppm = self.ppm_spin.value() if hasattr(self, "ppm_spin") else 50
         library = self._bom_library()
         previous = {r.net: r for r in self._config.clock_rows}
         # M173 §2: a description entry may only take a candidate that no
@@ -1583,31 +1800,35 @@ class EquipmentConfigPanel(QWidget):
             info = details.get(name) or {}
             if looks_like_component_description(name, library):
                 rows.append(self._merge_clock_description(
-                    name, info, previous, used, ppm))
+                    name, info, previous, used))
                 continue
             old = previous.get(name)
             if old is not None:
                 if not old.tp:
                     old.tp = str(info.get("test_point") or "")
-                if not old.nominal_hz:
-                    hz = expected_hz(name)
-                    if hz:
-                        old.nominal_hz = hz
+                hz = _hz_from_nominal(info.get("nominal"))
+                if hz is not None:
+                    if hz != old.nominal_hz:
+                        old.resource = map_clock_resource(hz)
+                    old.nominal_hz = hz
+                    self._tbd_clock.discard(name)
+                elif not old.nominal_hz:
+                    fallback = expected_hz(name)
+                    if fallback:
+                        old.nominal_hz = fallback
                     else:
                         self._tbd_clock.add(name)
-                if old.nominal_hz and not old.min_hz and not old.max_hz:
-                    old.min_hz, old.max_hz = clock_limits_hz(
-                        old.nominal_hz, ppm)
                 if not old.resource and old.nominal_hz:
                     old.resource = map_clock_resource(old.nominal_hz)
                 rows.append(old)
                 continue
             row = ClockRow(net=name)
             row.tp = str(info.get("test_point") or "")
-            hz = expected_hz(name)
+            hz = _hz_from_nominal(info.get("nominal"))
+            if hz is None:
+                hz = expected_hz(name)
             if hz:
                 row.nominal_hz = hz
-                row.min_hz, row.max_hz = clock_limits_hz(hz, ppm)
                 row.resource = map_clock_resource(hz)
             else:
                 self._tbd_clock.add(name)
@@ -1615,8 +1836,7 @@ class EquipmentConfigPanel(QWidget):
         self._config.clock_rows = rows
 
     def _merge_clock_description(self, text: str, info: dict,
-                                 previous: dict, used: set,
-                                 ppm: float):
+                                 previous: dict, used: set):
         """M173 §2: resolve a component description to a real net.
 
         The source line never becomes a net name.  When a single-ended
@@ -1643,9 +1863,6 @@ class EquipmentConfigPanel(QWidget):
             hz = expected_hz(target)
             if hz and not row.nominal_hz:
                 row.nominal_hz = hz
-            if row.nominal_hz and not row.min_hz and not row.max_hz:
-                row.min_hz, row.max_hz = clock_limits_hz(row.nominal_hz,
-                                                         ppm)
             if not row.resource and row.nominal_hz:
                 row.resource = map_clock_resource(row.nominal_hz)
         return row
@@ -1673,24 +1890,27 @@ class EquipmentConfigPanel(QWidget):
         previous = {r.rail: r for r in self._config.rails.rows}
         rows: list = []
         for name in names:
+            info = details.get(name) or {}
             old = previous.get(name)
             if old is not None:
-                if not old.nominal_v:
-                    volts = expected_voltage(name)
-                    if volts is not None:
-                        old.nominal_v = volts
+                volts = _volts_from_nominal(info.get("nominal"))
+                if volts is not None:
+                    old.nominal_v = volts
+                    self._tbd_rails.discard(name)
+                elif not old.nominal_v:
+                    fallback = expected_voltage(name)
+                    if fallback is not None:
+                        old.nominal_v = fallback
                     else:
                         self._tbd_rails.add(name)
-                if old.nominal_v and not old.min_v and not old.max_v:
-                    old.min_v, old.max_v = power_voltage_window(
-                        old.nominal_v)
                 rows.append(old)
                 continue
             row = RailRow(rail=name)
-            volts = expected_voltage(name)
+            volts = _volts_from_nominal(info.get("nominal"))
+            if volts is None:
+                volts = expected_voltage(name)
             if volts is not None:
                 row.nominal_v = volts
-                row.min_v, row.max_v = power_voltage_window(volts)
             else:
                 self._tbd_rails.add(name)
             rows.append(row)
@@ -1726,8 +1946,6 @@ class EquipmentConfigPanel(QWidget):
                 # an allocated rail is testable again after a refresh
                 row.not_tested = False
                 row.note = ""
-            if row.nominal_v and not row.min_v and not row.max_v:
-                row.min_v, row.max_v = power_voltage_window(row.nominal_v)
 
     @staticmethod
     def _normalize_rail_orders(rows: list) -> None:
@@ -1816,37 +2034,15 @@ class EquipmentConfigPanel(QWidget):
             elif channel not in POWER_CHANNELS:
                 issues.append(
                     f"row {net}: channel {channel} not in the DAQM908A pool")
-        if row.r_gnd_min_ohm <= 0:
-            issues.append(f"row {net}: R-GND min must be > 0")
-        if row.nominal_v > 0:
-            lo, hi = power_voltage_window(row.nominal_v)
-            if not (lo - 1e-9 <= row.min_v < row.nominal_v < row.max_v
-                    <= hi + 1e-9):
-                issues.append(
-                    f"row {net}: limits outside the "
-                    f"±{VOLTAGE_TOLERANCE_PCT:g} % band")
         return issues
 
     def _clock_issues(self, row) -> list[str]:
-        """The per-row clock rules: frequency -> resource + ppm window."""
+        """The per-row clock rule: the frequency must fit the rack."""
         net = row.net
         issues: list[str] = []
         if row.nominal_hz > COUNTER_MAX_HZ:
             issues.append(
                 f"clock {net}: > 6 MHz is not measurable on this rack")
-        elif row.nominal_hz > 0:
-            expected = map_clock_resource(row.nominal_hz)
-            if row.resource and row.resource != expected:
-                issues.append(
-                    f"clock {net}: resource {row.resource} does not "
-                    f"match {expected}")
-            lo, hi = clock_limits_hz(row.nominal_hz, row.ppm)
-            if row.min_hz or row.max_hz:
-                if not (lo - 1e-6 <= row.min_hz < row.nominal_hz
-                        < row.max_hz <= hi + 1e-6):
-                    issues.append(
-                        f"clock {net}: limits outside the "
-                        f"±{row.ppm:g} ppm window")
         return issues
 
     def _rail_issues(self) -> list[str]:
@@ -1877,25 +2073,18 @@ class EquipmentConfigPanel(QWidget):
                 net = QTableWidgetItem(r.net)
                 net.setFlags(net.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 table.setItem(i, 0, net)
-                # M173 §1: a missing test point reads "—" with the reason
-                # in the tooltip instead of a silent blank cell
+                # a missing test point reads "—" with the reason in the
+                # tooltip instead of a silent blank cell
                 tp_text = r.tp or "—"
                 for col, text in ((1, tp_text),
-                                  (2, self._fmt(r.r_gnd_min_ohm)),
-                                  (3, self._fmt(r.nominal_v)),
-                                  (4, self._fmt(r.min_v)),
-                                  (5, self._fmt(r.max_v))):
+                                  (2, self._fmt(r.nominal_v))):
                     item = QTableWidgetItem(text)
                     item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
                     if col == 1 and not r.tp:
                         item.setToolTip(
                             "No test point in the parsed source - "
                             "double-click to type one")
-                    if col == 2:
-                        item.setToolTip(
-                            self._rgnd_note.get(
-                                r.net, "default 30 Ω (no rail current set)"))
-                    if col == 3 and not r.nominal_v:
+                    if col == 2 and not r.nominal_v:
                         item.setToolTip("nominal (TBD)")
                     table.setItem(i, col, item)
                 combo = QComboBox(table)
@@ -1906,13 +2095,13 @@ class EquipmentConfigPanel(QWidget):
                     lambda _index, row=i: self._on_power_channel(row))
                 combo.lineEdit().editingFinished.connect(
                     lambda row=i: self._on_power_channel(row))
-                table.setCellWidget(i, 6, combo)
+                table.setCellWidget(i, 3, combo)
                 box = QCheckBox(table)
                 box.setChecked(r.not_tested)
                 box.toggled.connect(
                     lambda checked, row=i: self._on_power_not_tested(
                         row, checked))
-                table.setCellWidget(i, 7, box)
+                table.setCellWidget(i, 4, box)
         finally:
             table.blockSignals(False)
         self.refresh_tiles()
@@ -1921,7 +2110,7 @@ class EquipmentConfigPanel(QWidget):
         col = item.column()
         index = item.row()
         rows = self._config.power_rows
-        if col not in (1, 2, 3, 4, 5) or not (0 <= index < len(rows)):
+        if col not in (1, 2) or not (0 <= index < len(rows)):
             return
         row = rows[index]
         text = item.text().strip()
@@ -1931,55 +2120,21 @@ class EquipmentConfigPanel(QWidget):
                          f"Saved {row.net} test point {text or '(none)'}")
             return
         value = self._parse_float(text)
-        if value is None:
+        if value is None or value < 0:
             self._reject(item, self.lbl_rgnd_footer,
-                         f"row {row.net}: not a number")
+                         f"row {row.net}: nominal must be a number >= 0")
             return
-        if col == 3:
-            if value < 0:
-                self._reject(item, self.lbl_rgnd_footer,
-                             f"row {row.net}: nominal must be >= 0")
-                return
-            row.nominal_v = value
-            if row.nominal_v > 0:
-                row.min_v, row.max_v = power_voltage_window(row.nominal_v)
-                self._tbd_power.discard(row.net)
-            else:
-                row.min_v = row.max_v = 0.0
-                self._tbd_power.add(row.net)
-            self._write_power_limits(index)
-            self._accept(
-                item, self.lbl_rgnd_footer,
-                f"Saved {row.net} nominal {self._fmt(row.nominal_v)} V")
-            return
-        field = {2: "r_gnd_min_ohm", 4: "min_v", 5: "max_v"}[col]
-        old = getattr(row, field)
-        setattr(row, field, value)
-        issues = self._power_issues(row)
-        if issues:
-            setattr(row, field, old)
-            self._reject(item, self.lbl_rgnd_footer, issues[0])
-            return
+        row.nominal_v = value
+        if row.nominal_v > 0:
+            self._tbd_power.discard(row.net)
+        else:
+            self._tbd_power.add(row.net)
         self._accept(item, self.lbl_rgnd_footer,
-                     f"Saved {row.net} {text}")
-
-    def _write_power_limits(self, index: int) -> None:
-        """Render the recomputed Min/Max without re-entering the handler."""
-        table = self.rgnd_table
-        row = self._config.power_rows[index]
-        table.blockSignals(True)
-        try:
-            for col, value in ((4, row.min_v), (5, row.max_v)):
-                item = table.item(index, col)
-                if item is not None:
-                    item.setText(self._fmt(value))
-                    item.setBackground(QBrush())
-        finally:
-            table.blockSignals(False)
+                     f"Saved {row.net} nominal {self._fmt(row.nominal_v)} V")
 
     def _on_power_channel(self, index: int) -> None:
         rows = self._config.power_rows
-        combo = self.rgnd_table.cellWidget(index, 6)
+        combo = self.rgnd_table.cellWidget(index, 3)
         if combo is None or not (0 <= index < len(rows)):
             return
         row = rows[index]
@@ -2015,19 +2170,15 @@ class EquipmentConfigPanel(QWidget):
         rows = self._config.clock_rows
         self.lbl_clock.setText(
             f"Source: {len(rows)} single-ended clock nets from 02")
-        ppm = self.ppm_spin.value()
         table = self.clock_table
         table.blockSignals(True)
         try:
             table.setRowCount(len(rows))
             for i, r in enumerate(rows):
-                r.ppm = ppm
-                if r.nominal_hz and not r.min_hz and not r.max_hz:
-                    r.min_hz, r.max_hz = clock_limits_hz(r.nominal_hz, ppm)
                 if not r.resource and r.nominal_hz:
                     r.resource = map_clock_resource(r.nominal_hz)
-                # M173 §2: a resolved description keeps the marker so the
-                # operator knows the source line was not a net name
+                # a resolved description keeps the marker so the operator
+                # knows the source line was not a net name
                 net_text = r.net or ""
                 if r.unverified:
                     net_text = (f"{net_text} (unverified: source text is a "
@@ -2038,13 +2189,11 @@ class EquipmentConfigPanel(QWidget):
                     net.setToolTip(
                         f"Source line: {r.source_text or '(none)'}")
                 table.setItem(i, 0, net)
-                # M180: a net whose name carries no number + unit cannot
-                # derive a nominal - the whole row says so, not a tooltip
+                # a net whose name carries no number + unit cannot derive
+                # a nominal - the whole row says so, not a tooltip
                 warn = bool(not r.nominal_hz and not r.not_tested)
                 for col, text in ((1, r.tp),
-                                  (2, self._fmt(r.nominal_hz / 1000.0)),
-                                  (3, self._fmt(r.min_hz / 1000.0)),
-                                  (4, self._fmt(r.max_hz / 1000.0))):
+                                  (2, self._fmt(r.nominal_hz / 1000.0))):
                     item = QTableWidgetItem(text)
                     item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
                     if col == 2 and not r.nominal_hz:
@@ -2065,13 +2214,13 @@ class EquipmentConfigPanel(QWidget):
                 combo.setCurrentText(r.resource or "")
                 combo.activated.connect(
                     lambda _index, row=i: self._on_clock_resource(row))
-                table.setCellWidget(i, 5, combo)
+                table.setCellWidget(i, 3, combo)
                 box = QCheckBox(table)
                 box.setChecked(r.not_tested)
                 box.toggled.connect(
                     lambda checked, row=i: self._on_clock_not_tested(
                         row, checked))
-                table.setCellWidget(i, 6, box)
+                table.setCellWidget(i, 4, box)
         finally:
             table.blockSignals(False)
 
@@ -2079,7 +2228,7 @@ class EquipmentConfigPanel(QWidget):
         col = item.column()
         index = item.row()
         rows = self._config.clock_rows
-        if col not in (1, 2, 3, 4) or not (0 <= index < len(rows)):
+        if col not in (1, 2) or not (0 <= index < len(rows)):
             return
         row = rows[index]
         text = item.text().strip()
@@ -2089,67 +2238,39 @@ class EquipmentConfigPanel(QWidget):
                          f"Saved {row.net} test point {text or '(none)'}")
             return
         value = self._parse_float(text)
-        if value is None:
+        if value is None or value < 0:
             self._reject(item, self.lbl_clock_footer,
-                         f"clock {row.net}: not a number")
+                         f"clock {row.net}: nominal must be a number >= 0")
             return
-        old = (row.nominal_hz, row.min_hz, row.max_hz, row.resource)
-        if col == 2:
-            row.nominal_hz = value * 1000.0 if value > 0 else 0.0
-            if row.nominal_hz:
-                row.min_hz, row.max_hz = clock_limits_hz(
-                    row.nominal_hz, row.ppm)
-                row.resource = map_clock_resource(row.nominal_hz)
-                self._tbd_clock.discard(row.net)
-            else:
-                row.min_hz = row.max_hz = 0.0
-                row.resource = ""
-                self._tbd_clock.add(row.net)
-        elif col == 3:
-            row.min_hz = value * 1000.0
+        old = (row.nominal_hz, row.resource)
+        row.nominal_hz = value * 1000.0 if value > 0 else 0.0
+        if row.nominal_hz:
+            row.resource = map_clock_resource(row.nominal_hz)
+            self._tbd_clock.discard(row.net)
         else:
-            row.max_hz = value * 1000.0
+            row.resource = ""
+            self._tbd_clock.add(row.net)
         issues = self._clock_issues(row)
         if issues:
-            (row.nominal_hz, row.min_hz, row.max_hz,
-             row.resource) = old
+            (row.nominal_hz, row.resource) = old
             self._reject(item, self.lbl_clock_footer, issues[0])
             return
-        if col == 2:
-            self._write_clock_derived(index)
         self._accept(item, self.lbl_clock_footer,
-                     f"Saved {row.net} {text}")
-
-    def _write_clock_derived(self, index: int) -> None:
-        table = self.clock_table
-        row = self._config.clock_rows[index]
-        table.blockSignals(True)
-        try:
-            # M180: a typed nominal clears the whole-row warning paint
-            for col in (0, 1, 2, 3, 4):
-                item = table.item(index, col)
-                if item is not None:
-                    item.setBackground(QBrush())
-            nominal_item = table.item(index, 2)
-            if nominal_item is not None:
-                nominal_item.setToolTip("")
-            for col, value in ((3, row.min_hz), (4, row.max_hz)):
-                item = table.item(index, col)
-                if item is not None:
-                    item.setText(self._fmt(value / 1000.0))
-        finally:
-            table.blockSignals(False)
-        combo = table.cellWidget(index, 5)
+                     f"Saved {row.net} nominal {text} kHz")
+        # a row that just became valid loses the whole TBD warning paint
+        for col in (0, 1, 2):
+            cell = self.clock_table.item(index, col)
+            if cell is not None:
+                cell.setBackground(QBrush())
+                if col == 2:
+                    cell.setToolTip("")
+        combo = self.clock_table.cellWidget(index, 3)
         if combo is not None:
-            if row.resource and combo.findText(row.resource) < 0:
-                combo.addItem(row.resource)
-            combo.blockSignals(True)
-            combo.setCurrentText(row.resource or "")
-            combo.blockSignals(False)
+            combo.setCurrentText(row.resource)
 
     def _on_clock_resource(self, index: int) -> None:
         rows = self._config.clock_rows
-        combo = self.clock_table.cellWidget(index, 5)
+        combo = self.clock_table.cellWidget(index, 3)
         if combo is None or not (0 <= index < len(rows)):
             return
         row = rows[index]
@@ -2202,23 +2323,23 @@ class EquipmentConfigPanel(QWidget):
                 rail = QTableWidgetItem(r.rail)
                 rail.setFlags(rail.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 table.setItem(i, 0, rail)
-                for col, value in ((1, r.nominal_v), (2, r.min_v),
-                                   (3, r.max_v)):
-                    item = QTableWidgetItem(self._fmt(value))
-                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
-                    if r.note:
-                        item.setToolTip(r.note)
-                    if col == 1 and not r.nominal_v:
-                        item.setToolTip("nominal (TBD)")
-                    table.setItem(i, col, item)
+                item = QTableWidgetItem(self._fmt(r.nominal_v))
+                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
+                if r.note:
+                    item.setToolTip(r.note)
+                if not r.nominal_v:
+                    item.setToolTip("nominal (TBD)")
+                table.setItem(i, 1, item)
                 combo = QComboBox(table)
                 for choice in ("",) + AI_CHANNELS:
                     combo.addItem(choice)
                 combo.setCurrentText(r.ai_channel or "")
+                if not r.ai_channel and r.note:
+                    combo.setToolTip(r.note)
                 combo.activated.connect(
                     lambda _index, row=i: self._on_rail_channel(row))
-                table.setCellWidget(i, 4, combo)
-                table.setCellWidget(i, 5, self._rail_move_cell(i, len(rows)))
+                table.setCellWidget(i, 2, combo)
+                table.setCellWidget(i, 3, self._rail_move_cell(i, len(rows)))
                 box = QCheckBox(table)
                 box.setChecked(r.not_tested)
                 box.setEnabled(bool(r.ai_channel))
@@ -2226,7 +2347,7 @@ class EquipmentConfigPanel(QWidget):
                 box.toggled.connect(
                     lambda checked, row=i: self._on_rail_not_tested(
                         row, checked))
-                table.setCellWidget(i, 6, box)
+                table.setCellWidget(i, 4, box)
         finally:
             table.blockSignals(False)
         caption = getattr(self, "lbl_rails_caption", None)
@@ -2294,7 +2415,7 @@ class EquipmentConfigPanel(QWidget):
 
     def _on_rail_channel(self, index: int) -> None:
         rows = self._config.rails.rows
-        combo = self.rails_table.cellWidget(index, 4)
+        combo = self.rails_table.cellWidget(index, 2)
         if combo is None or not (0 <= index < len(rows)):
             return
         row = rows[index]
@@ -2315,11 +2436,11 @@ class EquipmentConfigPanel(QWidget):
         if issues:
             self._rail_restore(snapshot)
             self._refresh_rails_table()
-            self._mark(self.rails_table.cellWidget(index, 4), True)
+            self._mark(self.rails_table.cellWidget(index, 2), True)
             self._set_footer(self.lbl_rails_footer, issues[0])
             return
         self._refresh_rails_table()
-        self._accept(self.rails_table.cellWidget(index, 4),
+        self._accept(self.rails_table.cellWidget(index, 2),
                      self.lbl_rails_footer,
                      f"Saved {row.rail} AI channel {chosen or '(none)'}")
 
@@ -2327,7 +2448,7 @@ class EquipmentConfigPanel(QWidget):
         col = item.column()
         index = item.row()
         rows = self._config.rails.rows
-        if col not in (1, 2, 3) or not (0 <= index < len(rows)):
+        if col != 1 or not (0 <= index < len(rows)):
             return
         row = rows[index]
         text = item.text().strip()
@@ -2336,54 +2457,14 @@ class EquipmentConfigPanel(QWidget):
             self._reject(item, self.lbl_rails_footer,
                          f"rail {row.rail}: not a number")
             return
-        old = (row.nominal_v, row.min_v, row.max_v)
-        if col == 1:
-            row.nominal_v = value if value > 0 else 0.0
-            if row.nominal_v:
-                row.min_v, row.max_v = power_voltage_window(row.nominal_v)
-                self._tbd_rails.discard(row.rail)
-            else:
-                row.min_v = row.max_v = 0.0
-                self._tbd_rails.add(row.rail)
-            issues = self._rail_issues()
-            if issues:
-                (row.nominal_v, row.min_v, row.max_v) = old
-                self._reject(item, self.lbl_rails_footer, issues[0])
-                return
-            self._write_rail_limits(index)
-            self._accept(item, self.lbl_rails_footer,
-                         f"Saved {row.rail} nominal "
-                         f"{self._fmt(row.nominal_v)} V")
-            return
-        if col == 2:
-            row.min_v = value
+        row.nominal_v = value if value > 0 else 0.0
+        if row.nominal_v:
+            self._tbd_rails.discard(row.rail)
         else:
-            row.max_v = value
-        if row.nominal_v > 0:
-            lo, hi = power_voltage_window(row.nominal_v)
-            if not (lo - 1e-9 <= row.min_v < row.nominal_v < row.max_v
-                    <= hi + 1e-9):
-                (row.nominal_v, row.min_v, row.max_v) = old
-                self._reject(
-                    item, self.lbl_rails_footer,
-                    f"rail {row.rail}: limits outside the "
-                    f"±{VOLTAGE_TOLERANCE_PCT:g} % band")
-                return
+            self._tbd_rails.add(row.rail)
         self._accept(item, self.lbl_rails_footer,
-                     f"Saved {row.rail} {text}")
-
-    def _write_rail_limits(self, index: int) -> None:
-        table = self.rails_table
-        row = self._config.rails.rows[index]
-        table.blockSignals(True)
-        try:
-            for col, value in ((2, row.min_v), (3, row.max_v)):
-                item = table.item(index, col)
-                if item is not None:
-                    item.setText(self._fmt(value))
-                    item.setBackground(QBrush())
-        finally:
-            table.blockSignals(False)
+                     f"Saved {row.rail} nominal "
+                     f"{self._fmt(row.nominal_v)} V")
 
     def _on_rail_not_tested(self, index: int, checked: bool) -> None:
         rows = self._config.rails.rows
@@ -2397,7 +2478,7 @@ class EquipmentConfigPanel(QWidget):
         self.refresh_tiles()
 
     # ------------------------------------------------------------- model io
-    def set_values(self, config: EquipmentConfig) -> None:
+    def set_values(self, config: StationResource) -> None:
         self._config = config
         self.src_psu.setChecked(config.source == SOURCE_PSU)
         self.src_adapter.setChecked(config.source == SOURCE_ADAPTER)
@@ -2417,13 +2498,30 @@ class EquipmentConfigPanel(QWidget):
             box.setPlainText(text)
             del blocker
         self.lbl_capacity.setText(capacity_line(config.instruments))
+        for key, box in getattr(self, "periph_use", {}).items():
+            blocker = QSignalBlocker(box)
+            box.setChecked(bool(getattr(config.peripherals, key, False)))
+            del blocker
+        path = (config.peripherals.wifi_path
+                if config.peripherals.wifi_path in WIFI_PATHS
+                else WIFI_PATH_ROUTER)
+        for radio, checked in (
+                (self.radio_wifi_router, path == WIFI_PATH_ROUTER),
+                (self.radio_wifi_host, path == WIFI_PATH_HOST)):
+            blocker = QSignalBlocker(radio)
+            radio.setChecked(checked)
+            del blocker
+        blocker = QSignalBlocker(self.edit_dut_mac)
+        self.edit_dut_mac.setText(config.peripherals.dut_mac or "")
+        del blocker
+        self._dirty = False
         self._refresh_rgnd_table()
         self._refresh_clock_table()
         self._refresh_rails_table()
         self._sync_gating()
         self.refresh_tiles()
 
-    def values(self) -> EquipmentConfig:
+    def values(self) -> StationResource:
         return self._config
 
     def validate(self) -> tuple[bool, str]:

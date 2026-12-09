@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""v2 node 04 Station Resources — headless data model (Qt-free).
+"""Node 04 Station Resources — headless data model (Qt-free).
 
-Encodes the seven-tab equipment configuration as data and pure
+Encodes the station resource configuration as data and pure
 functions: instrument enables + capacity, power source + derived
 mechanism, power-net channel allocation, clock resource mapping, the
 12-rail capture, the ATE fixture signal vocabulary and the completeness
@@ -89,6 +89,13 @@ def normalize_ai_channel(channel) -> str:
 # ---------------------------------------------------------------------------
 SOURCE_PSU = "psu"
 SOURCE_ADAPTER = "adapter"
+
+#: Node 04 Wi-Fi path: the bench router is the default; the Host PC
+#: hotspot is an explicit fallback.  A missing router is a warning, never
+#: an automatic fallback.
+WIFI_PATH_ROUTER = "router"
+WIFI_PATH_HOST = "host_hotspot"
+WIFI_PATHS = (WIFI_PATH_ROUTER, WIFI_PATH_HOST)
 MECHANISM_PSU = "psu"
 MECHANISM_PSU_RELAY = "psu_relay"
 MECHANISM_RELAY = "relay"
@@ -108,7 +115,6 @@ RESOURCE_TOTALIZER = "daqm907a:totalizer"
 RESOURCE_COUNTER = "u2355a:counter"
 RESOURCE_OUT_OF_RANGE = "out of range"
 
-DEFAULT_CLOCK_PPM = 50
 DEFAULT_GATE_S = 1.0
 
 # ---------------------------------------------------------------------------
@@ -118,13 +124,6 @@ RAIL_LIMIT = 12                     # U2355A AI pool
 DEFAULT_RAIL_RATE_HZ = 20000
 DEFAULT_RAIL_WINDOW_MS = 1000
 DEFAULT_RAIL_ARM_LEAD_MS = 100
-#: production voltage window: +/- 0.1 % around the nominal (M167)
-VOLTAGE_TOLERANCE_PCT = 0.1
-RAIL_TOLERANCE_PCT = 5.0            # +/- 5 %
-
-
-#: M173: the R-GND threshold fallback when the rail current is unknown
-R_GND_DEFAULT_OHM = 30.0
 
 
 @dataclass
@@ -133,15 +132,9 @@ class PowerRow:
 
     net: str
     tp: str = ""
-    r_gnd_min_ohm: float = R_GND_DEFAULT_OHM
     nominal_v: float = 0.0
-    min_v: float = 0.0
-    max_v: float = 0.0
     channel: str = ""               # "daqm908a_1:12"
     not_tested: bool = False
-    #: M173: the workbook's expected R-GND value (0 = the source has
-    #: none) - evidence, never the ICT threshold itself
-    impedance_expect: float = 0.0
 
 
 @dataclass
@@ -151,12 +144,8 @@ class ClockRow:
     net: str
     tp: str = ""
     nominal_hz: float = 0.0
-    ppm: float = DEFAULT_CLOCK_PPM
     resource: str = ""
     not_tested: bool = False
-    #: M167: the editable per-row window (0 = derive from nominal + ppm)
-    min_hz: float = 0.0
-    max_hz: float = 0.0
     #: M173: the source line was a component description (the row is
     #: resolved from the netlist's clock candidates, or the gate fails)
     unverified: bool = False
@@ -169,8 +158,6 @@ class RailRow:
 
     rail: str
     nominal_v: float = 0.0
-    min_v: float = 0.0
-    max_v: float = 0.0
     ai_channel: str = ""            # "U2355A AI01"
     order: int = 1
     not_tested: bool = False
@@ -238,13 +225,20 @@ class FixtureConfig:
 
 @dataclass
 class PeripheralsConfig:
-    """Tab 7 peripheral declarations (need for node 06)."""
+    """Tab 7 peripheral declarations (need for node 06).
+
+    ``dut_console`` is kept only for old YAML compatibility; Node 04 no
+    longer shows or edits it.
+    """
 
     peripheral_detect_enabled: bool = False
     wifi: bool = False
     bt: bool = False
     router: bool = False
+    wifi_path: str = WIFI_PATH_ROUTER
     dut_console: bool = False
+    #: Optional DUT MAC typed in the project plan (not station state).
+    dut_mac: str = ""
 
 
 #: M171: the operator-facing way names of the power-input ways
@@ -561,7 +555,7 @@ def strongest_way(ways: list[PowerInputWay]) -> PowerInputWay | None:
 
 
 @dataclass
-class EquipmentConfig:
+class StationResource:
     """The whole node 04 payload."""
 
     instruments: dict[str, bool] = field(default_factory=dict)
@@ -589,6 +583,10 @@ class EquipmentConfig:
     #: without importing the model (pure-function gate).
     parsed_power_nets: int = 0
     parsed_clock_nets: int = 0
+    #: Signature of the node-02 source that seeded this node.  When it
+    #: changes, node 04 discards its downstream allocation and rebuilds
+    #: from node 02 (user direction 2026-12-09).
+    source_signature: str = ""
 
     def __post_init__(self) -> None:
         if not self.instruments:
@@ -607,8 +605,8 @@ class EquipmentConfig:
                 DEFAULT_PROMPT_OFF if self.source == SOURCE_ADAPTER else "")
 
 
-def default_config() -> EquipmentConfig:
-    return EquipmentConfig()
+def default_config() -> StationResource:
+    return StationResource()
 
 
 # ---------------------------------------------------------------------------
@@ -664,46 +662,6 @@ def map_clock_resource(nominal_hz: float) -> str:
     return RESOURCE_OUT_OF_RANGE
 
 
-def clock_limits_hz(nominal_hz: float, ppm: float) -> tuple[float, float]:
-    """Min / Max from nominal and a page-level ppm tolerance."""
-    delta = nominal_hz * ppm / 1_000_000.0
-    return nominal_hz - delta, nominal_hz + delta
-
-
-def power_voltage_window(nominal_v: float) -> tuple[float, float]:
-    """The production voltage window: nominal +/- 0.1 % (M167).
-
-    M173: the nominal and both limits are rounded to three decimals, so
-    the window never carries float noise (``3.3032999999999997``).
-    """
-    nominal = round(float(nominal_v or 0.0), 3)
-    delta = nominal * VOLTAGE_TOLERANCE_PCT / 100.0
-    return round(nominal - delta, 3), round(nominal + delta, 3)
-
-
-def _rail_number_text(value: float) -> str:
-    """``5.0`` / ``3.3`` - a rail number with at least one decimal."""
-    text = f"{value:.3f}".rstrip("0")
-    return text + "0" if text.endswith(".") else text
-
-
-def r_gnd_threshold(volts: float, amps: float) -> tuple[float, str]:
-    """M173 §4: the R-GND threshold from the rail, not a constant.
-
-    ``r_gnd_min_ohm = V_rail / I_allow`` where ``I_allow`` is the Power
-    On/Off current limit.  A row without a rail voltage or current
-    keeps the :data:`R_GND_DEFAULT_OHM` default and says why.
-
-    Returns:
-        ``(ohm, tooltip)`` - the tooltip records the source.
-    """
-    volts = float(volts or 0.0)
-    amps = float(amps or 0.0)
-    if volts > 0 and amps > 0:
-        value = round(volts / amps, 2)
-        return value, (f"{_rail_number_text(volts)} V / "
-                       f"{_rail_number_text(amps)} A -> {value:.2f} Ω")
-    return R_GND_DEFAULT_OHM, "default 30 Ω (no rail current set)"
 
 
 #: M173 §2: a clock "net" carrying these is a component description
@@ -752,23 +710,16 @@ def clock_resolution_ppm(freq_hz: float, gate_s: float) -> float:
     return 1_000_000.0 / (freq_hz * gate_s)
 
 
-# ---------------------------------------------------------------------------
-# Rails (tab 5)
-# ---------------------------------------------------------------------------
-def rail_limits_v(nominal_v: float) -> tuple[float, float]:
-    """Min / Max around nominal at +/- 5 %."""
-    return (nominal_v * (1 - RAIL_TOLERANCE_PCT / 100.0),
-            nominal_v * (1 + RAIL_TOLERANCE_PCT / 100.0))
-
 
 # ---------------------------------------------------------------------------
 # Completeness gate (before [Next: 05 >])
 # ---------------------------------------------------------------------------
-def validate(config: EquipmentConfig) -> tuple[bool, str]:
-    """Return ``(ok, first_failing_item)`` per §9."""
-    if not config.check_run:
-        return False, "instrument check not run"
+def validate(config: StationResource) -> tuple[bool, str]:
+    """Return ``(ok, first_failing_item)`` per §9.
 
+    M197: the availability check is a status surface only.  It no longer
+    gates the node and an unchecked plan can still be complete.
+    """
     # 1. source chosen
     if config.source not in (SOURCE_PSU, SOURCE_ADAPTER):
         return False, "power-on source not selected"
@@ -814,7 +765,7 @@ def validate(config: EquipmentConfig) -> tuple[bool, str]:
                                "> 0")
 
     # 2. every power row allocated or not tested (missing nominal -> TBD,
-    #    allowed)
+    #    allowed).  Limits live in node 05, not here.
     missing_power = sum(
         1 for r in config.power_rows
         if not r.not_tested and not r.channel)
@@ -877,8 +828,8 @@ def validate(config: EquipmentConfig) -> tuple[bool, str]:
 # ---------------------------------------------------------------------------
 # YAML round-trip
 # ---------------------------------------------------------------------------
-def emit_equipment_config(config: EquipmentConfig) -> dict:
-    """Serialize to the ``equipment_config`` section (§8)."""
+def emit_station_resource(config: StationResource) -> dict:
+    """Serialize to the ``station_resource`` section (§8)."""
     return {
         "instruments": {k: {"enabled": config.instruments.get(k, True)}
                         for k in INSTRUMENT_KEYS},
@@ -895,16 +846,13 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
         "channels": {
             "power": [
                 {"net": r.net, "tp": r.tp,
-                 "r_gnd_min_ohm": r.r_gnd_min_ohm,
-                 "nominal_v": r.nominal_v, "min_v": r.min_v,
-                 "max_v": r.max_v, "channel": r.channel or None,
+                 "nominal_v": r.nominal_v, "channel": r.channel or None,
                  "not_tested": r.not_tested}
                 for r in config.power_rows],
             "clock": [
                 {"net": r.net, "tp": r.tp, "nominal_hz": r.nominal_hz,
-                 "ppm": r.ppm, "resource": r.resource or None,
-                 "not_tested": r.not_tested,
-                 "min_hz": r.min_hz, "max_hz": r.max_hz}
+                 "resource": r.resource or None,
+                 "not_tested": r.not_tested}
                 for r in config.clock_rows],
             "rails": {
                 "rate_hz": config.rails.rate_hz,
@@ -913,7 +861,6 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
                 "record_only": config.rails.record_only,
                 "rows": [
                     {"rail": r.rail, "nominal_v": r.nominal_v,
-                     "min_v": r.min_v, "max_v": r.max_v,
                      "ai_channel": r.ai_channel or None,
                      "order": r.order, "not_tested": r.not_tested}
                     for r in config.rails.rows],
@@ -934,7 +881,8 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
             "wifi": {"declared": config.peripherals.wifi},
             "bt": {"declared": config.peripherals.bt},
             "router": {"declared": config.peripherals.router},
-            "dut_console": {"declared": config.peripherals.dut_console},
+            "wifi_path": config.peripherals.wifi_path,
+            "dut_mac": config.peripherals.dut_mac,
         },
         "power_inputs": [
             {"key": way.key, "label": way.label, "net": way.net,
@@ -949,12 +897,15 @@ def emit_equipment_config(config: EquipmentConfig) -> dict:
              "pin": str(way.pin or "")}
             for way in config.power_inputs],
         "dio_unused": 24,
+        # Upstream node-02 signal: changing it makes node 04 rebuild.
+        "source_signature": config.source_signature,
     }
 
 
-def parse_equipment_config(data: dict) -> EquipmentConfig:
-    """Parse the ``equipment_config`` section back to a model."""
-    config = EquipmentConfig()
+def parse_station_resource(data: dict) -> StationResource:
+    """Parse the ``station_resource`` section back to a model."""
+    config = StationResource()
+    config.source_signature = str(data.get("source_signature") or "")
     instruments = data.get("instruments") or {}
     for key in INSTRUMENT_KEYS:
         entry = instruments.get(key) or {}
@@ -976,21 +927,17 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
     channels = data.get("channels") or {}
     config.power_rows = [
         PowerRow(net=r.get("net", ""), tp=r.get("tp", ""),
-                 r_gnd_min_ohm=float(r.get("r_gnd_min_ohm", 30.0)),
                  nominal_v=float(r.get("nominal_v", 0.0)),
-                 min_v=float(r.get("min_v", 0.0)),
-                 max_v=float(r.get("max_v", 0.0)),
                  channel=r.get("channel") or "",
                  not_tested=bool(r.get("not_tested", False)))
         for r in (channels.get("power") or [])]
     config.clock_rows = [
         ClockRow(net=r.get("net", ""), tp=r.get("tp", ""),
                  nominal_hz=float(r.get("nominal_hz", 0.0)),
-                 ppm=float(r.get("ppm", DEFAULT_CLOCK_PPM)),
                  resource=r.get("resource") or "",
                  not_tested=bool(r.get("not_tested", False)),
-                 min_hz=float(r.get("min_hz", 0.0)),
-                 max_hz=float(r.get("max_hz", 0.0)))
+                 unverified=bool(r.get("unverified", False)),
+                 source_text=str(r.get("source_text") or ""))
         for r in (channels.get("clock") or [])]
 
     rails = (channels.get("rails") or {})
@@ -1002,8 +949,6 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
         rows=[
             RailRow(rail=r.get("rail", ""),
                     nominal_v=float(r.get("nominal_v", 0.0)),
-                    min_v=float(r.get("min_v", 0.0)),
-                    max_v=float(r.get("max_v", 0.0)),
                     ai_channel=normalize_ai_channel(r.get("ai_channel")),
                     order=int(r.get("order", 1)),
                     not_tested=bool(r.get("not_tested", False)))
@@ -1032,6 +977,11 @@ def parse_equipment_config(data: dict) -> EquipmentConfig:
         (peripherals.get("bt") or {}).get("declared", False))
     config.peripherals.router = bool(
         (peripherals.get("router") or {}).get("declared", False))
+    path = str(peripherals.get("wifi_path") or WIFI_PATH_ROUTER).strip()
+    config.peripherals.wifi_path = (
+        path if path in WIFI_PATHS else WIFI_PATH_ROUTER)
+    config.peripherals.dut_mac = str(
+        peripherals.get("dut_mac") or "").strip()
     config.peripherals.dut_console = bool(
         (peripherals.get("dut_console") or {}).get("declared", False))
 

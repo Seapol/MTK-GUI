@@ -10,7 +10,9 @@ from the net name.
 Contract (v2-4, C5):
 
 * sheet ``RESULTS`` only; column C = net name, column D = reference
-  designator / test point; every other column and sheet is ignored.
+  designator / test point; column F of the voltage block is read as
+  ``Nominal(V)`` so a Power row carries the workbook's nominal voltage;
+  Min/Max are deliberately ignored by node 02;
 * classification is read from the block heading (impedance / voltage /
   frequency), never from the net name;
 * a clock row is accepted only when column D matches ``TP\\d+\\.\\d+``;
@@ -52,6 +54,15 @@ _VOLTAGE_RE = re.compile(r"VOLTAGE", re.IGNORECASE)
 _FREQUENCY_RE = re.compile(r"FREQUEN", re.IGNORECASE)
 
 
+def _norm_header(text) -> str:
+    """Header text without spaces / punctuation (``Nominal(V)``)."""
+    return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
+
+
+def _header_has(row: tuple, index: int, token: str) -> bool:
+    return token in _norm_header(_text(row, index))
+
+
 @dataclass
 class RouteBNet:
     """One parsed net on Route B.
@@ -78,6 +89,15 @@ class RouteBNet:
 
 
 @dataclass
+class RouteBCheck:
+    """One structural check reported to the operator's Event Log."""
+
+    name: str
+    ok: bool
+    detail: str = ""
+
+
+@dataclass
 class RouteBResult:
     """Parsed Route B workbook.
 
@@ -87,12 +107,19 @@ class RouteBResult:
         gate_ok:    True when the impedance/voltage power-net sets
                     match (or a block is absent).
         gate_error: Human-readable mismatch description ("" when OK).
+        checks:     Structural checks the importer ran, with pass/fail.
+        validation_ok: False when a required block/column or the
+                    impedance/voltage gate is missing.
+        validation_error: Why the workbook was rejected ("" when OK).
     """
 
     nets: list[RouteBNet] = field(default_factory=list)
     skipped: list[tuple[str, str]] = field(default_factory=list)
     gate_ok: bool = True
     gate_error: str = ""
+    checks: list[RouteBCheck] = field(default_factory=list)
+    validation_ok: bool = True
+    validation_error: str = ""
 
     # -- counts ----------------------------------------------------
     def count(self, category: str) -> int:
@@ -148,8 +175,10 @@ def parse_results_sheet(path: str) -> RouteBResult:
 def _parse_sheet(sheet) -> RouteBResult:
     rows = list(sheet.iter_rows(values_only=True))
     result = RouteBResult()
+    _validate_layout(rows, result)
     impedance_power: list[str] = []
     voltage_power: list[str] = []
+    voltage_nominal: dict[str, str] = {}
     gnd_points: int = 0
 
     block = ""              # current block heading
@@ -179,8 +208,10 @@ def _parse_sheet(sheet) -> RouteBResult:
                 min_v=_text(row, 4)))   # Expected Value (ohm)
         elif block == "voltage":
             voltage_power.append(col_c)
-            # the voltage block duplicates the impedance power nets;
-            # it is recorded only for the consistency gate
+            # The voltage block repeats the impedance power nets; its
+            # Nominal(V) is the only value node 02 consumes.  Min/Max
+            # stay on node 05 and are deliberately not stored here.
+            voltage_nominal[col_c] = _text(row, 5)
         elif block == "frequency":
             if _PROBEABLE_TP_RE.match(col_d):
                 result.nets.append(RouteBNet(
@@ -194,6 +225,12 @@ def _parse_sheet(sheet) -> RouteBResult:
                 result.skipped.append(
                     (col_c, "not probeable from MTK"))
 
+    # The voltage block follows the impedance block in the real workbook,
+    # but resolve by name after the loop so row order never matters.
+    for net in result.nets:
+        if net.category == CATEGORY_POWER and net.block == "impedance":
+            net.nominal = voltage_nominal.get(net.name, "")
+
     # GND collapses into one net (the points come from a single row)
     if gnd_points:
         result.nets.append(RouteBNet(
@@ -204,7 +241,102 @@ def _parse_sheet(sheet) -> RouteBResult:
     # consistency gate: impedance power set == voltage power set
     result.gate_ok, result.gate_error = _gate(
         impedance_power, voltage_power)
+    _validate_result(result)
     return result
+
+
+def _validate_layout(rows: list[tuple], result: RouteBResult) -> None:
+    """Require the three Route B blocks and the columns 02 reads.
+
+    Traditional ICT workbooks always describe static impedance, voltage
+    measurements and frequency measurements.  Node 02 only consumes the
+    voltage/frequency nominal, but a workbook without those blocks (or
+    without the nominal columns) cannot seed the tables and is rejected
+    at import time.
+    """
+    sections = {"impedance": [], "voltage": [], "frequency": []}
+    current = ""
+    for row in rows:
+        heading = _text(row, 1)
+        if heading:
+            current = _block_kind(heading)
+            if current:
+                sections[current].append(row)
+            continue
+        if current:
+            sections[current].append(row)
+
+    block_checks = (
+        ("impedance", "STATIC IMPEDANCE TEST block"),
+        ("voltage", "VOLTAGE MEASUREMENTS block"),
+        ("frequency", "FREQUENCY MEASUREMENTS block"),
+    )
+    for kind, label in block_checks:
+        _add_check(result, label, bool(sections[kind]))
+
+    _check_header(result, sections["impedance"],
+                  "STATIC IMPEDANCE TEST Reference Designator column",
+                  3, "referencedesignator")
+    _check_header(result, sections["impedance"],
+                  "STATIC IMPEDANCE TEST Expected Value column",
+                  4, "expectedvalue")
+    _check_header(result, sections["voltage"],
+                  "VOLTAGE MEASUREMENTS Reference Designator column",
+                  3, "referencedesignator")
+    _check_header(result, sections["voltage"],
+                  "VOLTAGE MEASUREMENTS Nominal(V) column",
+                  5, "nominal")
+    _check_header(result, sections["frequency"],
+                  "FREQUENCY MEASUREMENTS Measure at column",
+                  3, "measureat")
+    _check_header(result, sections["frequency"],
+                  "FREQUENCY MEASUREMENTS Nominal column",
+                  5, "nominal")
+
+
+def _check_header(result: RouteBResult, section_rows: list[tuple],
+                  name: str, index: int, token: str) -> None:
+    header = _header_row(section_rows)
+    found = bool(header) and _header_has(header, index, token)
+    detail = ""
+    if header is None:
+        detail = "no header row found"
+    elif not found:
+        detail = f"column {chr(ord('A') + index)} is not {token}"
+    _add_check(result, name, found, detail)
+
+
+def _header_row(section_rows: list[tuple]):
+    """The first row in a block that carries its column labels."""
+    for row in section_rows:
+        if (_header_has(row, 3, "referencedesignator")
+                or _header_has(row, 3, "measureat")):
+            return row
+    return None
+
+
+def _add_check(result: RouteBResult, name: str, ok: bool,
+               detail: str = "") -> None:
+    result.checks.append(RouteBCheck(name=name, ok=bool(ok),
+                                     detail=detail))
+
+
+def _validate_result(result: RouteBResult) -> None:
+    """Semantic checks after the rows are parsed."""
+    power = result.count(CATEGORY_POWER)
+    _add_check(result, "Power net rows", power > 0,
+               "" if power else "no Power rows in the impedance block")
+    _add_check(result, "Impedance / voltage net sets", result.gate_ok,
+               result.gate_error)
+    failures = [check for check in result.checks if not check.ok]
+    result.validation_ok = not failures
+    if failures:
+        result.validation_error = (
+            "Route B workbook rejected: "
+            + "; ".join(
+                f"{check.name}"
+                + (f" ({check.detail})" if check.detail else "")
+                for check in failures))
 
 
 def _gate(impedance: list[str], voltage: list[str]) -> tuple[bool, str]:

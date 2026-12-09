@@ -1,0 +1,116 @@
+## 04 · Station Resources
+
+Node 04 lays the test plan out against one station. It fits on a single
+screen (1408 × 876 at the 1440 × 900 reference): a sticky header, an
+`ATE FIXTURE` / `POWER` row, one full-width `ICT` card with tabs, an
+`FCT` group holding the folded `CONSOLE` / `NETWORKING` bars, and the
+bottom summary.
+
+Node 04 answers one question: which station resource carries this
+project. It does not decide whether ICT or FCT runs (node 01 owns that),
+and it does not own test limits (node 05 owns them).
+
+### Capability versus project data
+
+- **Station capability is read-only.** The instrument rack, the fixture,
+  the modular instrument channels and the bench peripheral availability
+  come from the Equipment page and
+  `Station_Equipment_config.yaml`. Node 04 mirrors them, never edits them.
+- **Project assignment is editable.** The power source, the PSU
+  voltage/current, the net→channel rows, the clock resource, the rail AI
+  channels, the Wi-Fi path and the three `Use` flags are project data and
+  are edited here.
+- **Node 01 owns the test scope.** When node 01 disables ICT, the whole
+  `ICT` card is greyed. When it disables FCT, the whole `FCT` group is
+  greyed. The rows stay visible so the assignment is not lost.
+
+### Before you start
+
+- Nodes 02 and 03 are locked (both are prerequisites of this node).
+- The station file is loaded. Node 04 loads it when the node opens; the
+  header's `Refresh from Station` re-reads it on demand. If you have
+  unsaved edits, Refresh asks first and keeps your project values either
+  way.
+
+### What you see
+
+1. **The sticky header** carries one mono plan / station line, a
+   `Refresh from Station` button, the match strip and the red
+   requirements strip. The match strip shows fixture type, rail / clock
+   counts and instrument capacity.
+2. **`ATE FIXTURE` and `POWER`** share the first row. `ATE FIXTURE` shows
+   the eight fixture signals and ports (read-only). `POWER` holds the
+   source radios, the PSU voltage (0.1 V step) and current limit
+   (0.05 A step), the fixture relay and the prompt lines. The prompt
+   lines are the Go / Stop messages the operator sees at run time.
+3. **`INSTRUMENTS`** is the instrument block inside the header page. Its
+   `Check availability` button reads the enabled instruments' status and
+   prints one read-only line. In Virtual mode every instrument answers
+   available. The check is **not** a completion gate: it does not lock
+   the editor, does not enter `validate()`, does not mark the project
+   dirty, and does not block `Lock & Next`.
+4. **`ICT`** is one full-width card with three tabs:
+   - `Power nets` - `Net / Test Point / Nominal (V) / Channel / Not tested`
+     (80 rows capacity, at least ten visible, the table scrolls inside);
+   - `Clocks` - `Net / Test Point / Nominal (kHz) / Resource / Not tested`;
+   - `Rails` - `Rail / Nominal (V) / AI channel (U2355A) / Move / Not tested`.
+   The nominal and channel are resource facts. **No Min/Max, no R-GND
+   threshold and no ppm window are edited here; node 05 owns all limits.**
+   Node 02 is the upstream owner of the nominal and test point: a fresh
+   open fills them, and a changed 02 parse rebuilds the 04 rows plus the
+   power/rail channel allocation instead of keeping stale assignments.
+5. **`FCT`** groups the two folded bars `CONSOLE` and `NETWORKING`.
+   Clicking a bar expands it in place. `CONSOLE` is the serial / SSH setup
+   summary and opens the Equipment page. `NETWORKING` holds:
+   - `Host / DUT identity` - `Host IP`, `Host BT MAC` and `DUT target`
+     are read-only station mirrors; `DUT MAC` is an optional project field;
+   - `Wi-Fi path` - `Bench router` (default: Host PC → Router → DUT) or
+     `Host PC hotspot` (Host PC → DUT). A Router `NOT AVAILABLE` state is
+     a warning only; MTK never falls back automatically;
+   - `Peripheral use` - `Use Wi-Fi`, `Use Bluetooth`, `Use Router`, each
+     shown with its station state. Bluetooth and Console are fixed
+     Host PC ↔ DUT links. There is no DUT serial console entry here.
+6. **The bottom bar** shows the plan-parameter summary (DUT power, power
+   nets, clocks, rails) and any note. The wizard's own chrome (`Back`,
+   padlock, `Help`, `Save Draft`, `Lock & Next`, `Exit`) lives on the node
+   window, not inside the panel.
+
+### Station requirements diff
+
+When the plan uses a resource the station cannot provide (a PSU plan on an
+adapter-only station, a PSU that is not present, not enough R-GND or
+voltage points, a peripheral the station lacks), node 04 draws a red strip
+listing every missing item as `code: message`. Saving is never blocked - a
+plan may be prepared on station A for station B. The node 04 flow card
+carries a red `N missing` badge, and Test Work Flow's Run preflight refuses
+to start with the same list in a `Station Requirements` box. A router that
+is not available is a warning and does not switch the Wi-Fi path.
+
+### Check before you lock
+
+- A power-on source is selected.
+- Every power and clock row is allocated to a channel / resource, or
+  marked not tested.
+- Adapter power needs the fixture relay channel or both prompts.
+- The rail rows have their AI channel and no duplicate assignment.
+- The instrument check is **not** on this list; run it for information,
+  not as a gate.
+
+### If the node refuses to lock
+
+- `Not complete: power-on source not selected` - pick the source in
+  `POWER`.
+- `Not complete: <n> power nets not allocated` / `Not complete: <n> clock
+  nets have no nominal frequency` - assign the missing channels, type the
+  clock nominal or mark those rows not tested.
+- `Not complete: adapter power needs the fixture relay or a prompt` - set
+  the relay channel or both prompts.
+- `Not complete: fixture port address malformed` - use a valid DAQM port
+  address such as `301` / `302`.
+
+### Where the limits live
+
+Node 04 stores the nominal voltage / frequency and the channel assignment.
+Node 05 seeds and owns the actual limits: `R-GND ≥ V_PSU / I_limit`
+(default 30 Ω when the PSU values are absent), `Power Voltage ±0.1 %`,
+and `Clock ±50 ppm`. Edit them on the 05 rows, not here.

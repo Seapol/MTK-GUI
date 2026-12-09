@@ -90,7 +90,7 @@ STEP_TOPICS = {
     "design_input": "steps/01_design_input.md",
     "parse_ict":    "steps/02_parse_nets.md",
     "firmware":     "steps/03_firmware_config.md",
-    "equipment":    "steps/04_equipment_config.md",
+    "equipment":    "steps/04_station_resource.md",
     "build_ict":    "steps/05_build_ict_sequence.md",
     "build_fct":    "steps/06_build_fct_sequence.md",
     "apply_save":   "steps/07_apply_save.md",

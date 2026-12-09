@@ -30,14 +30,14 @@ def _station_text(document: dict, station) -> str:
         return "station not configured"
     station_id = str((station.get("station") or {}).get("id") or "unnamed")
     yb = document.get("yaml_build") or {}
-    equipment = yb.get("equipment_config")
-    if not isinstance(equipment, dict):
+    station_resource = yb.get("station_resource")
+    if not isinstance(station_resource, dict):
         return f"station {station_id} match not checked"
     try:
-        from mtkgui.gui.yamlbuild.equipment_config import parse_equipment_config
+        from mtkgui.gui.yamlbuild.station_resource import parse_station_resource
         from mtkgui import station_config
-        plan_equipment = parse_equipment_config(equipment)
-        issues = station_config.check_plan(plan_equipment, [], station)
+        plan_station = parse_station_resource(station_resource)
+        issues = station_config.check_plan(plan_station, [], station)
     except Exception:                 # noqa: BLE001 - never raise for a draft
         return f"station {station_id} match not checked"
     errors = [i for i in issues if i.severity == "error"]

@@ -154,7 +154,7 @@ def test_missing_spf_cache_is_a_warning_not_silence(
 def test_excel_route_lists_the_netlist_only_inlets(qapp):
     """M179: the card is gone, the pure detection still ranks the inlets
     the workbook does not carry."""
-    from mtkgui.gui.yamlbuild.equipment_config import detect_power_inputs
+    from mtkgui.gui.yamlbuild.station_resource import detect_power_inputs
     from mtkgui.ict.netparse.bom import load_bom_library
 
     wizard = _route_b_wizard()
@@ -182,7 +182,7 @@ def test_excel_route_lists_the_netlist_only_inlets(qapp):
 
 
 def test_netlist_only_ways_do_not_add_allocation_rows(qapp):
-    from mtkgui.gui.yamlbuild.equipment_config import detect_power_inputs
+    from mtkgui.gui.yamlbuild.station_resource import detect_power_inputs
     from mtkgui.ict.netparse.bom import load_bom_library
 
     wizard = _route_b_wizard()

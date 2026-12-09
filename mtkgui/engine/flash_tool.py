@@ -12,8 +12,16 @@ step, not a machine-parsed op).
 from __future__ import annotations
 
 
-def launch_tool_gui(exe: str) -> tuple[bool, str]:
+def launch_tool_gui(exe: str, arguments: str = "",
+                    working_dir: str = "") -> tuple[bool, str]:
     """Best-effort detached launch of the third-party GUI tool.
+
+    Args:
+        exe: executable path.
+        arguments: optional command-line arguments (split on whitespace;
+            quoted groups are kept intact).
+        working_dir: optional working directory; the GUI's relative
+            resources resolve against it.
 
     Returns ``(started, detail)``.  NEVER raises - a GUI that cannot
     be started is logged and the operator may still flash by hand.
@@ -23,9 +31,14 @@ def launch_tool_gui(exe: str) -> tuple[bool, str]:
     exe = str(exe or "").strip()
     if not exe:
         return False, "no GUI path configured (not launched)"
+    args = _split_args(arguments)
+    cwd = str(working_dir or "").strip()
     try:
         from PySide6.QtCore import QProcess
-        result = QProcess.startDetached(exe, [])
+        if cwd:
+            result = QProcess.startDetached(exe, args, cwd)
+        else:
+            result = QProcess.startDetached(exe, args)
         started = result[0] if isinstance(result, tuple) else bool(result)
         if started:
             return True, "launched (detached)"
@@ -37,7 +50,20 @@ def launch_tool_gui(exe: str) -> tuple[bool, str]:
         kwargs = ({"creationflags": 0x00000008}      # DETACHED_PROCESS
                   if sys.platform.startswith("win")
                   else {"start_new_session": True})
-        subprocess.Popen([exe], **kwargs)
+        if cwd:
+            kwargs["cwd"] = cwd
+        subprocess.Popen([exe, *args], **kwargs)
         return True, "launched (detached)"
     except Exception as exc:             # noqa: BLE001 - logged only
         return False, f"launch failed: {type(exc).__name__}: {exc}"
+
+
+def _split_args(text: str) -> list[str]:
+    """Split a GUI argument line, honouring double / single quotes."""
+    import shlex
+    if not str(text or "").strip():
+        return []
+    try:
+        return shlex.split(str(text), posix=False)
+    except ValueError:
+        return [part for part in str(text).split() if part]

@@ -26,10 +26,10 @@ from mtkgui.gui.yamlbuild.channel_allocation import (
     UNSET,
     allocation_configured_ok,
 )
-from mtkgui.gui.yamlbuild.equipment_config import (
-    EquipmentConfig,
-    emit_equipment_config,
-    parse_equipment_config,
+from mtkgui.gui.yamlbuild.station_resource import (
+    StationResource,
+    emit_station_resource,
+    parse_station_resource,
 )
 from mtkgui.gui.yamlbuild.firmware_config import (
     default_firmware,
@@ -283,7 +283,7 @@ class YamlBuildModel:
         self.firmware_config: dict = default_firmware()
         #: v2-10 node 04 equipment config (instruments / power source /
         #: channels / rails / fixture / peripherals)
-        self.equipment_config: EquipmentConfig = EquipmentConfig()
+        self.station_resource: StationResource = StationResource()
         #: v2-16 B: user-defined command snippets carried by the project
         #: YAML (``yaml_build.command_snippets``); each entry is
         #: ``{page, title, comment, body}``
@@ -427,7 +427,7 @@ class YamlBuildModel:
         self.parsed_nets = {}
         self.command_snippets = []
         self.firmware_config = default_firmware()
-        self.equipment_config = EquipmentConfig()
+        self.station_resource = StationResource()
         self._equipment_doc = {}
         self.testplan_sync_report = []
         self.changed = True
@@ -535,14 +535,14 @@ class YamlBuildModel:
             self.command_snippets = _clean_snippets(items)
             self.changed = True
 
-    def get_equipment_config(self) -> EquipmentConfig:
+    def get_station_resource(self) -> StationResource:
         """Return a deep copy of the node 04 equipment config."""
-        return copy.deepcopy(self.equipment_config)
+        return copy.deepcopy(self.station_resource)
 
-    def set_equipment_config(self, config: EquipmentConfig) -> None:
+    def set_station_resource(self, config: StationResource) -> None:
         """Store the node 04 equipment config."""
-        if isinstance(config, EquipmentConfig):
-            self.equipment_config = copy.deepcopy(config)
+        if isinstance(config, StationResource):
+            self.station_resource = copy.deepcopy(config)
             self.changed = True
 
     def get_ict_test_cases(self) -> list:
@@ -669,8 +669,8 @@ class YamlBuildModel:
         # collapse to ``{enabled: false}`` per the §4.6 locked shape)
         section["firmware"] = emit_firmware(self.firmware_config)
         # v2-10 node 04 equipment config
-        section["equipment_config"] = emit_equipment_config(
-            self.equipment_config)
+        section["station_resource"] = emit_station_resource(
+            self.station_resource)
         # item 24 sections (rules / allocations); the Power Tree page
         # was RETIRED (user direction) - no power_tree section is
         # emitted, and a stale section from an old file is dropped
@@ -729,6 +729,9 @@ class YamlBuildModel:
         if not isinstance(data, dict) or "yaml_build" not in data:
             return ["missing 'yaml_build' section"]
         section = data["yaml_build"] or {}
+        if "equipment_config" in section:
+            return ["legacy yaml_build.equipment_config is not supported; "
+                    "rebuild the project in the current MTK version"]
         modules = section.get("modules") or {}
         if not isinstance(modules, dict):
             return ["'modules' must be a mapping"]
@@ -818,9 +821,9 @@ class YamlBuildModel:
             self.firmware_config, fw_errors = parse_firmware(firmware)
             errors.extend(fw_errors)
         # v2-10 node 04 equipment config restore
-        eq = section.get("equipment_config")
+        eq = section.get("station_resource")
         if isinstance(eq, dict):
-            self.equipment_config = parse_equipment_config(eq)
+            self.station_resource = parse_station_resource(eq)
         # v2-16 B: user-defined command snippets (missing / legacy key
         # loads as an empty list - never fatal)
         self.command_snippets = _clean_snippets(
@@ -949,8 +952,8 @@ class YamlBuildModel:
             "parsed_nets": copy.deepcopy(self.parsed_nets),
             "firmware_config": copy.deepcopy(self.firmware_config),
             "command_snippets": copy.deepcopy(self.command_snippets),
-            "equipment_config": emit_equipment_config(
-                self.equipment_config),
+            "station_resource": emit_station_resource(
+                self.station_resource),
             "marks": dict(self.marks),
             "locks": dict(self.locks),
             "visited": sorted(self.visited & set(STEP_KEYS)),
@@ -1017,9 +1020,9 @@ class YamlBuildModel:
         if isinstance(firmware, dict):
             self.firmware_config, _fw_errors = parse_firmware(firmware)
         # v2-10 node 04 equipment config restore
-        eq = state.get("equipment_config")
+        eq = state.get("station_resource")
         if isinstance(eq, dict):
-            self.equipment_config = parse_equipment_config(eq)
+            self.station_resource = parse_station_resource(eq)
         marks = state.get("marks")
         self.marks = dict(marks) if isinstance(marks, dict) else {}
         # M128: lock state travels with the project state

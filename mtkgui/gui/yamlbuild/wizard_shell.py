@@ -164,17 +164,17 @@ def _parsed_nets_dict(state) -> dict:
                      if r.category == CATEGORY_GND],
         "other_nets": [r.name for r in state.rows
                        if r.category == CATEGORY_OTHER],
-        # M173 §1: the lookup node 04 seeds PowerRow.tp /
-        # PowerRow.impedance_expect and ClockRow.tp from
+        # M198: the hand-off carries net name, test point and nominal
+        # only; limits and impedance stay in node 05.
         "power": [{"net": r.name,
                    "test_point": _clean(r.test_point),
-                   "impedance_expect": float(
-                       getattr(r, "impedance_expect", 0.0) or 0.0)}
+                   "power_in": _clean(getattr(r, "power_in", "")),
+                   "nominal": _clean(r.nominal)}
                   for r in power_rows],
-        "clock": [{"net": r.name, "test_point": _clean(r.test_point)}
+        "clock": [{"net": r.name, "test_point": _clean(r.test_point),
+                   "nominal": _clean(r.nominal)}
                   for r in clock_rows],
-        # M175: the operator's declaration, persisted with the parse
-        # result ({slot: net}; n/a slots are absent)
+        # M175 legacy slots stay readable; 02 writes POWER IN instead
         "primary_inputs": {
             str(int(r.primary_input)): r.name
             for r in state.rows
@@ -182,7 +182,10 @@ def _parsed_nets_dict(state) -> dict:
         "net_details": {
             r.name: {"test_point": _clean(r.test_point),
                      "nominal": _clean(r.nominal),
-                     "limits": _clean(r.limits),
+                     "power_in": _clean(getattr(r, "power_in", "")),
+                     "evidence": _clean(getattr(r, "evidence", "")),
+                     "status": _clean(getattr(r, "status", "")),
+                     "warnings": list(getattr(r, "warnings", []) or []),
                      "primary_input": int(
                          getattr(r, "primary_input", 0) or 0)}
             for r in state.rows},
@@ -242,6 +245,22 @@ class YamlBuildWizard(QWidget):
         panel = getattr(self, "_panels", {}).get("equipment")
         if panel is not None:
             panel.equipment_provider = provider
+
+    @property
+    def virtual_mode(self) -> bool:
+        """M197: Virtual login makes node 04 answer all instruments available."""
+        return bool(getattr(self, "_virtual_mode", False))
+
+    @virtual_mode.setter
+    def virtual_mode(self, virtual: bool) -> None:
+        self._virtual_mode = bool(virtual)
+        panel = getattr(self, "_panels", {}).get("equipment")
+        if panel is not None:
+            panel.set_virtual_mode(self._virtual_mode)
+
+    def set_virtual_mode(self, virtual: bool) -> None:
+        """Explicit setter used by the main window after login."""
+        self.virtual_mode = bool(virtual)
 
     @property
     def station_provider(self):
@@ -395,6 +414,7 @@ class YamlBuildWizard(QWidget):
             # the model only sees node 01 after its first content change.
             design = self._design_values()
             route = str(design.get("ict_route") or "")
+            panel.set_route_label(self._route_display(route))
             loaded = True
             if route == "excel":
                 excel = str(design.get("ict_excel_file") or "").strip()
@@ -441,15 +461,16 @@ class YamlBuildWizard(QWidget):
                 lambda: self.model.set_firmware_config(panel.values()))
             return panel
         if key == "equipment":
-            from mtkgui.gui.yamlbuild.equipment_panel import \
-                EquipmentConfigPanel
-            panel = EquipmentConfigPanel(
+            from mtkgui.gui.yamlbuild.station_panel import \
+                StationResourcePanel
+            panel = StationResourcePanel(
                 equipment_provider=self.equipment_provider)
             panel.equipment_page_requested.connect(
                 self._on_equipment_page_request)
             # v2-10: node 04 reaches the model - load the persisted
             # equipment config, then write back on every change.
-            panel.set_values(self.model.get_equipment_config())
+            panel.set_values(self.model.get_station_resource())
+            panel.set_virtual_mode(self.virtual_mode)
             # M164: node 04 consumes node 02's parsed nets (power / clock /
             # rails + deterministic channel allocation) on open
             # M171: node 02's nets + the BOM library reach node 04 -
@@ -464,9 +485,9 @@ class YamlBuildWizard(QWidget):
             # M179: grey the prompt whose block node 01 disabled
             panel.set_flow_flags(self.ict_on(), self.fct_on())
             panel.apply_parsed_nets(self.model.get_parsed_nets())
-            self.model.set_equipment_config(panel.values())
+            self.model.set_station_resource(panel.values())
             panel.content_changed.connect(
-                lambda: self.model.set_equipment_config(panel.values()))
+                lambda: self.model.set_station_resource(panel.values()))
             return panel
         if key == "build_ict":
             from mtkgui.gui.yamlbuild.ict_sequence_v2_panel import \
@@ -480,9 +501,9 @@ class YamlBuildWizard(QWidget):
             # already carries the generated sequence.
             panel.content_changed.connect(
                 lambda: self.model.set_ict_test_cases(
-                    panel.engine_cases(self.model.get_equipment_config())))
+                    panel.engine_cases(self.model.get_station_resource())))
             self.model.set_ict_test_cases(
-                panel.engine_cases(self.model.get_equipment_config()))
+                panel.engine_cases(self.model.get_station_resource()))
             return panel
         if key == "build_fct":
             from mtkgui.gui.yamlbuild.fct_build import (
@@ -502,6 +523,10 @@ class YamlBuildWizard(QWidget):
             # back on every change.
             cases = self.model.get_fct_test_cases()
             panel.set_sequence(from_project_fct_cases(cases))
+            # M198: after the stored cases load, node 03's items seed a
+            # fresh sequence in list order (03 is the source of truth).
+            panel.set_firmware_items(
+                (self.model.get_firmware_config() or {}).get("items") or [])
             # M179: node 06 recomputes its power steps on every entry -
             # GoStop per FCT prompt line at the head, PSU On / Off (or
             # the power-off prompts) around the spine
@@ -567,10 +592,11 @@ class YamlBuildWizard(QWidget):
     def _refresh_equipment_nets(self) -> None:
         """Push a fresh node-02 parse into an already built node 04 (M164).
 
-        Re-parsing must replace the rows, not append: the panel rebuilds
-        from ``parsed_nets`` and keeps the operator's channels for the
-        nets that survived.  A not-yet-built panel picks the parse up when
-        it is opened.
+        Re-parsing must replace the rows, not append.  When node 02's
+        signature is unchanged, operator channels for surviving nets are
+        kept; a changed signature discards the downstream rows and
+        re-runs the channel/rail allocation.  A not-yet-built panel picks
+        the parse up when it is opened.
         """
         panel = self._panels.get("equipment")
         apply_nets = getattr(panel, "apply_parsed_nets", None)
@@ -578,7 +604,7 @@ class YamlBuildWizard(QWidget):
             return
         # persisted operator choices first (channel / limits / check run),
         # then the parsed nets fill the rows and their defaults
-        panel.set_values(self.model.get_equipment_config())
+        panel.set_values(self.model.get_station_resource())
         # M171: refresh node 04's net / BOM sources
         context = getattr(panel, "set_power_input_context", None)
         if callable(context):
@@ -590,7 +616,7 @@ class YamlBuildWizard(QWidget):
         if callable(flags):
             flags(self.ict_on(), self.fct_on())
         apply_nets(self.model.get_parsed_nets())
-        self.model.set_equipment_config(panel.values())
+        self.model.set_station_resource(panel.values())
 
     #: V2 net category -> the Channel Allocation ``testable_nets``
     #: category (GND has no ICT channel row and is skipped)
@@ -827,7 +853,7 @@ class YamlBuildWizard(QWidget):
         """
         from mtkgui.gui.yamlbuild import power_paths
 
-        eq = self.model.get_equipment_config()
+        eq = self.model.get_station_resource()
         panel.insert_power_steps(power_paths.fct_head_steps(eq),
                                  power_paths.fct_tail_steps(eq))
 
@@ -835,7 +861,14 @@ class YamlBuildWizard(QWidget):
         """Seed node 05 from the latest node 04 equipment facts."""
         from mtkgui.gui.yamlbuild import power_paths
 
-        eq = self.model.get_equipment_config()
+        eq = self.model.get_station_resource()
+        power = power_paths.ict_power(eq)
+        # M197: node 04 supplies nominal facts and PSU settings; node 05
+        # computes and owns the actual limits.
+        power["nominals"] = {r.net: r.nominal_v for r in eq.power_rows
+                             if r.nominal_v}
+        power["psu_voltage"] = eq.psu_voltage
+        power["psu_current_limit"] = eq.psu_current_limit
         panel.refresh(
             [r.net for r in eq.power_rows],
             [r.net for r in eq.clock_rows],
@@ -843,7 +876,7 @@ class YamlBuildWizard(QWidget):
             fixture_type=eq.fixture.type,
             instruments=[k for k, on in eq.instruments.items() if on],
             # M179: the prompt lines + whether the PSU owns the DUT supply
-            power=power_paths.ict_power(eq))
+            power=power)
 
     def _design_values(self) -> dict:
         """The LIVE node 01 values (fallback: the persisted params).
@@ -863,6 +896,15 @@ class YamlBuildWizard(QWidget):
         """The selected ICT input route (``files`` / ``excel`` /
         ``mtk_sheet``)."""
         return str(self._design_values().get("ict_route") or "files")
+
+    @staticmethod
+    def _route_display(route: str) -> str:
+        mapping = {
+            "files": "ICT source: Route A · SPF + NET + BoM",
+            "excel": "ICT source: Route B · traditional ICT Excel (read-only)",
+            "mtk_sheet": "ICT source: Route C · MTK ICT sheet (read-only)",
+        }
+        return mapping.get(str(route or "files"), mapping["files"])
 
     # ------------------------------------------------------------ parse
     def _apply_route_c(self, result) -> None:
@@ -931,6 +973,8 @@ class YamlBuildWizard(QWidget):
         the button and the node-01 lock auto-parse - come through here.
         """
         route = str(self._design_values().get("ict_route") or "files")
+        if hasattr(panel, "set_route_label"):
+            panel.set_route_label(self._route_display(route))
         if route == "excel":
             self._parse_route_b(panel, notify=notify)
         elif route == "mtk_sheet":
@@ -954,8 +998,17 @@ class YamlBuildWizard(QWidget):
                               notify: bool) -> None:
         """Write the reason to the panel summary and (optionally) warn."""
         panel.lbl_summary.setText(f"Parse failed: {message}")
+        self.task_log.emit("ERROR", f"Parse nets: {message}")
         if notify:
             QMessageBox.warning(panel.window(), "Parse nets", message)
+
+    def _log_route_b_checks(self, result) -> None:
+        """Mirror every Route B structural check to the Event Log."""
+        for check in result.checks:
+            level = "INFO" if check.ok else "ERROR"
+            detail = f" ({check.detail})" if check.detail else ""
+            self.task_log.emit(
+                level, f"Route B validation: {check.name}{detail}")
 
     def _parse_route_b(self, panel, notify: bool = True) -> None:
         """Route B: parse the ICT Excel workbook's RESULTS sheet.
@@ -987,9 +1040,15 @@ class YamlBuildWizard(QWidget):
                                maximum=100) as stage:
                 stage(20, f"Reading {path.name}…")
                 result = parse_results_sheet(str(path))
+                if not result.validation_ok:
+                    self._log_route_b_checks(result)
+                    stage(100, "Validation failed")
+                    self._report_parse_failure(
+                        panel, result.validation_error, notify)
+                    return
                 if not result.nets:
-                    # a zero-net workbook is not a finished parse: keep the
-                    # previously applied nets and name the reason
+                    # defensive: a valid layout with no net rows is not
+                    # a finished parse - keep the previously applied nets
                     stage(100, "No nets found")
                     self._report_parse_failure(
                         panel,
@@ -997,6 +1056,7 @@ class YamlBuildWizard(QWidget):
                         "above the rows (expected IMPEDANCE / VOLTAGE / "
                         "FREQUENC*).", notify)
                     return
+                self._log_route_b_checks(result)
                 stage(80, "Filling the two tables…")
                 panel.set_state(collapse_route_b(result))
                 stage(100, "Done")
@@ -1138,6 +1198,17 @@ class YamlBuildWizard(QWidget):
             "primary_inputs") or {}
         if previous:
             panel.apply_primary_inputs(previous)
+        # M198: POWER IN is this node's declaration now.  Keep it across
+        # a Route C reload / table rebuild.
+        details = (self.model.get_parsed_nets() or {}).get(
+            "net_details") or {}
+        for row in panel.state().rows:
+            saved = details.get(row.name) or {}
+            value = str(saved.get("power_in") or "").strip()
+            if value and value != "NA":
+                row.power_in = value
+        if hasattr(panel, "refresh"):
+            panel.refresh()
 
     def _primary_bom_library(self):
         """The node-01 BOM as a library for the suggestion ranking."""
@@ -1324,7 +1395,7 @@ class YamlBuildWizard(QWidget):
         # discards edits since the LAST SAVE, not since the window opened.
         snap = {
             "values": self._panel_values(key),
-            "equipment": copy.deepcopy(self.model.get_equipment_config()),
+            "equipment": copy.deepcopy(self.model.get_station_resource()),
         }
         # clicking a node selects it (the flow view + goto rely on current)
         self.current = key
@@ -1337,6 +1408,8 @@ class YamlBuildWizard(QWidget):
             self._seed_build_ict(panel)
         elif key == "build_fct":
             self._seed_build_fct(panel)
+            panel.set_firmware_items(
+                (self.model.get_firmware_config() or {}).get("items") or [])
         elif key == "apply_save":
             panel.refresh()
         skipped = self._is_skipped(key)
@@ -1739,7 +1812,7 @@ class YamlBuildWizard(QWidget):
     def _node_changed(self, key: str, snap: dict) -> bool:
         """True when the dialog changed anything since the last save."""
         if key == "equipment":
-            return self.model.get_equipment_config() != snap["equipment"]
+            return self.model.get_station_resource() != snap["equipment"]
         return self._panel_values(key) != snap["values"]
 
     def _confirm_discard(self, dlg: QDialog) -> bool:
@@ -1757,10 +1830,10 @@ class YamlBuildWizard(QWidget):
     def _restore_node(self, key: str, panel: QWidget, snap: dict) -> None:
         """M158g/M185 B: put the last-saved snapshot back (Exit = discard)."""
         if key == "equipment":
-            self.model.set_equipment_config(snap["equipment"])
+            self.model.set_station_resource(snap["equipment"])
             setter = getattr(panel, "set_values", None)
             if callable(setter):
-                setter(self.model.get_equipment_config())
+                setter(self.model.get_station_resource())
             return
         if not snap["values"]:
             return
@@ -1796,7 +1869,7 @@ class YamlBuildWizard(QWidget):
         if snap is not None:
             snap["values"] = self._panel_values(key)
             snap["equipment"] = copy.deepcopy(
-                self.model.get_equipment_config())
+                self.model.get_station_resource())
         if status is not None:
             status.setText(f"Draft saved: {path}")
         self._persist_state()
@@ -2037,7 +2110,7 @@ class YamlBuildWizard(QWidget):
             return 0
         from mtkgui import station_config
         issues = station_config.check_plan(
-            self.model.get_equipment_config(), [], station)
+            self.model.get_station_resource(), [], station)
         return sum(1 for i in issues if i.severity == "error")
 
     def rebuild_panels(self) -> None:
@@ -2082,7 +2155,7 @@ class YamlBuildWizard(QWidget):
         equipment = self._panels.get("equipment")
         setter = getattr(equipment, "set_values", None)
         if callable(setter):
-            setter(self.model.get_equipment_config())
+            setter(self.model.get_station_resource())
         parse = self._panels.get("parse_ict")
         if parse is not None:
             from mtkgui.gui.yamlbuild.parse_nets_v2 import V2ParseState
@@ -2129,6 +2202,9 @@ class YamlBuildWizard(QWidget):
             panel = self._panels.get("build_fct")
             if panel is not None:
                 self._seed_build_fct(panel)
+                panel.set_firmware_items(
+                    (self.model.get_firmware_config() or {}).get("items")
+                    or [])
         # v2-17: node 07 always previews the latest model state
         if self.current == "apply_save":
             panel = self._panels.get("apply_save")

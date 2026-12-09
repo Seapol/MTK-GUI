@@ -2774,6 +2774,48 @@ class TestWorkFlowPage(QWidget):
         message, or None to continue."""
         return self._runner._policy_abort_reason(kind, args)
 
+    def _fct_gui_guard_dialog(self, step, tool_path: str) -> str:
+        """Three-way guard when a third-party flash GUI is already open.
+
+        Returns ``"continue"`` (reuse it), ``"relaunch"`` (the operator
+        closes it, then MTK launches a fresh one) or ``""`` (cancel).
+        MTK never closes the operator's process itself.
+        """
+        from PySide6.QtWidgets import QMessageBox
+        box = QMessageBox(self)
+        box.setWindowTitle("Third-party GUI already open")
+        box.setText(
+            f"The third-party GUI is already running:\n{tool_path}\n\n"
+            "Continue in the existing window, or close it manually and "
+            "let MTK launch a fresh one.")
+        box.setIcon(QMessageBox.Icon.Warning)
+        keep = box.addButton("Continue in existing GUI",
+                             QMessageBox.ButtonRole.AcceptRole)
+        relaunch = box.addButton("Close GUI, then MTK relaunches",
+                                 QMessageBox.ButtonRole.ActionRole)
+        box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is keep:
+            return "continue"
+        if box.clickedButton() is relaunch:
+            return "relaunch"
+        return ""
+
+    def _fct_flash_verdict_dialog(self, step) -> str:
+        """Formal FCT GUI flash: operator PASS / FAIL after the flash."""
+        from PySide6.QtWidgets import QMessageBox
+        name = getattr(step, "name", "") or "Firmware Flash"
+        box = QMessageBox(self)
+        box.setWindowTitle(f"FCT: {name}")
+        box.setText(
+            f"{name}\n\nDid the third-party flash finish successfully?\n"
+            "PASS = the image is written; FAIL = it did not.")
+        box.setIcon(QMessageBox.Icon.Question)
+        pass_btn = box.addButton("PASS", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("FAIL", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        return "pass" if box.clickedButton() is pass_btn else "fail"
+
     def _fct_message_dialog(self, kind, name, timeout_s: float = 0.0):
         """Modal operator dialog for the FCT message test methods.
 

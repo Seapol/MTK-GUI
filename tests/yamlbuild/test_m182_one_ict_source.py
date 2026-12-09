@@ -16,10 +16,10 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from mtkgui.gui.yamlbuild import power_paths  # noqa: E402
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     SOURCE_ADAPTER,
     ClockRow,
-    EquipmentConfig,
+    StationResource,
     PowerRow,
     RailRow,
 )
@@ -65,17 +65,17 @@ def window(qapp):
     w.deleteLater()
 
 
-def _equipment_config() -> EquipmentConfig:
+def _equipment_config() -> StationResource:
     """An adapter-source node-04 config (its prompt rows + one clock row
     that carries its test point ``TP_C2``)."""
-    config = EquipmentConfig(source=SOURCE_ADAPTER)
+    config = StationResource(source=SOURCE_ADAPTER)
     config.power_rows = [
         PowerRow(net=POWER_NET, tp="U1.5", nominal_v=3.3,
-                 min_v=3.297, max_v=3.303, channel="daqm908a_1:1"),
+                 channel="daqm908a_1:1"),
     ]
     config.clock_rows = [
         ClockRow(net=CLOCK_NET, tp=CLOCK_TP, nominal_hz=3072000.0,
-                 ppm=50.0, resource="u2355a:counter"),
+                 resource="u2355a:counter"),
     ]
     config.rails.rows = [
         RailRow(rail=POWER_NET, nominal_v=3.3,
@@ -101,7 +101,7 @@ def _make_ready(window) -> None:
         "clock": [{"net": CLOCK_NET, "se_clock_hz": "U2355A CTR0"}],
         "gpio": [],
     })
-    model.set_equipment_config(_equipment_config())
+    model.set_station_resource(_equipment_config())
     window.yaml_build_page.channel_alloc.refresh_from_model()
 
 
@@ -129,7 +129,7 @@ def test_load_and_node05_agree_row_for_row(window):
     (``generate`` + ``engine_cases``), once through Load current yaml -
     and compare ``[(kind, name)]`` element by element."""
     _make_ready(window)
-    cfg = window.yaml_build_page.model.get_equipment_config()
+    cfg = window.yaml_build_page.model.get_station_resource()
 
     panel = BuildIctSequencePanel()
     try:

@@ -23,7 +23,7 @@ from mtkgui.gui.yamlbuild.apply_save_panel import (  # noqa: E402
 from mtkgui.gui.yamlbuild.design_input_panel import (  # noqa: E402
     DesignInputPanel,
 )
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     detect_power_inputs,
 )
 from mtkgui.gui.yamlbuild.model import YamlBuildModel  # noqa: E402

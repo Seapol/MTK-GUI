@@ -59,17 +59,52 @@ def quiet_progress(monkeypatch):
 
 
 def _workbook(path, rows=_NET_ROWS, heading="STATIC IMPEDANCE TEST"):
-    """Tiny Route B workbook: one block heading + the given net rows."""
+    """Tiny Route B workbook: one block heading + the given net rows.
+
+    The default fixture also carries the voltage and frequency blocks so
+    node 01's Route B validation accepts it; ``heading=""`` keeps the
+    legacy zero-net shape for the rejection test.
+    """
     workbook = openpyxl.Workbook()
     sheet = workbook.active
     sheet.title = RESULTS_SHEET
     if heading:
         sheet.cell(row=_HEADING_ROW, column=2, value=heading)
+        sheet.cell(row=_HEADING_ROW, column=4,
+                   value="Reference Designator")
+        sheet.cell(row=_HEADING_ROW, column=5,
+                   value="Expected Value")
     for offset, (net, tp) in enumerate(rows):
         row = _FIRST_DATA_ROW + offset
         sheet.cell(row=row, column=3, value=net)
         sheet.cell(row=row, column=4, value=tp)
         sheet.cell(row=row, column=5, value="> 10")
+    if heading:
+        voltage_row = _FIRST_DATA_ROW + len(rows) + 1
+        sheet.cell(row=voltage_row, column=2,
+                   value="VOLTAGE MEASUREMENTS")
+        sheet.cell(row=voltage_row, column=4,
+                   value="Reference Designator")
+        sheet.cell(row=voltage_row, column=5, value="Min(V)")
+        sheet.cell(row=voltage_row, column=6, value="Nominal(V)")
+        sheet.cell(row=voltage_row, column=7, value="Max(V)")
+        nominals = {"VDD_3V3": 3.3, "VDD_1V8": 1.8,
+                    "VDD_CORE": 1.0}
+        for offset, (net, _tp) in enumerate(rows):
+            row = voltage_row + 1 + offset
+            nominal = nominals.get(net, 3.3)
+            sheet.cell(row=row, column=3, value=net)
+            sheet.cell(row=row, column=4, value=f"TP{offset + 1}.1")
+            sheet.cell(row=row, column=5, value=nominal * 0.9)
+            sheet.cell(row=row, column=6, value=nominal)
+            sheet.cell(row=row, column=7, value=nominal * 1.1)
+        freq_row = voltage_row + len(rows) + 2
+        sheet.cell(row=freq_row, column=2,
+                   value="FREQUENCY MEASUREMENTS")
+        sheet.cell(row=freq_row, column=4, value="Measure at")
+        sheet.cell(row=freq_row, column=5, value="Min")
+        sheet.cell(row=freq_row, column=6, value="Nominal")
+        sheet.cell(row=freq_row, column=7, value="Max")
     workbook.save(str(path))
     workbook.close()
     return path
@@ -196,12 +231,12 @@ def test_import_mtk_sheet_selects_route_c(qapp, tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------- zero nets
-def test_route_b_zero_nets_reports_the_sheet_reason(qapp, tmp_path,
-                                                    monkeypatch):
+def test_route_b_zero_nets_is_rejected_by_layout(qapp, tmp_path,
+                                                 monkeypatch):
     warnings: list[str] = []
     monkeypatch.setattr(QMessageBox, "warning",
                         lambda *a, **k: warnings.append(str(a[2])) or 0)
-    # data rows with no block heading above them -> nothing classified
+    # data rows with no block heading above them -> no required block
     xlsx = _workbook(tmp_path / "ict.xlsx", heading="")
     wizard = YamlBuildWizard()
     try:
@@ -209,8 +244,8 @@ def test_route_b_zero_nets_reports_the_sheet_reason(qapp, tmp_path,
         panel = _parse_panel(wizard)
         panel.btn_parse.click()
         text = panel.lbl_summary.text()
-        assert f"{RESULTS_SHEET} parsed 0 nets" in text
-        assert "no block heading" in text
-        assert warnings and "no block heading" in warnings[0]
+        assert "Route B workbook rejected" in text
+        assert "VOLTAGE MEASUREMENTS block" in text
+        assert warnings and "VOLTAGE MEASUREMENTS block" in warnings[0]
     finally:
         wizard.deleteLater()

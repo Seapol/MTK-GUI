@@ -180,6 +180,44 @@ def _derive_peripherals(equipment: dict) -> dict:
     }
 
 
+def host_identity(station: dict) -> dict:
+    """Read-only Host PC / DUT identity fields for Node 04.
+
+    The station is the single source for ``host_ip`` / ``host_bt_mac`` /
+    ``dut_target``.  Node 04 only mirrors them; the DUT MAC stays a
+    project plan value and is therefore not returned here.
+    """
+    equipment = (station or {}).get("equipment") or {}
+    host_pc = equipment.get("host_pc") or {}
+    groups = host_pc.get("groups") or host_pc
+    rj45 = groups.get("rj45") or {}
+    wifi = groups.get("wifi") or {}
+    bt = groups.get("bluetooth") or {}
+    host_ip = str(rj45.get("host_ip") or wifi.get("host_ip") or "").strip()
+    host_bt_name = str(bt.get("host_name") or bt.get("adapter") or "").strip()
+    host_bt_mac = str(bt.get("host_address") or "").strip().upper()
+    dut_name = str(bt.get("dut_name") or "").strip()
+    dut_address = str(bt.get("dut_address") or "").strip().upper()
+    if not dut_name and not dut_address:
+        legacy = str(bt.get("scan_targets") or "").strip()
+        if legacy:
+            dut_name, _sep, rest = legacy.partition(" (")
+            dut_address = rest.rstrip(")").strip().upper()
+    target_parts = []
+    if dut_name:
+        target_parts.append(dut_name)
+    if dut_address:
+        target_parts.append(f"({dut_address})" if dut_name else dut_address)
+    return {
+        "host_ip": host_ip,
+        "host_bt_name": host_bt_name,
+        "host_bt_mac": host_bt_mac,
+        "dut_target": " ".join(target_parts).strip(),
+        "dut_name": dut_name,
+        "dut_address": dut_address,
+    }
+
+
 def derive_capabilities(equipment: dict, console_channels: list[dict],
                         fixture_type: str) -> dict:
     """Recompute the human-readable capability snapshot.
@@ -599,7 +637,6 @@ def _plan_peripheral_flags(plan) -> dict:
         "wifi": bool(_get(periph, "wifi", False)),
         "bt": bool(_get(periph, "bt", False)),
         "router": bool(_get(periph, "router", False)),
-        "dut_console": bool(_get(periph, "dut_console", False)),
     }
 
 
@@ -664,7 +701,6 @@ def check_plan(plan_equipment, console_names: list[str],
         "wifi": "networking.wifi",
         "bt": "networking.bluetooth",
         "router": "networking.router",
-        "dut_console": "console.serial",
     }
     for flag, station_key in periph_map.items():
         if _plan_peripheral_flags(plan_equipment).get(flag) \

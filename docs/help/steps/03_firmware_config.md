@@ -1,29 +1,65 @@
 ## 03 · Firmware Config
 
-This node configures **how** the FAT and OOBE images are flashed - it only configures. Flashing happens later, inside the FCT run (node 06), and the two flashing rows there read this configuration.
+This node builds a list of **firmware flash items**.  It only configures;
+node 06 places the items in the FCT sequence and the FCT run executes them.
 
 ### Before you start
 
-- Have the flash method ready: a `CLI command` with its terminal tool, or a `3rd-party GUI tool` with its executable path.
-- Decide which images this project flashes: FAT on top, OOBE below.
+- Have the flash method ready: a `CLI command` with its working directory,
+  or a third-party `Flash GUI` executable.
+- Decide the operations this project needs: FAT, OOBE, MCUlink, a
+  debug-probe firmware update, or any other update.
 
 ### Steps
 
-1. Tick the slot's `Enable` checkbox.
-2. Choose `CLI command` or `3rd-party GUI tool`.
-3. For `CLI command`, fill `Terminal`, `Command` and `Pass keyword`; `Fail keyword` is optional.
-4. For `3rd-party GUI tool`, fill `Tool path`, `Arguments` and `Prompt`.
-5. Repeat for the other slot when both images are flashed.
-6. Press `Lock & Next  →`.
+1. Fill the right-side template: `Name`, then choose `CLI command` or
+   `Flash GUI` (the other block greys out).
+2. CLI: set `Terminal`, `Run as admin`, `Show terminal`,
+   `Working Directory` + `Browse…`, `Command`, `Pass keyword`,
+   `Fail keyword`, `CLI idle timeout`.
+3. GUI: set `Working Directory` + `Browse…`, `Tool path` + `Browse…`,
+   `Arguments`.  There is no timeout field for the third-party GUI.
+4. Optionally fill `Operator message · Go / Stop`.  Empty = automatic;
+   non-empty = the operator must click `Go` before the flash.
+5. Press `Add to list`; the item appears on the left and the template
+   clears for the next entry.
+6. Repeat for every flash operation, then `Lock & Next →`.
 
-### Check before you lock
+The left list order is node 06's default insertion order.  Right-click an
+item for `Edit`, `Duplicate`, `Delete`.
 
-- The `Pass keyword` is the only judge that counts: the pass keyword found in the terminal output = PASS, the fail keyword found or nothing = FAIL.
-- A `3rd-party GUI tool` row opens the tool and the operator's Go / Stop answer is the verdict.
-- An unchecked slot greys every field of that slot, and a disabled slot collapses to `{enabled: false}` in the YAML, so the engine skips it instead of flashing defaults.
-- Both slots unchecked is a legal configuration.
+### CLI idle timeout
 
-### If the node refuses to lock
+The timeout is an **output-idle** timeout, never a total run time:
 
-- There is no refusal message on this node: the footer reads `no firmware slot enabled — FCT will run without flashing` and locking accepts that configuration.
-- A CLI slot without a pass keyword cannot judge a run - go back and fill `Pass keyword` before the FCT run.
+- The command starts; every stdout / stderr character resets the clock.
+- Consecutive `CLI idle timeout` seconds with no new character is FAIL,
+  and the CLI process is killed.
+- A command that keeps printing never times out.
+- Default 60 s; editable per item (1–86400 s).
+- A pass keyword seen before the idle timeout does not rescue the step:
+  the timeout verdict still wins.
+
+The same rule is used by node 03 `Test this step` and by a formal FCT
+run (node 06).  The third-party GUI has no timeout at all: MTK waits
+until the operator clicks `PASS` / `FAIL`.
+
+### Test this step
+
+- CLI: runs `Command` in `Working Directory`; the pass keyword found =
+  PASS, not found = FAIL.  The idle timeout above also applies.
+- GUI: only checks that the third-party GUI starts; start = PASS, failure
+  = FAIL.  It does not wait for a full flash.  A formal FCT run waits
+  until the operator answers `PASS` / `FAIL` after the flash.
+- A non-empty `Operator message` must open its Go / Stop box in both
+  methods.
+- Test output stays in `View log` and never enters the DUT report; only a
+  formal FCT run writes CLI logs to the report.
+
+### Before you lock
+
+- One item = one flash row in node 06.  No separate `Message.gostop` row
+  is generated.
+- A Test failure is advisory: the item can still be added, but it may not
+  run in FCT.
+- No items is legal: FCT then runs without flashing.

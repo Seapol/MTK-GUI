@@ -142,6 +142,8 @@ class TestRunner(QObject):
         self.run_start_offsets: dict = {}
         # M80-F: local paths this run pulled from the DUT (fat.log preference)
         self.run_pulled_files: list = []
+        #: firmware flash runs captured in FCT order (DUT report source)
+        self.firmware_flash_logs: list = []
         self.run_id = ""
         # FCT message tests open a modal operator dialog during a real
         # run; the run timer keeps ticking (100 ms) and must not
@@ -955,6 +957,21 @@ class TestRunner(QObject):
         return "FAIL"
 
     # ------------------------------------------- M77-4 SSH channel auto-bind
+    def _gui_guard(self, step, tool_path: str) -> str:
+        """Ask the runtime page how to handle an already-open third-party
+        GUI.  MTK never closes it; the operator decides."""
+        handler = getattr(self.env, "_fct_gui_guard_dialog", None)
+        if not callable(handler):
+            return "continue"
+        return str(handler(step, tool_path) or "continue")
+
+    def _flash_verdict(self, step) -> bool:
+        """Formal FCT GUI flash: wait for the operator's PASS / FAIL."""
+        handler = getattr(self.env, "_fct_flash_verdict_dialog", None)
+        if not callable(handler):
+            return False
+        return str(handler(step) or "fail").strip().lower() == "pass"
+
     def _equipment_node(self) -> dict:
         """The live project Equipment node ({} when headless)."""
         env = self.env
@@ -1139,6 +1156,10 @@ class TestRunner(QObject):
                          watchdog_s=self._watchdog_s,
                          firmware=dict(getattr(env, "firmware_config",
                                               None) or {}),
+                         flash_logs=self.firmware_flash_logs,
+                         gui_guard=self._gui_guard if interactive else None,
+                         flash_verdict=(self._flash_verdict
+                                        if interactive else None),
                          rf_demo=bool(getattr(env, "rf_demo", False)))
         ch_key = step.channel
         if str(step.params.get("kind") or "") in ("sftp_put", "sftp_get"):
@@ -1826,6 +1847,7 @@ class TestRunner(QObject):
         discarded = 0
         self.run_start_offsets = {}
         self.run_pulled_files.clear()
+        self.firmware_flash_logs.clear()
         if mc is not None:
             for key in list(getattr(mc, "channels", {})):
                 try:
@@ -2177,6 +2199,10 @@ class TestRunner(QObject):
                          watchdog_s=self._watchdog_s,
                          firmware=dict(getattr(env, "firmware_config",
                                               None) or {}),
+                         flash_logs=self.firmware_flash_logs,
+                         # Teardown is synchronous cleanup after an abort;
+                         # it never owns an interactive flash verdict.
+                         flash_verdict=None,
                          rf_demo=bool(getattr(env, "rf_demo", False)))
         # bind console channel (if any teardown needs it)
         needs_console = any(

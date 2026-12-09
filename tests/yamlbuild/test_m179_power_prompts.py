@@ -9,12 +9,12 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from mtkgui.gui.yamlbuild import power_paths  # noqa: E402
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     DEFAULT_PROMPT_FCT_ON,
     SOURCE_ADAPTER,
     SOURCE_PSU,
-    EquipmentConfig,
-    parse_equipment_config,
+    StationResource,
+    parse_station_resource,
 )
 from mtkgui.gui.yamlbuild.fct_sequence_v2_panel import (  # noqa: E402
     BuildFctSequencePanel,
@@ -39,8 +39,8 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def _config(source: str = SOURCE_PSU) -> EquipmentConfig:
-    config = EquipmentConfig()
+def _config(source: str = SOURCE_PSU) -> StationResource:
+    config = StationResource()
     config.source = source
     config.prompt_on = "Apply 5 V on J45.1\nPress Go once the LED is on"
     config.prompt_fct_on = "Apply the DUT supply\nPress Go"
@@ -197,7 +197,7 @@ def test_node06_recomputes_when_the_source_changes(qapp):
 
 # ------------------------------------------------------------ old YAML
 def test_reading_a_yaml_without_fct_on_uses_the_default():
-    config = parse_equipment_config({
+    config = parse_station_resource({
         "power_on_off": {
             "source": SOURCE_ADAPTER,
             "prompts": {"on": "Apply", "off": "Remove"},

@@ -15,15 +15,15 @@ from PySide6.QtWidgets import (  # noqa: E402
     QPlainTextEdit,
 )
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     DEFAULT_PROMPT_FCT_ON,
     DEFAULT_PROMPT_OFF,
     DEFAULT_PROMPT_ON,
-    EquipmentConfig,
+    StationResource,
     SOURCE_ADAPTER,
 )
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
-    EquipmentConfigPanel,
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
+    StationResourcePanel,
     dialog_clipping,
 )
 from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
@@ -49,17 +49,17 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def _panel() -> EquipmentConfigPanel:
-    panel = EquipmentConfigPanel()
-    panel.set_values(EquipmentConfig(source=SOURCE_ADAPTER,
+def _panel() -> StationResourcePanel:
+    panel = StationResourcePanel()
+    panel.set_values(StationResource(source=SOURCE_ADAPTER,
                                      check_run=True))
     return panel
 
 
 def _wizard(qapp) -> YamlBuildWizard:
     wizard = YamlBuildWizard()
-    config = EquipmentConfig(source=SOURCE_ADAPTER, check_run=True)
-    wizard.model.set_equipment_config(config)
+    config = StationResource(source=SOURCE_ADAPTER, check_run=True)
+    wizard.model.set_station_resource(config)
     wizard.goto("equipment")
     wizard._panels["equipment"].set_values(config)
     wizard.resize(1000, 420)

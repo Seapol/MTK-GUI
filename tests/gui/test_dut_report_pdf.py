@@ -598,3 +598,51 @@ def test_pdf_render_worker_thread(qapp, tmp_path):
     assert results and (tmp_path / "w.pdf").read_bytes()[:4] == b"%PDF"
     # the chart image landed in the worker's own resource dict
     assert not worker._images[dut_pdf.CHART_RESOURCE].isNull()
+
+
+# ------------------------------------------------- firmware flash chapter
+def _flash_report():
+    report = _dut()
+    report.firmware_flashes = [{
+        "name": "FAT", "fct_name": "Flash FAT", "method": "cli",
+        "verdict": "PASS", "command": "flash.bat", "working_dir": "C:/fw",
+        "exit_code": 0, "matched_keyword": "PASS", "duration_s": 1.2,
+        "lines": ["boot", "image PASS", "done"],
+        "item": {"cli": {"pass_keywords": ["PASS"],
+                         "fail_keywords": ["FAIL"]}},
+    }, {
+        "name": "OOBE", "fct_name": "Flash OOBE", "method": "gui",
+        "verdict": "FAIL", "command": "Oobe.exe", "working_dir": "C:/tools",
+        "exit_code": None, "matched_keyword": "", "duration_s": 0.4,
+        "lines": [], "reason": "human STOP",
+    }]
+    return report
+
+
+def test_pdf_firmware_flash_chapter_has_each_item_in_order():
+    html = dut_pdf.dut_report_html(_flash_report(), META)
+    assert "FIRMWARE FLASH" in html.upper()
+    assert html.index("FAT") < html.index("OOBE")
+    assert "flash.bat" in html and "Oobe.exe" in html
+    assert "PASS" in html and "FAIL" in html
+
+
+def test_pdf_flash_log_keeps_context_and_colours_keywords():
+    lines = [f"line {index}" for index in range(400)]
+    lines[100] = "image PASS"
+    lines[300] = "late FAIL"
+    excerpt, truncated = dut_pdf._flash_log_excerpt(
+        lines, ["PASS"], ["FAIL"])
+    assert truncated
+    assert excerpt.count("[… omitted …]") == 4
+    assert "image PASS" in excerpt and "late FAIL" in excerpt
+    rendered = dut_pdf._highlight_keywords("image PASS / late FAIL",
+                                           ["PASS"], ["FAIL"])
+    assert "#1d7a3c" in rendered and "#b02a2a" in rendered
+
+
+def test_pdf_short_flash_log_prints_in_full():
+    excerpt, truncated = dut_pdf._flash_log_excerpt(
+        ["one", "two PASS"], ["PASS"], ["FAIL"])
+    assert excerpt == ["one", "two PASS"]
+    assert not truncated

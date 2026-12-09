@@ -8,7 +8,7 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     SOURCE_ADAPTER, SOURCE_PSU)
 from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
 
@@ -24,10 +24,10 @@ def _names(wizard) -> list[str]:
 
 
 def _set_source(wizard, source: str, prompt: str) -> None:
-    eq = wizard.model.get_equipment_config()
+    eq = wizard.model.get_station_resource()
     eq.source = source
     eq.prompt_fct_on = prompt
-    wizard.model.set_equipment_config(eq)
+    wizard.model.set_station_resource(eq)
 
 
 def test_node06_is_not_stale_after_the_source_switches_to_adapter(qapp):

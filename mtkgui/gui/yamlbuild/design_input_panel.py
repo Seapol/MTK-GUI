@@ -127,10 +127,11 @@ FCT_TEST_TYPES = (
 FCT_STANDARD_TESTS = ("console", "serial_transfer", "sftp", "message")
 FCT_SPECIFIC_TESTS = ("wifi", "bluetooth")
 
-#: M126: default ticks per DUT board software (Linux = everything).
+#: M198: tests a bare-metal DUT cannot run (no SSH / SFTP / Linux userland)
+FCT_LINUX_ONLY = ("serial_transfer", "sftp")
 FCT_DEFAULT_TESTS = {
     "linux": tuple(key for key, _l in FCT_TEST_TYPES),
-    "bare_metal": ("console", "message"),
+    "bare_metal": ("console", "message", "wifi", "bluetooth"),
     "slave_daughter": ("message",),
 }
 
@@ -614,6 +615,39 @@ class DesignInputPanel(QWidget):
         sw_row.addStretch(1)
         body.addLayout(sw_row)
 
+        # M198: the Linux FCT asset workspace lives ON the DUT.  Node 01
+        # names its destination and estimates size / baud / transfer time
+        # before the station or a temporary step moves anything.
+        asset_row = QHBoxLayout()
+        asset_row.addWidget(QLabel("DUT asset root:"))
+        self.edit_asset_root = QLineEdit("/root/fct_assets")
+        self.edit_asset_root.setPlaceholderText("/root/fct_assets")
+        self.edit_asset_root.setToolTip(
+            "Destination folder on the DUT Linux side.  The project "
+            "assets/ folder (scripts, videos, audio) is copied there by "
+            "the FCT station.")
+        self.edit_asset_root.setMinimumWidth(180)
+        asset_row.addWidget(self.edit_asset_root, 1)
+        asset_row.addWidget(QLabel("Transfer baud:"))
+        self.combo_asset_baud = QComboBox()
+        self.combo_asset_baud.setInsertPolicy(QComboBox.NoInsert)
+        from mtkgui.engine.serial_transfer import (BAUD_CHOICES,
+                                                   DEFAULT_CONSOLE_BAUD)
+        for baud in BAUD_CHOICES:
+            self.combo_asset_baud.addItem(str(baud), baud)
+        self.combo_asset_baud.setCurrentText(str(DEFAULT_CONSOLE_BAUD))
+        self.combo_asset_baud.setMaximumWidth(110)
+        asset_row.addWidget(self.combo_asset_baud)
+        body.addLayout(asset_row)
+        self.lbl_asset_estimate = QLabel("")
+        self.lbl_asset_estimate.setObjectName("muted")
+        self.lbl_asset_estimate.setWordWrap(True)
+        body.addWidget(self.lbl_asset_estimate)
+        self.edit_asset_root.textChanged.connect(
+            self._refresh_asset_estimate)
+        self.combo_asset_baud.currentIndexChanged.connect(
+            self._refresh_asset_estimate)
+
         body.addWidget(QLabel("FCT supported test types:"))
         # the two shortcuts own one right-aligned row: sharing the line
         # with the caption clipped it at the half-width column (M126)
@@ -664,11 +698,19 @@ class DesignInputPanel(QWidget):
 
     # ------------------------------------------------------ fct defaults
     def _apply_default_fct_tests(self) -> None:
-        """Tick the board software's defaults (Linux = everything)."""
-        default = FCT_DEFAULT_TESTS.get(
-            self.combo_board_software.currentText()) or ()
+        """Tick the board software's defaults; grey Linux-only rows."""
+        software = self.combo_board_software.currentText()
+        default = FCT_DEFAULT_TESTS.get(software) or ()
+        linux = software == "linux"
         for key, check in self._fct_type_checks.items():
-            check.setChecked(key in default)
+            check.setEnabled(linux or key not in FCT_LINUX_ONLY)
+            check.setChecked(key in default and check.isEnabled())
+            if not check.isEnabled():
+                check.setToolTip(
+                    "Bare-metal DUT: no SSH / SFTP / Linux userland, so "
+                    "this test type is unavailable.")
+            else:
+                check.setToolTip("")
 
     def _on_board_software_changed(self, _index: int) -> None:
         """A board-software change resets the ticks to its defaults."""
@@ -680,10 +722,30 @@ class DesignInputPanel(QWidget):
             "types applied")
         self.content_changed.emit()
 
+    def _refresh_asset_estimate(self, *_args) -> None:
+        """Show asset size / baud / estimated serial transfer time."""
+        label = getattr(self, "lbl_asset_estimate", None)
+        if label is None:
+            return
+        path = self._assets_dir(self.values())
+        if path is None:
+            label.setText("Asset size: — · Generate Project Folder first")
+            return
+        try:
+            from mtkgui.engine.serial_transfer import dir_size, estimate_text
+            size = dir_size(str(path))
+            baud = int(self.combo_asset_baud.currentData() or 115200)
+            label.setText(
+                f"Asset size: {size / 1024:.1f} KB · baud {baud} · "
+                f"estimated transfer {estimate_text(size, baud)}")
+        except Exception:             # noqa: BLE001 - a UI helper never raises
+            label.setText("Asset size: —")
+
     def _set_all_fct_tests(self, checked: bool) -> None:
         """Select all / none (all-off is a legal configuration)."""
         for check in self._fct_type_checks.values():
-            check.setChecked(checked)
+            if check.isEnabled():
+                check.setChecked(checked)
         self.content_changed.emit()
 
     # --------------------------------------------------------- route ui
@@ -758,17 +820,33 @@ class DesignInputPanel(QWidget):
         _grey_card(self._fct_box, self._fct_body, not checked)
 
     def _import_ict_excel(self) -> None:
-        """Record the ICT Excel workbook (Route B); LOAD ONLY here.
+        """Validate and record the ICT Excel workbook (Route B).
 
         M163-D1: importing the workbook also selects Route B - a user who
         imported it while Route A was still chosen left ``ict_route`` at
         ``files``, so node 02 parsed the wrong route and stayed empty.
+
+        Route B validation is structural: the RESULTS sheet must carry
+        the static-impedance, voltage-measurement and frequency blocks,
+        their test-point/nominal columns and the impedance/voltage net
+        gate.  A rejected workbook writes nothing.
         """
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(
             self, "Import ICT Excel Spreadsheet", "", "Excel (*.xlsx)")
         if not path:
             return
+        from mtkgui.ict.netparse.route_b import parse_results_sheet
+
+        try:
+            result = parse_results_sheet(path)
+        except ValueError as exc:
+            self._reject_ict_excel(str(exc))
+            return
+        if not result.validation_ok:
+            self._reject_ict_excel(result.validation_error)
+            return
+        self._log_route_b_checks(result)
         self._ict_excel_path = path
         _path_text(self.lbl_excel, "Workbook:", _rel_path(path))
         # the selection is a consequence of the import, not an operator
@@ -777,6 +855,25 @@ class DesignInputPanel(QWidget):
         self.radio_excel.setChecked(True)
         self._refresh_route_state()
         self.content_changed.emit()
+
+    def _log_route_b_checks(self, result) -> None:
+        """Mirror every passed Route B check to the Event Log."""
+        for check in result.checks:
+            if check.ok:
+                self.task_log.emit(
+                    "INFO", f"Route B validation: {check.name}")
+        self.task_log.emit(
+            "INFO", f"Route B workbook accepted: {result.summary()}")
+
+    def _reject_ict_excel(self, reason: str) -> None:
+        """Show the rejection (no override) and keep the model untouched."""
+        self.task_log.emit("ERROR", reason)
+        box = QMessageBox(self)
+        box.setWindowTitle("Cannot import ICT Excel Spreadsheet")
+        box.setText(
+            f"{reason}\n\nNo data was written. Fix the workbook and "
+            "import again.")
+        box.exec()
 
     def _import_mtk_sheet(self) -> None:
         """Import + parse the MTK ICT Excel Sheet (Route C).
@@ -1277,7 +1374,7 @@ class DesignInputPanel(QWidget):
     def values(self) -> dict:
         """The schema-shaped parameter dict (all values strings)."""
         fct_tests = "\n".join(key for key, check in self._fct_type_checks.items()
-                              if check.isChecked())
+                              if check.isChecked() and check.isEnabled())
         return {
             "part_number": self.edit_part_number.text().strip(),
             "product_id": self.edit_product_id.text().strip(),
@@ -1293,6 +1390,10 @@ class DesignInputPanel(QWidget):
             "fct_block_enabled": _bool_text(self.chk_fct.isChecked()),
             "dut_board_software": self.combo_board_software.currentText(),
             "fct_supported_tests": fct_tests,
+            "fct_asset_root": self.edit_asset_root.text().strip()
+            or "/root/fct_assets",
+            "fct_asset_baud": int(
+                self.combo_asset_baud.currentData() or 115200),
             # persisted paths must be readable again: never the display
             # caption of _rel_path ("<relpath> (<file name>)"), which is
             # not a path at all and made Parse nets read nothing
@@ -1351,7 +1452,8 @@ class DesignInputPanel(QWidget):
             _path_text(self.lbl_mtk, "Sheet:", self._mtk_sheet_path)
         else:
             self.lbl_mtk.setText("Sheet: (not imported)")
-        self.chk_fct.setChecked(_true_text(params.get("fct_block_enabled")))
+        self.chk_fct.setChecked(_true_text(
+            params.get("fct_block_enabled", "true")))
         sw = str(params.get("dut_board_software") or "linux")
         if sw in ("linux", "bare_metal", "slave_daughter"):
             self.combo_board_software.setCurrentText(sw)
@@ -1365,7 +1467,16 @@ class DesignInputPanel(QWidget):
         else:
             supported = set(FCT_DEFAULT_TESTS.get(sw) or ())
         for key, check in self._fct_type_checks.items():
-            check.setChecked(key in supported)
+            check.setEnabled(sw == "linux" or key not in FCT_LINUX_ONLY)
+            check.setChecked(key in supported and check.isEnabled())
+        root = str(params.get("fct_asset_root") or "/root/fct_assets")
+        self.edit_asset_root.setText(root)
+        baud = str(params.get("fct_asset_baud") or 115200)
+        for index in range(self.combo_asset_baud.count()):
+            if self.combo_asset_baud.itemText(index) == baud:
+                self.combo_asset_baud.setCurrentIndex(index)
+                break
+        self._refresh_asset_estimate()
         self.spf_path = stored_file_path(
             params.get("spf_file") or params.get("schematic_file") or "")
         # M172: a loaded project has no in-memory drawing until the SPF
@@ -1501,6 +1612,7 @@ class DesignInputPanel(QWidget):
         button.setEnabled(path is not None)
         button.setToolTip("Open the project assets folder"
                           if path is not None else "Generate Project Folder first")
+        self._refresh_asset_estimate()
 
     def _open_fct_assets(self) -> None:
         """Open ``<project>/assets``; never creates it."""

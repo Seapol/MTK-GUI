@@ -207,7 +207,7 @@ def test_fct_defaults_follow_the_board_software(panel):
     panel.combo_board_software.setCurrentText("bare_metal")
     panel._on_board_software_changed(panel.combo_board_software.currentIndex())
     ticks = {k for k, c in panel._fct_type_checks.items() if c.isChecked()}
-    assert ticks == {"console", "message"}
+    assert ticks == {"console", "message", "wifi", "bluetooth"}
     panel.combo_board_software.setCurrentText("slave_daughter")
     panel._on_board_software_changed(panel.combo_board_software.currentIndex())
     ticks = {k for k, c in panel._fct_type_checks.items() if c.isChecked()}
@@ -254,4 +254,5 @@ def test_fct_list_is_split_into_standard_and_specific_groups(panel):
     assert len(FCT_STANDARD_TESTS) + len(FCT_SPECIFIC_TESTS) \
         == len(panel._fct_type_checks)
     assert not set(FCT_STANDARD_TESTS) & set(FCT_SPECIFIC_TESTS)
-    assert set(FCT_DEFAULT_TESTS["bare_metal"]) == {"console", "message"}
+    assert set(FCT_DEFAULT_TESTS["bare_metal"]) == {
+        "console", "message", "wifi", "bluetooth"}

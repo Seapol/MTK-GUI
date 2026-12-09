@@ -58,17 +58,39 @@ def _workbook(path):
     sheet = workbook.active
     sheet.title = RESULTS_SHEET
     sheet.cell(row=_HEADING_ROW, column=2, value="STATIC IMPEDANCE TEST")
+    sheet.cell(row=_HEADING_ROW, column=4, value="Reference Designator")
+    sheet.cell(row=_HEADING_ROW, column=5, value="Expected Value")
     for offset, (net, test_point) in enumerate(
             (("VDD_3V3", "TP1.1"), ("VDD_1V8", "TP2.1"))):
         row = _FIRST_DATA_ROW + offset
         sheet.cell(row=row, column=3, value=net)
         sheet.cell(row=row, column=4, value=test_point)
         sheet.cell(row=row, column=5, value="> 10")
-    row = _FIRST_DATA_ROW + 2
-    sheet.cell(row=row, column=2, value="FREQUENCY TEST")
-    sheet.cell(row=row + 1, column=3, value="CLK_24M")
-    sheet.cell(row=row + 1, column=4, value="TP3.1")
-    sheet.cell(row=row + 1, column=6, value="24MHz")
+
+    voltage_row = _FIRST_DATA_ROW + 3
+    sheet.cell(row=voltage_row, column=2, value="VOLTAGE MEASUREMENTS")
+    sheet.cell(row=voltage_row, column=4, value="Reference Designator")
+    sheet.cell(row=voltage_row, column=5, value="Min(V)")
+    sheet.cell(row=voltage_row, column=6, value="Nominal(V)")
+    sheet.cell(row=voltage_row, column=7, value="Max(V)")
+    for offset, (net, test_point, nominal) in enumerate(
+            (("VDD_3V3", "TP1.1", 3.3), ("VDD_1V8", "TP2.1", 1.8))):
+        row = voltage_row + 1 + offset
+        sheet.cell(row=row, column=3, value=net)
+        sheet.cell(row=row, column=4, value=test_point)
+        sheet.cell(row=row, column=5, value=nominal * 0.9)
+        sheet.cell(row=row, column=6, value=nominal)
+        sheet.cell(row=row, column=7, value=nominal * 1.1)
+
+    freq_row = voltage_row + 4
+    sheet.cell(row=freq_row, column=2, value="FREQUENCY MEASUREMENTS")
+    sheet.cell(row=freq_row, column=4, value="Measure at")
+    sheet.cell(row=freq_row, column=5, value="Min")
+    sheet.cell(row=freq_row, column=6, value="Nominal")
+    sheet.cell(row=freq_row, column=7, value="Max")
+    sheet.cell(row=freq_row + 1, column=3, value="CLK_24M")
+    sheet.cell(row=freq_row + 1, column=4, value="TP3.1")
+    sheet.cell(row=freq_row + 1, column=6, value="24MHz")
     workbook.save(str(path))
     workbook.close()
     return path

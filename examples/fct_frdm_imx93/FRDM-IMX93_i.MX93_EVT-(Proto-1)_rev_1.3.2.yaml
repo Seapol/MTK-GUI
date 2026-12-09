@@ -2010,7 +2010,7 @@ yaml_build_state:
         arguments: ''
         prompt: ''
   command_snippets: []
-  equipment_config:
+  station_resource:
     instruments:
       daq973a:
         enabled: true
@@ -2081,8 +2081,6 @@ yaml_build_state:
       bt:
         declared: false
       router:
-        declared: false
-      dut_console:
         declared: false
     dio_unused: 24
   marks: {}

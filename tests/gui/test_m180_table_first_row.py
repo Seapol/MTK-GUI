@@ -9,8 +9,8 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QRect  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog  # noqa: E402
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
-    EquipmentConfig,
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
+    StationResource,
 )
 from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
 
@@ -27,9 +27,9 @@ def qapp():
 
 def _wizard() -> YamlBuildWizard:
     wizard = YamlBuildWizard()
-    config = EquipmentConfig()
+    config = StationResource()
     config.check_run = True
-    wizard.model.set_equipment_config(config)
+    wizard.model.set_station_resource(config)
     details = {net: {"test_point": f"TP{i}.1", "nominal": "",
                      "limits": "> 10"}
                for i, net in enumerate(POWER, start=1)}

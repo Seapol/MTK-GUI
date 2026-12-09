@@ -17,8 +17,8 @@ from .model import (CATEGORIES, CATEGORY_CLOCK,
                     NET_TYPES, SUBCLASS_SYSTEM_RANDOM,
                     SUBCLASS_UNCLASSIFIED, NetCollection, NetlistData,
                     NetRecord, ParseNetsResult)
-from .route_b import (REASON_Y_DESIGNATOR, RESULTS_SHEET, RouteBNet,
-                      RouteBResult, parse_results_sheet)
+from .route_b import (REASON_Y_DESIGNATOR, RESULTS_SHEET, RouteBCheck,
+                      RouteBNet, RouteBResult, parse_results_sheet)
 from .netlist import (parse_netlist, parse_netlist_file,
                       read_text_any_encoding)
 from .spf import SpfData, SpfParseError, cross_check_nets, parse_spf
@@ -54,8 +54,8 @@ __all__ = [
     "NET_TYPE_POWER", "NET_TYPE_SIGNAL", "NET_TYPES",
     "SUBCLASS_SYSTEM_RANDOM", "SUBCLASS_UNCLASSIFIED",
     "NetCollection", "NetlistData", "NetRecord", "ParseNetsResult",
-    "REASON_Y_DESIGNATOR", "RESULTS_SHEET", "RouteBNet", "RouteBResult",
-    "parse_results_sheet",
+    "REASON_Y_DESIGNATOR", "RESULTS_SHEET", "RouteBCheck", "RouteBNet",
+    "RouteBResult", "parse_results_sheet",
     "parse_netlist", "parse_netlist_file", "read_text_any_encoding",
     "SpfData", "SpfParseError", "cross_check_nets", "parse_spf",
     "clean_net_text", "detect_netlist_format", "parse_allegro_report",

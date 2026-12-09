@@ -16,10 +16,10 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
-    EquipmentConfig,
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
+    StationResource,
     normalize_ai_channel,
-    parse_equipment_config,
+    parse_station_resource,
     rail_ai_channel,
 )
 from mtkgui.gui.yamlbuild.model import YamlBuildModel  # noqa: E402
@@ -128,12 +128,12 @@ def test_node04_rail_channel_uses_the_allocation_spelling(qapp):
         rows = panel._config.rails.rows
         assert [row.ai_channel for row in rows] == \
             ["U2355A AI01", "U2355A AI02"]
-        assert panel.rails_table.cellWidget(0, 4).currentText() == \
+        assert panel.rails_table.cellWidget(0, 2).currentText() == \
             "U2355A AI01"
         # the equipment export carries the same string
-        from mtkgui.gui.yamlbuild.equipment_config import \
-            emit_equipment_config
-        exported = emit_equipment_config(panel.values())
+        from mtkgui.gui.yamlbuild.station_resource import \
+            emit_station_resource
+        exported = emit_station_resource(panel.values())
         assert [row["ai_channel"] for row in
                 exported["channels"]["rails"]["rows"]] == \
             ["U2355A AI01", "U2355A AI02"]
@@ -146,7 +146,7 @@ def test_legacy_u2355a_ai_channel_is_normalised_on_import(qapp):
     assert normalize_ai_channel("u2355a:ai12") == "U2355A AI12"
     assert normalize_ai_channel("U2355A AI03") == "U2355A AI03"
     assert normalize_ai_channel("") == ""
-    config = parse_equipment_config({
+    config = parse_station_resource({
         "channels": {"rails": {"rows": [
             {"rail": "VDD1", "ai_channel": "u2355a:ai1"},
             {"rail": "VDD2", "ai_channel": "u2355a:ai12"},

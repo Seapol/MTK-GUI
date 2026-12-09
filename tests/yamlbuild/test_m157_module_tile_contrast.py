@@ -36,14 +36,13 @@ def test_the_module_tiles_are_cards_in_both_themes():
         assert f"background-color: {GUI_THEMES[theme]['card']}" in block, theme
 
 
-def test_the_gate_tile_is_framed(qapp):
-    from mtkgui.gui.yamlbuild.equipment_panel import EquipmentConfigPanel
-    panel = EquipmentConfigPanel()
+def test_the_instruments_tile_is_not_a_gate(qapp):
+    """M197: availability is status-only, so no tile carries gate styling."""
+    from mtkgui.gui.yamlbuild.station_panel import StationResourcePanel
+    panel = StationResourcePanel()
     try:
-        assert panel.tiles["instruments"].property("gate") is True
+        assert panel.tiles["instruments"].property("gate") is False
         for key, tile in panel.tiles.items():
-            if key == "instruments":
-                continue
             assert not tile.property("gate"), key
         assert 'QPushButton#moduleTile[gate="true"]' in build_qss("Light")
     finally:

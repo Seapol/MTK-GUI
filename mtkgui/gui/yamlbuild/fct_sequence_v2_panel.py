@@ -72,7 +72,7 @@ from mtkgui.gui.yamlbuild.fct_build import (
 #: step table columns, in order (M160)
 COLUMNS = ("#", "Name", "Type", "Channel", "Timeout (s)", "Retries")
 
-_SPINE_TEXT = "Flash FAT → FCT body → Flash OOBE → Teardown"
+_SPINE_TEXT = "Firmware Flash → FCT body → Teardown"
 _SPINE_TEXT_NO_FLASH = "FCT body → Teardown"
 
 
@@ -102,6 +102,8 @@ class BuildFctSequencePanel(QWidget):
         self._capture_buffer = None
         self._dut_type = "linux"
         self._console_channels: list[dict] = []
+        #: node 03 flash items (snapshot, source of truth stays on 03)
+        self._firmware_items: list[dict] = []
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -127,6 +129,11 @@ class BuildFctSequencePanel(QWidget):
         self.btn_duplicate = QPushButton("Duplicate")
         self.btn_move_up = QPushButton("Move up")
         self.btn_move_down = QPushButton("Move down")
+        self.btn_insert_flash = QPushButton("Insert Firmware Flash…")
+        self.btn_insert_flash.setToolTip(
+            "Insert one node 03 firmware flash item before / after the "
+            "selected FCT row.  Parameters stay on node 03.")
+        self.btn_insert_flash.clicked.connect(self._insert_flash_dialog)
         self.btn_advanced = QPushButton("Advanced…")
         self.btn_delete.clicked.connect(self._delete_step)
         self.btn_duplicate.clicked.connect(self._duplicate_step)
@@ -139,6 +146,7 @@ class BuildFctSequencePanel(QWidget):
         btn_row.addWidget(self.btn_duplicate)
         btn_row.addWidget(self.btn_move_up)
         btn_row.addWidget(self.btn_move_down)
+        btn_row.addWidget(self.btn_insert_flash)
         btn_row.addStretch(1)
         btn_row.addWidget(self.btn_advanced)
         root.addLayout(btn_row)
@@ -743,7 +751,9 @@ class BuildFctSequencePanel(QWidget):
                                          p.get("flash_gui_prompt", "") or ""))
             self.edit_slot.setCurrentText(str(p.get("slot", "fat")))
             form = self._pages[CATEGORY_EXTERNAL_GUI].layout()
-            form.setRowVisible(self.edit_slot, step.type == "flash")
+            form.setRowVisible(
+                self.edit_slot,
+                step.type == "flash" and not p.get("firmware_item_id"))
         elif category in (CATEGORY_WIFI, CATEGORY_BLUETOOTH):
             rf = p.get("fct_rf")
             getattr(self, self._rf_attr(category)).setText(
@@ -908,7 +918,12 @@ class BuildFctSequencePanel(QWidget):
             p["message"] = self.edit_prompt.text()
             p["style"] = "gostop" if step.type == "flash" else "yesno"
             if step.type == "flash":
-                p["slot"] = self.edit_slot.currentText()
+                # A node 03 item carries all parameters; the legacy
+                # fat/oobe slot must never overwrite it.
+                if p.get("firmware_item_id"):
+                    p.pop("slot", None)
+                else:
+                    p["slot"] = self.edit_slot.currentText()
             else:
                 p.pop("slot", None)
         elif category in (CATEGORY_WIFI, CATEGORY_BLUETOOTH):
@@ -952,7 +967,9 @@ class BuildFctSequencePanel(QWidget):
                 self.edit_setup_only, step.type in ("serial", "ssh"))
         elif category == CATEGORY_EXTERNAL_GUI:
             self._pages[CATEGORY_EXTERNAL_GUI].layout().setRowVisible(
-                self.edit_slot, step.type == "flash")
+                self.edit_slot,
+                step.type == "flash" and not step.params.get(
+                    "firmware_item_id"))
 
     def _reload_row(self) -> None:
         """Re-render the table so the Type cell follows the editor."""
@@ -991,6 +1008,104 @@ class BuildFctSequencePanel(QWidget):
         self.content_changed.emit()
         self._render()
         self.table.setCurrentCell(len(self._sequence.steps) - 1, 0)
+
+    # ------------------------------------------------ node 03 insertion
+    def set_firmware_items(self, items) -> None:
+        """Refresh node 03's item list; existing rows follow their id."""
+        self._firmware_items = [copy.deepcopy(item) for item in items or []
+                                if isinstance(item, dict)]
+        by_id = {str(item.get("id") or ""): item
+                 for item in self._firmware_items}
+        for step in self._sequence.steps:
+            params = dict(step.params or {})
+            item_id = str(params.get("firmware_item_id") or "")
+            if item_id and item_id in by_id:
+                params["firmware_item"] = copy.deepcopy(by_id[item_id])
+                step.params = params
+        # A fresh sequence follows node 03's list order by default; an
+        # existing sequence keeps its rows (only their snapshots refresh).
+        if self._firmware_items and not any(
+                (step.params or {}).get("firmware_item_id")
+                for step in self._sequence.steps):
+            if not self._sequence.steps:
+                for item in self._firmware_items:
+                    self._insert_flash(item, "after")
+        self._render()
+
+    def _insert_flash_dialog(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        if not self._firmware_items:
+            QMessageBox.information(
+                self, "Insert Firmware Flash",
+                "Node 03 has no firmware flash item.  Add one there first.")
+            return
+        labels = [f"{item.get('name') or '(unnamed)'} · "
+                  f"{str(item.get('method') or 'cli').upper()}"
+                  for item in self._firmware_items]
+        choice, ok = QInputDialog.getItem(
+            self, "Insert Firmware Flash", "Flash item:", labels, 0, False)
+        if not ok or not choice:
+            return
+        index = labels.index(choice)
+        box = QMessageBox(self)
+        box.setWindowTitle("Insert Firmware Flash")
+        box.setText(
+            f"Insert “{self._firmware_items[index].get('name')}” "
+            "before or after the selected FCT row?")
+        before = box.addButton("Insert before this step",
+                               QMessageBox.ButtonRole.AcceptRole)
+        after = box.addButton("Insert after this step",
+                              QMessageBox.ButtonRole.ActionRole)
+        cancel = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is before:
+            self._insert_flash(self._firmware_items[index], "before")
+        elif box.clickedButton() is after:
+            self._insert_flash(self._firmware_items[index], "after")
+
+    def _insert_flash(self, item: dict, placement: str) -> None:
+        """One 03 item -> one sequence row, before/after the selection."""
+        name = str(item.get("name") or "Firmware")
+        method = str(item.get("method") or "cli").lower()
+        item_id = str(item.get("id") or "")
+        if method == "gui":
+            cli = item.get("cli") or {}
+            gui = item.get("gui") or {}
+            step = FctStep(
+                name=f"Flash {name}", category=CATEGORY_EXTERNAL_GUI,
+                type="flash", channel="", timeout_s=0.0,
+                resource="operator",
+                params={
+                    "firmware_item_id": item_id,
+                    "firmware_item": copy.deepcopy(item),
+                    "tool": str(gui.get("tool_path") or ""),
+                    "message": str(item.get("operator_message") or ""),
+                    "style": "gostop",
+                })
+        else:
+            cli = item.get("cli") or {}
+            step = FctStep(
+                name=f"Flash {name}", category=CATEGORY_CONSOLE,
+                type="cli", channel="",
+                timeout_s=float(cli.get("timeout_s") or 60.0),
+                command=str(cli.get("command") or ""),
+                expect_pass=list(cli.get("pass_keywords") or []),
+                expect_fail=list(cli.get("fail_keywords") or []),
+                resource="operator",
+                params={
+                    "firmware_item_id": item_id,
+                    "firmware_item": copy.deepcopy(item),
+                })
+        selected = self.table.currentRow()
+        if 0 <= selected < len(self._sequence.steps):
+            at = selected if placement == "before" else selected + 1
+        else:
+            at = len(self._sequence.steps)
+        self._sequence.steps.insert(at, step)
+        self.content_changed.emit()
+        self._render()
+        self.table.setCurrentCell(at, 0)
 
     def _default_channel_for(self, sub_type: str) -> str:
         """First configured channel matching the row transport ('' if none)."""

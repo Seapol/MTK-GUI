@@ -59,9 +59,9 @@ def test_the_move_controls_are_arrows_between_the_tables():
         panel = _panel(wizard)
         assert isinstance(panel.btn_up, QToolButton)
         assert isinstance(panel.btn_down, QToolButton)
-        # M163-D2: the arrows now carry their words beside the icon
-        assert panel.btn_up.text() == "Move up"
-        assert panel.btn_down.text() == "Move down"
+        # 2026-12-08: compact arrow-only rail buttons
+        assert panel.btn_up.text() == ""
+        assert panel.btn_down.text() == ""
         assert panel.btn_up.objectName() == "moveRowUp"
         assert panel.btn_down.objectName() == "moveRowDown"
         # M169: the controls live in the action rail between the two
@@ -69,6 +69,7 @@ def test_the_move_controls_are_arrows_between_the_tables():
         splitter = panel.splitter
         assert splitter.count() == 3
         assert splitter.widget(0).isAncestorOf(panel.table)
+        assert splitter.widget(0).isAncestorOf(panel.table_clock)
         assert splitter.widget(1).isAncestorOf(panel.btn_up)
         assert splitter.widget(1).isAncestorOf(panel.btn_down)
         assert splitter.widget(2).isAncestorOf(panel.table_other)

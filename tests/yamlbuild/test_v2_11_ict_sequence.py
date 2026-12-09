@@ -9,8 +9,8 @@ from mtkgui.gui.yamlbuild.ict_sequence_v2 import (
     OP_RESET, POWER_OFF, POWER_ON, block_of, emit_sequence,
     generate_sequence, parse_sequence, to_engine_cases,
     validate_sequence)
-from mtkgui.gui.yamlbuild.equipment_config import (
-    ClockRow, EquipmentConfig, PowerRow)
+from mtkgui.gui.yamlbuild.station_resource import (
+    ClockRow, StationResource, PowerRow)
 
 POWER_NETS = ["VDD1", "VDD2"]
 CLOCK_NETS = ["CLK1"]
@@ -112,11 +112,10 @@ def test_init_reset_carry_enabled_instruments():
 # ---------------------------------------------------------------------------
 # v2-11b A: the engine's ict_test_cases shape
 # ---------------------------------------------------------------------------
-def _equipment() -> EquipmentConfig:
-    return EquipmentConfig(
-        power_rows=[PowerRow(net="VDD1", r_gnd_min_ohm=1.5,
-                             min_v=3.135, max_v=3.465)],
-        clock_rows=[ClockRow(net="CLK1", nominal_hz=24000000.0, ppm=50)])
+def _equipment() -> StationResource:
+    return StationResource(
+        power_rows=[PowerRow(net="VDD1")],
+        clock_rows=[ClockRow(net="CLK1", nominal_hz=24000000.0)])
 
 
 def _test_steps() -> list:
@@ -133,20 +132,40 @@ def test_to_engine_cases_test_row_shape():
         assert "not_tested" not in case
 
 
-def test_to_engine_cases_r_gnd_min_only():
-    case = to_engine_cases(_test_steps(), _equipment())[0]
-    assert case["kind"] == KIND_RGND
-    assert case["threshold_min"] == 1.5
-    assert case["threshold_max"] == "—"
-    assert case["unit"] == "Ω"
+def test_to_engine_cases_does_not_read_node04_limits():
+    # M197: node 05 is the only limit owner.  A row without its own
+    # limits keeps the missing marker, even when node 04 has old values.
+    cases = to_engine_cases(_test_steps(), _equipment())
+    assert cases[0]["threshold_min"] == "—"
+    assert cases[0]["threshold_max"] == "—"
+    assert cases[2]["threshold_min"] == "—"
+    assert cases[2]["threshold_max"] == "—"
 
 
-def test_to_engine_cases_clock_ppm_window():
-    case = to_engine_cases(_test_steps(), _equipment())[2]
-    assert case["kind"] == KIND_CLOCK_HZ
-    assert case["threshold_min"] == 23998800.0
-    assert case["threshold_max"] == 24001200.0
-    assert case["unit"] == "Hz"
+def test_generate_sequence_seeds_node05_limits():
+    steps = generate_sequence(
+        POWER_NETS, ["CLK_24M"], rails_enabled=False,
+        power={"psu_voltage": 5.0, "psu_current_limit": 3.0,
+               "nominals": {"VDD1": 3.3, "VDD2": 1.8}})
+    r_gnd = next(s for s in steps if s.kind == KIND_RGND)
+    assert r_gnd.min_val == "1.667"
+    assert r_gnd.max_val == ""
+    voltage = next(s for s in steps if s.kind == "Power Voltage")
+    assert voltage.expected == "3.300"
+    assert voltage.min_val == "3.297"
+    assert voltage.max_val == "3.303"
+    clock = next(s for s in steps if s.kind == KIND_CLOCK_HZ)
+    assert clock.expected == "24000000"
+    assert clock.min_val == "23998800"
+    assert clock.max_val == "24001200"
+    assert clock.ppm == "50"
+    cases = to_engine_cases(steps, _equipment())
+    r_gnd_case = next(c for c in cases if c["kind"] == KIND_RGND)
+    assert r_gnd_case["unit"] == "Ω"
+    assert r_gnd_case["threshold_min"] == "1.667"
+    clock_case = next(c for c in cases if c["kind"] == KIND_CLOCK_HZ)
+    assert clock_case["unit"] == "Hz"
+    assert clock_case["threshold_min"] == "23998800"
 
 
 def test_to_engine_cases_op_row_has_enable_and_op_params():

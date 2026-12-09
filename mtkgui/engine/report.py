@@ -102,6 +102,11 @@ class DutReport:
     #: where the console transcript came from: "" (nothing collected),
     #: "fat.log" (a DUT log this run pulled) or "console" (channel dump)
     console_source: str = ""
+    #: node 03 CLI flash runs captured in FCT sequence order.  Each entry
+    #: carries name/method/command/working_dir/stdout/exit_code/
+    #: matched_keyword/duration/timestamp.  Node 03 Test logs never land
+    #: here (they did not test a DUT).
+    firmware_flashes: list = field(default_factory=list)
 
     # ------------------------------------------------------------- build
     @classmethod
@@ -173,6 +178,14 @@ class DutReport:
             report.items.append(ReportItem(
                 test_name=name, category=category, channel="console",
                 duration="" if dur == "--" else dur, result=result))
+
+        # node 03 CLI flash runs: formal FCT only (Test logs never reach
+        # the report because no DUT was tested)
+        runner = getattr(page, "_runner", None)
+        flashes = getattr(runner, "firmware_flash_logs", None)
+        if flashes:
+            report.firmware_flashes = [dict(entry) for entry in flashes
+                                       if isinstance(entry, dict)]
 
         # power-rails capture (DAQ AI): clone the live waveform data so
         # the report draws the sequence chart + per-rail analysis

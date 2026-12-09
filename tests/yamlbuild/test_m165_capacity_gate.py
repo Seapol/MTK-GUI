@@ -15,11 +15,11 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     AI_PER_U2355A,
     DIO_PER_U2355A,
     ClockRow,
-    EquipmentConfig,
+    StationResource,
     INSTRUMENT_LABEL,
     PowerRow,
     RailRow,
@@ -28,8 +28,8 @@ from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
     default_config,
     validate,
 )
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
-    EquipmentConfigPanel,
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
+    StationResourcePanel,
 )
 from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
 
@@ -50,7 +50,7 @@ def _seed(wizard, power, clock, equipment=None) -> None:
                                   "clock_nets": list(clock),
                                   "gnd_nets": [], "other_nets": []})
     if equipment is not None:
-        wizard.model.set_equipment_config(equipment)
+        wizard.model.set_station_resource(equipment)
 
 
 def _panel(wizard):
@@ -58,9 +58,9 @@ def _panel(wizard):
     return wizard._panels["equipment"]
 
 
-def _checked() -> EquipmentConfig:
+def _checked() -> StationResource:
     """An equipment config whose instrument check already ran (M131)."""
-    config = EquipmentConfig()
+    config = StationResource()
     config.check_run = True
     return config
 
@@ -76,7 +76,7 @@ def test_u2355a_inventory_label_and_capacity_line_report_ai_dio_counters(
     assert capacity_line(default_config().instruments) == (
         "80 V/Ohm pts | 8 DIO out / 8 DIO in (907A) | "
         "12 AI + 24 DIO + 2 counters (U2355A) | 1 PSU")
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         assert panel.lbl_capacity.text() == \
             capacity_line(default_config().instruments)
@@ -85,9 +85,9 @@ def test_u2355a_inventory_label_and_capacity_line_report_ai_dio_counters(
 
 
 def test_unchecking_u2355a_zeroes_ai_dio_and_rail_channels(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
-        config = EquipmentConfig()
+        config = StationResource()
         config.check_run = True
         config.rails.rows = [
             RailRow(rail=f"VDD_{index}", ai_channel=f"U2355A AI{index:02d}")
@@ -114,7 +114,7 @@ def test_unchecking_u2355a_zeroes_ai_dio_and_rail_channels(qapp):
 
 # ---------------------------------------------------------------- the gate
 def test_gate_fails_when_parsed_nets_have_no_allocation_rows(qapp):
-    config = EquipmentConfig(check_run=True)
+    config = StationResource(check_run=True)
     config.parsed_power_nets = 16
     assert validate(config) == (
         False, "node 04 has no power allocation - node 02 parsed 16 nets")
@@ -135,9 +135,9 @@ def test_gate_fails_when_parsed_nets_have_no_allocation_rows(qapp):
                                   resource="daqm907a:totalizer")]
     assert validate(config) == (True, "")
     # the panel surfaces the same first failing item
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
-        panel.set_values(EquipmentConfig(check_run=True,
+        panel.set_values(StationResource(check_run=True,
                                          parsed_power_nets=16))
         ok, text = panel.validate()
         assert ok is False
@@ -148,7 +148,7 @@ def test_gate_fails_when_parsed_nets_have_no_allocation_rows(qapp):
 
 
 def test_gate_ignores_an_empty_parse(qapp):
-    assert validate(EquipmentConfig(check_run=True)) == (True, "")
+    assert validate(StationResource(check_run=True)) == (True, "")
     wizard = YamlBuildWizard()
     try:
         _seed(wizard, [], [], equipment=_checked())
@@ -177,11 +177,10 @@ def test_rail_overflow_is_labelled_with_the_ai_limit(qapp):
             assert row.ai_channel == ""
             assert row.not_tested is True
             assert row.note == "no U2355A AI channel (12 AI limit)"
-        overflow = panel.rails_table.cellWidget(12, 6)
-        assert overflow is not None and not overflow.isEnabled()
-        assert overflow.toolTip() == \
-            "no U2355A AI channel (12 AI limit)"
-        allocated = panel.rails_table.cellWidget(0, 6)
+        overflow = panel.rails_table.cellWidget(12, 2)
+        assert overflow is not None and overflow.currentText() == ""
+        assert overflow.toolTip() == "no U2355A AI channel (12 AI limit)"
+        allocated = panel.rails_table.cellWidget(0, 2)
         assert allocated is not None and allocated.isEnabled()
         # export keeps every overflow row not tested - no reuse, no dupes
         channels = [row.ai_channel for row in rows if row.ai_channel]

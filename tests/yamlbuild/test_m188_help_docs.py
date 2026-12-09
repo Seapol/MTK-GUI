@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-STEP = REPO / "docs" / "help" / "steps" / "04_equipment_config.md"
+STEP = REPO / "docs" / "help" / "steps" / "04_station_resource.md"
 YAML_BUILD = REPO / "docs" / "help" / "09_yaml_build.md"
 
 

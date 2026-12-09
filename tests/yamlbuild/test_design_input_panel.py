@@ -101,6 +101,7 @@ def test_schema_design_input_fields():
         "ict_block_enabled", "ict_route", "ict_excel_file",
         "ict_mtk_sheet_file",
         "fct_block_enabled", "dut_board_software", "fct_supported_tests",
+        "fct_asset_root", "fct_asset_baud",
         "spf_file", "net_file", "bom_file",
     ]
     assert "design_data" not in names

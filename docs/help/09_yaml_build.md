@@ -82,13 +82,15 @@ quietly.
   to be configured, green = locked and complete. The bottom-right badge
   reads `Empty`, `Edited` or `Completed` / `Unused` to match. Lock states
   travel with the project - reopening a YAML restores the padlocks.
-- **Node 04 Station Resources lays out on one screen** (M188): a sticky
-  header with the green match strip and `Check availability` / `Acquire
-  configuration from Station`, an `ATE FIXTURE` / `POWER` row, one
-  full-width `ICT` card with `Power nets` / `Clocks` / `Rails` tabs, and
-  two folded `CONSOLE` / `NETWORKING` bars. Capability is read-only
-  (mirrored from the station), assignment is editable, and a red strip
-  under the match strip lists any plan-vs-station mismatch.
+- **Node 04 Station Resources lays out on one screen** (M188/M197): a
+  sticky header with the plan/station line, `Refresh from Station`, the
+  match strip and the red requirements strip; an `ATE FIXTURE` / `POWER`
+  row; one full-width `ICT` card with `Power nets` / `Clocks` / `Rails`
+  tabs; and an `FCT` group holding the folded `CONSOLE` / `NETWORKING`
+  bars. `Check availability` lives inside `INSTRUMENTS` as a read-only
+  status, not a lock or completion gate, and it never marks the draft
+  dirty. Capability is read-only (mirrored from the station), assignment
+  is editable, and node 04 owns no ICT limits (node 05 owns them).
 - **Every node dialog is resizable** (M124): minimize / maximize and
   free resize are enabled, the width you see is a *minimum*, long
   content scrolls both ways instead of being clipped, and form fields
@@ -210,16 +212,38 @@ Route A fields:
 - **Batch #** - a batch containing `Production` marks the plan as
   production (OEE counts it); anything else stays engineering.
 
-**Pre-Configure for FCT** holds `DUT Board Software` and the list of
-supported FCT test types, split into `Standard test steps` (Console
-serial, Serial file transfer, SSH SFTP, Message dialogs) and
-`FCT-specific test steps` (Wi-Fi, Bluetooth). `Select all` and
-`Select none` are shortcuts; selecting nothing is a legal configuration.
+**Pre-Configure for FCT** holds `DUT Board Software`, the supported FCT
+test types and the Linux asset transfer settings. The list is split into
+`Standard test steps` (Console serial, Serial file transfer, SSH SFTP,
+Message dialogs) and `FCT-specific test steps` (Wi-Fi, Bluetooth).
+`Select all` and `Select none` are shortcuts; selecting nothing is a legal
+configuration.
 
-The board software picks the default tick set: `linux` ticks everything,
-`bare_metal` ticks `Console serial` and `Message dialogs`, `slave_daughter`
-ticks `Message dialogs` only. A project YAML that already stores a list -
-including an empty one - wins over those defaults.
+The board software picks the default tick set and the legal set:
+
+- `linux` enables every test type;
+- `bare_metal` enables `Console serial`, `Message dialogs`, Wi-Fi RSSI and
+  Bluetooth RSSI; `Serial file transfer` and `SSH SFTP` are greyed and can
+  never be ticked, because bare metal has no Linux shell;
+- `slave_daughter` enables `Message dialogs` only.
+
+A project YAML that already stores a list - including an empty one - wins
+over those defaults, but the Linux-only entries are still filtered out on
+`bare_metal` / `slave_daughter`.
+
+For a Linux DUT, **Pre-Configure for FCT** also stores:
+
+- `DUT asset root` - where the `assets/` tree is copied on the DUT, default
+  `/root/fct_assets`;
+- `Transfer baud` - the serial transfer rate, default `115200`;
+- an estimate line under the asset picker: total asset size, chosen baud
+  and the projected transfer time.  The estimate is advisory; changing the
+  baud never changes test timing.
+
+`Assets` opens the project's `assets/` folder.  `Generate Project Folder`
+creates the folder layout and copies the built-in `assets/` skeleton
+(`precheck/`, `drivers/`, `resources/`, `templates/`) into it, so a Linux
+project starts with the scripts the FCT rows expect.
 
 Every edit is written to the model as you type it; node 07 writes the
 project YAML.
@@ -252,12 +276,12 @@ projects/<Core ID>_<Product Part#>_<FSW Revision>/
 - `project.json` records `schema_version`, `created_at`, the five
   identity values and the folder name. It is written once, atomically,
   inside the newly created folder only.
-- `assets/` holds the project's scripts and files, `runs/` the per-run
-  evidence folders and `exports/` the archived plan copies.  After the
-  folder exists, the `Assets` button beside `Enable` in
-  `Pre-Configure for FCT` opens it directly.  Before generation the button
-  is grey and its tooltip reads `Generate Project Folder first`; opening
-  the folder never creates it.
+- `assets/` holds the project's scripts and files, seeded from the built-in
+  `assets/` skeleton; `runs/` holds the per-run evidence folders and
+  `exports/` the archived plan copies.  After the folder exists, the
+  `Assets` button beside `Enable` in `Pre-Configure for FCT` opens it
+  directly.  Before generation the button is grey and its tooltip reads
+  `Generate Project Folder first`; opening the folder never creates it.
 - An existing folder is left untouched: the button reports
   `Project folder already exists - nothing was changed` and writes
   nothing at all.
@@ -269,73 +293,144 @@ lock. A second trigger on an existing folder does nothing.
 
 ## Node 02 - Parse nets for ICT
 
-![Parse Nets for ICT](images/07_yaml_parse_nets.png)
+Node 02 classifies the ICT nets and records their nominal values.  It
+does **not** define limits or test purposes; those live in node 05.
+The first line names the source route, because only Route A has a NET
+file to parse.
 
-The panel shows the parsed netlist as **two tables side by side** (M129):
+The panel has three tables:
 
-- **Parsed Nets** (left) - every net the classifier recognised as a test
-  category: `Power`, `SE Clock` or `GND`.
-- **Other Nets** (right) - everything parked in `Other`, i.e. not testable
-  as it stands.
-
-Both tables share the same columns - `Net Name`, `Category`, `Sub-type`,
-`Test Point`, `Nominal`, `Limits`, `Confidence` - and each row carries a
-category dropdown, so a net can be moved to another bucket without
-re-parsing. `Move Up` / `Move Down` keep the rows in the order you want
-them consumed.
-
-The summary line under the tables is the audit trail for this file; on
-the 96624 reference board it reads:
-
-```text
-Power 82 · SE Clock 20 · GND 4 · Other 2124 · skipped 0 rows
-```
-
-Those five numbers add up to the netlist (2 230 here: `82 + 20 + 4 + 2124`,
-with `skipped` counting rows the parser refused). Every number is recomputed
-from the file on each parse, so a colleague's build is comparable straight
-away.
-
-Node 02 is review only (M139): locking node 01 already parses the Route A
-netlist, so opening 02 shows the result. `Re-parse nets…` re-reads the
-netlist and refills both tables - use it only after the NET file changed
-outside the tool. Two behaviours worth knowing:
-
-- nets on DNP parts leave the `Power` bucket once a BOM is applied, because
-  they are not testable on the fixture - the same netlist gives `Power 82`
-  on its own and a lower power count with the BOM;
-- the parse result is written into the model as it is produced, so node 05
-  seeds from the latest parse the moment it opens.
-
-## Node 03 - Firmware Config
-
-Node 03 configures **how** the FAT and OOBE images are flashed. It
-configures only: there is no execution state, no output tail, no Abort
-and no timeout here - flashing happens later, inside the FCT run.
-
-Two slots, FAT on top and OOBE below. Each slot has its own `Enable`
-checkbox and picks one method:
-
-| Method | Fields | Verdict |
+| Table | Position | Columns |
 |---|---|---|
-| `CLI command` | `Terminal`, `Command`, `Pass keyword` | the run parses the terminal output: the pass keyword found = PASS, the fail keyword found or nothing = FAIL |
-| `3rd-party GUI tool` | `Tool path`, `Arguments`, `Prompt` | the tool window opens; the operator answers the Go / Stop prompt, and that answer is the verdict |
+| **Power** | top-left | `Net Name`, `Tree Position`, `Test Point`, `Nominal`, `Evidence`, `POWER IN` |
+| **Clock & GND** | bottom-left, directly under Power | `Net Name`, `Class`, `Test Point`, `Nominal`, `Evidence` |
+| **Other** | right, full height | `Net Name`, `Category`, `Evidence` |
 
-- **The pass keyword is the only judge that counts** (M130): the slot
-  used to ask for the same text twice, so a typo in one box made the row
-  unpassable. There is one `Pass keyword` field now, and one `Fail
-  keyword` that is optional.
-- **An unchecked slot greys every field of that slot** (M130c) - text
-  boxes, dropdowns, radios and the hint lines - so a half-configured slot
-  never looks editable. Both slots unchecked is legal; the footer then
-  says `no firmware slot enabled - FCT will run without flashing`.
-- A disabled slot collapses to `{enabled: false}` in the YAML, so the
-  engine skips it instead of flashing defaults.
+`Tree Position` is `P1`, `P2`, ... from the power-tree analysis: main
+input first, then DCDC / LDO / PMIC, then chip rails, then peripherals.
+`Auto sort power nets` reorders only the Power block; the operator can
+still move rows afterwards.
 
-The FCT run's firmware rows (`ExternalGui.flash`, see node 06) read this
-configuration; changing a terminal or a path here changes the run. With
-both slots disabled, the sequence has no flashing stage at all (this is
-the FRDM-IMX93 example's state).
+`Test Point` is a dropdown of legal test points only - `TP` / `CP`.  A
+connector, jumper, resistor, capacitor, inductor or IC pin is listed grey
+and cannot be selected.  With no legal point the row shows five grey
+fallbacks and a warning; it never invents a point.
+
+`POWER IN` is one dropdown per Power net: `NA`, legal connector /
+jumper / TP / CP pins, and `Multi-point input…`.  Multi-point opens a
+checklist and writes e.g. `J60.1, J60.2`; the cell shows the first pin
+and the tooltip carries the full set.  R / C / L / U pins are grey.
+
+Nominal values use the fixed units: voltage `x.xxx V`, frequency
+`x.xxx kHz`, impedance `Ω`.  Node 02 records no impedance nominal; node
+05 owns `R_min` and the sanity upper guard.
+
+Route behaviour:
+
+- **Route A** - `Parse nets` and `Auto sort power nets` are live; Other
+  is filled from the NET file.
+- **Route B / C** - read-only preview.  `Parse nets` and `Auto sort` are
+  hidden, Other is empty with the note that no NET file exists, and no
+  cell can add, delete or reorder a net.
+
+Warnings are advisory, never gates: a weak / review / `NOM?` net, a
+missing nominal, a missing `POWER IN` or `Test Point` paints the row
+pale red with a leading `!` and a tooltip, and the footer counts warning
+**rows**, not issues.  `Lock & Next` is never blocked by a warning.
+
+## Node 03 - Firmware Flash
+
+Node 03 builds a **list of flash items**.  One item is one flash
+operation: FAT, OOBE, an MCUlink update, a debug-probe firmware update,
+or anything
+else the operator wants.  Names are free text; duplicate names are legal
+(two `MCUlink` runs are fine).  Node 03 owns every parameter; node 06
+only places the item in the FCT sequence.
+
+The left column is the item list.  The right side is the template editor.
+Filling the template and pressing `Add to list` appends the item and
+clears the editor for the next one.  The list order is node 06's default
+insertion order; node 06 can move rows afterwards.
+
+Each item picks exactly one method:
+
+| Method | Fields |
+|---|---|
+| `CLI command` | `Terminal` (`cmd` / `powershell`), `Run as admin`, `Show terminal`, `Working Directory` + `Browse…`, `Command`, `Pass keyword`, `Fail keyword` |
+| `Flash GUI` | `Working Directory` + `Browse…`, `Tool path` + `Browse…`, `Arguments` |
+
+Selecting one method greys the whole other block.  Both methods carry a
+`Working Directory`; the CLI runs there and the GUI executable / args
+resolve from there.
+
+`Pass keyword` presets: `PASS`, `COMPLETE`, `COMPLETED`, `SUCCESSFUL`,
+`100%`, `Customized…`.  `Fail keyword` presets: `FAIL`, `ERROR`,
+`EXCEPTION`, `TIMEOUT`, `Customized…`.  `Customized…` opens a small
+one-line input.  One keyword per verdict.
+
+`Operator message · Go / Stop` is optional.  Empty means the item runs
+automatically.  Non-empty means a Go / Stop box appears before the flash:
+`Go` continues, `Stop` / closing the box fails the step and aborts the
+run.  The box is built into the flash row; node 06 does not add a
+separate `Message.gostop` row.
+
+Bottom buttons:
+
+- `Reset` clears the template.
+- `Add to list` appends the current item.
+- `Test this step` runs the current item through the same executor as a
+  real FCT row.
+- `View log` shows the last Test output.
+
+Right-click an item for `Edit`, `Duplicate`, `Delete`.  `Duplicate`
+copies the item into the list so a near-identical step (FAT -> OOBE)
+only needs a few fields changed.
+
+### Test this step
+
+- **CLI**: run `Command` in `Working Directory`.  The pass keyword in the
+  output = PASS; no pass keyword = FAIL.
+- **GUI**: only verify that the third-party GUI starts.  Start = PASS,
+  start failure = FAIL.  It does not wait for a full flash.
+- Both methods open the Go / Stop box when `Operator message` is
+  non-empty; a box that cannot open is a FAIL.
+- A Test failure only warns and still allows `Add to list`; the footer
+  says the step may not run in FCT.
+- Test output stays in `View log` and **never** enters the DUT report -
+  no DUT was tested.  Only a formal FCT run writes the CLI log to the
+  report.
+
+### Third-party GUI guard
+
+MTK launches the GUI; it never closes it.  Before launching, MTK checks
+whether the same executable is already running.  If it is, a dialog
+offers:
+
+- `Continue in existing GUI` - no new window; the operator continues in
+  the existing one.
+- `Close GUI, then MTK relaunches` - MTK does nothing until the operator
+  closes it, polls the process, and launches a fresh window after it
+  disappears.
+- `Cancel` - the step fails.
+
+### Node 06 and the DUT report
+
+Node 06 lists every node-03 item.  Select a row and choose `Insert
+Firmware Flash…`, then `Insert before this step` or `Insert after this
+step`.  CLI items become `Console.cli` rows; GUI items become
+`ExternalGui.flash` rows; both carry a snapshot of the 03 item.  A
+default sequence with no flash rows is filled in 03 list order.
+
+A formal FCT run records command, working directory, stdout/stderr,
+exit code, matched keyword, duration and timestamp per CLI item.  A GUI
+item opens its `Operator message` Go / Stop first (when filled), launches
+the GUI, then waits for the operator's `PASS` / `FAIL`; that answer is the
+flash verdict.  The DUT report PDF adds a `Firmware Flash` chapter: one
+sub-chapter per item, in FCT order (not 03 order), titled with the item
+name and `FCT #`.
+Short logs print in full; logs over 200 lines or 16 KB keep ±20 lines
+around each pass / fail keyword hit.  Pass keywords are green, fail
+keywords red.
 
 ## Node 04 - Station Resources
 
@@ -347,16 +442,20 @@ names.
 
 | Region | What it holds |
 |---|---|
-| Sticky header | one mono plan/station/config-time line, then the green match strip (`3 instruments answered *IDN?`, fixture type, rail/clock counts) with `Details`, and `Check availability` / `Acquire configuration from Station` |
-| `ATE FIXTURE` / `POWER` | the eight fixture signals (read-only) and the power source, PSU limits, fixture relay and first rails |
-| `ICT` | one full-width card with `Power nets` / `Clocks` / `Rails` tabs; only the active tab draws, each has an `Open editor` affordance |
-| `CONSOLE` / `NETWORKING` | two folded bars that expand in place; folded, they keep their count, state and `Use in this plan` |
+| Sticky header | the mono plan/station line, `Refresh from Station`, the green match strip (fixture type, rail/clock counts, instrument capacity) and the red requirements strip |
+| `INSTRUMENTS` | the enabled instrument list and `Check availability`; the result is a read-only status line (Virtual mode answers all available) |
+| `ATE FIXTURE` / `POWER` | the eight fixture signals (read-only) and the power source, PSU voltage/current, fixture relay, prompt lines and first rails |
+| `ICT` | one full-width card with `Power nets` / `Clocks` / `Rails` tabs; only the active tab draws its own columns |
+| `FCT` | the `CONSOLE` and `NETWORKING` folded bars; `NETWORKING` holds Host/DUT identity, the Wi-Fi path and the three `Use` flags |
 | Bottom bar | the plan-parameter summary (DUT power, nets, clocks, rails) and any note |
 
 - **Capability is read-only, assignment is editable** (FV-34): the rack,
   fixture and peripherals are mirrored from the Equipment page; the
-  net→channel rows, clock rows, rail rows and power source are plan data
-  edited here.
+  net→channel rows, clock rows, rail rows, power source and Wi-Fi path
+  are plan data edited here.
+- **Node 04 has no test limits** (M197): nominal voltage/frequency and
+  channel assignment only. Node 05 seeds and owns `R-GND ≥ V_PSU /
+  I_limit`, `Power Voltage ±0.1 %` and `Clock ±50 ppm`.
 - **The requirements diff is always visible** (FV-63): when the plan uses
   a resource the station cannot provide, a red strip under the match strip
   lists every missing item as `code: message`. Saving is never blocked,

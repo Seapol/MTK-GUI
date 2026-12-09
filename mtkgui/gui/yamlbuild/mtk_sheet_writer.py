@@ -122,14 +122,14 @@ def _source_note(design: dict) -> str:
 def _power_on_steps(model) -> list[str]:
     """The Station Resources power-on steps, when the model carries them.
 
-    M103 finding: :class:`~mtkgui.gui.yamlbuild.equipment_config.
-    EquipmentConfig` holds ``prompt_on`` / ``prompt_off`` but **no**
+    M103 finding: :class:`~mtkgui.gui.yamlbuild.station_resource.
+    StationResource` holds ``prompt_on`` / ``prompt_off`` but **no**
     ``steps`` list, so this returns ``[]`` today and the writer takes
     the contract R15 empty branch (``Voltage!A3:A5`` omitted, Info row
     ``none defined``).  Kept accessor-driven so node 04 can grow the
     field without touching the writer.
     """
-    getter = getattr(model, "get_equipment_config", None)
+    getter = getattr(model, "get_station_resource", None)
     if getter is None:
         return []
     steps = getattr(getter(), "steps", None) or ()
@@ -276,7 +276,7 @@ _TRAILING_DOCUMENTATION = (
 
 _POWER_ON_NOTE = (
     "Mirrored from Station Resources -> Power On/Off DUT "
-    "(equipment_config.power_on_off.steps) and shown at the top of the "
+    "(station_resource.power_on_off.steps) and shown at the top of the "
     "Voltage sheet. Read-only here: edit them in the GUI. Route C import "
     "ignores this block. May be empty: the step lines are then omitted "
     "and a warning is shown (recommended to fill even on a fully "

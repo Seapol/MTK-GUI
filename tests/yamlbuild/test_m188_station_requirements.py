@@ -9,13 +9,13 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from mtkgui import station_config  # noqa: E402
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     SOURCE_PSU,
-    EquipmentConfig,
+    StationResource,
     PowerRow,
 )
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
-    EquipmentConfigPanel,
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
+    StationResourcePanel,
 )
 from mtkgui.gui.yamlbuild.flow_view import YamlBuildFlowView  # noqa: E402
 from mtkgui.station_config import StationIssue  # noqa: E402
@@ -45,8 +45,8 @@ def _adapter_only_station() -> dict:
     }
 
 
-def _psu_plan() -> EquipmentConfig:
-    cfg = EquipmentConfig()
+def _psu_plan() -> StationResource:
+    cfg = StationResource()
     cfg.check_run = True
     cfg.source = SOURCE_PSU
     cfg.power_rows = [PowerRow(net="VDD1", channel="daqm908a_1:1")]
@@ -60,7 +60,7 @@ def test_check_plan_yields_instrument_missing_n5747a():
 
 
 def test_panel_red_strip_lists_the_missing_code(qapp):
-    panel = EquipmentConfigPanel(
+    panel = StationResourcePanel(
         station_provider=lambda: _adapter_only_station())
     try:
         panel.set_values(_psu_plan())
@@ -110,7 +110,7 @@ def test_run_gate_refuses_on_error_and_proceeds_on_warnings(qapp, monkeypatch):
 
 
 def test_saving_with_missing_resources_is_still_allowed(qapp):
-    panel = EquipmentConfigPanel(
+    panel = StationResourcePanel(
         station_provider=lambda: _adapter_only_station())
     try:
         panel.set_values(_psu_plan())

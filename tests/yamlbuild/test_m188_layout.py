@@ -10,19 +10,19 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication, QTabWidget  # noqa: E402
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     RESOURCE_TOTALIZER,
     SOURCE_PSU,
     ClockRow,
-    EquipmentConfig,
+    StationResource,
     PowerRow,
 )
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
-    EquipmentConfigPanel,
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
+    StationResourcePanel,
 )
 
-_MODULE_FILE = Path(EquipmentConfigPanel.__module__ and
-                    __import__("mtkgui.gui.yamlbuild.equipment_panel",
+_MODULE_FILE = Path(StationResourcePanel.__module__ and
+                    __import__("mtkgui.gui.yamlbuild.station_panel",
                                fromlist=["x"]).__file__)
 
 
@@ -31,16 +31,16 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def _panel(**kwargs) -> EquipmentConfigPanel:
-    panel = EquipmentConfigPanel(**kwargs)
+def _panel(**kwargs) -> StationResourcePanel:
+    panel = StationResourcePanel(**kwargs)
     panel.resize(*panel.PREFERRED_DIALOG_SIZE)
     panel.show()
     return panel
 
 
-def _allocated() -> EquipmentConfig:
+def _allocated() -> StationResource:
     """The test_v2_10_equipment fixture: a fully valid PSU plan."""
-    cfg = EquipmentConfig()
+    cfg = StationResource()
     cfg.check_run = True
     cfg.power_rows = [PowerRow(net="VDD1", channel="daqm908a_1:1")]
     cfg.clock_rows = [ClockRow(net="CLK1", nominal_hz=32768,
@@ -54,13 +54,13 @@ def test_exposes_the_single_screen_grid(qapp):
         assert panel.PREFERRED_DIALOG_SIZE == (1408, 876)
         assert panel.match_strip is not None
         assert panel.btn_check.text() == "Check availability"
-        assert panel.btn_acquire.text() == \
-            "Acquire configuration from Station"
+        assert panel.btn_refresh_station.text() == "Refresh from Station"
         assert panel.ate_fixture_card.lbl_title.text() == "ATE FIXTURE"
         assert panel.power_card.lbl_title.text() == "POWER"
         assert panel.ict_card.lbl_title.text() == "ICT"
         assert isinstance(panel.ict_tabs, QTabWidget)
         assert panel.ict_tabs.count() == 3
+        assert panel.fct_group is not None
         assert panel.console_bar.lbl_title.text() == "CONSOLE"
         assert panel.networking_bar.lbl_title.text() == "NETWORKING"
     finally:
@@ -120,4 +120,4 @@ def test_no_module_tile_or_open_module_remains():
     source = _MODULE_FILE.read_text(encoding="utf-8")
     assert "ModuleTile" not in source
     assert "open_module" not in source
-    assert not hasattr(EquipmentConfigPanel, "open_module")
+    assert not hasattr(StationResourcePanel, "open_module")

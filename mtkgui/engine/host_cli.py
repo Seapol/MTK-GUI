@@ -132,8 +132,16 @@ class HostCliRunner:
             env_extra: dict | None = None,
             regex_extracts: dict | None = None,
             require_exit_zero: bool = False,
-            split_stderr: bool = True) -> HostCliResult:
-        """Render, execute and judge one command template."""
+            split_stderr: bool = True,
+            idle_timeout: bool = False) -> HostCliResult:
+        """Render, execute and judge one command template.
+
+        ``idle_timeout`` switches the timeout from total wall time to
+        "no new output for timeout_s": a chatty command may run as long
+        as it keeps printing; a silent command is killed after the
+        configured idle window.  This is the Firmware Flash CLI mode;
+        ordinary commands keep the historical total-time timeout.
+        """
         command = render_template(template, params or {})
         env = None
         if env_extra:
@@ -150,6 +158,7 @@ class HostCliRunner:
         lines: list = []
         err_lines: list = []
         start = time.monotonic()
+        last_output = [start]
         # collector threads: both pipes are read concurrently so a
         # chatty stderr can never deadlock against stdout polling
         out = proc.stdout
@@ -160,28 +169,58 @@ class HostCliRunner:
                 sink.append(f"{prefix}{line.rstrip(chr(13) + chr(10))}"
                             if prefix else line.rstrip("\r\n"))
 
-        t_out = threading.Thread(target=_pump, args=(out, lines),
+        def _pump_chars(stream, sink, prefix=""):
+            """Idle mode: update the clock on every character."""
+            buf = ""
+            while True:
+                char = stream.read(1)
+                if not char:
+                    break
+                last_output[0] = time.monotonic()
+                if char == "\n":
+                    sink.append(f"{prefix}{buf}" if prefix else buf)
+                    buf = ""
+                elif char != "\r":
+                    buf += char
+            if buf:
+                sink.append(f"{prefix}{buf}" if prefix else buf)
+
+        pump = _pump_chars if idle_timeout else _pump
+        t_out = threading.Thread(target=pump, args=(out, lines),
                                  daemon=True)
         t_err = (threading.Thread(
-            target=_pump, args=(err, err_lines, "[stderr] "))
+            target=pump, args=(err, err_lines, "[stderr] "))
             if err is not None else None)
         t_out.start()
         if t_err:
             t_err.start()
 
         killed = False
-        try:
-            proc.wait(timeout=max(timeout_s, 0.1))
-            killed = False
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-            killed = True
+        idle_killed = False
+        if idle_timeout:
+            idle_s = max(float(timeout_s or 60.0), 0.1)
+            while proc.poll() is None:
+                if time.monotonic() - last_output[0] >= idle_s:
+                    proc.kill()
+                    proc.wait()
+                    killed = True
+                    idle_killed = True
+                    break
+                time.sleep(0.05)
+        else:
+            try:
+                proc.wait(timeout=max(timeout_s, 0.1))
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                killed = True
         t_out.join(2.0)
         if t_err:
             t_err.join(2.0)
         lines.extend(err_lines)
-        if killed:
+        if idle_killed:
+            lines.append(f"{TIMEOUT_MARK} after {idle_s:g}s without output")
+        elif killed:
             lines.append(f"{TIMEOUT_MARK} after {timeout_s}s")
         exit_code = proc.returncode if proc.returncode is not None else -1
         elapsed = time.monotonic() - start
@@ -189,6 +228,11 @@ class HostCliRunner:
         verdict, reason = judge_keywords(
             lines, require_exit_zero=require_exit_zero,
             exit_code=exit_code)
+        if killed:
+            reason = (f"CLI idle timeout: no output for {idle_s:g}s"
+                      if idle_killed
+                      else f"timeout after {timeout_s}s")
+            verdict = "Fail"
         items = extract_items(lines, regex_extracts)
         self._log(
             f"{self._identity()} host_cli: {command} | "

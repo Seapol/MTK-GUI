@@ -1318,6 +1318,8 @@ class MainWindow(QMainWindow):
         self._yaml_wizard.equipment_provider = yb.equipment_provider
         # M187: the resume strip reads the station through this provider.
         self._yaml_wizard.station_provider = lambda: self._station_config
+        self._yaml_wizard.set_virtual_mode(
+            self.role == ROLE_SUPERVISOR and self.mode == "Virtual")
         self._yaml_wizard.refresh_resume_strip()
         # M159: node 06 imports the steps captured in the console
         self._yaml_wizard.capture_buffer = self.capture_buffer
@@ -2578,7 +2580,7 @@ class MainWindow(QMainWindow):
                 "Station compat: skipped (no station config)")
             return
         from . import station_config
-        plan = self.yaml_build_page.model.get_equipment_config()
+        plan = self.yaml_build_page.model.get_station_resource()
         config = self._yaml_config or {}
         console_names = [
             str(entry.get("name") or "")
@@ -2927,7 +2929,7 @@ class MainWindow(QMainWindow):
         )
         from mtkgui.project_config import _ict_step_from_yaml
 
-        cfg = model.get_equipment_config()
+        cfg = model.get_station_resource()
         if not (cfg.power_rows or cfg.clock_rows or cfg.rails.rows):
             return canonical_ict_sequence(
                 model.imported.get("testable_nets") or {}, previous,

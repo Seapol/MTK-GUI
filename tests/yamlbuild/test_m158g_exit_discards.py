@@ -78,7 +78,7 @@ def test_node02_edit_never_reaches_the_model(qapp, monkeypatch):
 def test_equipment_edit_is_discarded(qapp, monkeypatch):
     wizard = _wizard(qapp)
     try:
-        before = wizard.model.get_equipment_config()
+        before = wizard.model.get_station_resource()
         assert before.source == "psu"
         panel = wizard._panels["equipment"]
         prompts: list = []
@@ -91,12 +91,12 @@ def test_equipment_edit_is_discarded(qapp, monkeypatch):
 
         def act(dialog):
             panel.src_adapter.setChecked(True)      # writes through at once
-            assert wizard.model.get_equipment_config().source == "adapter"
+            assert wizard.model.get_station_resource().source == "adapter"
             _exit(dialog)
 
         _run_dialog(wizard, "equipment", act)
         assert prompts == [True]
-        assert wizard.model.get_equipment_config().source == "psu"
+        assert wizard.model.get_station_resource().source == "psu"
         assert panel.src_psu.isChecked()
     finally:
         wizard.deleteLater()

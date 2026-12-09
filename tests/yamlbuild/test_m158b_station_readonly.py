@@ -14,9 +14,9 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import (QApplication,  # noqa: E402
                                QCheckBox, QLabel, QLineEdit, QPushButton)
 
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
     PERIPHERAL_LABELS,
-    EquipmentConfigPanel,
+    StationResourcePanel,
 )
 
 HINT = "Station-level settings — configured on the Equipment page."
@@ -32,7 +32,7 @@ def _labels(widget) -> list[str]:
 
 
 def test_fixture_page_is_read_only_with_open_equipment_button(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         page = panel.page("fixture")
         assert page.findChildren(QLineEdit) == []
@@ -49,19 +49,20 @@ def test_fixture_page_is_read_only_with_open_equipment_button(qapp):
 
 
 def test_peripheral_page_uses_host_pc_labels(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         page = panel.page("periph")
-        assert page.findChildren(QCheckBox) == []
-        assert HINT in _labels(page)
+        # M197: the three project Use flags are editable; the DUT serial
+        # console entry is gone (Console belongs to the FCT group).
+        assert len(page.findChildren(QCheckBox)) == 3
         texts = [panel.periph_labels[key].text()
                  for key, _label in PERIPHERAL_LABELS]
         assert texts == [
             "Wi-Fi (Host PC Wi-Fi adapter)",
             "Bluetooth (Host PC Bluetooth adapter)",
             "Router (bench router)",
-            "DUT serial console (USB on Host PC)",
         ]
+        assert panel.edit_dut_mac.placeholderText() == "Optional DUT MAC"
         buttons = [b.text() for b in page.findChildren(QPushButton)]
         assert "Open Equipment page" in buttons
     finally:
@@ -69,7 +70,7 @@ def test_peripheral_page_uses_host_pc_labels(qapp):
 
 
 def test_open_equipment_button_emits_signal(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         seen: list = []
         panel.equipment_page_requested.connect(lambda: seen.append(True))
@@ -90,7 +91,7 @@ def test_station_provider_values_feed_the_mirror(qapp):
             "peripherals": {"wifi": {"declared": True}},
         }}
 
-    panel = EquipmentConfigPanel(equipment_provider=provider)
+    panel = StationResourcePanel(equipment_provider=provider)
     try:
         assert panel.port1.text() == "901"
         assert panel.port2.text() == "902"

@@ -19,8 +19,8 @@ from PySide6.QtWidgets import (  # noqa: E402
     QTableWidget,
 )
 
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
-    EquipmentConfigPanel,
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
+    StationResourcePanel,
     PERIPHERAL_LABELS,
 )
 
@@ -30,8 +30,8 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def _panel(qapp) -> EquipmentConfigPanel:
-    panel = EquipmentConfigPanel()
+def _panel(qapp) -> StationResourcePanel:
+    panel = StationResourcePanel()
     panel.apply_parsed_nets({
         "route": "excel", "gate_ok": True, "gate_error": "",
         "power_nets": [f"VDD_{i}" for i in range(1, 17)],
@@ -55,7 +55,7 @@ def test_ict_tabs_host_the_three_tables(qapp):
         panel.deleteLater()
 
 
-def test_peripheral_rows_show_all_four_entries(qapp):
+def test_peripheral_rows_show_all_three_entries(qapp):
     panel = _panel(qapp)
     try:
         panel.networking_bar.header.setChecked(True)
@@ -68,17 +68,16 @@ def test_peripheral_rows_show_all_four_entries(qapp):
             "Wi-Fi (Host PC Wi-Fi adapter)",
             "Bluetooth (Host PC Bluetooth adapter)",
             "Router (bench router)",
-            "DUT serial console (USB on Host PC)",
         ]
         spacing = labels[0].fontMetrics().lineSpacing()
         for label, state in zip(labels, states):
             assert label.isVisible() and state.isVisible()
-            assert label.height() >= 2 * spacing
+            # one-line labels are correct here; what must never happen is a
+            # label squeezed below the height its own text asks for.
+            assert label.height() >= label.sizeHint().height()
             assert state.text() == "off"
-        # rows never overlap: compare row 0 with row 1 in the same column
-        for index in (0, 1):
-            top = labels[index]
-            below = labels[index + 2]
+        # rows never overlap: compare each row with the next one
+        for top, below in zip(labels, labels[1:]):
             y_top = top.mapTo(panel, QPoint(0, 0)).y()
             y_below = below.mapTo(panel, QPoint(0, 0)).y()
             assert y_top + top.height() <= y_below

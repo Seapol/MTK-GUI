@@ -255,6 +255,17 @@ class FctContext:
     #: v2-15 D: node 03 firmware config (``firmware.<slot>``) — the single
     #: source for a FLASH step's method + CLI/GUI fields.
     firmware: dict = field(default_factory=dict)
+    #: node 03 item snapshots captured by the FCT run, in sequence order;
+    #: the DUT report renders them as the Firmware Flash chapter.
+    flash_logs: list = field(default_factory=list)
+    #: optional callable(step, tool_path) -> "continue" | "relaunch" |
+    #: anything else.  The GUI guard never closes the operator's process.
+    gui_guard: object = None
+    #: optional callable(step) -> bool.  Formal FCT GUI flashing asks the
+    #: operator PASS / FAIL after the third-party tool finishes; Test mode
+    #: leaves this None because it only proves the tool launches.
+    flash_verdict: object = None
+
     #: M160: headless demo only — the RF ENVIRONMENT is simulated when
     #: no real access point exists.  The GUI runner never sets this.
     rf_demo: bool = False
@@ -1156,31 +1167,89 @@ def execute_fct_step(step: FctStep, ctx: FctContext) -> FctOutcome:
 
 
 def _flash_once(step: FctStep, ctx: FctContext) -> FctOutcome:
-    """v2-15 D: a FLASH step is slot-driven — ``params.slot`` + the step
-    timeout; the method + CLI/GUI fields come from node 03
-    ``firmware.<slot>`` (the step's legacy fields are a fallback)."""
-    slot = str((step.params or {}).get("slot") or "fat")
+    """A FLASH step is item-driven (node 03) or legacy slot-driven.
+
+    New rows carry ``params.firmware_item``; legacy rows keep
+    ``params.slot`` + ``ctx.firmware.<slot>``.  The shared executor
+    records every run in ``ctx.flash_logs`` for the DUT report.
+    """
+    params = dict(step.params or {})
+    item = params.get("firmware_item")
+    if isinstance(item, dict) and item:
+        return _flash_item_once(step, ctx, item)
+    slot = str(params.get("slot") or "fat")
     fw = dict((ctx.firmware or {}).get(slot) or {})
     if fw.get("enabled") is False:
         ctx.log(f"firmware slot '{slot}' is disabled")
         return FctOutcome(VERDICT_FAIL,
                           f"firmware slot '{slot}' is disabled")
-    # M160: ExternalGui.flash is the third-party GUI path; a legacy
-    # FLASH-shaped step without a category keeps the historic CLI
-    # fallback.
     default_method = ("gui" if step.category == CATEGORY_EXTERNAL_GUI
-                      else (step.params.get("flash_mode") or "cli"))
+                      else (params.get("flash_mode") or "cli"))
     method = str(fw.get("method") or default_method)
     if method == "gui":
         return _flash_gui_once(step, ctx, fw)
     return _flash_cli_once(step, ctx, fw, slot)
 
 
+def _record_flash(ctx: FctContext, step: FctStep, item: dict,
+                  result: dict) -> None:
+    """Append one flash run in FCT sequence order (DUT report source)."""
+    entry = dict(result)
+    entry["name"] = str(item.get("name") or step.name)
+    entry["fct_name"] = step.name
+    entry["method"] = str(item.get("method") or "cli")
+    entry["operator_message"] = str(item.get("operator_message") or "")
+    entry["item"] = dict(item)
+    try:
+        ctx.flash_logs.append(entry)
+    except Exception:      # noqa: BLE001 - a report list never fails a step
+        pass
+
+
+def _flash_item_once(step: FctStep, ctx: FctContext,
+                     item: dict) -> FctOutcome:
+    """Run one node-03 item through the shared Test/FCT executor."""
+    from .firmware_flash import run_item
+
+    message = str(item.get("operator_message") or "").strip()
+
+    def _confirm(_item):
+        if ctx.human_confirm is None:
+            return False
+        return bool(ctx.human_confirm(step))
+
+    def _guard(_item):
+        if ctx.gui_guard is None:
+            return "continue"
+        return ctx.gui_guard(step,
+                             str((_item.get("gui") or {}).get("tool_path")
+                                 or ""))
+
+    gui = str(item.get("method") or "") == "gui"
+
+    def _verdict(_item):
+        if ctx.flash_verdict is not None:
+            return bool(ctx.flash_verdict(step))
+        if ctx.human_confirm is None:
+            return False
+        return bool(ctx.human_confirm(step))
+
+    result = run_item(item, confirm=_confirm if message else None,
+                      guard=_guard if gui else None,
+                      verdict_confirm=_verdict if gui else None,
+                      log_sink=ctx.log,
+                      timeout_s=float(step.timeout_s or 30.0))
+    _record_flash(ctx, step, item, result)
+    verdict = str(result.get("verdict") or VERDICT_ERROR)
+    reason = str(result.get("reason") or "")
+    ctx.log(f"{step.name}: {verdict} ({reason})")
+    return FctOutcome(verdict, reason,
+                      list(result.get("lines") or []))
+
+
 def _flash_cli_once(step: FctStep, ctx: FctContext, fw: dict,
                     slot: str) -> FctOutcome:
-    """CLI flash: run the node-03 command over the step channel and judge
-    the pass/fail keywords (legacy step command/keywords are a fallback
-    for sequences built before the firmware node existed)."""
+    """Legacy CLI flash over the step channel."""
     cli = dict(fw.get("cli") or {})
     command = str(cli.get("command") or step.command or "")
     if not command.strip():
@@ -1199,6 +1268,7 @@ def _flash_cli_once(step: FctStep, ctx: FctContext, fw: dict,
                          step.timeout_s or 30.0, ctx, [])
 
 
+
 def _flash_gui_once(step: FctStep, ctx: FctContext,
                     fw: dict) -> FctOutcome:
     """GUI flash: launch (or reuse) the node-03 GUI tool, then take the
@@ -1214,6 +1284,9 @@ def _flash_gui_once(step: FctStep, ctx: FctContext,
                 return FctOutcome(VERDICT_FAIL,
                                   f"flash GUI launch failed: {detail}")
             ctx.log(f"flash GUI {detail}")
+    # Legacy slot-driven GUI flash keeps the historical Go / Stop
+    # contract.  Node-03 item-driven flash uses the formal PASS / FAIL
+    # verdict in ``_flash_item_once``.
     if ctx.human_confirm is None:
         return FctOutcome(VERDICT_ERROR, "no confirm hook bound")
     go = bool(ctx.human_confirm(step))
@@ -1457,6 +1530,10 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
         if step.category == CATEGORY_CONSOLE and step.type == "cli":
             # M160: Console.cli is the CLI burn path (e.g. uuu.exe) -
             # it runs ON THE HOST PC, exactly like a host CLI row.
+            # New node-03 items carry the full item snapshot.
+            item = (step.params or {}).get("firmware_item")
+            if isinstance(item, dict) and item:
+                return _flash_item_once(step, ctx, item)
             cmd = str(step.command or "").strip()
             if not cmd:
                 return FctOutcome(VERDICT_ERROR,

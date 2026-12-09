@@ -8,7 +8,6 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QComboBox  # noqa: E402
 
 from mtkgui.ict.netparse.model import (NetRecord, ParseNetsResult)  # noqa: E402
 from mtkgui.gui.yamlbuild.parse_nets_v2 import (  # noqa: E402
@@ -74,30 +73,23 @@ def _panel_with_rows():
     return panel
 
 
-def test_category_change_moves_row():
+def test_power_clock_gnd_split():
     panel = _panel_with_rows()
-    assert panel.table.rowCount() == 3          # Power / SE Clock / GND
+    assert panel.table.rowCount() == 1          # Power
+    assert panel.table_clock.rowCount() == 2    # SE Clock + GND
     assert panel.table_other.rowCount() == 1    # Other
-    # change "VDD1" (Power, left) to Other -> moves to the right table
-    combo = panel.table.cellWidget(0, 1)
-    assert isinstance(combo, QComboBox)
-    combo.setCurrentText("Other")
-    assert panel.table.rowCount() == 2
-    assert panel.table_other.rowCount() == 2
-    other_names = {panel.table_other.item(r, 0).text()
-                   for r in range(panel.table_other.rowCount())}
-    assert other_names == {"EN", "VDD1"}
+    assert panel.table_other.item(0, 0).text() == "EN"
 
 
 def test_route_b_category_readonly():
     panel = ParseNetsV2Panel()
     ok, _err = panel.load_route_b(VARIANT)
     assert ok
-    assert panel.table.rowCount() == 17         # 16 Power + 1 SE Clock
-    # the Category cell is a read-only item, not an editable combo
-    assert panel.table.cellWidget(0, 1) is None
-    item = panel.table.item(0, 1)
-    assert item.text() == "Power"
+    assert panel.table.rowCount() == 16        # 16 Power
+    assert panel.table_clock.rowCount() == 1    # 1 SE Clock
+    # every cell is read-only in a preview route
+    assert panel.table.cellWidget(0, 2) is None
+    item = panel.table.item(0, 0)
     assert not (item.flags() & item.flags().ItemIsEditable)
     # the right table is greyed with the named note
     assert not panel.table_other.isEnabled()

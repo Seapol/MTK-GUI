@@ -419,6 +419,124 @@ def _conflict_banner(message: str) -> str:
             f"{esc(message)}</small></font></b></td></tr></table>")
 
 
+def _flash_log_excerpt(lines: list[str], pass_kw: list[str],
+                       fail_kw: list[str]) -> tuple[list[str], bool]:
+    """Full short log, else keyword context (§ PDF log rule).
+
+    The threshold is 200 lines / 16 KB; over it, every pass/fail keyword
+    hit keeps ±20 lines and disjoint windows are merged.  Returns
+    ``(lines, truncated)``.
+    """
+    import re
+    text = "\n".join(lines)
+    if len(lines) <= 200 and len(text.encode("utf-8")) <= 16 * 1024:
+        return list(lines), False
+    hits: list[int] = []
+    for index, line in enumerate(lines):
+        low = line.lower()
+        if any(kw and kw.lower() in low for kw in (*pass_kw, *fail_kw)):
+            hits.append(index)
+    if not hits:
+        return list(lines[:200]), True
+    windows = [(max(0, i - 20), min(len(lines) - 1, i + 20)) for i in hits]
+    merged: list[tuple[int, int]] = []
+    for start, end in windows:
+        if merged and start <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    out: list[str] = []
+    for number, (start, end) in enumerate(merged):
+        if start > 0:
+            out.append("[… omitted …]")
+        out.extend(lines[start:end + 1])
+        if end < len(lines) - 1:
+            out.append("[… omitted …]")
+    return out, True
+
+
+def _highlight_keywords(line: str, pass_kw: list[str],
+                        fail_kw: list[str]) -> str:
+    """Escape one log line and colour pass keywords green / fail red."""
+    import re
+    out = esc(line)
+    for keyword, colour in ((*((k, GREEN) for k in pass_kw),
+                             *((k, RED) for k in fail_kw))):
+        if not keyword:
+            continue
+        pattern = re.compile(re.escape(keyword), re.IGNORECASE)
+        out = pattern.sub(
+            lambda m, c=colour: (f"<b><font color='{c}'>"
+                                 f"{esc(m.group(0))}</font></b>"), out)
+    return out
+
+
+def firmware_flash_html(report) -> str:
+    """Section 3A: one sub-chapter per formal FCT flash run.
+
+    Order is the captured FCT sequence order.  GUI items show the
+    operator verdict only; CLI items carry their full command output
+    (short logs full, long logs keyword context with colour).
+    """
+    flashes = list(getattr(report, "firmware_flashes", None) or [])
+    if not flashes:
+        return ""
+    html = _sec('3A · Firmware Flash')
+    for index, entry in enumerate(flashes, start=1):
+        name = str(entry.get("name") or entry.get("fct_name") or "Flash")
+        method = str(entry.get("method") or "cli").upper()
+        verdict = str(entry.get("verdict") or "")
+        colour = GREEN if "PASS" in verdict.upper() else RED
+        command = str(entry.get("command") or "")
+        cwd = str(entry.get("working_dir") or "")
+        title = (f"3A.{index} · {esc(name)} · {esc(method)} · "
+                 f"<font color='{colour}'>{esc(verdict or 'UNKNOWN')}"
+                 f"</font>")
+        html += (f"<b><font color='{NAVY}'><small>{title}"
+                 f"</small></font></b>")
+        html += ("<table width='100%' cellspacing='0' cellpadding='3' "
+                 "border='0'>"
+                 f"<tr><td bgcolor='#eef2f6' width='18%'><small>"
+                 f"<b>COMMAND</b></small></td><td><small>{esc(command)}"
+                 f"</small></td></tr>"
+                 f"<tr><td bgcolor='#eef2f6'><small><b>WORKING DIR"
+                 f"</b></small></td><td><small>{esc(cwd)}</small></td></tr>"
+                 f"<tr><td bgcolor='#eef2f6'><small><b>EXIT CODE"
+                 f"</b></small></td><td><small>{esc(entry.get('exit_code'))}"
+                 f"</small></td></tr>"
+                 f"<tr><td bgcolor='#eef2f6'><small><b>MATCHED KEYWORD"
+                 f"</b></small></td><td><small>"
+                 f"{esc(entry.get('matched_keyword'))}</small></td></tr>"
+                 f"<tr><td bgcolor='#eef2f6'><small><b>DURATION"
+                 f"</b></small></td><td><small>"
+                 f"{esc(entry.get('duration_s'))} s</small></td></tr>"
+                 "</table>")
+        if method == "CLI":
+            item = entry.get("item") or {}
+            cli = item.get("cli") if isinstance(item, dict) else {}
+            pass_kw = list((cli or {}).get("pass_keywords") or [])
+            fail_kw = list((cli or {}).get("fail_keywords") or [])
+            lines = list(entry.get("lines") or [])
+            if not lines and entry.get("stdout"):
+                lines = str(entry.get("stdout")).splitlines()
+            excerpt, truncated = _flash_log_excerpt(lines, pass_kw, fail_kw)
+            body = "<br>".join(
+                _highlight_keywords(line, pass_kw, fail_kw)
+                for line in excerpt)
+            html += ("<table width='100%' cellspacing='0' cellpadding='4'>"
+                     "<tr><td bgcolor='#111827'><font color='#d7dde8'>"
+                     f"<small><tt>{body or '(no output)'}</tt></small>"
+                     "</font></td></tr></table>")
+            if truncated:
+                html += (f"<small><font color='{MUTED}'>Log shortened: "
+                         "pass/fail keyword context only.</font></small>")
+        else:
+            html += (f"<small><font color='{MUTED}'>GUI flash: operator "
+                     f"verdict — {esc(entry.get('reason'))}</font></small>")
+        html += "<br>"
+    return html
+
+
 def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
     """Style-A certificate markup (QTextDocument-safe tables only).
 
@@ -570,6 +688,7 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
         # ---- 3 detail (split per Test Method, 2026-10-16 user
         # direction: impedance / voltage / clock / sequence / other)
         f"<tr><td colspan='2'>{detail_html}</td></tr>"
+        f"<tr><td colspan='2'>{firmware_flash_html(report)}</td></tr>"
         # ---- seal (right aligned, between detail and sign-off)
         f"<tr><td colspan='2'>{_sec('4 · Inspection Seal')}"
         "<table width='100%' cellspacing='0' cellpadding='4'><tr>"

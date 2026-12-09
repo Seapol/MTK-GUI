@@ -14,12 +14,12 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import (QApplication,  # noqa: E402
                                QGroupBox)
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     INSTRUMENT_KEYS,
     INSTRUMENT_LABEL,
 )
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
-    EquipmentConfigPanel,
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
+    StationResourcePanel,
 )
 from mtkgui.gui.yamlbuild.parse_nets_v2_panel import (  # noqa: E402
     ParseNetsV2Panel,
@@ -45,7 +45,7 @@ def test_empty_route_a_parse_blocks_lock(qapp):
 
 # ------------------------------------------------------------ power page
 def test_power_page_uses_new_labels(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         assert panel.src_psu.text() == "PSU N5747A"
         assert panel.src_adapter.text() == "External DC power adaptor"
@@ -54,7 +54,7 @@ def test_power_page_uses_new_labels(qapp):
 
 
 def test_adapter_shows_note_and_grays_psu_settings(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         # M188: the POWER assignment is gated until the check runs
         panel.btn_check.click()
@@ -74,7 +74,7 @@ def test_adapter_shows_note_and_grays_psu_settings(qapp):
 
 
 def test_psu_group_is_named_settings_and_has_status(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         titles = [box.title()
                   for box in panel.page("power").findChildren(QGroupBox)]
@@ -96,7 +96,7 @@ def test_check_availability_reports_provider_status(qapp):
                 for key in INSTRUMENT_KEYS}
         return {"equipment": node}
 
-    panel = EquipmentConfigPanel(equipment_provider=provider)
+    panel = StationResourcePanel(equipment_provider=provider)
     try:
         panel.btn_check.click()
         status = panel._check_status

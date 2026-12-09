@@ -185,7 +185,7 @@ def walk_96317(app, cfg, shared_state: dict) -> dict:
         if nom > 0:
             row.min_v = round(nom * 0.98, 4)
             row.max_v = round(nom * 1.02, 4)
-    model.set_equipment_config(eq)
+    model.set_station_resource(eq)
     if not eq.power_rows:
         fail(name, 4, "equipment config has no power rows")
     ok(name, 4,
@@ -360,7 +360,7 @@ def walk_route_c(app, cfg, shared_state) -> dict:
     model.set_channel_allocation(yb.channel_alloc.collect())
     wizard.goto("equipment")
     equip = wizard._panels["equipment"]
-    model.set_equipment_config(equip.values())
+    model.set_station_resource(equip.values())
 
     # step 1b: export the MTK ICT Excel Sheet (Route C deliverable)
     out_xlsx = ROOT / cfg["sheet"]
@@ -414,7 +414,7 @@ def walk_route_c(app, cfg, shared_state) -> dict:
     # step 4: node 04 equipment dialogs
     wizard.goto("equipment")
     eq = equip.values()
-    model.set_equipment_config(eq)
+    model.set_station_resource(eq)
     ok(name, 4, f"equipment config (source={eq.source})")
 
     # step 5: node 05 build ICT
@@ -516,7 +516,7 @@ def walk_imx93(app, cfg) -> dict:
        f"replay parse: {len(parsed.get('power_nets') or [])} power, "
        f"{len(parsed.get('clock_nets') or [])} clock nets")
     ok(name, 3, "firmware panel present")
-    eq = model.get_equipment_config()
+    eq = model.get_station_resource()
     ok(name, 4, f"equipment config rows: power="
                 f"{len(getattr(eq, 'power_rows', []) or [])}")
     ok(name, 5, f"ICT cases from YAML: "

@@ -1,17 +1,18 @@
 # -*- coding: utf-8 -*-
-"""v2 node 02 Parse nets — headless model and collapse (Qt-free).
+"""Node 02 Parse nets — headless model (Qt-free).
 
-The v2 parse-nets node collapses every net to exactly four classes
-**Power / SE Clock / GND / Other** and shows one shared column schema
-``Net Name · Category · Sub-type · Test Point · Nominal · Limits ·
-Confidence`` across two tables (Parsed Nets = Power/SE Clock/GND,
-Other Nets = Other).
+The node owns exactly two ICT decisions:
 
-Route A (SPF + NET + BoM) collapses a :class:`ParseNetsResult`; Route B
-(ICT Excel) collapses a :class:`RouteBResult` from
-:mod:`mtkgui.ict.netparse.route_b`; Route C (MTK ICT Excel Sheet)
-collapses a :class:`RouteCResult` from
-:mod:`mtkgui.ict.netparse.route_c`.
+* the net class: **Power / SE Clock / GND / Other**;
+* the nominal value (editable, advisory — never a gate).
+
+Limits, impedance expectations and test-method thresholds belong to node
+05.  ``POWER IN`` and ``Test Point`` are declarations consumed by node
+04; the node never silently writes a value into YAML from a weak guess.
+
+Route A (SPF + NET + BoM) builds the full picture.  Route B (traditional
+ICT Excel) and Route C (MTK-authored ICT sheet) are read-only previews:
+they have no Other table and no Parse / Auto-sort actions.
 """
 from __future__ import annotations
 
@@ -29,16 +30,22 @@ from mtkgui.ict.netparse.route_c import RouteCResult
 
 NA = "NA"
 
-#: the four collapsed categories, in table order
 V2_CATEGORIES = (CATEGORY_POWER, CATEGORY_SE_CLOCK, CATEGORY_GND,
                  CATEGORY_OTHER)
 
-#: columns shared by both tables (§3.2); M175 appends the operator's
-#: primary-input declaration as index 7 so 0..6 stay positionally valid
-V2_COLUMNS = ("Net Name", "Category", "Sub-type", "Test Point",
-              "Nominal", "Limits", "Confidence", "Primary Input")
+#: Power table (left top)
+POWER_COLUMNS = ("Net Name", "Tree Position", "Test Point", "Nominal",
+                 "Evidence", "POWER IN")
+#: Clock & GND table (left bottom)
+CLOCK_GND_COLUMNS = ("Net Name", "Class", "Test Point", "Nominal",
+                     "Evidence")
+#: Other table (right)
+OTHER_COLUMNS = ("Net Name", "Category", "Evidence")
+#: kept for older callers/tests: the widest schema
+V2_COLUMNS = POWER_COLUMNS
 
-#: M175: the per-row declaration - n/a by default, at most one net per slot
+#: the operator's declaration uses a free list; the legacy slots remain
+#: readable for old YAML but are never written by this node.
 PRIMARY_INPUT_CHOICES = (("n/a", 0), ("Primary Input 1", 1),
                          ("Primary Input 2", 2), ("Primary Input 3", 3))
 PRIMARY_INPUT_LABELS = {0: "n/a", 1: "Primary Input 1",
@@ -46,49 +53,55 @@ PRIMARY_INPUT_LABELS = {0: "n/a", 1: "Primary Input 1",
 
 ROUTE_A = "files"
 ROUTE_B = "excel"
-#: M102 Route C: the MTK-authored sheet, parsed on node 01
 ROUTE_C = "mtk_sheet"
+
+#: test point selectors may only choose these prefixes
+TEST_POINT_PREFIXES = ("TP", "CP")
+#: POWER IN may choose connectors / jumpers / test points / CP
+POWER_IN_PREFIXES = ("J", "JP", "SJ", "P", "TP", "CP")
+#: the grey fallbacks shown when a net has no legal point
+GREY_FALLBACK_PREFIXES = ("R", "C", "L", "U", "D", "Q", "Y")
 
 
 @dataclass
 class V2NetRow:
-    """One collapsed net row (single column schema, both routes)."""
+    """One collapsed net row."""
 
     name: str
     category: str          # Power / SE Clock / GND / Other
-    sub_type: str          # route A: net_type / sub_class; B: block
+    sub_type: str = ""
     test_point: str = NA
     nominal: str = NA
-    limits: str = NA
     confidence: str = NA
     route: str = ROUTE_A
-    #: M173: the workbook's expected R-GND value in ohms (0 = none) -
-    #: evidence for node 04, never the ICT threshold itself
-    impedance_expect: float = 0.0
-    #: M174: the NET member tokens behind this net (route A / NET
-    #: merge); empty when unknown - node 04's input-rail evidence reads
-    #: them
     members: list[str] = field(default_factory=list)
-    #: M175: the operator's primary-input declaration (0 = n/a, 1..3 =
-    #: the slot); the algorithm only suggests, it never sets this
+    #: legacy declaration slot (read-only compatibility)
     primary_input: int = 0
+    #: operator declaration: ``NA``, one pin, or "J60.1, J60.2"
+    power_in: str = NA
+    #: every legal pin for this net's POWER IN dropdown
+    power_in_pins: list[str] = field(default_factory=list)
+    #: every legal test point for this net
+    test_point_pins: list[str] = field(default_factory=list)
+    #: P1 / P2 ... from the parser's power-tree rank (Route A only)
+    tree_position: str = ""
+    #: NAME / BOM / PDF / MTK sheet
+    evidence: str = ""
+    #: AUTO / WEAK / REVIEW / NOM?
+    status: str = "AUTO"
+    #: advisory warnings (never blocks Lock & Next)
+    warnings: list[str] = field(default_factory=list)
+
+    def warning_text(self) -> str:
+        return " • ".join(self.warnings)
+
+    @property
+    def warning_count(self) -> int:
+        return len(self.warnings)
 
 
 @dataclass
 class V2ParseState:
-    """The collapsed parse result backing the node 02 panel.
-
-    Attributes:
-        rows:       Every net in collapsed order (Power / SE Clock /
-                    GND / Other).
-        route:      ``files`` (A) or ``excel`` (B).
-        gate_ok:    Route A: always True (the netlist has no impedance/
-                    voltage split to contradict); Route B: the
-                    impedance/voltage power-set consistency gate.
-        gate_error: Named mismatch description ("" when OK).
-        skipped:    ``(net name, reason)`` for Route B rejections.
-    """
-
     rows: list[V2NetRow] = field(default_factory=list)
     route: str = ROUTE_A
     gate_ok: bool = True
@@ -98,58 +111,35 @@ class V2ParseState:
     def count(self, category: str) -> int:
         return sum(1 for r in self.rows if r.category == category)
 
+    def warning_rows(self) -> int:
+        """Bottom summary counts NET ROWS, never individual issues."""
+        return sum(1 for r in self.rows if r.warnings)
+
     def summary(self) -> str:
         return (f"Power {self.count(CATEGORY_POWER)} · "
                 f"SE Clock {self.count(CATEGORY_SE_CLOCK)} · "
                 f"GND {self.count(CATEGORY_GND)} · "
                 f"Other {self.count(CATEGORY_OTHER)} · "
-                f"skipped {len(self.skipped)} rows")
+                f"WARNINGS {self.warning_rows()} · "
+                f"skipped {len(self.skipped)}")
 
 
-def collapse_route_a(result: ParseNetsResult) -> V2ParseState:
-    """Collapse a parsed netlist to the four v2 classes.
+def _prefix(token: str) -> str:
+    match = re.match(r"^([A-Za-z]+)", str(token or "").strip())
+    return match.group(1).upper() if match else ""
 
-    ``Diff Pair`` and ``Signal`` (plus control IO / others / every
-    filtered record) become **Other**; the pair partner stays recorded
-    inside the record for a later pairing node.
 
-    M174: every row keeps the record's NET member tokens
-    (``rec.members``) so node 04 sees the inlet pins behind a rail.
-    """
-    state = V2ParseState(route=ROUTE_A, gate_ok=True)
-    for rec in result.power:
-        state.rows.append(V2NetRow(
-            name=rec.name, category=CATEGORY_POWER,
-            sub_type=NET_TYPE_POWER,
-            nominal=rec.nominal or NA,
-            confidence=rec.confidence or NA,
-            members=_members_of(rec)))
-    for rec in result.clock:
-        state.rows.append(V2NetRow(
-            name=rec.name, category=CATEGORY_SE_CLOCK,
-            sub_type="clock_single",
-            nominal=rec.nominal or NA,
-            confidence=rec.confidence or NA,
-            members=_members_of(rec)))
-    for rec in result.gnd:
-        state.rows.append(V2NetRow(
-            name=rec.name, category=CATEGORY_GND,
-            sub_type=NET_TYPE_GND_REF,
-            confidence=rec.confidence or NA,
-            members=_members_of(rec)))
-    # control IO / others / filtered (diff pair + signal) -> Other
-    for rec in (*result.control_io, *result.others,
-                *result.filtered_records):
-        state.rows.append(V2NetRow(
-            name=rec.name, category=CATEGORY_OTHER,
-            sub_type=_other_sub_type(rec),
-            confidence=rec.confidence or NA,
-            members=_members_of(rec)))
-    return state
+def _is_test_point(token: str) -> bool:
+    prefix = _prefix(token)
+    return any(prefix.startswith(p) for p in TEST_POINT_PREFIXES)
+
+
+def _is_power_in(token: str) -> bool:
+    prefix = _prefix(token)
+    return any(prefix.startswith(p) for p in POWER_IN_PREFIXES)
 
 
 def _members_of(rec) -> list[str]:
-    """The record's NET member tokens, order preserved, de-duplicated."""
     members: list[str] = []
     seen: set[str] = set()
     for token in getattr(rec, "members", None) or []:
@@ -160,67 +150,251 @@ def _members_of(rec) -> list[str]:
     return members
 
 
-def collapse_route_b(result: RouteBResult) -> V2ParseState:
-    """Collapse a Route B ICT Excel parse to the four v2 classes.
+def _best_test_point(members: list[str]) -> tuple[str, list[str]]:
+    legal = [m for m in members if _is_test_point(m)]
+    if not legal:
+        return NA, []
+    # TP beats CP, then netlist order
+    legal.sort(key=lambda m: (0 if _prefix(m).startswith("TP") else 1,
+                              members.index(m)))
+    return legal[0], legal
 
-    Route B has no Confidence; the impedance/voltage consistency gate
-    is carried verbatim so the node can block ``[Next >]`` on a bad
-    workbook.
-    """
-    state = V2ParseState(route=ROUTE_B,
-                         gate_ok=result.gate_ok,
+
+def _power_in_pins(members: list[str]) -> list[str]:
+    return [m for m in members if _is_power_in(m)]
+
+
+def _suggest_power_in(members: list[str]) -> str:
+    pins = _power_in_pins(members)
+    if not pins:
+        return NA
+    # connector / jumper first, then test point
+    pins.sort(key=lambda m: (
+        0 if _prefix(m).startswith(("J", "P")) else 1,
+        0 if _prefix(m).startswith(("J", "JP", "SJ", "P")) else 1,
+        members.index(m)))
+    return pins[0]
+
+
+def _format_voltage(value) -> str:
+    text = str(value or "").strip()
+    if not text or text in (NA, "—"):
+        return NA
+    match = re.search(r"(\d+(?:\.\d+)?)", text)
+    if not match:
+        return NA
+    return f"{float(match.group(1)):.3f} V"
+
+
+def _format_freq(value) -> str:
+    text = str(value or "").strip()
+    if not text or text in (NA, "—"):
+        return NA
+    match = re.search(r"(\d+(?:\.\d+)?)", text)
+    if not match:
+        return NA
+    return f"{float(match.group(1)):.3f} kHz"
+
+
+def _evidence(rec) -> str:
+    provenance = str(getattr(rec, "provenance", "") or "").lower()
+    if "bom" in provenance:
+        return "BOM"
+    if "spf" in provenance or "pdf" in provenance:
+        return "PDF"
+    if "sheet" in provenance:
+        return "MTK sheet"
+    return "NAME"
+
+
+def _status(rec, nominal: str, has_point: bool, has_power_in: bool,
+            power: bool) -> tuple[str, list[str]]:
+    warnings: list[str] = []
+    confidence = str(getattr(rec, "confidence", "") or "").lower()
+    if not has_point:
+        warnings.append("no test point (TP / CP)")
+    if power and not has_power_in:
+        warnings.append("no POWER IN (connector / jumper / TP / CP)")
+    if power and nominal == NA:
+        warnings.append("nominal missing")
+    if confidence == "low":
+        warnings.append("WEAK evidence")
+    if confidence == "medium":
+        warnings.append("REVIEW evidence")
+    if warnings:
+        return ("WEAK" if "WEAK evidence" in warnings else "REVIEW",
+                warnings)
+    if nominal == NA:
+        return "NOM?", ["nominal missing"]
+    return "AUTO", []
+
+
+def collapse_route_a(result: ParseNetsResult) -> V2ParseState:
+    """Route A: SPF + NET + BoM -> Power / SE Clock / GND / Other."""
+    state = V2ParseState(route=ROUTE_A, gate_ok=True)
+    for rec in result.power:
+        members = _members_of(rec)
+        point, point_pins = _best_test_point(members)
+        pins = _power_in_pins(members)
+        pin = _suggest_power_in(members)
+        nominal = _format_voltage(rec.nominal)
+        rank = (rec.priority or {}).get("rank") if rec.priority else None
+        status, warnings = _status(rec, nominal, point != NA, pin != NA,
+                                   power=True)
+        state.rows.append(V2NetRow(
+            name=rec.name, category=CATEGORY_POWER, sub_type=NET_TYPE_POWER,
+            test_point=point, nominal=nominal,
+            confidence=rec.confidence or NA, members=members,
+            power_in=pin, power_in_pins=pins, test_point_pins=point_pins,
+            tree_position=f"P{int(rank)}" if rank is not None else "",
+            evidence=_evidence(rec), status=status, warnings=warnings))
+    for rec in result.clock:
+        members = _members_of(rec)
+        point, point_pins = _best_test_point(members)
+        nominal = _format_freq(rec.nominal)
+        status, warnings = _status(rec, nominal, point != NA, True,
+                                   power=False)
+        state.rows.append(V2NetRow(
+            name=rec.name, category=CATEGORY_SE_CLOCK,
+            sub_type="clock_single", test_point=point, nominal=nominal,
+            confidence=rec.confidence or NA, members=members,
+            test_point_pins=point_pins, evidence=_evidence(rec),
+            status=status, warnings=warnings))
+    for rec in result.gnd:
+        members = _members_of(rec)
+        point, point_pins = _best_test_point(members)
+        status, warnings = _status(rec, NA, point != NA, True, power=False)
+        state.rows.append(V2NetRow(
+            name=rec.name, category=CATEGORY_GND,
+            sub_type=NET_TYPE_GND_REF, test_point=point,
+            confidence=rec.confidence or NA, members=members,
+            test_point_pins=point_pins, evidence=_evidence(rec),
+            status=status, warnings=warnings))
+    for rec in (*result.control_io, *result.others,
+                *result.filtered_records):
+        status = ("WEAK" if str(getattr(rec, "confidence", "")).lower()
+                  == "low" else "AUTO")
+        state.rows.append(V2NetRow(
+            name=rec.name, category=CATEGORY_OTHER,
+            sub_type=_other_sub_type(rec), confidence=rec.confidence or NA,
+            members=_members_of(rec), evidence=_evidence(rec),
+            status=status))
+    return state
+
+
+def collapse_route_b(result: RouteBResult) -> V2ParseState:
+    """Route B: traditional ICT Excel (read-only)."""
+    state = V2ParseState(route=ROUTE_B, gate_ok=result.gate_ok,
                          gate_error=result.gate_error,
                          skipped=list(result.skipped))
     for net in result.nets:
-        state.rows.append(V2NetRow(
-            name=net.name, category=net.category, sub_type=net.block,
-            test_point=net.test_point or NA,
-            nominal=net.nominal or NA,
-            limits=_limits(net.min_v, net.max_v),
-            confidence=NA, route=ROUTE_B,
-            impedance_expect=_ohms_value(net.min_v)
-            if net.category == CATEGORY_POWER else 0.0))
+        members = list(getattr(net, "members", None) or [])
+        point, point_pins = _best_test_point(members)
+        if point == NA and getattr(net, "test_point", ""):
+            candidate = str(net.test_point)
+            if _is_test_point(candidate):
+                point, point_pins = candidate, [candidate]
+        if net.category == CATEGORY_POWER:
+            nominal = _format_voltage(net.nominal)
+            status, warnings = "AUTO", []
+            has_point = point != NA
+            if not has_point:
+                warnings.append("no test point (TP / CP)")
+                status = "REVIEW"
+            if nominal == NA:
+                warnings.append("nominal missing")
+                status = "REVIEW"
+            pins = _power_in_pins(members)
+            state.rows.append(V2NetRow(
+                name=net.name, category=CATEGORY_POWER,
+                sub_type=net.block, test_point=point, nominal=nominal,
+                confidence=NA, route=ROUTE_B, members=members,
+                power_in=_suggest_power_in(members), power_in_pins=pins,
+                test_point_pins=point_pins, evidence="Excel",
+                status=status, warnings=warnings))
+        elif net.category == CATEGORY_SE_CLOCK:
+            nominal = _format_freq(net.nominal)
+            warnings = [] if point != NA else ["no test point (TP / CP)"]
+            state.rows.append(V2NetRow(
+                name=net.name, category=CATEGORY_SE_CLOCK,
+                sub_type=net.block, test_point=point, nominal=nominal,
+                confidence=NA, route=ROUTE_B, members=members,
+                test_point_pins=point_pins, evidence="Excel",
+                status="REVIEW" if warnings else "AUTO", warnings=warnings))
+        elif net.category == CATEGORY_GND:
+            warnings = [] if point != NA else ["no test point (TP / CP)"]
+            state.rows.append(V2NetRow(
+                name=net.name, category=CATEGORY_GND, sub_type=net.block,
+                test_point=point, confidence=NA, route=ROUTE_B,
+                members=members, test_point_pins=point_pins,
+                evidence="Excel", status="REVIEW" if warnings else "AUTO",
+                warnings=warnings))
     return state
 
 
 def collapse_route_c(result: RouteCResult) -> V2ParseState:
-    """Collapse a Route C MTK ICT Excel Sheet parse.
-
-    The sheet is already applied by node 01, so this collapse is only
-    the read-only audit view of node 02.  Power / Clock / GND rows share
-    the ``MTK sheet`` sub-type; the gate fields travel verbatim.
-    """
-    state = V2ParseState(route=ROUTE_C,
-                         gate_ok=result.gate_ok,
+    """Route C: MTK-authored ICT sheet (read-only audit)."""
+    state = V2ParseState(route=ROUTE_C, gate_ok=result.gate_ok,
                          gate_error=result.gate_error,
                          skipped=list(result.skipped))
     for net in result.power:
+        point = str(net.test_point or "")
+        point = point if _is_test_point(point) else NA
+        warnings = [] if point != NA else ["no test point (TP / CP)"]
         state.rows.append(V2NetRow(
             name=net.name, category=CATEGORY_POWER, sub_type="MTK sheet",
-            test_point=net.test_point or NA,
-            nominal=f"{net.nominal_v:.3f} V",
-            limits=f"{net.lower_v:.3f} / {net.upper_v:.3f} V",
-            confidence=NA, route=ROUTE_C,
-            impedance_expect=float(net.r_gnd_min_ohm or 0.0)))
+            test_point=point, nominal=_format_voltage(net.nominal_v),
+            confidence=NA, route=ROUTE_C, test_point_pins=[point]
+            if point != NA else [], evidence="MTK sheet",
+            status="REVIEW" if warnings else "AUTO", warnings=warnings))
     for net in result.clock:
+        point = str(net.test_point or "")
+        point = point if _is_test_point(point) else NA
+        warnings = [] if point != NA else ["no test point (TP / CP)"]
         state.rows.append(V2NetRow(
             name=net.name, category=CATEGORY_SE_CLOCK,
-            sub_type="MTK sheet",
-            test_point=net.test_point or NA,
-            nominal=f"{net.nominal_khz:.3f} kHz",
-            limits=f"{net.min_khz:.3f} / {net.max_khz:.3f} kHz",
-            confidence=NA, route=ROUTE_C))
+            sub_type="MTK sheet", test_point=point,
+            nominal=_format_freq(net.nominal_khz),
+            confidence=NA, route=ROUTE_C, test_point_pins=[point]
+            if point != NA else [], evidence="MTK sheet",
+            status="REVIEW" if warnings else "AUTO", warnings=warnings))
     for net in result.gnd:
+        points = [p for p in str(net.test_points or "").split()
+                  if _is_test_point(p)]
+        point = points[0] if points else NA
+        warnings = [] if point != NA else ["no test point (TP / CP)"]
         state.rows.append(V2NetRow(
             name=net.name, category=CATEGORY_GND, sub_type="MTK sheet",
-            test_point=net.test_points or NA,
-            confidence=NA, route=ROUTE_C))
+            test_point=point, confidence=NA, route=ROUTE_C,
+            test_point_pins=points, evidence="MTK sheet",
+            status="REVIEW" if warnings else "AUTO", warnings=warnings))
     return state
 
 
+def auto_sort_power(state: V2ParseState) -> bool:
+    """Sort the POWER block by the parser's tree rank (Route A only).
+
+    The other classes keep their positions; only the power block moves.
+    Returns ``True`` when the route allowed the sort.
+    """
+    if state.route != ROUTE_A:
+        return False
+    power = [r for r in state.rows if r.category == CATEGORY_POWER]
+    if not power:
+        return True
+    ordered = sorted(
+        power,
+        key=lambda r: (int(r.tree_position[1:])
+                       if r.tree_position[1:].isdigit() else 10**9,
+                       state.rows.index(r)))
+    positions = [i for i, r in enumerate(state.rows)
+                 if r.category == CATEGORY_POWER]
+    for index, row in zip(positions, ordered):
+        state.rows[index] = row
+    return True
+
+
 def _other_sub_type(rec) -> str:
-    """Distinguish the kinds folded into Other (diff pair / signal /
-    control IO / others)."""
     if rec.net_type == NET_TYPE_DIFF_PAIR:
         return NET_TYPE_DIFF_PAIR
     if rec.net_type == NET_TYPE_SIGNAL:
@@ -228,22 +402,7 @@ def _other_sub_type(rec) -> str:
     return rec.net_type or "signal"
 
 
-def _limits(min_v: str, max_v: str) -> str:
-    if min_v and max_v:
-        return f"{min_v} … {max_v}"
-    if min_v:
-        return min_v
-    if max_v:
-        return max_v
-    return NA
-
-
 def _ohms_value(text) -> float:
-    """The first positive number of an impedance rule ("> 10" -> 10.0).
-
-    M173: the workbook's "Expected Value (ohm)" is evidence for node 04
-    - it is never the ICT R-GND threshold (that comes from the rail).
-    """
     match = re.search(r"(\d+(?:\.\d+)?)", str(text or ""))
     if not match:
         return 0.0

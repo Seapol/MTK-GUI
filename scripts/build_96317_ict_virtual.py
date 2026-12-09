@@ -230,7 +230,7 @@ def build_model() -> tuple[YamlBuildModel, YamlBuildWizard]:
         raise SystemExit(
             f"[FAIL] {CLOCK_NET} test point stayed {row.tp!r}, "
             f"expected {CLOCK_TP}")
-    model.set_equipment_config(panel.values())
+    model.set_station_resource(panel.values())
     # node 05: the Build ICT sequence is seeded from node 04 facts; its
     # engine cases (prompt rows + the clock test point) are the one ICT
     # sequence source the workflow page runs
@@ -267,7 +267,7 @@ def apply_to_window(window, model, wizard) -> None:
     # same converter Load-current-yaml uses (one ICT sequence source).
     from mtkgui.project_config import _ict_step_from_yaml
     build_panel = wizard._panels["build_ict"]
-    cases = build_panel.engine_cases(model.get_equipment_config())
+    cases = build_panel.engine_cases(model.get_station_resource())
     window._sync_rails_to_workflow()
     window._fill_ict_sequence([_ict_step_from_yaml(c) for c in cases])
     # ICT-only: no FCT cases + ICT on / Overall Flow FCT stage off

@@ -43,6 +43,52 @@ def test_route_b_parses_results_sheet():
         "Power 16 · SE Clock 1 · GND 0 · Other 0 · skipped 2 rows")
 
 
+def test_route_b_voltage_block_feeds_power_nominal():
+    """The Voltage block's Nominal(V) column feeds the Power rows.
+
+    Route B builds Power rows from the impedance block, but node 02 is
+    allowed to carry the nominal voltage only: the workbook's voltage
+    nominal is copied by net name; Min/Max never enter node 02.
+    """
+    result = parse_results_sheet(VARIANT)
+    power = [n for n in result.nets if n.category == "Power"]
+    assert len(power) == 16
+    assert all(n.nominal for n in power)
+    by_name = {n.name: n for n in power}
+    assert by_name["SYS_5V0"].nominal == "5"
+    assert by_name["DCDC_3V3"].nominal == "3.3"
+    assert by_name["VDDN"].nominal == "1.1"
+
+
+def test_route_b_missing_voltage_nominal_stays_empty_and_warns(tmp_path):
+    """A blank / absent voltage nominal is never inferred from the name."""
+    import openpyxl
+
+    path = tmp_path / "missing-nominal.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "RESULTS"
+    ws.append(["#", "TESTS", "PROCEDURE", "Refdes", "Expected"])
+    ws.append([2, "STATIC IMPEDANCE TEST", "x", "Reference Designator",
+               "Expected Value"])
+    ws.append([None, None, "SYS_5V0", "TP35.1", "> 10"])
+    ws.append([3, "VOLTAGE MEASUREMENTS", "x", "Reference Designator",
+               "Min(V)", "Nominal(V)", "Max(V)"])
+    ws.append([None, None, "SYS_5V0", "TP35.1", "4.5", None, "5.25"])
+    wb.save(path)
+
+    result = parse_results_sheet(str(path))
+    power = [n for n in result.nets if n.category == "Power"][0]
+    assert power.nominal == ""
+
+    from mtkgui.gui.yamlbuild.parse_nets_v2 import collapse_route_b
+    state = collapse_route_b(result)
+    row = next(r for r in state.rows if r.name == "SYS_5V0")
+    assert row.nominal == "NA"
+    assert "nominal missing" in row.warnings
+    assert row.status == "REVIEW"
+
+
 def test_route_b_rejects_y_designator():
     """A crystal designator (Y1/Y2/Y3) is not probeable from MTK."""
     result = parse_results_sheet(PROD)

@@ -12567,15 +12567,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: 1V2_RGMII_A_DVDDL
       test_point: C126.1
       instrument: —
@@ -12588,15 +12581,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: 1V8_FT4232_1
       test_point: TP204.1
       instrument: —
@@ -12609,15 +12595,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: 1V8_FT4232_2
       test_point: TP195.1
       instrument: —
@@ -12630,15 +12609,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: 1V8_FT4232_3
       test_point: TP28.1
       instrument: —
@@ -12651,15 +12623,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: 1V8_RGMII_A_DVDDH
       test_point: C116.1
       instrument: —
@@ -12672,15 +12637,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: 12V_DECT_1
       test_point: C1201.1
       instrument: —
@@ -12693,15 +12651,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: SPI3_SENT_SEL_1V8
       test_point: R1165.2
       instrument: —
@@ -12714,15 +12665,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VBAT_SENSE
       test_point: R424.2
       instrument: —
@@ -12735,15 +12679,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VCC_OSC_AUXCLKIN
       test_point: C46.1
       instrument: —
@@ -12756,15 +12693,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD1_1V8_DDR
       test_point: TP135.1
       instrument: —
@@ -12777,15 +12707,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD2_LP5X
       test_point: TP78.1
       instrument: —
@@ -12798,15 +12721,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD2_LP5X_SOC
       test_point: C300.1
       instrument: —
@@ -12819,15 +12735,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDDA_1V5_ANA
       test_point: TP171.1
       instrument: —
@@ -12840,15 +12749,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDDA_1V5_ANA_A_SOC
       test_point: C896.1
       instrument: —
@@ -12861,15 +12763,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDDA_1V5_ANA_B_SOC
       test_point: C968.1
       instrument: —
@@ -12882,15 +12777,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDDA_1V5_ANA_FB
       test_point: R399.2
       instrument: —
@@ -12903,15 +12791,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDDA_1V5_HKI
       test_point: TP177.1
       instrument: —
@@ -12924,15 +12805,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDDA_1V5_HKI_FB
       test_point: R414.2
       instrument: —
@@ -12945,15 +12819,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDDA_1V5_HKI_SOC
       test_point: C952.1
       instrument: —
@@ -12966,15 +12833,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_1.1V
       test_point: TP10.1
       instrument: —
@@ -12987,15 +12847,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_1.2V
       test_point: TP15.1
       instrument: —
@@ -13008,15 +12861,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_1.8V
       test_point: TP144.1
       instrument: —
@@ -13029,15 +12875,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_1V2_UFS_SOC_FIL
       test_point: C973.1
       instrument: —
@@ -13050,15 +12889,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_1V8_EFUSE_SOC
       test_point: C928.1
       instrument: —
@@ -13071,15 +12903,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_1V8_SOC_FB
       test_point: R400.1
       instrument: —
@@ -13092,15 +12917,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_2.5V
       test_point: TP4.1
       instrument: —
@@ -13113,15 +12931,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_3.3V
       test_point: TP96.1
       instrument: —
@@ -13134,15 +12945,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_3.3V_DBG
       test_point: TP25.1
       instrument: —
@@ -13155,15 +12959,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_3.3V_DBG1
       test_point: C318.1
       instrument: —
@@ -13176,15 +12973,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_3.3V_DBG2
       test_point: C316.1
       instrument: —
@@ -13197,15 +12987,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_3.3V_DBG3
       test_point: C44.1
       instrument: —
@@ -13218,15 +13001,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_3.3V_PCIE_3
       test_point: TP239.1
       instrument: —
@@ -13239,15 +13015,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_5V
       test_point: TP220.1
       instrument: —
@@ -13260,15 +13029,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_5V_CANFD
       test_point: C1258.1
       instrument: —
@@ -13281,15 +13043,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_5V_VBUS_DBG
       test_point: TP1.1
       instrument: —
@@ -13302,15 +13057,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_12V
       test_point: TP114.1
       instrument: —
@@ -13323,15 +13071,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_12V_CONN
       test_point: C1304.1
       instrument: —
@@ -13344,15 +13085,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_12V_IN
       test_point: TP199.1
       instrument: —
@@ -13365,15 +13099,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_12V_PCIE_3
       test_point: TP237.1
       instrument: —
@@ -13386,15 +13113,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_A2B_VBUS
       test_point: C321.1
       instrument: —
@@ -13407,15 +13127,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_A2B_VOUT1
       test_point: C308.1
       instrument: —
@@ -13428,15 +13141,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_A2B_VOUT2
       test_point: C336.1
       instrument: —
@@ -13449,15 +13155,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_AO_SOC
       test_point: C824.1
       instrument: —
@@ -13470,15 +13169,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_CORE_EPHY3
       test_point: C92.1
       instrument: —
@@ -13491,15 +13183,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V2_UFS
       test_point: TP168.1
       instrument: —
@@ -13512,15 +13197,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V2_UFS_SOC
       test_point: C993.1
       instrument: —
@@ -13533,15 +13211,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V5_SD_SOC
       test_point: C599.1
       instrument: —
@@ -13554,15 +13225,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8
       test_point: TP176.1
       instrument: —
@@ -13575,15 +13239,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8_AO_CANFD
       test_point: C1264.1
       instrument: —
@@ -13596,15 +13253,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8_AO_JMPR
       test_point: C1373.1
       instrument: —
@@ -13617,15 +13267,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8_AO_JMPR2
       test_point: C1377.1
       instrument: —
@@ -13638,15 +13281,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8_AO_SOC
       test_point: C688.1
       instrument: —
@@ -13659,15 +13295,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8_HKI
       test_point: TP186.1
       instrument: —
@@ -13680,15 +13309,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8_HKI_FB
       test_point: R1008.1
       instrument: —
@@ -13701,15 +13323,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8_HKI_SOC
       test_point: C902.1
       instrument: —
@@ -13722,15 +13337,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_1V8_SOC
       test_point: C672.1
       instrument: —
@@ -13743,15 +13351,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_3V3
       test_point: TP154.1
       instrument: —
@@ -13764,15 +13365,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_3V3_SOC
       test_point: C979.1
       instrument: —
@@ -13785,15 +13379,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_IO_SD_SOC
       test_point: C210.1
       instrument: —
@@ -13806,15 +13393,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_PMIC_SW1_0P77V
       test_point: TP146.1
       instrument: —
@@ -13827,15 +13407,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_PMIC_SW2_0P77V
       test_point: TP45.1
       instrument: —
@@ -13848,15 +13421,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_PMIC_SW3_0P77V
       test_point: TP79.1
       instrument: —
@@ -13869,15 +13435,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_SOC
       test_point: C787.1
       instrument: —
@@ -13890,15 +13449,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_SOC_PF54
       test_point: TP167.1
       instrument: —
@@ -13911,15 +13463,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_SW_APS_SOC
       test_point: C606.1
       instrument: —
@@ -13932,15 +13477,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_SW_APS_SOC_PF54
       test_point: TP88.1
       instrument: —
@@ -13953,15 +13491,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_SW_SOC
       test_point: C600.1
       instrument: —
@@ -13974,15 +13505,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_SW_SOC_PF54
       test_point: TP46.1
       instrument: —
@@ -13995,15 +13519,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_U159_U162
       test_point: C1375.1
       instrument: —
@@ -14016,15 +13533,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_UFS_SOC
       test_point: C1197.1
       instrument: —
@@ -14037,15 +13547,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_UFS_SOC_FIL
       test_point: C998.1
       instrument: —
@@ -14058,15 +13561,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_VREGA_IN_EPHY3
       test_point: C90.1
       instrument: —
@@ -14079,15 +13575,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VDD_Y18
       test_point: C340.1
       instrument: —
@@ -14100,15 +13589,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VIN_5V_DBG
       test_point: C426.1
       instrument: —
@@ -14121,15 +13603,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VIO_U67
       test_point: C1191.1
       instrument: —
@@ -14142,15 +13617,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VIO_U85
       test_point: C1270.1
       instrument: —
@@ -14163,15 +13631,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VIO_U86
       test_point: C1271.1
       instrument: —
@@ -14184,15 +13645,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VPRE_5V
       test_point: TP110.1
       instrument: —
@@ -14205,15 +13659,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VREFH_1V5_ADC_SOC
       test_point: C976.1
       instrument: —
@@ -14226,15 +13673,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VREFH_CONN
       test_point: C1347.1
       instrument: —
@@ -14247,15 +13687,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: VREFL_1V5_ADC_SOC
       test_point: C976.2
       instrument: —
@@ -14268,15 +13701,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: '30.000'
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     clock:
     - net: SXOSC_EXTAL
       test_point: C820.1
@@ -14290,15 +13716,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: SXOSC_XTAL
       test_point: C868.1
       instrument: —
@@ -14311,15 +13730,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: EXTAL
       test_point: R909.1
       instrument: —
@@ -14332,15 +13744,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: EXTAL_OPT
       test_point: R910.1
       instrument: —
@@ -14353,15 +13758,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: XTAL
       test_point: R900.1
       instrument: —
@@ -14374,15 +13772,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: XTAL_OPT
       test_point: R891.1
       instrument: —
@@ -14395,15 +13786,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: XTAL_XA
       test_point: C80.2
       instrument: —
@@ -14416,15 +13800,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: XTAL_XA-2
       test_point: C78.2
       instrument: —
@@ -14437,15 +13814,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: XTAL_XB
       test_point: C79.2
       instrument: —
@@ -14458,15 +13828,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: XTAL_XB-2
       test_point: C77.2
       instrument: —
@@ -14479,15 +13842,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: CLK_40M
       test_point: R923.2
       instrument: —
@@ -14500,15 +13856,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: CODEC_SYS_MCLK
       test_point: J44.2
       instrument: —
@@ -14521,15 +13870,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DUT_AUXCLKIN
       test_point: R79.1
       instrument: —
@@ -14542,15 +13884,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DUT_AUXCLKOUT1
       test_point: R161.2
       instrument: —
@@ -14563,15 +13898,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FSS_CLKOUT
       test_point: TP188.1
       instrument: —
@@ -14584,15 +13912,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FT1_OSCI
       test_point: C387.1
       instrument: —
@@ -14605,15 +13926,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FT1_OSCO
       test_point: C388.1
       instrument: —
@@ -14626,15 +13940,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: R_CLK_40M
       test_point: R933.1
       instrument: —
@@ -14647,15 +13954,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: R_CLK_OSC_125M
       test_point: R79.2
       instrument: —
@@ -14668,15 +13968,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: R_OSC_CLK_12P288M
       test_point: R442.1
       instrument: —
@@ -14689,15 +13982,8 @@ yaml_build_state:
       dio_channel: —
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     gpio:
     - net: AD2433_RST_B
       test_point: R461.2
@@ -14711,15 +13997,8 @@ yaml_build_state:
       dio_channel: U2355A DIO01
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: BCSR_RST_B
       test_point: TP142.1
       instrument: —
@@ -14732,15 +14011,8 @@ yaml_build_state:
       dio_channel: U2355A DIO02
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: CODEC_CTRL_MODE
       test_point: R1153.2
       instrument: —
@@ -14753,15 +14025,8 @@ yaml_build_state:
       dio_channel: U2355A DIO03
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DDR0_CS0_A
       test_point: U47.H7
       instrument: —
@@ -14774,15 +14039,8 @@ yaml_build_state:
       dio_channel: U2355A DIO04
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DDR0_CS0_B
       test_point: U47.P9
       instrument: —
@@ -14795,15 +14053,8 @@ yaml_build_state:
       dio_channel: U2355A DIO05
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DDR0_CS1_A
       test_point: U47.G6
       instrument: —
@@ -14816,15 +14067,8 @@ yaml_build_state:
       dio_channel: U2355A DIO06
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DDR0_CS1_B
       test_point: U47.R10
       instrument: —
@@ -14837,15 +14081,8 @@ yaml_build_state:
       dio_channel: U2355A DIO07
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DDR1_CS0_A
       test_point: U50.J3
       instrument: —
@@ -14858,15 +14095,8 @@ yaml_build_state:
       dio_channel: U2355A DIO08
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DDR1_CS0_B
       test_point: U50.G3
       instrument: —
@@ -14879,15 +14109,8 @@ yaml_build_state:
       dio_channel: U2355A DIO09
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DDR1_CS1_A
       test_point: U50.L5
       instrument: —
@@ -14900,15 +14123,8 @@ yaml_build_state:
       dio_channel: U2355A DIO10
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: DDR1_CS1_B
       test_point: U50.G5
       instrument: —
@@ -14921,15 +14137,8 @@ yaml_build_state:
       dio_channel: U2355A DIO11
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: EN_PORB_BMODE_FRM_FTDI_B
       test_point: JP3.10
       instrument: —
@@ -14942,15 +14151,8 @@ yaml_build_state:
       dio_channel: U2355A DIO12
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FS04_PRE_BOOT
       test_point: C302.2
       instrument: —
@@ -14963,15 +14165,8 @@ yaml_build_state:
       dio_channel: U2355A DIO13
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FS56_1_EN1
       test_point: C1010.2
       instrument: —
@@ -14984,15 +14179,8 @@ yaml_build_state:
       dio_channel: U2355A DIO14
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FS56_1_EN2
       test_point: C807.2
       instrument: —
@@ -15005,15 +14193,8 @@ yaml_build_state:
       dio_channel: U2355A DIO15
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FS56_1_MODE
       test_point: R919.2
       instrument: —
@@ -15026,15 +14207,8 @@ yaml_build_state:
       dio_channel: U2355A DIO16
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FT1_RST_B
       test_point: R1174.2
       instrument: —
@@ -15047,15 +14221,8 @@ yaml_build_state:
       dio_channel: U2355A DIO17
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: FTDI_SYS_RST_B
       test_point: TP140.1
       instrument: —
@@ -15068,15 +14235,8 @@ yaml_build_state:
       dio_channel: U2355A DIO18
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: KSZ_A_RST
       test_point: R179.1
       instrument: —
@@ -15089,15 +14249,8 @@ yaml_build_state:
       dio_channel: U2355A DIO19
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: KSZ_A_RST_B
       test_point: C118.1
       instrument: —
@@ -15110,15 +14263,8 @@ yaml_build_state:
       dio_channel: U2355A DIO20
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: PF50_C_EN1
       test_point: R54.2
       instrument: —
@@ -15131,15 +14277,8 @@ yaml_build_state:
       dio_channel: U2355A DIO21
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: PF50_C_EN2
       test_point: R53.2
       instrument: —
@@ -15152,15 +14291,8 @@ yaml_build_state:
       dio_channel: U2355A DIO22
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: PMIC_STBY_MODE_B
       test_point: TP152.1
       instrument: —
@@ -15173,15 +14305,8 @@ yaml_build_state:
       dio_channel: U2355A DIO23
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
     - net: SYS_RST_B
       test_point: R635.2
       instrument: —
@@ -15194,15 +14319,8 @@ yaml_build_state:
       dio_channel: U2355A DIO24
       digital_input: HighZ
       digital_output: No Output
-      r_gnd_min_ohm: —
       nominal_v: —
-      lower_v: —
-      upper_v: —
       nominal_khz: —
-      lower_khz: —
-      upper_khz: —
-      tolerance_ppm: —
-      limits_source: —
   power_rails_up_sequence: {}
   net_classification_rules: {}
   se_clock_allocation: []
@@ -15248,7 +14366,7 @@ yaml_build_state:
         arguments: ''
         prompt: ''
   command_snippets: []
-  equipment_config:
+  station_resource:
     instruments:
       daq973a:
         enabled: true
@@ -15319,8 +14437,6 @@ yaml_build_state:
       bt:
         declared: false
       router:
-        declared: false
-      dut_console:
         declared: false
     dio_unused: 24
   marks:

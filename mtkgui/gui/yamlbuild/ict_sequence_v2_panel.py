@@ -293,9 +293,9 @@ class BuildIctSequencePanel(QWidget):
     def values(self) -> list[IctStep]:
         return self.sequence()
 
-    def engine_cases(self, equipment_config) -> list:
+    def engine_cases(self, station_resource) -> list:
         """The engine ``ict_test_cases`` rows for the current sequence."""
-        return to_engine_cases(self._steps, equipment_config)
+        return to_engine_cases(self._steps, station_resource)
 
     # ------------------------------------------------------------- gate
     def validate(self) -> tuple[bool, str]:

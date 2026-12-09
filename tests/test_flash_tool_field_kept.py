@@ -29,9 +29,14 @@ def test_flash_tool_field_row_kept():
 
 
 def test_launch_tool_gui_kept():
-    """The detached third-party GUI launcher keeps its signature."""
+    """The detached third-party GUI launcher is kept, with the legacy
+    ``exe`` first argument and ``(started, detail)`` return value.
+    """
     text = (REPO / "mtkgui" / "engine" / "flash_tool.py").read_text(
         encoding="utf-8")
     assert re.search(
-        r"def launch_tool_gui\(exe: str\) -> tuple\[bool, str\]:", text), \
-        "launch_tool_gui(exe: str) -> tuple[bool, str] is gone"
+        r"def launch_tool_gui\(exe: str, arguments: str = \"\",\s*"
+        r"working_dir: str = \"\"\) -> tuple\[bool, str\]:", text), \
+        "launch_tool_gui(exe, arguments, working_dir) is gone"
+    assert "return True, \"launched (detached)\"" in text, \
+        "launch_tool_gui return contract changed"

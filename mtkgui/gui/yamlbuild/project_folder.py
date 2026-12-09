@@ -131,6 +131,18 @@ def ensure_project_folder(root, values: dict, now=None) -> dict:
         target.mkdir(parents=True, exist_ok=True)
         for child in ("assets", "runs", "exports"):
             (target / child).mkdir(exist_ok=True)
+        # M198: node 01 prepares the Linux FCT asset workspace, not an
+        # empty folder.  Copy the built-in template tree into it (only
+        # for a new project; an existing folder never receives writes).
+        try:
+            import shutil
+            from mtkgui.engine.assets_config import builtin_assets_dir
+            source = Path(builtin_assets_dir())
+            if source.is_dir():
+                shutil.copytree(source, target / "assets",
+                                dirs_exist_ok=True)
+        except OSError:
+            pass
         _write_project_json(target, values, name, when)
     except OSError as exc:
         return {"status": STATUS_FAILED, "path": target, "name": name,

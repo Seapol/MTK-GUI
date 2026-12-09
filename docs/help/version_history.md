@@ -169,7 +169,7 @@ code head (the commit hash cannot name its own commit).
   `Save Cmd` / `Clear Cmd` and the `quick_commands.py` store are gone;
   `Font...` moves to the right end of the Send row, Tab completion keeps
   the sent history plus the AT catalog
-- `c416481` -> `4b696fb` (M131) - node 04 Equipment Config becomes a
+- `c416481` -> `4b696fb` (M131) - node 04 Station Resource (formerly Equipment Config) becomes a
   seven-card launcher with one dialog per module; `Instruments` gates
   the other six (`LOCKED`); node dialogs size themselves from the
   panel's minimum height plus a 120px chrome reserve, so the four card
@@ -411,7 +411,7 @@ as its current release.
   data.
 - **v2-9c** (2026-11-18, `develop`) - run without limits: rows report
   **TBD** and the board ends **Pending** instead of a false PASS.
-- **v2-10** (2026-11-19, `develop`) - node 04 Equipment Config
+- **v2-10** (2026-11-19, `develop`) - node 04 Station Resource
   (seven-tab model, panel, gate).
 - **v2-11 / v2-11b** (2026-11-19, `develop`) - node 05 Build ICT
   sequence (flat model, six blocks) emitted as engine

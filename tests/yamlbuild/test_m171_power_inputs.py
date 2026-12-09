@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from mtkgui.gui.yamlbuild.equipment_config import (
-    EquipmentConfig,
+from mtkgui.gui.yamlbuild.station_resource import (
+    StationResource,
     PowerInputWay,
     adapter_prompt,
     detect_power_inputs,
@@ -68,8 +68,8 @@ def test_detect_power_inputs_lists_the_three_net_ways():
 
 
 # ------------------------------------------------------------ validation
-def _config(ways) -> EquipmentConfig:
-    config = EquipmentConfig(check_run=True)
+def _config(ways) -> StationResource:
+    config = StationResource(check_run=True)
     config.power_inputs = list(ways)
     return config
 

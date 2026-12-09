@@ -14,8 +14,8 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
-    EquipmentConfigPanel,
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
+    StationResourcePanel,
 )
 
 
@@ -25,7 +25,7 @@ def qapp():
 
 
 def test_cards_keep_the_fv57_fixed_heights(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         assert panel.ate_fixture_card.height() == 250
         assert panel.power_card.height() == 250
@@ -35,7 +35,7 @@ def test_cards_keep_the_fv57_fixed_heights(qapp):
 
 
 def test_folded_bars_are_38_px_high(qapp):
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
         assert panel.console_bar.header.height() == 38
         assert panel.networking_bar.header.height() == 38

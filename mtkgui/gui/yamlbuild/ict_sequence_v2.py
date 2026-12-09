@@ -2,20 +2,20 @@
 """v2 node 05 Build ICT Test Sequence — headless model (Qt-free).
 
 Arranges the ICT sequence as **one flat list** grouped for display into
-six virtual blocks; the engine never sees a block marker.  Owns only the
-order and the per-row timeout.  Limits, channels and rails come from
-node 04 and are read-only here.
+six virtual blocks; the engine never sees a block marker.  Node 05 owns
+the per-row limits and timeout; node 04 owns resources and nominal facts.
 
 This is the v2-11 model.  The v1 dialog keeps living in
 ``ict_sequence.py`` (block 04 editor); it is not imported here.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:                       # type hints only - never Qt
-    from mtkgui.gui.yamlbuild.equipment_config import EquipmentConfig
+    from mtkgui.gui.yamlbuild.station_resource import StationResource
 
 #: step kinds - three test kinds, then op and neutral rows
 KIND_RGND = "R-GND"
@@ -82,8 +82,8 @@ class IctStep:
     params: dict = field(default_factory=dict)
     timeout_ms: int | None = None
     not_tested: bool = False
-    # v2-15 E: per-row limits (edit entry moved to node 05).  Empty =
-    # inherit the node 04 default; a set value wins over the join.
+    # M197: per-row limits are owned and edited here (node 05).  Empty
+    # means "not derived yet"; nothing is read from node 04 limits.
     expected: str = ""
     min_val: str = ""
     max_val: str = ""
@@ -163,6 +163,68 @@ def _reset_step(instruments: list[str] | None = None) -> IctStep:
                    params=params)
 
 
+_V_RE = re.compile(r"(\d+)V(\d+)")
+_V_PLAIN_RE = re.compile(r"(\d+)V(?![0-9])")
+_CLOCK_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(G|M|K)", re.IGNORECASE)
+_CLOCK_MULT = {"G": 1e9, "M": 1e6, "K": 1e3}
+
+
+def _expected_voltage(net: str) -> float | None:
+    """Parse a nominal voltage from a power-net name (node 05 seed)."""
+    match = _V_RE.search(net or "")
+    if match:
+        return float(f"{match.group(1)}.{match.group(2)}")
+    match = _V_PLAIN_RE.search(net or "")
+    return float(match.group(1)) if match else None
+
+
+def _expected_hz(net: str) -> float | None:
+    """Parse a nominal frequency from a clock-net name (node 05 seed)."""
+    match = _CLOCK_RE.search(net or "")
+    if not match:
+        return None
+    return float(match.group(1)) * _CLOCK_MULT[match.group(2).upper()]
+
+
+def _seed_limits(step: IctStep, power: dict | None) -> None:
+    """Fill node 05's default limits from nominal facts.
+
+    The PSU voltage/current and node 04's nominal map are *inputs*; the
+    resulting R-GND / voltage / clock limits are computed and stored here.
+    """
+    if step.not_tested or not step.is_test():
+        return
+    power = power or {}
+    if step.kind == KIND_RGND:
+        volts = float(power.get("psu_voltage") or 0.0)
+        amps = float(power.get("psu_current_limit") or 0.0)
+        step.min_val = (f"{volts / amps:.3f}"
+                        if volts > 0 and amps > 0 else "30.000")
+        return
+    if step.kind == KIND_POWER_VOLTAGE:
+        nominal = (power.get("nominals") or {}).get(step.net)
+        if nominal in (None, ""):
+            nominal = _expected_voltage(step.net)
+        if nominal is None or float(nominal) <= 0:
+            return
+        nominal = float(nominal)
+        delta = nominal * 0.001
+        step.expected = f"{nominal:.3f}"
+        step.min_val = f"{nominal - delta:.3f}"
+        step.max_val = f"{nominal + delta:.3f}"
+        return
+    if step.kind == KIND_CLOCK_HZ:
+        hz = _expected_hz(step.net)
+        if not hz:
+            return
+        ppm = 50.0
+        delta = hz * ppm / 1_000_000.0
+        step.expected = f"{round(hz):d}"
+        step.min_val = f"{round(hz - delta):d}"
+        step.max_val = f"{round(hz + delta):d}"
+        step.ppm = f"{ppm:g}"
+
+
 def generate_sequence(power_nets, clock_nets, rails_enabled: bool,
                       fixture_type: str = "ate",
                       instruments: list[str] | None = None,
@@ -204,6 +266,8 @@ def generate_sequence(power_nets, clock_nets, rails_enabled: bool,
                 steps.append(IctStep(name="MessageGoStop: " + str(line),
                                      kind=KIND_MESSAGE_GO_STOP))
         steps.append(_reset_step(instruments))
+        for step in steps:
+            _seed_limits(step, power)
         return steps
     if rails_enabled:
         steps.append(_daq_start_step({}))
@@ -214,6 +278,8 @@ def generate_sequence(power_nets, clock_nets, rails_enabled: bool,
     steps += clock_steps
     steps.append(_power_off_step())
     steps.append(_reset_step(instruments))
+    for step in steps:
+        _seed_limits(step, power)
     return steps
 
 
@@ -319,54 +385,36 @@ _ENGINE_UNITS = {KIND_RGND: "Ω", KIND_POWER_VOLTAGE: "V",
 MISSING_LIMIT = "—"
 
 
-def _power_row(equipment_config, net: str):
-    for row in (getattr(equipment_config, "power_rows", None) or []):
+def _power_row(station_resource, net: str):
+    for row in (getattr(station_resource, "power_rows", None) or []):
         if str(getattr(row, "net", "")) == net:
             return row
     return None
 
 
-def _clock_row(equipment_config, net: str):
-    for row in (getattr(equipment_config, "clock_rows", None) or []):
+def _clock_row(station_resource, net: str):
+    for row in (getattr(station_resource, "clock_rows", None) or []):
         if str(getattr(row, "net", "")) == net:
             return row
     return None
 
 
-def _test_limits(step: IctStep, equipment_config) -> dict:
+def _test_limits(step: IctStep, station_resource=None) -> dict:
     """The engine ``unit`` / ``threshold_min`` / ``threshold_max`` cells.
 
-    v2-15 E: a per-row limit edit (node 05) wins; otherwise the limits
-    are joined from node 04 by net name (a net with no 04 row keeps the
-    missing limit ``—`` - nothing is invented here)."""
+    M197: node 05 is the only limit owner.  A row that did not derive
+    limits keeps the missing marker; node 04 is never read for them.
+    """
     unit = _ENGINE_UNITS.get(step.kind, MISSING_LIMIT)
-    if step.min_val or step.max_val:
-        return {"unit": unit,
-                "threshold_min": step.min_val or MISSING_LIMIT,
-                "threshold_max": step.max_val or MISSING_LIMIT}
-    lo = hi = MISSING_LIMIT
-    if step.kind == KIND_RGND:
-        row = _power_row(equipment_config, step.net)
-        if row is not None:
-            lo = row.r_gnd_min_ohm
-    elif step.kind == KIND_POWER_VOLTAGE:
-        row = _power_row(equipment_config, step.net)
-        if row is not None:
-            lo, hi = row.min_v, row.max_v
-    elif step.kind == KIND_CLOCK_HZ:
-        row = _clock_row(equipment_config, step.net)
-        if row is not None:
-            nominal = float(row.nominal_hz)
-            ppm = float(row.ppm)
-            lo = round(nominal * (1 - ppm / 1e6), 2)
-            hi = round(nominal * (1 + ppm / 1e6), 2)
-    return {"unit": unit, "threshold_min": lo, "threshold_max": hi}
+    return {"unit": unit,
+            "threshold_min": step.min_val or MISSING_LIMIT,
+            "threshold_max": step.max_val or MISSING_LIMIT}
 
 
-def to_engine_cases(steps: list[IctStep], equipment_config) -> list[dict]:
+def to_engine_cases(steps: list[IctStep], station_resource) -> list[dict]:
     """Flat ICT steps -> engine ``ict_test_cases`` rows.
 
-    Joins node 04 limits by net name; ``not_tested`` becomes ``enable``.
+    ``not_tested`` becomes ``enable``; limits are already on the step.
     """
     cases: list[dict] = []
     for step in steps:
@@ -389,13 +437,13 @@ def to_engine_cases(steps: list[IctStep], equipment_config) -> list[dict]:
             }[step.kind]
             row["op_params"] = dict(step.params)
         elif step.is_test():
-            row.update(_test_limits(step, equipment_config))
+            row.update(_test_limits(step, station_resource))
             # M182: the clock test point (the counter routing token, e.g.
             # "TP_C2") is part of the row name - carry it through the
             # engine case so Load-current-yaml and the example YAML both
             # keep it (one ICT sequence source).
             if step.kind == KIND_CLOCK_HZ:
-                clock_row = _clock_row(equipment_config, step.net)
+                clock_row = _clock_row(station_resource, step.net)
                 if clock_row is not None and str(clock_row.tp or "").strip():
                     row["name"] = f"{step.name} ({clock_row.tp})"
         cases.append(row)

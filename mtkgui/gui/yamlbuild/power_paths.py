@@ -13,7 +13,7 @@ and off and the prompts become plain GoStop lines.
 """
 from __future__ import annotations
 
-from mtkgui.gui.yamlbuild.equipment_config import SOURCE_PSU
+from mtkgui.gui.yamlbuild.station_resource import SOURCE_PSU
 
 __all__ = ["prompt_lines", "ict_power", "fct_head_steps", "fct_tail_steps"]
 

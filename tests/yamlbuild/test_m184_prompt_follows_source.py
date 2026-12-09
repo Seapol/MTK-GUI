@@ -14,12 +14,12 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from mtkgui.gui.yamlbuild import power_paths  # noqa: E402
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
     DEFAULT_PROMPT_FCT_ON,
     DEFAULT_PROMPT_OFF,
     DEFAULT_PROMPT_ON,
     SOURCE_ADAPTER,
-    EquipmentConfig,
+    StationResource,
     validate,
 )
 from mtkgui.gui.yamlbuild.ict_sequence_v2 import generate_sequence  # noqa: E402
@@ -35,7 +35,7 @@ def _names(steps) -> list[str]:
 
 
 def test_psu_default_has_no_prompt_and_one_power_on():
-    config = EquipmentConfig()          # source defaults to SOURCE_PSU
+    config = StationResource()          # source defaults to SOURCE_PSU
     power = power_paths.ict_power(config)
     assert power["psu"] is True
     assert power["on"] == []
@@ -48,7 +48,7 @@ def test_psu_default_has_no_prompt_and_one_power_on():
 
 
 def test_adapter_default_has_two_prompts_and_no_power_row():
-    config = EquipmentConfig(source=SOURCE_ADAPTER)
+    config = StationResource(source=SOURCE_ADAPTER)
     power = power_paths.ict_power(config)
     assert power["psu"] is False
     assert power["on"] == [DEFAULT_PROMPT_ON]
@@ -62,11 +62,11 @@ def test_adapter_default_has_two_prompts_and_no_power_row():
 
 
 def test_fct_head_tail_follow_the_source():
-    psu = EquipmentConfig()
+    psu = StationResource()
     assert _names(power_paths.fct_head_steps(psu)) == ["Power On DUT"]
     assert _names(power_paths.fct_tail_steps(psu)) == ["Power Off DUT"]
 
-    adapter = EquipmentConfig(source=SOURCE_ADAPTER)
+    adapter = StationResource(source=SOURCE_ADAPTER)
     assert _names(power_paths.fct_head_steps(adapter)) == [
         f"MessageGoStop: {DEFAULT_PROMPT_FCT_ON}"]
     assert _names(power_paths.fct_tail_steps(adapter)) == [
@@ -76,8 +76,8 @@ def test_fct_head_tail_follow_the_source():
 
 
 def test_switch_on_node04_swaps_untouched_defaults_only(qapp):
-    from mtkgui.gui.yamlbuild.equipment_panel import EquipmentConfigPanel
-    panel = EquipmentConfigPanel()
+    from mtkgui.gui.yamlbuild.station_panel import StationResourcePanel
+    panel = StationResourcePanel()
     try:
         # PSU is the default source -> empty prompts
         assert panel.prompt_on.toPlainText() == ""
@@ -99,7 +99,7 @@ def test_switch_on_node04_swaps_untouched_defaults_only(qapp):
 
 
 def test_validate_refuses_the_adapter_prompt_under_psu():
-    config = EquipmentConfig()
+    config = StationResource()
     config.check_run = True
     config.prompt_on = DEFAULT_PROMPT_ON
     ok, item = validate(config)
@@ -109,7 +109,7 @@ def test_validate_refuses_the_adapter_prompt_under_psu():
 
 
 def test_validate_refuses_an_adapter_with_no_prompt():
-    config = EquipmentConfig(source=SOURCE_ADAPTER)
+    config = StationResource(source=SOURCE_ADAPTER)
     config.check_run = True
     config.prompt_on = ""
     ok, item = validate(config)

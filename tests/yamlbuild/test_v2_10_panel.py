@@ -1,54 +1,46 @@
 # -*- coding: utf-8 -*-
-"""v2-10 (node 04) Equipment Config Qt panel."""
+"""Node 04 Station Resource Qt panel."""
 from __future__ import annotations
 
 import pytest
 
 pytest.importorskip("PySide6")
 
-from mtkgui.gui.yamlbuild.equipment_config import (  # noqa: E402
-    PowerRow, SOURCE_ADAPTER, EquipmentConfig)
-from mtkgui.gui.yamlbuild.equipment_panel import (  # noqa: E402
-    EquipmentConfigPanel)
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
+    PowerRow, SOURCE_ADAPTER, StationResource)
+from mtkgui.gui.yamlbuild.station_panel import (  # noqa: E402
+    StationResourcePanel)
 from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
 
 
-def test_instruments_gate_other_tiles():
-    panel = EquipmentConfigPanel()
+def test_instruments_check_does_not_lock_other_tiles():
+    panel = StationResourcePanel()
     try:
-        # M188: the read-only mirrors stay on; the assignment sections
-        # (POWER / ICT) are locked until the check runs
-        assert panel.tiles["instruments"].isEnabled() is True
-        assert panel.tiles["fixture"].isEnabled() is True
-        assert panel.tiles["periph"].isEnabled() is True
-        for key in ("power", "rgnd", "clock", "rails"):
-            assert panel.tiles[key].isEnabled() is False
+        # M197: Check availability is a read-only status probe; it never
+        # locks or unlocks any editor.
+        for key, tile in panel.tiles.items():
+            assert tile.isEnabled() is True, key
         panel.btn_check.click()
         for key, tile in panel.tiles.items():
-            assert tile.isEnabled() is True
+            assert tile.isEnabled() is True, key
     finally:
         panel.deleteLater()
 
 
-def test_validate_blocks_until_check():
-    panel = EquipmentConfigPanel()
+def test_validate_does_not_require_check():
+    panel = StationResourcePanel()
     try:
         ok, item = panel.validate()
-        assert not ok
-        assert "instrument check not run" in item
-        panel.btn_check.click()
-        # a freshly checked, fully-default config still needs channels
-        ok, item = panel.validate()
-        # empty power/clock rows means nothing to allocate -> valid
         assert ok is True
+        assert item == ""
     finally:
         panel.deleteLater()
 
 
 def test_set_values_round_trip():
-    panel = EquipmentConfigPanel()
+    panel = StationResourcePanel()
     try:
-        cfg = EquipmentConfig()
+        cfg = StationResource()
         cfg.check_run = True
         cfg.source = SOURCE_ADAPTER
         cfg.power_rows = [PowerRow(net="VDD1", channel="daqm908a_1:1")]
@@ -60,7 +52,7 @@ def test_set_values_round_trip():
         panel.deleteLater()
 
 
-def test_wizard_equipment_node_marks_invalid_until_checked():
+def test_wizard_equipment_node_is_valid_before_check():
     wizard = YamlBuildWizard()
     try:
         wizard.goto("equipment")
@@ -68,8 +60,8 @@ def test_wizard_equipment_node_marks_invalid_until_checked():
         for key in ("design_input", "firmware", "parse_ict"):
             wizard.model.set_locked(key, True)
         wizard._refresh()
-        # the gate fails until the instrument check runs -> invalid node
-        assert wizard.flow.step_state("equipment") == "invalid"
+        # M197: the availability probe is not a gate.
+        assert wizard.flow.step_state("equipment") == "valid"
         # M127: no page-level [Next] any more - the node windows carry
         # the actions (Save Draft / Next) themselves
         assert not hasattr(wizard, "btn_next")

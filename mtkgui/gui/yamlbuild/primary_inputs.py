@@ -32,7 +32,7 @@ def suggest_primary_inputs(rows, library: dict | None = None,
     """
     if not library:
         return []
-    from mtkgui.gui.yamlbuild.equipment_config import _way_evidence
+    from mtkgui.gui.yamlbuild.station_resource import _way_evidence
     from mtkgui.ict.netparse.rules import input_rail_tier
 
     candidates: list[tuple[int, int, str, list[str]]] = []
