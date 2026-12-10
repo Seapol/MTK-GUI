@@ -641,13 +641,22 @@ class YamlBuildModel:
             entry: dict = {}
             for spec in MODULE_FIELDS.get(key, ()):
                 value = raw.get(spec.name, spec.default)
-                text = "" if value is None else str(value).strip()
                 if spec.ftype == T_TEXT:
-                    lines = [ln.strip() for ln in text.splitlines()
-                             if ln.strip()]
+                    # M210: a TEXT field may carry embedded YAML / JSON
+                    # (fct_test_config_yaml, fct_steps_yaml).  Only the
+                    # line ENDS are trimmed: stripping each line would
+                    # destroy the indentation and the block would come
+                    # back unparsable after a save / load round trip.
+                    text = "" if value is None else str(value)
+                    lines = [ln.rstrip() for ln in text.splitlines()]
+                    while lines and not lines[0].strip():
+                        lines.pop(0)
+                    while lines and not lines[-1].strip():
+                        lines.pop()
                     entry[spec.name] = lines
-                else:
-                    entry[spec.name] = _coerce(spec.ftype, text)
+                    continue
+                text = "" if value is None else str(value).strip()
+                entry[spec.name] = _coerce(spec.ftype, text)
             # lean YAML (user direction): NO redundant bookkeeping
             # fields (stage_index / group) - the module ORDER in the
             # mapping IS the workflow order

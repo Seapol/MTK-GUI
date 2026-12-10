@@ -169,9 +169,9 @@ def export_mtk_sheet(model, path: str) -> int:
     if not power:
         raise ValueError(
             "Cannot export the MTK ICT Excel Sheet: no power nets")
-    if not clock:
-        raise ValueError(
-            "Cannot export the MTK ICT Excel Sheet: no clock nets")
+    # 2026-12-11 user ruling: a plan without clock tests is legal (a board
+    # may have no clock we can reach).  The Clock sheet is then exported
+    # with its headers and no data rows, so the format stays complete.
 
     design = model.get_params("design_input") or {}
     parsed = model.get_parsed_nets() or {}

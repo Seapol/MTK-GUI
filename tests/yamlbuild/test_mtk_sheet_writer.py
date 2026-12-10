@@ -64,9 +64,24 @@ def test_writer_rejects_missing_power(tmp_path):
         _export(tmp_path, _model(power=[]))
 
 
-def test_writer_rejects_missing_clock(tmp_path):
-    with pytest.raises(ValueError, match="no clock nets"):
-        _export(tmp_path, _model(clock=[]))
+def test_writer_allows_missing_clock(tmp_path):
+    """2026-12-11 ruling: a plan with no clock tests still exports."""
+    path = _export(tmp_path, _model(clock=[]))
+    book = openpyxl.load_workbook(path)
+    assert book.sheetnames == ["Info", "R-GND", "Voltage", "Clock"]
+    ws = book["Clock"]
+    assert ws["A6"].value is None          # headers only, no data row
+    assert ws["A4"].value == "Net"
+
+
+def test_writer_clock_export_reimports_clean(tmp_path):
+    """The empty Clock sheet must survive a Route C round trip."""
+    from mtkgui.ict.netparse.route_c import parse_mtk_sheet
+
+    path = _export(tmp_path, _model(clock=[]))
+    result = parse_mtk_sheet(path)
+    assert result.clock == []
+    assert result.gate_ok is True
 
 
 def test_writer_clock_symmetric_emits_formula(tmp_path):
