@@ -20,6 +20,7 @@ Contract highlights:
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -49,6 +50,9 @@ _HEADERS = {
 _INFO_HEADER_ROW = 24
 _INFO_HEADER = {"A": "gnd net", "B": "test point"}
 _INFO_FIRST_DATA_ROW = 25
+
+#: workbook-property prefix of the release structure fingerprint
+_FINGERPRINT_PREFIX = "MTKICT1:"
 
 
 @dataclass
@@ -134,20 +138,20 @@ class RouteCResult:
         power_rows = [{
             "net": n.name,
             "test_point": n.test_point,
-            "r_gnd_min_ohm": f"{n.r_gnd_min_ohm:g}",
-            "nominal_v": f"{n.nominal_v:.3f}",
-            "lower_v": f"{n.lower_v:.3f}",
-            "upper_v": f"{n.upper_v:.3f}",
+            "r_gnd_min_ohm": _num_text(n.r_gnd_min_ohm, "g"),
+            "nominal_v": _num_text(n.nominal_v, ".3f"),
+            "lower_v": _num_text(n.lower_v, ".3f"),
+            "upper_v": _num_text(n.upper_v, ".3f"),
         } for n in self.power]
         clock_rows = []
         for n in self.clock:
             row = {
                 "net": n.name,
                 "test_point": n.test_point,
-                "nominal_khz": f"{n.nominal_khz:.3f}",
-                "lower_khz": f"{n.min_khz:.3f}",
-                "upper_khz": f"{n.max_khz:.3f}",
-                "tolerance_ppm": f"{n.ppm:g}",
+                "nominal_khz": _num_text(n.nominal_khz, ".3f"),
+                "lower_khz": _num_text(n.min_khz, ".3f"),
+                "upper_khz": _num_text(n.max_khz, ".3f"),
+                "tolerance_ppm": _num_text(n.ppm, "g"),
             }
             # symmetric rows omit the key so old lean YAML stays lean
             if n.limits_source == "manual":
@@ -181,6 +185,7 @@ def parse_mtk_sheet(path: str) -> RouteCResult:
         for sheet in SHEETS:
             if sheet not in workbook.sheetnames:
                 raise ValueError(f"Sheet not found: {sheet}")
+        _check_structure(workbook)
         result = RouteCResult()
         rgnd = _read_rgnd(workbook["R-GND"], result)
         voltage = _read_voltage(workbook["Voltage"], result)
@@ -245,6 +250,59 @@ def check_power_gate(rgnd_rows, voltage_rows) -> tuple[bool, str]:
 
 
 # --------------------------------------------------------------------------
+# structure fingerprint (release-exported sheets only)
+# --------------------------------------------------------------------------
+def _check_structure(workbook) -> None:
+    """Refuse a release-exported sheet whose structure was edited.
+
+    Node 07 writes a fingerprint (sheet list, header rows, net rows) into
+    the workbook properties.  Values and limits may change; adding,
+    removing or reordering a sheet / header / net may not.  A workbook
+    without a fingerprint (hand-authored MTK sheet, legacy export) keeps
+    the per-sheet header checks only.
+    """
+    raw = str(getattr(workbook.properties, "description", "") or "")
+    if not raw.startswith(_FINGERPRINT_PREFIX):
+        return
+    try:
+        fingerprint = json.loads(raw[len(_FINGERPRINT_PREFIX):])
+    except ValueError as exc:
+        raise ValueError(
+            "MTK ICT sheet structure fingerprint is corrupt - re-export "
+            "it from Node 07") from exc
+    if not isinstance(fingerprint, dict):
+        return
+    expected = list(fingerprint.get("sheets") or [])
+    if expected and list(workbook.sheetnames) != expected:
+        raise ValueError(
+            "The sheet layout changed: expected "
+            f"{expected}, found {list(workbook.sheetnames)}. A release "
+            "sheet may only be edited in preset values and limits - "
+            "re-export it from Node 07")
+    for sheet, cells in (fingerprint.get("headers") or {}).items():
+        if sheet not in workbook.sheetnames:
+            continue
+        for row, column, text in cells:
+            got = _text(workbook[sheet].cell(
+                row=int(row), column=int(column)).value)
+            if got != _text(text):
+                raise ValueError(
+                    f"The header at {sheet}!R{row}C{column} changed: "
+                    f"{got!r} != {_text(text)!r}. Re-export the sheet "
+                    "from Node 07")
+    for sheet, nets in (fingerprint.get("nets") or {}).items():
+        if sheet not in workbook.sheetnames or sheet not in _LAYOUT:
+            continue
+        actual = [name for _row, name
+                  in _data_rows(workbook[sheet], sheet, RouteCResult())]
+        if actual != list(nets):
+            raise ValueError(
+                f"The net rows on {sheet} changed (added, removed or "
+                "reordered). Power nets are edited in Yaml Build, never "
+                "in the sheet - re-export it from Node 07")
+
+
+# --------------------------------------------------------------------------
 # sheet readers
 # --------------------------------------------------------------------------
 def _read_rgnd(ws, result: RouteCResult) -> list[tuple]:
@@ -257,8 +315,10 @@ def _read_rgnd(ws, result: RouteCResult) -> list[tuple]:
             raise ValueError(f"Test point is empty in R-GND row {row}")
         raw = ws.cell(row=row, column=3).value
         min_ohm = _as_float(raw)
-        if (min_ohm is None or min_ohm <= 0
-                or abs(min_ohm - round(min_ohm)) > 1e-9):
+        if min_ohm is None:
+            # D-5: a blank limit is legal (no criterion -> read = PASS)
+            min_ohm = 0.0
+        elif min_ohm <= 0 or abs(min_ohm - round(min_ohm)) > 1e-9:
             raise ValueError(
                 "R-GND Min must be a positive integer ohm: "
                 f"{name} = {_fmt(raw)}")
@@ -280,13 +340,16 @@ def _read_voltage(ws, result: RouteCResult) -> list[tuple]:
         lower = _as_float(raw_lower)
         nominal = _as_float(raw_nominal)
         upper = _as_float(raw_upper)
-        if (lower is None or nominal is None or upper is None
-                or not (lower < nominal < upper)):
+        if None not in (lower, nominal, upper) \
+                and not (lower < nominal < upper):
             raise ValueError(
                 f"Lower < Nominal < Upper required for {name}: "
                 f"{_fmt(raw_lower)} / {_fmt(raw_nominal)} / "
                 f"{_fmt(raw_upper)}")
-        rows.append((name, test_point, lower, nominal, upper))
+        # D-5: a single-sided or blank window stays legal; 0.0 means
+        # "no criterion" all the way down (the allocation shows blank).
+        rows.append((name, test_point, lower or 0.0, nominal or 0.0,
+                     upper or 0.0))
     return rows
 
 
@@ -299,7 +362,7 @@ def _read_clock(ws, result: RouteCResult) -> list[tuple]:
         if not test_point:
             raise ValueError(f"Test point is empty in Clock row {row}")
         nominal = _as_float(ws.cell(row=row, column=3).value)
-        if nominal is None or nominal <= 0:
+        if nominal is not None and nominal <= 0:
             raise ValueError(f"Clock nominal must be > 0: {name}")
         raw_tolerance = ws.cell(row=row, column=4).value
         raw_lower = ws.cell(row=row, column=5).value
@@ -312,6 +375,10 @@ def _read_clock(ws, result: RouteCResult) -> list[tuple]:
             raise ValueError(
                 f"Clock limits must be overridden as a pair: {name}")
         if lower_plain and upper_plain:
+            if nominal is None:
+                raise ValueError(
+                    f"Clock nominal is required when the limits are "
+                    f"overridden: {name}")
             # the legal manual path: hand-authored asymmetric limits
             lo = float(raw_lower)
             hi = float(raw_upper)
@@ -327,9 +394,14 @@ def _read_clock(ws, result: RouteCResult) -> list[tuple]:
             ppm = _as_float(raw_tolerance) or 0.0
             rows.append((name, test_point, nominal, ppm, lo, hi, "manual"))
             continue
-        # symmetric: recompute from C / D, never trust the cached value
         ppm = _as_float(raw_tolerance)
-        if ppm is None or not (0.1 < ppm <= 1000):
+        if nominal is None or ppm is None:
+            # D-5: no criterion -> the row still imports, limits blank
+            rows.append((name, test_point, nominal or 0.0, ppm or 0.0,
+                         0.0, 0.0, "blank"))
+            continue
+        # symmetric: recompute from C / D, never trust the cached value
+        if not (0.1 < ppm <= 1000):
             raise ValueError(
                 "Clock tolerance out of range (0.1, 1000] ppm: "
                 f"{name} = {_fmt(raw_tolerance)}")
@@ -421,6 +493,11 @@ def _text(value) -> str:
     if value is None:
         return ""
     return str(value).strip()
+
+
+def _num_text(value, spec: str) -> str:
+    """A stored number as text; 0 / None means "no criterion" (blank)."""
+    return f"{value:{spec}}" if value else ""
 
 
 def _no_test_point(text: str) -> bool:

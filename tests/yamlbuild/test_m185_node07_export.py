@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""M185 C: node 07 exports the MTK ICT Excel Sheet from its own button.
+"""M185 C / M203 D: node 07 exports the MTK ICT Sheet - after the release.
 
 The panel gains a read-only sheet path, a Browse control and one explicit
-``YAML → MTK Excel`` button.  The button is gated on validation + an ICT
-block, writes the fresh four-sheet workbook, and reports the Route C
-round trip.
+``YAML → MTK Excel`` button.  M203 makes the export a POST-RELEASE action:
+only a released plan (every required node locked + the release written)
+may be exported, and the default name carries the release revision.
 """
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 
 from mtkgui.gui.yamlbuild.apply_save_panel import ApplySavePanel  # noqa: E402
 from mtkgui.gui.yamlbuild.model import YamlBuildModel  # noqa: E402
+from mtkgui.gui.yamlbuild.publish import release_required_keys  # noqa: E402
 
 _REQUIRED = {
     "design_input": {
@@ -54,7 +55,7 @@ CLOCK = [{
     "tolerance_ppm": "30.5", "lower_khz": "32.767", "upper_khz": "32.769",
 }]
 
-DEFAULT_SHEET = "MTK_ICT_FRDM-IMX700_96317_revA.xlsx"
+DEFAULT_SHEET = "MTK_ICT_FRDM-IMX700_96317_revA_rev-1.0.0.xlsx"
 
 
 @pytest.fixture(scope="module")
@@ -79,6 +80,15 @@ def _valid_model() -> YamlBuildModel:
     return model
 
 
+def _released_model() -> YamlBuildModel:
+    model = _valid_model()
+    model.enable_all()
+    for key in release_required_keys(model):
+        model.set_locked(key, True)
+    model.mark_released()
+    return model
+
+
 def _panel(model) -> ApplySavePanel:
     panel = ApplySavePanel()
     panel.set_values(model)
@@ -94,8 +104,8 @@ def _widget(panel, name):
 
 
 def test_export_button_and_default_name(qapp, tmp_path):
-    """The three widgets exist and the field shows the default name."""
-    panel = _panel(_valid_model())
+    """The three widgets exist and the field shows the release revision."""
+    panel = _panel(_released_model())
     try:
         path_field = _widget(panel, "node07SheetPath")
         _widget(panel, "node07SheetBrowse")
@@ -110,14 +120,14 @@ def test_export_button_and_default_name(qapp, tmp_path):
         panel.deleteLater()
 
 
-def test_export_is_disabled_while_validation_fails(qapp):
-    """A model with validation errors disables the export button."""
-    panel = _panel(YamlBuildModel())          # every module empty/invalid
+def test_export_is_disabled_until_the_plan_is_released(qapp):
+    """An unreleased plan disables the export with the release message."""
+    panel = _panel(YamlBuildModel())          # every module empty
     try:
         export_btn = _widget(panel, "node07SheetExport")
         assert not export_btn.isEnabled()
         assert export_btn.toolTip() == \
-            "Fix the validation findings before exporting"
+            "Release the plan in 07 before exporting the sheet"
     finally:
         panel.deleteLater()
 
@@ -125,7 +135,7 @@ def test_export_is_disabled_while_validation_fails(qapp):
 def test_export_writes_four_sheets_without_a_dialog(qapp, tmp_path,
                                                     monkeypatch):
     """export_sheet_to writes the workbook directly - no file dialog."""
-    panel = _panel(_valid_model())
+    panel = _panel(_released_model())
     try:
         def boom(*a, **k):
             raise AssertionError("no dialog must open")
@@ -148,6 +158,9 @@ def test_no_ict_block_disables_the_export(qapp):
     design = dict(model.get_params("design_input"))
     design["ict_block_enabled"] = "false"
     model.set_params("design_input", design)
+    for key in release_required_keys(model):
+        model.set_locked(key, True)
+    model.mark_released()
     panel = _panel(model)
     try:
         export_btn = _widget(panel, "node07SheetExport")
@@ -159,7 +172,7 @@ def test_no_ict_block_disables_the_export(qapp):
 
 def test_target_change_moves_the_default_sheet_path(qapp, tmp_path):
     """Choosing a YAML target moves the default sheet into its folder."""
-    panel = _panel(_valid_model())
+    panel = _panel(_released_model())
     try:
         panel.set_target(tmp_path / "picked" / "plan")
         assert panel.sheet_path() == tmp_path / "picked" / DEFAULT_SHEET
@@ -174,7 +187,7 @@ def test_target_change_moves_the_default_sheet_path(qapp, tmp_path):
 
 def test_browsed_sheet_path_survives_refresh(qapp, tmp_path, monkeypatch):
     """An explicit sheet path is not overwritten by the default repaint."""
-    panel = _panel(_valid_model())
+    panel = _panel(_released_model())
     try:
         picked = tmp_path / "chosen" / "book"
         monkeypatch.setattr(
@@ -190,33 +203,35 @@ def test_browsed_sheet_path_survives_refresh(qapp, tmp_path, monkeypatch):
         panel.deleteLater()
 
 
-def test_export_gate_honours_the_padlock_validation(qapp):
-    """The export uses the same validation_errors() as the padlock."""
-    model = _valid_model()
-    model.set_enabled("design_input", False)
+def test_an_upstream_unlock_disables_the_export(qapp):
+    """Releasing then unlocking a node turns the export off again."""
+    model = _released_model()
     panel = _panel(model)
     try:
         export_btn = _widget(panel, "node07SheetExport")
+        assert export_btn.isEnabled()
+        model.set_locked("parse_ict", False)
+        panel.refresh()
         assert not export_btn.isEnabled()
         assert export_btn.toolTip() == \
-            "Fix the validation findings before exporting"
+            "Release the plan in 07 before exporting the sheet"
     finally:
         panel.deleteLater()
 
 
-def test_direct_export_refuses_an_invalid_model(qapp, tmp_path,
-                                                monkeypatch):
+def test_direct_export_refuses_an_unreleased_model(qapp, tmp_path,
+                                                   monkeypatch):
     """export_sheet_to is safe when called outside the gated button."""
     warnings: list[str] = []
     monkeypatch.setattr(
         QMessageBox, "warning",
         staticmethod(lambda *a, **k: warnings.append(
             str(a[2]) if len(a) > 2 else "") or 0))
-    panel = _panel(YamlBuildModel())
+    panel = _panel(_valid_model())            # valid, but not released
     try:
         path = tmp_path / "must_not_exist.xlsx"
         assert panel.export_sheet_to(path) == 0
         assert not path.exists()
-        assert warnings
+        assert warnings and "Release the plan" in warnings[0]
     finally:
         panel.deleteLater()

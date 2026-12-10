@@ -1,108 +1,138 @@
 ## 07 · Apply & Save
 
-The end of the chain. This node shows the generated YAML read-only and a
-chosen target file - there is nothing to edit here. The padlock is the only
-YAML write action: validate -> atomic write -> reload check -> lock.
+The release gate of the whole Yaml Build. Nodes 01-06 are confirmed here,
+never edited: the panel lists every node with its state, derives the plan
+scope from node 01, and writes the formal **release** YAML. A release is
+the only YAML Test Work Flow will run; a Draft can be loaded and edited,
+but it is never runnable.
 
-![Node 07 concept map](images/07_apply_save_concept.png)
+![Node 07 release gate](images/07_apply_save_concept.png)
+
+### What the node shows
+
+- **Plan scope** - `Full · ICT + FCT`, `ICT only` or `FCT only`, read from
+  node 01. It cannot be switched here.
+- **Upstream validation** - one row per node:
+  `VALID · LOCKED`, `NOT LOCKED`, or `SKIPPED` (greyed out, outside the
+  scope). Under the list: `N / M required nodes valid + locked`.
+- **Release YAML preview** - the exact document the Release button writes.
+- **Release revision**, the **release file** path and the
+  **MTK ICT sheet** path.
+- **State** - `EMPTY`, `UNRELEASED` or `RELEASED`.
+
+![Node 07 window layout (mock-up, values illustrative)](images/07_apply_save_window_mockup.png)
+
+Node 07 is not a seventh lock. It never appears in the YAML lock set, and
+unlocking an upstream node does not lock or unlock 07 itself.
 
 ### Before you start
 
-- The enabled sequence nodes are locked: node 05 for an ICT plan, node 06
-  for an FCT plan, both for a full plan.
-- Know the target file the YAML will be written to.
-- Resolve any `Review` rows in node 05 and any open findings in node 06
-  before returning here.
+- Every required node is locked. Required means: 01 and 04 always; 02 and
+  05 for an ICT plan; 03 and 06 for an FCT plan.
+- The scope in node 01 is the plan you intend to release.
+- The release revision is the version you want in the file name.
+
+Locking a node already ran that node's own checks, so 07 does not repeat
+them. It only checks that the locks exist, that the model validates and
+that the release name can be composed.
 
 ### Steps
 
-1. Read the `Draft YAML preview (read-only):` box.
-2. Check the status line: `Validation: OK`, or `Validation: <n> error(s)`
-   with one finding per line underneath.
-3. Check `Target file:` - the draft name is derived from the product
-   identity. Use `Browse…` to choose the directory and file name. A name
-   without `.yaml` / `.yml` gets `.yaml` appended.
-4. Lock the node with the padlock. The padlock is the only YAML write
-   action: validate -> atomic write -> reload check -> lock.
-5. Export the MTK ICT Excel Sheet with `YAML → MTK Excel` when the plan
-   has to be reviewed in Excel. The same export is available from
-   `File ▸ Excel`.
+1. Open node 07 and read the upstream list. A `NOT LOCKED` row names the
+   node to finish; `SKIPPED` rows are outside this plan's scope.
+2. Fix anything the list reports in its own node, then return here.
+3. Check the scope line and the release preview.
+4. Set the **Release revision** (`x.y.z`). It is the only version field:
+   it goes into the file name and into `plan.plan_version`.
+5. Check the **Release file** path. The default is the project folder plus
+   the canonical name; `Browse…` chooses another folder or name.
+6. Press **Release**. The file is written atomically, archived, and loaded
+   back. The state turns `RELEASED · rev-x.y.z` and
+   **Go to Test Workflow** appears.
+7. Export the MTK ICT sheet, if the plan needs Excel review, with
+   `YAML → MTK Excel`. This is only possible after the release.
+8. Press **Go to Test Workflow** to load the release and open the run page.
 
-### Example
-
-```text
-Target file: C:\MTK\config\MTK12345_P001_MP-(Production)_rev_1.0.0_Draft.yaml
-Validation: OK
-```
-
-If a node still has a finding, the status line reads:
+### Release file name
 
 ```text
-Validation: 2 error(s)
-- node 05: row 6 has no executable step
-- node 06: step 'Boot prompt' has no expect-pass judge
+<Part#>_<CoreID>_<Batch>_HW-<hw>_SW-<sw>_rev-<revision>.yaml
 ```
 
-Fix each finding in the node named on the line, then press the padlock
-again. A failed validation writes nothing.
+Example:
 
-### The padlock
+```text
+MTK12345_96317_MP-Production_HW-A_SW-1.2.3_rev-1.0.0.yaml
+```
 
-The padlock is the only YAML write action: validate -> atomic write ->
-reload check -> lock.
+- Brackets are dropped from the **file name only**: the batch
+  `EVT (Proto-1)` becomes `EVT-Proto-1`. The YAML keeps the original text.
+- Underscores and spaces become dashes, because `_` separates the fields.
+- A Draft keeps its old name (`..._rev_1.0.0_Draft.yaml`); only the release
+  carries `HW-` / `SW-` and drops `Draft`.
 
-- The target folder is created when it does not exist.
-- `Browse…` asks before overwriting an existing target. Once a target is
-  chosen, the padlock writes it without a second overwrite prompt.
-- The write is atomic: the target keeps its previous content or receives
-  the complete document, never a half-written file.
-- After the write, the file is loaded again with the normal loader. A
-  reload mismatch leaves the node unlocked and reports the reason.
-- The archive copy under the project `exports` folder is audit evidence.
-  A failed archive copy warns on the status line but does not undo or
-  unlock the readable target.
+### The release document
 
-If the node refuses to lock, the message names the stage:
+`plan.kind` is `release` (never `final`, never `draft`). The header also
+carries `scope`, `batch`, `hw_version`, `sw_version`, `released_at` and
+`nodes_locked`, plus `locked: true`. The word `Draft` does not appear
+anywhere in a release file.
 
-- `Not locked - no target file chosen` - `Browse…` was cancelled.
-- `Writing <name>: <reason>` - the target could not be written (read-only
-  folder, full disk, permission).
-- `Loading <name> back: <reason>` - the file was written but did not load
-  back as the same plan.
+Test Work Flow decides whether a YAML may run from `plan.kind` inside the
+file, not from its name - a renamed Draft stays a Draft. A file with
+`kind: release` but `locked: false` is treated as damaged and refused.
+
+### Same file name
+
+If the release file already exists, a dialog asks whether to overwrite
+that revision. `No` writes nothing: raise the **Release revision** for a
+new version. Nothing is bumped automatically.
+
+### State transitions
+
+| State | Meaning |
+| --- | --- |
+| `EMPTY` | No required node has any content yet. |
+| `UNRELEASED` | Content exists, but a required node is unlocked, the model does not validate, a Draft is loaded, or the revision changed after the release. |
+| `RELEASED` | Every required node is locked, the model validates, and this revision was written or loaded. |
+
+Unlocking any upstream node drops the state back to `UNRELEASED` at once.
+Re-locking does **not** re-lock the downstream nodes: each one is locked
+again by hand, and that lock is its check. If a node cannot pass its own
+check any more, rebuild from node 01.
 
 ### The MTK ICT sheet export
 
-`YAML → MTK Excel` writes the four-sheet workbook only; it never writes
-the YAML. The path is shown under `MTK ICT sheet`; `Browse…` chooses a
-different `.xlsx` path, and the button writes the workbook and reports
-the Route C re-import result.
+`YAML → MTK Excel` writes the four-sheet workbook (`Info`, `R-GND`,
+`Voltage`, `Clock`) and never writes the YAML. It is a post-release
+action:
 
-The button is disabled while the padlock validation reports findings:
-the tooltip reads `Fix the validation findings before exporting`. It is
-also disabled when the plan has `ict_block_enabled = false`; the tooltip
-reads `no ICT block in this plan`.
+- The export is disabled until the plan is `RELEASED`. The tooltip reads
+  `Release the plan in 07 before exporting the sheet`.
+- A plan without an ICT block cannot export (`no ICT block in this plan`).
+- The default name carries the release revision:
+  `MTK_ICT_<CoreID>_<Part#>_<revHW>_rev-<revision>.xlsx`.
+- A net without nominal / limits keeps its row with blank cells; missing
+  limits are treated as one-sided or no-criterion rows on import.
+- The workbook carries a structure fingerprint. Names, headers and net
+  rows must match the release export; only nominal values and limits may
+  be edited. Adding, removing or reordering a power net is refused -
+  change it in Yaml Build and export again.
 
-### Check before you lock
+### If the node refuses to release
 
-- Validation passes; a failed one lists every finding and nothing is
-  written.
-- The target file is the one you intend to keep; its folder is created
-  when missing.
-- A test run in progress makes the panel read-only, so configuration
-  cannot change under a running test.
-
-### If the node refuses to lock
-
-- `Validation: <n> error(s)` - the list under it names each finding; fix
-  them in the owning node and press again.
-- `Writing <name>: <reason>` - the file could not be written; the reason
-  names the folder or file problem.
-- `Loading <name> back: <reason>` - the written file did not round-trip;
-  fix the named mismatch before retrying.
-- `YAML → MTK Excel` is grey - validation is not clean, or the plan has no
-  ICT block.
+- `... is not locked - open it, check it and lock it there` - an upstream
+  node is still open.
+- `Validation: <n> error(s)` - the findings are listed under the preview;
+  fix them in the named node.
+- `Writing <name>: <reason>` - the folder or file could not be written; the
+  target keeps its previous content.
+- `Loading <name> back: <reason>` - the file did not read back as the same
+  plan; nothing is marked released.
+- `already exists - raise the release revision first` - the overwrite
+  question was answered with `No`.
 
 ### Close
 
-`Close` writes nothing. The preview and paths are read-only, so there are
-no edits to discard.
+`Close` writes nothing. The only edits on this panel are the release
+revision and the two output paths.

@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-"""M170: node 07 has ONE commit path - Browse the target, padlock writes
-then reloads, the duplicate save buttons are gone.
+"""Node 07's single commit path: the Release button.
 
-The page used to carry three save buttons that all duplicated something
-else, the target was a free-text name whose directory was decided behind
-the operator's back, and the padlock wrote a draft it never proved
-readable.  These tests pin the browsed target, the atomic write, the
-reload comparison and the abort/failure behaviour.
+M170 removed the duplicate save buttons and made the padlock the only
+commit; M203 replaced that padlock with the release action.  These tests
+pin the browsed/default target, the atomic write, the reload comparison,
+the overwrite question and the abort/failure behaviour.
 """
 from __future__ import annotations
 
@@ -29,9 +27,11 @@ from PySide6.QtWidgets import (  # noqa: E402
 from mtkgui.gui.yamlbuild.apply_save_panel import (  # noqa: E402
     ApplySavePanel,
     BROWSE_SIZE,
+    STATE_RELEASED,
 )
 from mtkgui.gui.yamlbuild.model import YamlBuildModel  # noqa: E402
 from mtkgui.gui.yamlbuild.publish import (  # noqa: E402
+    release_required_keys,
     verify_plan_roundtrip,
 )
 from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
@@ -73,7 +73,7 @@ def qapp():
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
-    """Every write (draft / archive / target) stays inside tmp_path."""
+    """Every write (release / archive / target) stays inside tmp_path."""
     import mtkgui.app_paths as app_paths
     from mtkgui.gui import progress_dialog
     monkeypatch.setattr(app_paths, "work_dir", lambda: tmp_path)
@@ -83,6 +83,9 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(QMessageBox, "warning",
                         staticmethod(lambda *a, **k: warnings.append(
                             str(a[2]) if len(a) > 2 else "") or 0))
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes))
     return warnings
 
 
@@ -94,8 +97,15 @@ def _model() -> YamlBuildModel:
     return model
 
 
-def _wizard() -> YamlBuildWizard:
-    return YamlBuildWizard(model=_model())
+def _locked_model() -> YamlBuildModel:
+    model = _model()
+    for key in release_required_keys(model):
+        model.set_locked(key, True)
+    return model
+
+
+def _wizard(model: YamlBuildModel | None = None) -> YamlBuildWizard:
+    return YamlBuildWizard(model=model or _locked_model())
 
 
 # -------------------------------------------------------- the button removal
@@ -134,7 +144,7 @@ def test_target_file_is_read_only_and_browsable(qapp, tmp_path, monkeypatch):
         assert panel.edit_target.text() == str(chosen.with_suffix(".yaml"))
         assert panel.target_path() == chosen.with_suffix(".yaml")
         assert panel.lbl_saved.text() == \
-            f"Saves to {chosen.with_suffix('.yaml')}"
+            f"Releases to {chosen.with_suffix('.yaml')}"
     finally:
         wizard.deleteLater()
 
@@ -153,21 +163,30 @@ def test_browse_rejects_a_name_without_extension(qapp, tmp_path, monkeypatch):
         wizard.deleteLater()
 
 
-# ------------------------------------------------------- the padlock commit
-def test_lock_writes_then_reloads_the_chosen_target(qapp, tmp_path):
+# ------------------------------------------------------- the release commit
+def test_release_writes_then_reloads_the_chosen_target(qapp, tmp_path):
     wizard = _wizard()
     try:
         panel = wizard._panels["apply_save"]
         target = tmp_path / "picked" / "plan"
         panel.set_target(target)
         status = QLabel()
+        released: list[str] = []
+        wizard.test_workflow_requested.connect(released.append)
         wizard._toggle_lock("apply_save", panel, lambda: None, status)
         path = tmp_path / "picked" / "plan.yaml"
         assert path.is_file()
-        assert wizard.model.is_locked("apply_save")
-        assert status.text() == \
-            "Locked 07 · plan.yaml written and reloaded"
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        # 07 is never part of the lock set
+        assert not wizard.model.is_locked("apply_save")
+        assert wizard.model.is_released()
+        assert panel.release_state() == STATE_RELEASED
+        assert status.text() == "RELEASED · plan.yaml"
+        text = path.read_text(encoding="utf-8")
+        assert "Draft" not in text
+        document = yaml.safe_load(text)
+        assert document["plan"]["kind"] == "release"
+        assert document["plan"]["locked"] is True
+        assert "apply_save" not in (document["yaml_build"].get("locks") or {})
         effective = wizard.model.to_effective_dict()["yaml_build"]
         assert document["yaml_build"]["plan_version"] == \
             effective["plan_version"]
@@ -175,32 +194,97 @@ def test_lock_writes_then_reloads_the_chosen_target(qapp, tmp_path):
             set(effective["modules"])
         ok, reason = verify_plan_roundtrip(path, document)
         assert ok, reason
+        # the Go to Test Workflow button only appears after a release
+        assert released == []
+        panel._emit_test_workflow()
+        assert released == [str(path)]
     finally:
         wizard.deleteLater()
 
 
-def test_lock_without_a_target_aborts(qapp, tmp_path, monkeypatch,
-                                      isolated):
+def test_release_without_a_target_uses_the_project_release_name(
+        qapp, tmp_path, monkeypatch):
     wizard = _wizard()
     try:
         panel = wizard._panels["apply_save"]
+        # no Browse dialog may appear: the default is deterministic
         monkeypatch.setattr(
             QFileDialog, "getSaveFileName",
-            staticmethod(lambda *a, **k: ("", "")))
+            staticmethod(lambda *a, **k: pytest.fail("Browse was opened")))
         status = QLabel()
         wizard._toggle_lock("apply_save", panel, lambda: None, status)
-        assert panel.target_path() is None
-        assert not wizard.model.is_locked("apply_save")
-        assert status.text() == "Not locked - fix the findings first"
-        assert any("Not locked - no target file chosen" in text
+        path = panel.target_path()
+        assert path is not None and path.is_file()
+        assert path.name.endswith("_HW-A_SW-1.2.3_rev-1.0.0.yaml")
+        assert "Draft" not in path.name
+        assert wizard.model.is_released()
+    finally:
+        wizard.deleteLater()
+
+
+def test_release_is_refused_while_an_upstream_node_is_unlocked(
+        qapp, tmp_path, isolated):
+    model = _locked_model()
+    model.set_locked("parse_ict", False)
+    wizard = _wizard(model)
+    try:
+        panel = wizard._panels["apply_save"]
+        panel.set_target(tmp_path / "plan")
+        status = QLabel()
+        wizard._toggle_lock("apply_save", panel, lambda: None, status)
+        assert status.text() == "Not released - fix the findings"
+        assert not wizard.model.is_released()
+        assert any("02 · Parse nets for ICT is not locked" in text
                    for text in isolated)
         assert list(tmp_path.rglob("*.yaml")) == []
     finally:
         wizard.deleteLater()
 
 
-def test_lock_never_leaves_a_partial_file(qapp, tmp_path, monkeypatch,
-                                          isolated):
+def test_same_name_asks_before_overwriting(qapp, tmp_path, monkeypatch,
+                                           isolated):
+    asked: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: (asked.append(str(a[2]) if len(a) > 2
+                                                     else ""),
+                                      QMessageBox.StandardButton.Yes)[1]))
+    wizard = _wizard()
+    try:
+        panel = wizard._panels["apply_save"]
+        target = tmp_path / "same.yaml"
+        target.write_text("old: true\n", encoding="utf-8")
+        panel.set_target(target)
+        status = QLabel()
+        wizard._toggle_lock("apply_save", panel, lambda: None, status)
+        assert asked and "already exists" in asked[0]
+        assert yaml.safe_load(target.read_text(encoding="utf-8"))["plan"][
+            "kind"] == "release"
+    finally:
+        wizard.deleteLater()
+
+
+def test_declining_the_overwrite_keeps_the_old_file(qapp, tmp_path,
+                                                   monkeypatch):
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.No))
+    wizard = _wizard()
+    try:
+        panel = wizard._panels["apply_save"]
+        target = tmp_path / "same.yaml"
+        target.write_text("old: true\n", encoding="utf-8")
+        panel.set_target(target)
+        status = QLabel()
+        wizard._toggle_lock("apply_save", panel, lambda: None, status)
+        assert status.text() == "Not released - fix the findings"
+        assert target.read_text(encoding="utf-8") == "old: true\n"
+        assert not wizard.model.is_released()
+    finally:
+        wizard.deleteLater()
+
+
+def test_release_never_leaves_a_partial_file(qapp, tmp_path, isolated):
     read_only = tmp_path / "ro"
     read_only.mkdir()
     os.chmod(read_only, 0o500)
@@ -211,9 +295,9 @@ def test_lock_never_leaves_a_partial_file(qapp, tmp_path, monkeypatch,
             panel.set_target(read_only / "plan")
             status = QLabel()
             wizard._toggle_lock("apply_save", panel, lambda: None, status)
-            assert not wizard.model.is_locked("apply_save")
+            assert not wizard.model.is_released()
             assert list(read_only.iterdir()) == []
-            assert any("Writing plan.yaml" in text for text in isolated)
+            assert any("plan.yaml" in text for text in isolated)
         finally:
             wizard.deleteLater()
     finally:

@@ -232,6 +232,9 @@ class YamlBuildWizard(QWidget):
     task_log = Signal(str, str)
     #: M187: the operator chose to continue a saved draft (carries its path)
     resume_continue_requested = Signal(str)
+    #: Node 07: the operator released and asked to run it (carries the
+    #: release file path)
+    test_workflow_requested = Signal(str)
 
     @property
     def equipment_provider(self):
@@ -558,10 +561,12 @@ class YamlBuildWizard(QWidget):
         if key == "apply_save":
             from mtkgui.gui.yamlbuild.apply_save_panel import ApplySavePanel
             panel = ApplySavePanel()
-            # v2-17: node 07 previews the Draft from the same model and
-            # saves through the shared publish helpers.
+            # v2-17: node 07 previews the release from the same model and
+            # writes it through the shared publish helpers.
             panel.set_values(self.model)
             panel.content_changed.connect(panel.refresh)
+            panel.test_workflow_requested.connect(
+                self.test_workflow_requested.emit)
             return panel
         label = QLabel(sv.PLACEHOLDER_TEXT)
         return label
@@ -1494,6 +1499,15 @@ class YamlBuildWizard(QWidget):
         btn_lock.setIconSize(QSize(20, 20))
         btn_lock.setMinimumWidth(56)
         btn_lock.setMaximumWidth(56)
+        release_mode = key == "apply_save"
+        if release_mode:
+            # Node 07 is not a lock: its button writes the release.
+            btn_lock.setText("Release")
+            btn_lock.setToolTip(
+                "Check every required upstream lock, then write the "
+                "release YAML (no Draft marker)")
+            btn_lock.setMinimumWidth(104)
+            btn_lock.setMaximumWidth(150)
         status = QLabel("")
         status.setProperty("tone", "info")
         btn_draft = QPushButton("Save Draft")
@@ -1539,6 +1553,9 @@ class YamlBuildWizard(QWidget):
             actions.addWidget(btn_back)
         actions.addWidget(btn_lock)
         actions.addWidget(btn_help)
+        if release_mode:
+            # 07 writes a release, never a draft
+            btn_draft.setVisible(False)
         actions.addWidget(btn_draft)
         actions.addWidget(status, 1)
         if btn_next is not None:
@@ -1547,6 +1564,30 @@ class YamlBuildWizard(QWidget):
 
         def sync_actions() -> None:
             """Paint the window from the CURRENT lock / editability state."""
+            if release_mode:
+                if self._run_active:
+                    # the run owns the configuration: 07 is view only too
+                    btn_lock.setEnabled(False)
+                    panel.setEnabled(False)
+                    status.setText("A test run is active - stop it first")
+                    return
+                state = panel.release_state()
+                released = state == "released"
+                btn_lock.setProperty("locked", released)
+                btn_lock.setText("Re-release" if released else "Release")
+                btn_lock.setToolTip(
+                    "Releasing again overwrites the same revision after "
+                    "confirmation - raise the revision for a new version"
+                    if released else
+                    "Check every required upstream lock, then write the "
+                    "release YAML")
+                btn_lock.setEnabled(state != "empty")
+                # 07 is read-only for 01-06 data; only its own revision
+                # field and the two output paths stay interactive.
+                panel.setEnabled(True)
+                btn_draft.setEnabled(False)
+                status.setText(panel.state_text())
+                return
             locked_now = self.model.is_locked(key)
             # M154: the padlock IS the button - a closed padlock locks, an
             # open one unlocks, and the property carries the same state for
@@ -1918,7 +1959,13 @@ class YamlBuildWizard(QWidget):
 
     # ---------------------------------------------------------- locks
     def _toggle_lock(self, key: str, panel: QWidget, sync, status: QLabel) -> None:
-        """Padlock click: lock (validate first) or unlock (cascade)."""
+        """Padlock click: lock (validate first) or unlock (cascade).
+
+        Node 07 has no lock: its button releases the plan.
+        """
+        if key == "apply_save":
+            self._release_plan(panel, sync, status)
+            return
         if self.model.is_locked(key):
             self._unlock_from(key)
             status.setText(
@@ -1931,14 +1978,28 @@ class YamlBuildWizard(QWidget):
             if key == "apply_save":
                 target = getattr(panel, "target_path", None)
                 path = target() if callable(target) else None
-                name = Path(path).name if path is not None else "target"
-                status.setText(
-                    f"Locked 07 · {name} written and reloaded")
+                name = Path(path).name if path is not None else "release"
+                status.setText(f"RELEASED · {name}")
             else:
                 status.setText(f"{sv.step_label(key)} locked - Completed")
         else:
-            status.setText("Not locked - fix the findings first")
+            status.setText("Not released - fix the findings"
+                           if key == "apply_save"
+                           else "Not locked - fix the findings first")
             QMessageBox.warning(self, "Module check", message)
+        sync()
+
+    def _release_plan(self, panel: QWidget, sync, status: QLabel) -> None:
+        """Node 07's only action: release the plan (no lock involved)."""
+        ok, message = self._check_and_lock("apply_save", panel)
+        if ok:
+            target = getattr(panel, "target_path", None)
+            path = target() if callable(target) else None
+            name = Path(path).name if path is not None else "release"
+            status.setText(f"RELEASED · {name}")
+        else:
+            status.setText("Not released - fix the findings")
+            QMessageBox.warning(self, "Release check", message)
         sync()
 
     def _check_and_lock(self, key: str, panel: QWidget) -> tuple[bool, str]:
@@ -2000,9 +2061,14 @@ class YamlBuildWizard(QWidget):
                             ok = False
                             message = (f"Loading {Path(path).name} back: "
                                        f"{reason}")
-                if ok:
+                if ok and key != "apply_save":
                     stage(95, "Locking the module…")
                     self.model.set_locked(key, True)
+                elif ok:
+                    # Node 07 has no lock of its own: the release state
+                    # comes from the written file + the upstream locks.
+                    stage(95, "Marking the release…")
+                    self.model.mark_released()
                 stage(100, "Done" if ok else "Failed")
         except Exception as exc:            # noqa: BLE001 - a check must not crash
             return False, str(exc) or exc.__class__.__name__
@@ -2012,21 +2078,22 @@ class YamlBuildWizard(QWidget):
         return ok, message
 
     def _commit_apply_save(self, panel, stage) -> tuple[bool, str]:
-        """M170 §3: node 07's padlock - target, atomic write, reload.
+        """Node 07's action: write the release and read it back.
 
-        No target yet -> the Browse dialog opens first; cancelling aborts
-        the lock with ``Not locked - no target file chosen`` and leaves
-        the tree unchanged.
+        No target yet -> the project folder's canonical release name is
+        used (the operator can still Browse elsewhere first). A same-name
+        file is never overwritten silently: the panel asks.
         """
         from mtkgui.gui.yamlbuild import publish
 
         target = panel.target_path() if callable(
             getattr(panel, "target_path", None)) else None
         if target is None:
-            panel.browse_target()
-            target = panel.target_path()
+            suggest = getattr(panel, "suggested_target", None)
+            target = suggest() if callable(suggest) else None
             if target is None:
-                return False, "Not locked - no target file chosen"
+                return False, "Not released - no target file available"
+            panel.set_target(target)
         name = Path(target).name
         stage(45, f"Writing {name}…")
         written, detail = panel.write_target()
@@ -2101,16 +2168,24 @@ class YamlBuildWizard(QWidget):
     def _sync_visuals(self) -> None:
         """Repaint every card without touching the panels (M128)."""
         ict_on, fct_on = self.ict_on(), self.fct_on()
+        released = self._apply_save_released()
         for key in sv.STEP_KEYS:
             self.flow.set_step_visual(
                 key,
                 unused=(not sv.is_step_enabled(key, ict_on, fct_on))
                 or self._is_skipped(key),
-                locked=self.model.is_locked(key),
+                locked=(self.model.is_locked(key)
+                        or (key == "apply_save" and released)),
                 edited=(self.model.module_has_content(key)
                         or self._panel_has_content(key)),
                 missing=self._equipment_missing_count() if key == "equipment"
                 else 0)
+
+    def _apply_save_released(self) -> bool:
+        """True when node 07 currently shows the RELEASED state."""
+        panel = self._panels.get("apply_save")
+        state = getattr(panel, "release_state", None)
+        return bool(callable(state) and state() == "released")
 
     def _equipment_missing_count(self) -> int:
         """M188 C: the number of plan-vs-station errors (0 = no badge)."""

@@ -271,6 +271,22 @@ def clean_component(text, fallback):
     return _clean(text, fallback)
 
 
+def clean_release_component(text, fallback):
+    """Release file-name component: brackets dropped, spaces/underscores
+    to dashes.
+
+    Release names carry the batch verbatim in the YAML, but brackets are
+    not portable in every file system / transfer tool, so
+    ``EVT (Proto-1)`` becomes ``EVT-Proto-1`` in the file name only.
+    Underscores become dashes as well: ``_`` is the field separator of
+    the release name, so a value that keeps one could not be parsed back.
+    """
+    text = re.sub(r"[()\[\]{}]", "", (text or "").strip())
+    text = re.sub(r'[\s_\\/:*?"<>|]+', "-", text)
+    text = re.sub(r"-{2,}", "-", text)
+    return text.strip("-.") or fallback
+
+
 def default_filename(config):
     """[Project Part#]_[Core ID]_[Batch#]_rev_1.x.x_Draft.yaml
 

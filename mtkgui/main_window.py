@@ -1335,6 +1335,10 @@ class MainWindow(QMainWindow):
             yb.console_channels_provider)
         self._yaml_wizard.equipment_page_requested.connect(
             self._goto_equipment)
+        # Node 07: a release is written, loaded, then the Test Work Flow
+        # page opens ready to run it.
+        self._yaml_wizard.test_workflow_requested.connect(
+            self._run_released_plan)
         # M172: node panels' warnings (SPF checks, ingest findings) reach
         # the Event Log through the wizard's single mirror
         self._yaml_wizard.task_log.connect(
@@ -2654,6 +2658,31 @@ class MainWindow(QMainWindow):
         self._yaml_plan_errors = None
         # M103: the loaded file is the clean baseline
         self.yaml_build_page.model.changed = False
+        if getattr(self, "_goto_workflow_after_load", False):
+            self._goto_workflow_after_load = False
+            self.tabs.setCurrentWidget(self.workflow_page)
+            self._append_event_log(
+                "Released plan loaded - Test Work Flow ready: "
+                f"{Path(self._project_path or '').name}")
+
+    def _run_released_plan(self, path: str) -> None:
+        """Node 07 [Go to Test Workflow]: load the release, open the run page.
+
+        The release file on disk is the single source of truth: node 07 has
+        already applied the wizard's state to the model, and this reload
+        proves the written YAML can be read back before the workflow page
+        offers [Start].
+        """
+        target = str(path or "").strip()
+        if not target or not Path(target).is_file():
+            QMessageBox.warning(
+                self, "Go to Test Workflow",
+                "The release file was not written - release the plan first.")
+            return
+        if getattr(self, "_yaml_loading", False):
+            return
+        self._goto_workflow_after_load = True
+        self._begin_yaml_load(target)
 
     def _prompt_product_information(self) -> None:
         """M44: a legacy project loaded without Product Information (no

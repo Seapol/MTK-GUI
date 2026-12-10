@@ -3156,6 +3156,32 @@ class TestWorkFlowPage(QWidget):
                 for i in self._station_issues()
                 if getattr(i, "severity", None) == "error"]
 
+    def _plan_release_error(self) -> str:
+        """Why this plan may not run ('' when it is a valid release).
+
+        The YAML's own ``plan.kind`` is the authority - a renamed Draft
+        file must not become runnable, and a ``kind: release`` file with
+        ``locked: false`` is treated as damaged.
+        """
+        path = self.project_path
+        if not path:
+            return ""
+        from .project_config import load_config  # local: circular import
+        try:
+            config = load_config(path)
+        except Exception:      # noqa: BLE001 - a broken file is caught
+            return ""          # by the load gate, not here
+        plan = (config or {}).get("plan") or {}
+        kind = str(plan.get("kind") or "").strip().lower()
+        if kind == "release":
+            if plan.get("locked") is True:
+                return ""
+            return ("This plan is marked release but unlocked in the file "
+                    "(damaged).\n\nRe-release it in Yaml Build · 07.")
+        return ("This YAML is a Draft, not a release.\n\n"
+                "Open Yaml Build · 07 Apply & Save, check that every "
+                "required node is VALID · LOCKED, then press Release.")
+
     def start_run(self, no_debug=False):
         """Run button: pre-test, then step through every test case.
         Long Run > 1 repeats the whole cycle with a pause in between.
@@ -3185,6 +3211,11 @@ class TestWorkFlowPage(QWidget):
                 "Please load a test project first:\n"
                 "File > Load Yaml")
             self._log("Run blocked: no YAML file loaded")
+            return
+        release_error = self._plan_release_error()
+        if release_error:
+            QMessageBox.warning(self, "Plan Not Released", release_error)
+            self._log("Run blocked: " + release_error.splitlines()[0])
             return
         if not any(self._overall_en):
             QMessageBox.warning(

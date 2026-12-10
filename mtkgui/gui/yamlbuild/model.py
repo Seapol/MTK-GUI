@@ -261,6 +261,11 @@ class YamlBuildModel:
         # ``Next``; unlocking a module unlocks every module after it.
         # The flags travel with the project (YAML ``yaml_build.locks``).
         self.locks: dict[str, bool] = {}
+        #: Node 07 has no lock of its own: the plan is either a working
+        #: Draft or a Release.  Both fields come from ``plan`` in the
+        #: loaded file and are refreshed by :meth:`mark_released`.
+        self.plan_kind: str = ""
+        self.plan_release_version: str = ""
         # T10-adjacent: the Test Work Flow page's power-rails capture
         # config synced into the model (user question: the configured
         # power rails MUST appear in the YAML preview / Apply)
@@ -354,6 +359,22 @@ class YamlBuildModel:
     def reset_locks(self) -> None:
         """Unlock every module (Close Yaml / a fresh project)."""
         self.locks = {}
+        self.plan_kind = ""
+        self.plan_release_version = ""
+
+    def mark_released(self) -> None:
+        """Node 07 wrote a release: the plan is now a release artifact."""
+        self.plan_kind = "release"
+        self.plan_release_version = self._plan_version
+
+    def is_released(self) -> bool:
+        """True when the loaded / written plan is a current release.
+
+        The revision must match too: editing 07's ``Release revision``
+        without re-releasing drops back to not-released.
+        """
+        return (self.plan_kind == "release"
+                and self.plan_release_version == self._plan_version)
 
     def locked_keys(self) -> tuple[str, ...]:
         """The locked stage keys, in workflow order."""
@@ -748,6 +769,16 @@ class YamlBuildModel:
                 self._plan_version = version
             else:
                 errors.append(f"invalid plan_version {version!r}")
+        # Node 07 has no lock: the file itself says whether it is a
+        # working Draft or a Release, and which revision was released.
+        plan = data.get("plan") or {}
+        if isinstance(plan, dict):
+            self.plan_kind = str(plan.get("kind") or "").strip().lower()
+            self.plan_release_version = str(
+                plan.get("plan_version") or "").strip()
+        else:
+            self.plan_kind = ""
+            self.plan_release_version = ""
         # legacy (pre-M0) YAML migration FIRST, so the sequence check
         # below sees the migrated successor instead of the absorbed key
         modules = _migrate_legacy_modules(modules)
@@ -956,6 +987,8 @@ class YamlBuildModel:
                 self.station_resource),
             "marks": dict(self.marks),
             "locks": dict(self.locks),
+            "plan_kind": self.plan_kind,
+            "plan_release_version": self.plan_release_version,
             "visited": sorted(self.visited & set(STEP_KEYS)),
             "modules": {
                 key: {
@@ -1030,6 +1063,10 @@ class YamlBuildModel:
         self.locks = ({k: True for k, v in locks.items()
                        if v and k in STEP_KEYS}
                       if isinstance(locks, dict) else {})
+        # Node 07 release marker travels with the project state too
+        self.plan_kind = str(state.get("plan_kind") or "").strip().lower()
+        self.plan_release_version = str(
+            state.get("plan_release_version") or "").strip()
         # M187: the UI visit set travels with the project state.
         visited = state.get("visited")
         self.visited = ({str(k) for k in visited if k in STEP_KEYS}

@@ -18,6 +18,7 @@ contract).  Both cells are unlocked in either case.
 
 from __future__ import annotations
 
+import json
 import warnings
 
 from openpyxl import Workbook
@@ -104,11 +105,17 @@ def _rev_token(value) -> str:
 
 
 def default_mtk_sheet_name(model) -> str:
-    """Rule R16 default filename for the save dialog."""
+    """Rule R16 default filename for the save dialog.
+
+    Carries the release revision too, so a ``rev-1.0.1`` sheet never
+    overwrites the ``rev-1.0.0`` workbook beside it.
+    """
     design = model.get_params("design_input") or {}
     core = _name_part(design.get("product_id"))
     part = _name_part(design.get("part_number"))
-    return f"MTK_ICT_{core}_{part}_{_rev_token(design.get('hw_version'))}.xlsx"
+    return (f"MTK_ICT_{core}_{part}_"
+            f"{_rev_token(design.get('hw_version'))}_"
+            f"rev-{model.plan_version}.xlsx")
 
 
 def _source_note(design: dict) -> str:
@@ -184,8 +191,39 @@ def export_mtk_sheet(model, path: str) -> int:
     clock_ws = wb.create_sheet("Clock")
     written += _write_clock(clock_ws, clock)
 
+    # D-3 (user direction): the sheet may only be edited in preset
+    # values / limits.  The release writes a structure fingerprint into
+    # the workbook properties; Route C refuses any sheet whose sheet
+    # list, headers or net rows no longer match it.
+    fingerprint = {
+        "format": "mtk-ict-sheet/1",
+        "plan_version": model.plan_version,
+        "sheets": list(SHEETS),
+        "headers": {
+            "R-GND": _header_cells(rgnd, 4, (1, 2, 3)),
+            "Voltage": _header_cells(voltage, 7, (1, 2, 3, 4, 5)),
+            "Clock": _header_cells(clock_ws, 4, (1, 2, 3, 4, 5, 6)),
+        },
+        "nets": {
+            "R-GND": [_clean(row.get("net")) for row in power
+                      if _clean(row.get("net"))],
+            "Voltage": [_clean(row.get("net")) for row in power
+                        if _clean(row.get("net"))],
+            "Clock": [_clean(row.get("net")) for row in clock
+                      if _clean(row.get("net"))],
+        },
+    }
+    wb.properties.description = "MTKICT1:" + json.dumps(
+        fingerprint, ensure_ascii=False, separators=(",", ":"))
+
     wb.save(path)
     return written
+
+
+def _header_cells(ws, row: int, columns) -> list:
+    """Read one header row as ``[row, column, text]`` triples."""
+    return [[row, column, _clean(ws.cell(row=row, column=column).value)]
+            for column in columns]
 
 
 # ---------------------------------------------------------------------------
@@ -404,12 +442,12 @@ def _write_rgnd(ws, power: list[dict]) -> int:
     row = 6
     for data in power:
         net = _clean(data.get("net"))
-        min_ohm = _num(data.get("r_gnd_min_ohm"))
-        if min_ohm is None:
-            warnings.warn(
-                f"MTK ICT export: R-GND row skipped, R-GND Min is not a "
-                f"number for {net or '?'}", RuntimeWarning, stacklevel=2)
+        if not net:
             continue
+        min_ohm = _num(data.get("r_gnd_min_ohm"))
+        # D-5 (user direction): a missing value is written as a blank
+        # cell, never dropped - a single-sided / no-criterion net must
+        # survive the round trip.
         _net_cell(ws, row, net)
         _row_cell(ws, row, 2, _clean(data.get("test_point")), "0")
         _row_cell(ws, row, 3, min_ohm, "0")
@@ -453,20 +491,15 @@ def _write_voltage(ws, power: list[dict], steps: list[str]) -> int:
     row = 9
     for data in power:
         net = _clean(data.get("net"))
-        lower = _num(data.get("lower_v"))
-        nominal = _num(data.get("nominal_v"))
-        upper = _num(data.get("upper_v"))
-        if lower is None or nominal is None or upper is None:
-            warnings.warn(
-                f"MTK ICT export: Voltage row skipped, Lower / Nominal / "
-                f"Upper must be numbers for {net or '?'}",
-                RuntimeWarning, stacklevel=2)
+        if not net:
             continue
+        # D-5: blanks are legal (single-sided or no criterion); the row
+        # is always exported.
         _net_cell(ws, row, net)
         _row_cell(ws, row, 2, _clean(data.get("test_point")), "0.000")
-        _row_cell(ws, row, 3, lower, "0.000")
-        _row_cell(ws, row, 4, nominal, "0.000")
-        _row_cell(ws, row, 5, upper, "0.000")
+        _row_cell(ws, row, 3, _num(data.get("lower_v")), "0.000")
+        _row_cell(ws, row, 4, _num(data.get("nominal_v")), "0.000")
+        _row_cell(ws, row, 5, _num(data.get("upper_v")), "0.000")
         row += 1
 
     last = max(24, row - 1)
@@ -509,18 +542,15 @@ def _write_clock(ws, clock: list[dict]) -> int:
     row = 6
     for data in clock:
         net = _clean(data.get("net"))
+        if not net:
+            continue
         nominal = _num(data.get("nominal_khz"))
         ppm = _num(data.get("tolerance_ppm"))
         manual = _clean(data.get("limits_source")) == "manual"
         lower = _num(data.get("lower_khz"))
         upper = _num(data.get("upper_khz"))
-        if nominal is None or ppm is None or (
-                manual and (lower is None or upper is None)):
-            warnings.warn(
-                f"MTK ICT export: Clock row skipped, Nominal / Tolerance "
-                f"must be numbers for {net or '?'}",
-                RuntimeWarning, stacklevel=2)
-            continue
+        # D-5: blanks are legal; a row without nominal / tolerance keeps
+        # the limits blank instead of being dropped.
         _net_cell(ws, row, net)
         _row_cell(ws, row, 2, _clean(data.get("test_point")), "0.000")
         _row_cell(ws, row, 3, nominal, "0.000")
@@ -529,13 +559,16 @@ def _write_clock(ws, clock: list[dict]) -> int:
         if manual:
             _row_cell(ws, row, 5, lower, "0.000", font=limit_font)
             _row_cell(ws, row, 6, upper, "0.000", font=limit_font)
-        else:
+        elif nominal is not None and ppm is not None:
             _row_cell(ws, row, 5,
                       f"=ROUND(C{row}*(1-D{row}/1e6),3)", "0.000",
                       font=limit_font)
             _row_cell(ws, row, 6,
                       f"=ROUND(C{row}*(1+D{row}/1e6),3)", "0.000",
                       font=limit_font)
+        else:
+            _row_cell(ws, row, 5, None, "0.000", font=limit_font)
+            _row_cell(ws, row, 6, None, "0.000", font=limit_font)
         row += 1
 
     last = max(8, row - 1)

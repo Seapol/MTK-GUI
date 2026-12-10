@@ -494,63 +494,89 @@ select the COM port before starting the run.
 
 ### What it does
 
-Node 07 is the end of the chain. It shows the generated YAML read-only, the
-validation state and the target file. There is nothing to edit on this node.
-The padlock is the only YAML write action: validate, write atomically,
-reload and check, then lock. `Browse…` chooses the target directory and file
-name; a name without `.yaml` / `.yml` gets `.yaml` appended. The target
-folder is created when missing.
+Node 07 is the release gate, not a seventh lock. It confirms nodes 01-06
+read-only, derives the plan scope from node 01, and writes the formal
+release YAML. It is the only place a release is produced, and only a
+release can be run by Test Work Flow.
 
-`YAML → MTK Excel` is a separate output. It writes the four-sheet ICT
-workbook and never writes the YAML. The export is gated on the same
-validation as the padlock and is disabled when the plan has no ICT block.
+The panel shows one row per node (`VALID · LOCKED`, `NOT LOCKED`, or a
+greyed `SKIPPED` row outside the scope), `N / M required nodes valid +
+locked`, the release preview, the release revision, the release file and
+the MTK ICT sheet path. The state line is `EMPTY`, `UNRELEASED` or
+`RELEASED`.
+
+Required nodes follow the scope: 01 and 04 always; 02 and 05 for ICT; 03
+and 06 for FCT. A locked node already passed its own checks, so 07 does
+not re-run them - it only checks the locks, the model validation and the
+release name.
+
+### The release file
+
+```text
+<Part#>_<CoreID>_<Batch>_HW-<hw>_SW-<sw>_rev-<revision>.yaml
+```
+
+`EVT (Proto-1)` becomes `EVT-Proto-1` in the file name only - the YAML
+keeps the original batch text. Underscores and spaces become dashes
+because `_` separates the fields. A Draft keeps its old
+`..._rev_1.0.0_Draft.yaml` name.
+
+The document carries `plan.kind: release`, `locked: true`, and the six
+release fields `scope`, `batch`, `hw_version`, `sw_version`, `released_at`
+and `nodes_locked`. `final` is gone, and `Draft` never appears in a
+release file.
+
+If the target already exists, the overwrite question must be answered
+`Yes`; `No` writes nothing and the operator raises the release revision
+instead. Nothing is bumped automatically.
+
+### Scope and re-locking
+
+Unlocking an upstream node drops node 07 back to `UNRELEASED` and unlocks
+the nodes that depend on it. Re-locking the upstream node does **not**
+re-lock the downstream ones: each is locked by hand, and that lock is its
+check. A node that no longer passes its own check means the plan must be
+rebuilt from node 01.
 
 ### Export the MTK ICT workbook
 
-The workbook is `MTK_ICT_<CoreID>_<Product#>_<revX>.xlsx` with four
-sheets: `Info`, `R-GND`, `Voltage` and `Clock`. `Info` carries the project
-identity; the other sheets mirror the locked node 05 rows. The chosen
-`.xlsx` path survives a preview refresh; `Browse…` is the only way to move
-it.
+The export is a post-release action: it stays disabled until the plan is
+`RELEASED`, and it is disabled when the plan has no ICT block. The
+workbook is `MTK_ICT_<CoreID>_<Product#>_<revHW>_rev-<revision>.xlsx` with
+four sheets: `Info`, `R-GND`, `Voltage` and `Clock`.
+
+A net with missing nominal or limits keeps its row with blank cells;
+missing limits mean one-sided or no-criterion checks on import. The
+workbook carries a structure fingerprint: sheet names, headers and net
+rows must match the release export. Only nominal values and limits may be
+edited - power nets are added or removed in Yaml Build, then exported
+again.
 
 ### Example
 
 ```text
-Target file: C:\MTK\config\MTK12345_P001_MP-(Production)_rev_1.0.0_Draft.yaml
-Validation: OK
+Plan scope: Full · ICT + FCT  (from 01)
+6 / 6 required nodes valid + locked
+Release file: C:\MTK\config\MTK12345_96317_MP-Production_HW-A_SW-1.2.3_rev-1.0.0.yaml
+State: RELEASED · rev-1.0.0
 ```
-
-If validation reports a finding, the line reads
-`Validation: <n> error(s)` and the findings are listed underneath. Fix each
-finding in the node that owns it, then return to node 07 and press the padlock
-again.
-
-### Before you lock
-
-- The preview matches the intended project.
-- Validation is `OK`; a failed validation writes nothing.
-- The target file is the one you want to keep; its folder is created when
-  missing.
-- No test run is in progress; a running plan makes the panel read-only.
-
-The archive copy under the project `exports` folder is audit evidence. A
-failed archive copy warns but does not undo the readable target.
 
 ### If the node refuses
 
-- `Validation: <n> error(s)` - read the list, fix the named node, then
-  press the padlock again.
-- `Not locked - no target file chosen` - `Browse…` was cancelled.
-- `Writing <name>: <reason>` - the file could not be written; the reason
-  identifies the folder or file problem.
-- `Loading <name> back: <reason>` - the written file did not reload as the
-  same plan.
-- `YAML → MTK Excel` is grey - validation is not clean (`Fix the validation
-  findings before exporting`), or the plan has no ICT block (`no ICT block
-  in this plan`).
+- `... is not locked - open it, check it and lock it there` - an upstream
+  node is still open.
+- `Validation: <n> error(s)` - the findings are listed under the preview;
+  fix them in the named node.
+- `Writing <name>: <reason>` / `Loading <name> back: <reason>` - the file
+  could not be written or did not reload as the same plan.
+- `Release the plan in 07 before exporting the sheet` - the MTK ICT export
+  is not released yet.
 
-`Close` writes nothing; the preview and paths are read-only, so there are no
-edits to discard.
+### Go to Test Workflow
+
+After a release, the button loads the written YAML through the normal
+loader and switches to Test Work Flow. The page then offers `Start` for
+that run; a Draft file is refused there with `This YAML is a Draft`.
 
 ## After you finish
 
@@ -561,8 +587,8 @@ report. The Yaml Build page is not used during the run.
 
 Keep these rules in mind:
 
-- The YAML is written only by the node 07 padlock. Nodes 01-06 edit the
-  model; `Save Draft` is not a final YAML write.
+- A runnable YAML is written only by node 07's `Release`. Nodes 01-06
+  edit the model; `Save Draft` never produces a runnable file.
 - A YAML from an older format is rejected; rebuild it with the current
   version instead of hand-editing it.
 - Changing an upstream node unlocks the nodes that depend on it. Recheck

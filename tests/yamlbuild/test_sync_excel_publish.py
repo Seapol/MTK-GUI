@@ -137,23 +137,33 @@ def test_unknown_module_rejected():
 
 
 def test_plan_filename_rules():
-    """The fixed naming (unified with the project Save-as name):
-    [Part#]_[Core ID]_[Batch#]_rev_<ver>_<Kind>."""
+    """The fixed naming: the Draft keeps its shape, the release carries
+    HW-/SW- and never a bracket or a ``Draft`` marker."""
     model = make_model()
     name = plan_filename(model, "draft")
     assert name == ("MTK12345_IMXRT700_MP-(Production)"
                     "_rev_1.0.0_Draft.yaml")
-    final = plan_filename(model, "final")
-    assert final == ("MTK12345_IMXRT700_MP-(Production)"
-                     "_rev_1.0.0_Final.yaml")
+    release = plan_filename(model, "release")
+    assert release == ("MTK12345_IMXRT700_MP-Production"
+                       "_HW-A_SW-1.2.3_rev-1.0.0.yaml")
+    assert "(" not in release and ")" not in release
+    assert "Draft" not in release
     parsed = parse_plan_name(name)
     assert parsed == {"part": "MTK12345", "core": "IMXRT700",
                       "batch": "MP-(Production)", "version": "1.0.0",
                       "kind": "Draft"}
+    parsed_release = parse_plan_name(release)
+    assert parsed_release == {"part": "MTK12345", "core": "IMXRT700",
+                              "batch": "MP-Production", "hw": "A",
+                              "sw": "1.2.3", "version": "1.0.0",
+                              "kind": "Release"}
     assert parse_plan_name("random.yaml") is None
     # legacy Plan_..._build_... names no longer parse (best-effort)
     assert parse_plan_name(
         "Plan_IMXRT700_MTK12345_build_draft_v.1.0.0.yaml") is None
+    # ``final`` was renamed to ``release`` - it is never written again
+    with pytest.raises(ValueError):
+        plan_filename(model, "final")
 
 
 def test_plan_filename_requires_design_input():
@@ -165,20 +175,29 @@ def test_plan_filename_requires_design_input():
         plan_filename(model, "draft")
 
 
-def test_publish_draft_and_final(tmp_path):
-    """Draft and Final files are written with correct header flags
-    and the dynamic build version embedded."""
+def test_publish_draft_and_release(tmp_path):
+    """Draft and Release files are written with the right header and the
+    dynamic build version embedded."""
     model = make_model()
     draft = publish(model, "draft", tmp_path)
-    final = publish(model, "final", tmp_path)
+    release = publish(model, "release", tmp_path)
     assert draft.name.endswith("_rev_1.0.0_Draft.yaml")
-    assert final.name.endswith("_rev_1.0.0_Final.yaml")
-    doc = yaml.safe_load(final.read_text(encoding="utf-8"))
-    assert doc["plan"]["kind"] == "final"
+    assert release.name.endswith("_HW-A_SW-1.2.3_rev-1.0.0.yaml")
+    doc = yaml.safe_load(release.read_text(encoding="utf-8"))
+    assert doc["plan"]["kind"] == "release"
     assert doc["plan"]["locked"] is True
     assert doc["plan"]["core_id"] == "IMXRT700"
     assert doc["plan"]["built_with"]           # dynamic version suffix
+    assert doc["plan"]["scope"] == "full"
+    assert doc["plan"]["batch"] == "MP (Production)"
+    assert doc["plan"]["hw_version"] == "A"
+    assert doc["plan"]["sw_version"] == "1.2.3"
+    assert doc["plan"]["released_at"]
+    assert doc["plan"]["nodes_locked"] == 0    # nothing was locked here
     assert "modules" in doc["yaml_build"]
+    draft_doc = yaml.safe_load(draft.read_text(encoding="utf-8"))
+    assert draft_doc["plan"]["kind"] == "draft"
+    assert "scope" not in draft_doc["plan"]
 
 
 def test_archive_copy_and_compare(tmp_path):
@@ -186,12 +205,12 @@ def test_archive_copy_and_compare(tmp_path):
     archive, dynamic build suffix); compare produces a diff."""
     model = make_model()
     draft = publish(model, "draft", tmp_path)
-    final = publish(model, "final", tmp_path)
+    release = publish(model, "release", tmp_path)
     archived = archive_copy(draft, tmp_path, model.project_key())
     assert archived.exists()
     assert model.project_key() in str(archived)
     assert archived.parent.parent.name == "yamlbuild"
-    diff = compare_plans(draft, final)
+    diff = compare_plans(draft, release)
     assert "kind" in diff and "+draft" not in diff
     assert "-    \"kind\": draft" in diff or "kind: draft" in diff
-    assert "final" in diff
+    assert "release" in diff

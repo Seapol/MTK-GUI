@@ -101,13 +101,14 @@ def test_writer_results_and_sn_blank(tmp_path):
 
 def test_writer_default_filename():
     model = _model()
+    # M203: the sheet name carries the release revision
     assert default_mtk_sheet_name(model) == \
-        "MTK_ICT_FRDM-IMX700_96317_revA.xlsx"
+        "MTK_ICT_FRDM-IMX700_96317_revA_rev-1.0.0.xlsx"
     model.set_params("design_input", {"hw_version": "Rev B",
                                       "part_number": "S32N-EXP",
                                       "product_id": "FRDM-IMX93"})
     assert default_mtk_sheet_name(model) == \
-        "MTK_ICT_FRDM-IMX93_S32N-EXP_revB.xlsx"
+        "MTK_ICT_FRDM-IMX93_S32N-EXP_revB_rev-1.0.0.xlsx"
 
 
 def test_writer_power_on_steps_omitted_when_empty(tmp_path):

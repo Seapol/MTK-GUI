@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""v2-17 -> M170: node 07 Apply & Save Yaml panel tests.
+"""Node 07 Apply & Save: the release gate (M203 replaces the Draft page).
 
-The page is a read-only preview + a CHOSEN target file; the duplicate
-save buttons were removed in M170 (the padlock commits).
+The panel is the read-only confirmation desk for nodes 01-06 plus the
+single release action.  These tests pin the release preview, the tri-state
+indicator and the wizard mount.
 """
 
 from __future__ import annotations
@@ -11,6 +12,9 @@ import yaml
 
 from mtkgui.gui.yamlbuild.apply_save_panel import (
     NO_TARGET,
+    STATE_EMPTY,
+    STATE_RELEASED,
+    STATE_UNRELEASED,
     ApplySavePanel,
 )
 from mtkgui.gui.yamlbuild.model import YamlBuildModel
@@ -47,46 +51,109 @@ def valid_model() -> YamlBuildModel:
     return model
 
 
-def test_panel_reuses_the_publish_helpers():
+def locked_model() -> YamlBuildModel:
+    """A model whose every required node is locked and released."""
+    model = valid_model()
+    from mtkgui.gui.yamlbuild.publish import release_required_keys
+    for key in release_required_keys(model):
+        model.set_locked(key, True)
+    model.mark_released()
+    return model
+
+
+def test_panel_target_is_the_release_file():
     model = valid_model()
     panel = ApplySavePanel()
     panel.set_values(model)
     assert panel.edit_target.isReadOnly()
-    assert panel.edit_target.text() == plan_filename(model, "draft")
-    assert panel.validation_errors() == []
-    assert panel.validate() == (True, "")
-    assert panel.values() == {}
-    # M170: the three duplicate save buttons are gone; Browse is the
-    # only target control
+    # the shown path is the project folder + the canonical release name,
+    # never a Draft name
+    assert panel.edit_target.text().endswith(
+        plan_filename(model, "release"))
+    assert "Draft" not in panel.edit_target.text()
+    # M170: the duplicate save buttons are gone; Browse is the only
+    # target control
     assert not hasattr(panel, "btn_apply")
     assert not hasattr(panel, "btn_save_as")
     assert not hasattr(panel, "btn_export_sheet")
 
 
-def test_preview_is_the_read_only_safe_dump_of_the_draft():
-    model = valid_model()
+def test_preview_is_the_release_document():
+    model = locked_model()
     panel = ApplySavePanel()
     panel.set_values(model)
     assert panel.preview.isReadOnly()
     assert panel.yaml_text().startswith("yaml_build:")
     preview = yaml.safe_load(panel.yaml_text())
-    expected = build_plan_document(model, "draft")
-    # created_at is a timestamp - compare everything else verbatim
-    preview["plan"].pop("created_at", None)
-    expected["plan"].pop("created_at", None)
+    expected = build_plan_document(model, "release")
+    # timestamps differ between the two calls - compare the rest
+    for key in ("created_at", "released_at"):
+        preview["plan"].pop(key, None)
+        expected["plan"].pop(key, None)
     assert preview == expected
-    assert preview["plan"]["kind"] == "draft"
+    assert preview["plan"]["kind"] == "release"
+    assert preview["plan"]["locked"] is True
+    assert "Draft" not in panel.yaml_text()
 
 
-def test_invalid_model_reports_the_errors():
+def test_empty_model_reports_the_errors_and_no_target():
     model = YamlBuildModel()
     panel = ApplySavePanel()
     panel.set_values(model)
     assert panel.lbl_status.text().startswith("Validation:")
     assert "error(s)" in panel.lbl_status.text()
     assert panel.validate()[0] is False
+    # Design Input is empty, so no release name exists yet
     assert panel.edit_target.text() == NO_TARGET
     assert panel.lbl_errors.text()
+
+
+def test_release_state_is_a_three_state_indicator():
+    model = YamlBuildModel()
+    panel = ApplySavePanel()
+    panel.set_values(model)
+    assert panel.release_state() == STATE_EMPTY
+
+    model = valid_model()
+    panel.set_values(model)
+    # content exists, nothing locked
+    assert panel.release_state() == STATE_UNRELEASED
+
+    from mtkgui.gui.yamlbuild.publish import release_required_keys
+    for key in release_required_keys(model):
+        model.set_locked(key, True)
+    # all locked, still not released
+    assert panel.release_state() == STATE_UNRELEASED
+
+    model.mark_released()
+    panel.refresh()
+    assert panel.release_state() == STATE_RELEASED
+    assert panel.state_text() == f"RELEASED · rev-{model.plan_version}"
+
+    # any upstream unlock drops it straight back
+    model.set_locked("parse_ict", False)
+    assert panel.release_state() == STATE_UNRELEASED
+
+    # a revision change after the release is also not released any more
+    model.set_locked("parse_ict", True)
+    model.mark_released()
+    model.set_plan_version("1.0.1")
+    assert panel.release_state() == STATE_UNRELEASED
+
+
+def test_upstream_rows_show_valid_locked_and_skipped():
+    model = valid_model()
+    # ICT only: 03 / 06 are out of scope
+    model.set_params("design_input", {
+        **model.get_params("design_input"), "fct_block_enabled": "false"})
+    panel = ApplySavePanel()
+    panel.set_values(model)
+    assert panel.required_keys() == ("design_input", "parse_ict",
+                                     "equipment", "build_ict")
+    assert panel._row_status["build_fct"].text() == "SKIPPED"
+    assert panel._row_status["firmware"].text() == "SKIPPED"
+    assert panel._row_status["parse_ict"].text() == "NOT LOCKED"
+    assert panel.lbl_summary.text() == "0 / 4 required nodes valid + locked"
 
 
 def test_archive_copy_is_the_same_helper_as_publish():
@@ -106,4 +173,5 @@ def test_wizard_mounts_the_real_panel():
     assert sv.PLACEHOLDER_STEPS == frozenset()
     assert sv.STEP_BY_KEY["apply_save"].kind == "panel"
     panel = wizard._panels["apply_save"]
-    assert panel.edit_target.text() == plan_filename(model, "draft")
+    assert panel.edit_target.text().endswith(
+        plan_filename(model, "release"))

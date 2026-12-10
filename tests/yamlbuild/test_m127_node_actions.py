@@ -98,7 +98,9 @@ def test_last_node_has_no_next(qapp):
     try:
         dialog = _open_dialog(wizard, "apply_save")
         texts = [b.text() for b in _dialog_buttons(dialog)]
-        assert "Save Draft" in texts
+        # M203: 07 releases, it never saves a Draft
+        assert "Release" in texts
+        assert "Save Draft" not in texts
         assert not any(t.startswith("Next:") for t in texts), texts
         assert texts[-1] == "Exit", texts
         assert "Apply_Save yaml" not in texts, texts
