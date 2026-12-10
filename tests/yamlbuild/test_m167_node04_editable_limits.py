@@ -79,7 +79,8 @@ def test_power_cells_are_editable_and_commit_to_the_model(qapp):
                 Qt.ItemFlag.ItemIsEditable, col
         combo = table.cellWidget(0, 3)
         assert combo is not None and combo.isEditable()
-        assert table.cellWidget(0, 4) is not None       # Not tested
+        # M208: node 04 allocates resources only - no Not tested cell
+        assert table.cellWidget(0, 4) is None
         table.item(0, 1).setText("TP9.9")
         row = panel._config.power_rows[0]
         assert row.tp == "TP9.9"
@@ -96,8 +97,7 @@ def test_power_table_has_no_limit_columns(qapp):
         panel = _open(wizard)
         headers = [panel.rgnd_table.horizontalHeaderItem(index).text()
                    for index in range(panel.rgnd_table.columnCount())]
-        assert headers == ["Net", "Test Point", "Nominal (V)", "Channel",
-                           "Not tested"]
+        assert headers == ["Net", "Test Point", "Nominal (V)", "Channel"]
         assert "Min" not in " ".join(headers)
     finally:
         wizard.deleteLater()
@@ -163,7 +163,7 @@ def test_clock_table_has_no_limit_columns(qapp):
         headers = [panel.clock_table.horizontalHeaderItem(index).text()
                    for index in range(panel.clock_table.columnCount())]
         assert headers == ["Net", "Test Point", "Nominal (kHz)",
-                           "Resource", "Not tested"]
+                           "Resource"]
     finally:
         wizard.deleteLater()
 

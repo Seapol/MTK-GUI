@@ -57,8 +57,12 @@ def test_ict_tabs_host_the_three_tables(qapp):
 
 def test_peripheral_rows_show_all_three_entries(qapp):
     panel = _panel(qapp)
-    # M207: the peripherals page now lives in the FCT pane
+    # M207: the peripherals page now lives in the FCT pane - show the
+    # panel at the node size after switching, otherwise the rows are
+    # laid out inside a hidden page and report zero geometry
     panel._show_pane(2)
+    panel.resize(1408, 876)
+    panel.show()
     qapp.processEvents()
     try:
         panel.networking_bar.header.setChecked(True)
@@ -74,7 +78,9 @@ def test_peripheral_rows_show_all_three_entries(qapp):
         ]
         spacing = labels[0].fontMetrics().lineSpacing()
         for label, state in zip(labels, states):
-            assert label.isVisible() and state.isVisible()
+            # isVisibleTo: the full suite may have another test's window
+            # in front, which must not turn this into a flaky failure
+            assert label.isVisibleTo(panel) and state.isVisibleTo(panel)
             # one-line labels are correct here; what must never happen is a
             # label squeezed below the height its own text asks for.
             assert label.height() >= label.sizeHint().height()
