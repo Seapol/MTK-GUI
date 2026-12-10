@@ -1,0 +1,122 @@
+# FCT-only YAML 编辑记录 · FRDM-IMX93（到 Release 即停）
+
+> 目的：把 FRDM-IMX93 的 FCT 序列（41 步）按当前 Yaml Build 体系重新出成一版 **FCT-only Release**，等板子接上再跑。
+> 源：`docs/fct/FRDM-IMX93-FCT-Test-Cases.xlsx`（sheet `YAML Steps`，Y01–Y41，表头自述 "verbatim from rev 1.3.2"）。
+> 参考实现：`examples/fct_frdm_imx93/FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml`（这版在真机上跑过 22/22 与多轮回归，作为参数基线）。
+
+## 0. 交付物
+
+| 文件 | 用途 |
+|---|---|
+| `projects/FRDM-IMX93/release/FRDM-IMX93_i.MX93_EVT-Proto-1_HW-A_SW-A_rev-1.3.2.yaml` | **Release 计划**（scope=fct，4 个节点已锁） |
+| `projects/FRDM-IMX93/release/FRDM-IMX93_i.MX93_EVT-Proto-1_HW-A_SW-A_rev-1.3.2_project.yaml` | **可运行工程**（`test_workflow.fct_test_cases` 41 条） |
+| `projects/FRDM-IMX93/release/fct_build_report.json` | 构建与校验证据（行数、差异、验证结论） |
+| `scripts/build_fct_only_plan.py` | 重建脚本（可重跑） |
+
+## 1. 41 步的构成
+
+| 类别 | 条数 |
+|---|---|
+| Console / serial（含 login、uname、fat.py、summary 等） | 33 |
+| Operation（power_on / power_off，GoStop 弹窗） | 2 |
+| Transfer（serial_put 部署资产 / serial_pull 取 FAT 日志） | 2 |
+| Wifi（scan / ping / iperf3） | 3 |
+| Bluetooth（rssi） | 1 |
+| 合计 | **41** |
+
+判据三类：
+- "Contains xxx" → 落到 `expect_pass_re` / `wait_pattern`；
+- 数值型（RSSI ≥ -70 dBm、iPerf ≥ 100 Mbps）→ 落到 `fct_rf.rssi_min` / `fct_wifi_iperf.min_mbps`；
+- setup-only（建目录、删目录）→ `setup_only: true`，不产出判定。
+
+## 2. 逐条核对（脚本做的第一件事）
+
+`compare_with_cases()` 把 Excel 41 行与 YAML 41 条逐行比：
+
+- 名称、通道、Timeout：**41/41 全部一致**；
+- 关键字行（31 条）：Excel 的 `Contains 'x'` 必须能在该步的 `command` / `expect_pass_re` / `wait_pattern` 里找到 → 全部命中；
+- 散文行（10 条）：不比对字符串，改比对结构化判据——
+  - power_on / power_off 必须有弹窗样式（`gostop` / `ok`）；
+  - setup-only 行必须 `setup_only: true`；
+  - serial_put / serial_pull 必须有对应 `fct_serial_push` / `fct_serial_transfer` 块；
+  - Wi-Fi scan/ping 必须 `rssi_min=-70` 且 SSID `ChinaNet-4zEc-5G`；
+  - iPerf 必须 `min_mbps=100.0`；
+  - BT RSSI 必须 `rssi_min=-70` 且设备名 `FRDM-IMX93-DUT`。
+
+> 第一次跑时，10 条散文行被当成关键字行，报了 10 个"假差异"。改为按类型校验结构化参数后，**0 差异**。
+
+## 3. 走一遍 Yaml Build（FCT-only 路由）
+
+FCT block 打开、ICT block 关闭，向导只走 5 步：`01 → 03 → 04 → 06 → 07`。
+
+1. **01 Design Input**：Part `FRDM-IMX93`、Core `i.MX93`、Batch `EVT (Proto-1)`、HW `A`、SW `A`；ICT=off、FCT=on。
+2. **03 Firmware Config**：FCT-only 计划不烧 FAT/OOBE，节点保留但无条目（`{enabled: false}`）。
+3. **04 Station Resources**：
+   - 串口 `COM4`，115200 8N1；
+   - PSU `Keysight N5747A`；
+   - AP `ChinaNet-4zEc-5G`，Host IP `192.168.71.8`；
+   - BT 名 `FRDM-IMX93-DUT`；登录提示 `imx93frdm login:`；
+   - Router PSK / BT 地址保持 `<from station>` 占位，接板时填。
+4. **06 Build FCT Test Sequence**：41 条按 Y01→Y41 顺序，前 3 条是 power_on → 等 login → 提权 root，最后一条 power_off。
+5. **07 Apply & Save / Release**：锁 01/03/04/06 后出 Release。`plan_scope()` 读出 `fct`，`nodes_locked=4`。
+
+Release 头字段：
+
+```yaml
+plan:
+  kind: release
+  plan_version: 1.3.2
+  core_id: i.MX93
+  part_number: FRDM-IMX93
+  scope: fct
+  batch: EVT (Proto-1)
+  hw_version: A
+  sw_version: A
+  locked: true
+  nodes_locked: 4
+```
+
+计划里只保留 `design_input` 与 `fct_build` 两个模块（`parse_ict`/`instruments`/`rails`/`clocks`/`gpios` 全部关闭），`fct_build` 里带着 44 KB 的 `fct_test_config_yaml`（串口/Wi-Fi/BT 运行时配置）。
+
+## 4. 两个文件怎么用
+
+- **接板后要跑**：加载 `..._project.yaml` → Test Work Flow 页看到 41 条 FCT → 直接 Run。校验回读 41/41、`validate_project_yaml` **0 issue**。
+- **要看设计记录**：加载 Release 计划，能看到 scope、版本、锁定节点、station 配置。
+
+## 5. 构建中修掉的一个序列化 bug（M210）
+
+Release 第一次发布出来后，`fct_build.fct_test_config_yaml` 里那段嵌套 YAML **读不回来**（`ParserError: expected <block end>, but found '-'`）。
+
+原因：`model.to_effective_dict()` 对 TEXT 字段逐行 `strip()`，把嵌套 YAML 的缩进吃掉了；写进计划是一堆平铺的行，回读自然炸。
+
+修法（`mtkgui/gui/yamlbuild/model.py`）：TEXT 字段只 `rstrip()` 行尾并去掉首尾空行，**保留行首缩进**。修完重新发布，计划里的 `fct_test_config` 能正常 `yaml.safe_load`，`console`（COM4 / 115200 / 38 条 test_commands）、`wifi`（ChinaNet-4zEc-5G / 192.168.71.8 / -70 dBm / 100 Mbps）、`bluetooth`（FRDM-IMX93-DUT / -70 dBm）、`setup` 四块都在。
+
+## 6. 发现的一个体系缺口（没改代码，先记录）
+
+`model.to_effective_dict()` 只输出模块参数，**不输出 `fct_test_cases`**。所以：
+
+- Release 计划里没有 41 条步骤本体；
+- 节点 06 装载计划时是从 `model.get_fct_test_cases()` 取数，计划不带 → 01/04 都在、06 的表格却是空的。
+
+这不是这次构建的错误，是"计划 ↔ 工作流"在 FCT 侧少了一条搬运链。可选修法（等你点头再做）：
+
+1. 计划里增加 `yaml_build.fct_test_cases` 段，`apply_state()` 读回；
+2. 或让 06 在 `fct_test_cases` 为空时回退到 `fct_build.fct_sequence_cases_yaml`。
+
+在修好之前，**可运行本体以 `_project.yaml` 为准**，这一点我在交付里写清楚，不假装计划自带步骤。
+
+## 7. 复现
+
+```bash
+QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_fct_only_plan.py
+# 可选：--hw A --sw A --plan-version 1.3.2 --out projects/FRDM-IMX93/release
+```
+
+脚本退出码：0 = 41/41 一致且校验通过；2 = 有差异（会逐条打印）；3 = 校验有问题。
+
+## 8. 接板当天的清单
+
+1. 把 `COM4` 改成实际枚举到的口；填 Router PSK 与 BT MAC。
+2. `assets_FRDM-IMX93/` 下的 `load_rf_drivers.sh`、`connect_wifi.sh`、`frdm_imx93_board_test.zip` 必须存在，否则 Y06 serial_put 会失败。
+3. 先单步跑 Y01–Y03（上电、等 login、提权），再整段跑；Y39 取回的 `fat.log` 会进 DUT report。
+4. Wi-Fi 的 `iperf3` 需要 Host 侧起 server（`192.168.71.8`），BT 需要 `l2ping` 可用。
