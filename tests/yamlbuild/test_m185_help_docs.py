@@ -36,4 +36,4 @@ def test_export_paragraph_names_the_workbook():
     text = _read(YAML_BUILD)
     for sheet in ("Info", "R-GND", "Voltage", "Clock"):
         assert sheet in text, sheet
-    assert "MTK_ICT_<CoreID>_<Product#>_<revX>.xlsx" in text
+    assert "MTK_ICT_<CoreID>_<Product#>_<revHW>_rev-<revision>.xlsx" in text

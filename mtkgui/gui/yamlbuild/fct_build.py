@@ -319,17 +319,23 @@ def default_fct_step_params(category: str, sub_type: str) -> dict:
     return {}
 
 
-def default_fct_step(category: str, sub_type: str) -> FctStep:
-    """A new editable step with the routing defaults of its type.
+def no_timeout_step(category: str, sub_type: str) -> bool:
+    """True for rows that carry no timeout of their own.
 
     M201: Message / ExternalGui / Transfer / Delay rows are operator
-    gates or fixed actions - they have no timeout of their own.
+    gates or fixed actions, and Console rows read their timeout from the
+    capture / wait fields instead of a step timeout.
     """
-    no_timeout = (category in (CATEGORY_MESSAGE, CATEGORY_EXTERNAL_GUI,
-                              CATEGORY_TRANSFER)
-                  or (category == CATEGORY_CONSOLE
-                      and sub_type in ("serial", "ssh"))
-                  or sub_type == "delay")
+    return (category in (CATEGORY_MESSAGE, CATEGORY_EXTERNAL_GUI,
+                         CATEGORY_TRANSFER)
+            or (category == CATEGORY_CONSOLE
+                and sub_type in ("serial", "ssh"))
+            or sub_type == "delay")
+
+
+def default_fct_step(category: str, sub_type: str) -> FctStep:
+    """A new editable step with the routing defaults of its type."""
+    no_timeout = no_timeout_step(category, sub_type)
     return FctStep(
         name=_DEFAULT_STEP_NAMES.get(
             (category, sub_type), f"New {sub_type}"),
@@ -349,7 +355,10 @@ class FctStep:
     command: str = ""                 # Console.cli / host payload
     expect_pass: list = field(default_factory=list)
     expect_fail: list = field(default_factory=list)
-    timeout_s: float = 30.0           # 0 = wait forever / no timeout
+    #: seconds; 0 = wait forever / no timeout.  ``None`` resolves from
+    #: the row's type in :meth:`__post_init__` so a row built in code and
+    #: the same row re-read from YAML always agree.
+    timeout_s: float | None = None
     #: M201 Node 06: per-row stop policy.  False = a FAIL/ERROR row is
     #: recorded and the run continues; True = the whole run stops
     #: immediately (same semantics as the main Stop button).
@@ -358,6 +367,11 @@ class FctStep:
     #: is skipped by the Test Work Flow runner.  Not test rows never
     #: count as product tests.
     not_tested: bool = False
+
+    def __post_init__(self) -> None:
+        if self.timeout_s is None:
+            self.timeout_s = (0.0 if no_timeout_step(self.category,
+                                                    self.type) else 30.0)
     #: Deprecated: kept only so old in-memory builders do not crash.
     #: They are no longer edited, serialized or used by the runner.
     retries: int = 0
@@ -423,11 +437,7 @@ class FctStep:
         params = dict(data.get("params") or {})
         category = str(data.get("category", "") or "")
         sub_type = str(data.get("type", "") or "")
-        no_timeout = (category in (CATEGORY_MESSAGE, CATEGORY_EXTERNAL_GUI,
-                                  CATEGORY_TRANSFER)
-                      or (category == CATEGORY_CONSOLE
-                          and sub_type in ("serial", "ssh"))
-                      or sub_type == "delay")
+        no_timeout = no_timeout_step(category, sub_type)
         # M201: on_fail is retired.  A pre-M201 marker without the new
         # flag opens with the new default (continue); it must not
         # silently inherit the old builder's global abort.

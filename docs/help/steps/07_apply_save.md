@@ -119,6 +119,22 @@ action:
   be edited. Adding, removing or reordering a power net is refused -
   change it in Yaml Build and export again.
 
+### Example
+
+A plan with all six required nodes locked, revision `1.0.0`:
+
+1. Open 07. The left list shows six rows `VALID · LOCKED`; the status bar
+   reads `UNRELEASED`.
+2. `Release` -> the file `MTK12345_96317_MP-Production_HW-A_SW-1.2.3_rev-1.0.0.yaml`
+   is written, read back, compared with the open plan, and only then the
+   bar turns `RELEASED · rev-1.0.0`.
+3. `YAML -> MTK Excel` -> `MTK_ICT_96317_MP-Production_HW-A_rev-1.0.0.xlsx`
+   lands beside it with the four sheets.
+4. `Go to Test Workflow` -> the run page opens with this release loaded.
+
+Change anything upstream afterwards and step 2 must be repeated: the
+status bar drops to `UNRELEASED` as soon as one required node is open.
+
 ### If the node refuses to release
 
 - `... is not locked - open it, check it and lock it there` - an upstream

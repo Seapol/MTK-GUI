@@ -22,10 +22,11 @@ def test_panel_renders_sequence():
         panel.set_sequence(build_fct_sequence("x", flash_mode="gui"))
         # fat flash + default body + oobe flash + power off + reset
         assert panel.table.rowCount() == 5
-        types = [panel.table.item(r, 2).text()
-                 for r in range(panel.table.rowCount())]
-        assert types == ["flash", "ok", "flash", "power_off",
-                         "reset_instruments"]
+        # column 2 shows the friendly type label; the step types stay
+        # the routing keys the runner consumes
+        assert [step.type for step in panel.sequence().steps] == [
+            "flash", "ok", "flash", "power_off", "reset_instruments"]
+        assert panel.table.item(0, 2).text() == "Firmware Flash"
     finally:
         panel.deleteLater()
 
