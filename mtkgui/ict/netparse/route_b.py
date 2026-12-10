@@ -47,6 +47,17 @@ REASON_NO_IMPEDANCE_ROW = ("no impedance row - dropped "
                            "(minimum common set)")
 REASON_NO_TEST_POINT = "no test point in column D"
 REASON_BAD_TEST_POINT = "column D is not a probeable test point"
+REASON_TP_ADDED = ("no TP in the sheet - test point added for "
+                   "verification")
+REASON_ABOVE_COUNTER = ("> 6 MHz - above the counter range, "
+                        "classified Other")
+REASON_CLOCK_RANGE = ("clock generator with a frequency range - "
+                      "no single clock to test")
+
+#: The U2355A counters stop at 6 MHz; a clock above it cannot be
+#: measured by the rack, so it is filed as an Other net instead of a
+#: test that can only ever fail.
+MAX_COUNTER_HZ = 6_000_000
 
 #: probeable clock test point: ``TP35.1``
 _PROBEABLE_TP_RE = re.compile(r"^TP\d+\.\d+$")
@@ -99,6 +110,9 @@ class RouteBNet:
     nominal: str = ""
     max_v: str = ""
     points: int = 1
+    #: Operator-facing note ("" when the row needs none).  Route B uses
+    #: it to flag an added test point and an above-range clock.
+    note: str = ""
 
 
 @dataclass
@@ -238,12 +252,49 @@ def _parse_sheet(sheet) -> RouteBResult:
             # stay on node 05 and are deliberately not stored here.
             voltage_nominal[col_c] = _text(row, 5)
         elif block == "frequency":
-            if _PROBEABLE_TP_RE.match(col_d):
+            nominal = _text(row, 5)
+            hz = _to_hz(nominal or _text(row, 4))
+            note = ""
+            if not hz:
+                # Some sheets leave Nominal(Hz) blank and only write the
+                # frequency in the part description.
+                found = sorted({round(v, 3) for v in _hz_list(col_c)})
+                if len(found) == 1:
+                    hz = found[0]
+                    note = "frequency read from the part description"
+                elif len(found) > 1:
+                    # a clock generator covering a range: no single
+                    # clock to measure
+                    result.skipped.append((col_c, REASON_CLOCK_RANGE))
+                    continue
+            # MTK keeps frequency in kHz everywhere, the sheet is in Hz
+            khz = f"{hz / 1000:g}" if hz else nominal
+            if hz is not None and hz > MAX_COUNTER_HZ:
+                # A rail the rack cannot measure is not a test: file it
+                # as an Other net so the operator sees it and it stays
+                # out of the ICT sequence.
+                result.nets.append(RouteBNet(
+                    name=col_c, category=CATEGORY_OTHER, block=block,
+                    test_point=col_d, nominal=khz,
+                    min_v=_text(row, 4), max_v=_text(row, 6),
+                    note=_join_note(note, REASON_ABOVE_COUNTER)))
+            elif _PROBEABLE_TP_RE.match(col_d):
                 result.nets.append(RouteBNet(
                     name=col_c, category=CATEGORY_SE_CLOCK, block=block,
-                    test_point=col_d,
-                    min_v=_text(row, 4), nominal=_text(row, 5),
-                    max_v=_text(row, 6)))
+                    test_point=col_d, min_v=_text(row, 4),
+                    nominal=khz, max_v=_text(row, 6)))
+            elif hz is not None and hz > 0:
+                # 32.768 kHz RTC / any clock inside the counter range:
+                # verification only, so give it a point of its own.
+                result.nets.append(RouteBNet(
+                    name=col_c, category=CATEGORY_SE_CLOCK, block=block,
+                    test_point=_made_up_point(col_d),
+                    min_v=_text(row, 4),
+                    # a blank Nominal(Hz) is filled from the frequency
+                    # we just read, otherwise the test has no criterion
+                    nominal=khz,
+                    max_v=_text(row, 6),
+                    note=_join_note(note, REASON_TP_ADDED)))
             elif _CRYSTAL_DESIGNATOR_RE.match(col_d):
                 result.skipped.append((col_c, REASON_Y_DESIGNATOR))
             else:
@@ -469,6 +520,50 @@ def _is_designator_cell(text: str) -> bool:
     """
     points = _split_points(text)
     return bool(points) and all(_REFDES_ONE_RE.match(p) for p in points)
+
+
+def _to_hz(text: str) -> float | None:
+    """Parse a frequency cell to Hz (``32768`` / ``32.768kHz``)."""
+    raw = str(text or "").strip().replace(",", "")
+    if not raw:
+        return None
+    match = re.match(r"^([0-9]*\.?[0-9]+)\s*([kKmMgG]?)(?:Hz)?$", raw)
+    if not match:
+        return None
+    value = float(match.group(1))
+    unit = match.group(2).lower()
+    scale = {"": 1.0, "k": 1e3, "m": 1e6, "g": 1e9}.get(unit, 1.0)
+    return value * scale
+
+
+def _join_note(*parts: str) -> str:
+    return "; ".join(part for part in parts if part)
+
+
+def _hz_list(text: str) -> list[float]:
+    """Every frequency inside a part description (``32.768KHZ``)."""
+    out: list[float] = []
+    for match in re.finditer(r"([0-9]+(?:\.[0-9]+)?)\s*([kKmMgG]?)Hz",
+                             str(text or ""), re.IGNORECASE):
+        scale = {"": 1.0, "k": 1e3, "m": 1e6, "g": 1e9}[match.group(2).lower()]
+        out.append(float(match.group(1)) * scale)
+    return out
+
+
+def _made_up_point(designator: str) -> str:
+    """The point a clock row is measured at when the sheet names none.
+
+    A crystal / clock generator has no TP column entry, yet the rack
+    can still measure it: name the pin (``Y5`` -> ``Y5.1``) so the
+    operator knows where the nail has to go.
+    """
+    points = _split_points(designator)
+    if not points:
+        return "TP-ADD"
+    first = points[0]
+    if first.upper().startswith(("TP", "CP")):
+        return first
+    return first if "." in first else first + ".1"
 
 
 def _count_points(designator: str) -> int:

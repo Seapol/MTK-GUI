@@ -31,16 +31,17 @@ def test_route_b_parses_results_sheet():
     one probeable clock (TP1.1).  It carries NO GND data row - the GND
     reference (TP6.1 TP46.1) only appears in the impedance PROCEDURE
     text, so the GND bucket is empty here (the directive's "GND 1 net /
-    16 points" does not match this workbook).
+    16 points" does not match this workbook).  The two crystals above
+    6 MHz are filed as Other nets, so nothing is skipped.
     """
     result = parse_results_sheet(VARIANT)
     assert result.count("Power") == 16
     assert result.count("SE Clock") == 1
     assert result.count("GND") == 0
-    assert result.count("Other") == 0
+    assert result.count("Other") == 2
     assert result.gate_ok is True
     assert result.summary() == (
-        "Power 16 · SE Clock 1 · GND 0 · Other 0 · skipped 2 rows")
+        "Power 16 · SE Clock 1 · GND 0 · Other 2 · skipped 0 rows")
 
 
 def test_route_b_voltage_block_feeds_power_nominal():
@@ -89,14 +90,15 @@ def test_route_b_missing_voltage_nominal_stays_empty_and_warns(tmp_path):
     assert row.status == "REVIEW"
 
 
-def test_route_b_rejects_y_designator():
-    """A crystal designator (Y1/Y2/Y3) is not probeable from MTK."""
+def test_route_b_clock_above_counter_becomes_other():
+    """Y1 / Y2 / Y3 are above 6 MHz: Other nets, not rejected rows."""
+    from mtkgui.ict.netparse.route_b import REASON_ABOVE_COUNTER
+
     result = parse_results_sheet(PROD)
-    assert result.count("SE Clock") == 0
-    assert len(result.skipped) == 3
-    for name, reason in result.skipped:
-        assert reason == REASON_Y_DESIGNATOR
-        assert name.startswith("XTAL")
+    other = [n for n in result.nets if n.category == "Other"]
+    assert len(other) == 2
+    assert all(n.note == REASON_ABOVE_COUNTER for n in other)
+    assert result.skipped == []
 
 
 def test_route_b_gnd_collapse(tmp_path):
@@ -197,7 +199,11 @@ def test_route_b_imports_minimum_common_set(tmp_path):
     result = parse_results_sheet(str(path))
     assert result.validation_ok is True
     assert result.gate_ok is True
-    assert [net.name for net in result.nets] == ["P3V3"]
+    assert [net.name for net in result.nets
+            if net.category == "Power"] == ["P3V3"]
+    # the 125 MHz oscillator is above the counter range -> Other net
+    assert [net.category for net in result.nets
+            if net.name == "OSC 125MHz"] == ["Other"]
     reasons = dict(result.skipped)
     assert reasons["FS25_BUCK1SW"] == REASON_NO_VOLTAGE_ROW
     assert reasons["P5V0"] == REASON_NO_IMPEDANCE_ROW
@@ -227,3 +233,50 @@ def test_route_b_multi_point_cell_is_one_net(tmp_path):
     power = [n for n in result.nets if n.category == "Power"]
     assert len(power) == 1
     assert power[0].test_point == "TP1.1, TP14.1"
+
+
+def test_route_b_clock_rules(tmp_path):
+    """RTC / <=6 MHz clocks get a point; faster clocks become Other."""
+    import openpyxl
+
+    from mtkgui.ict.netparse.route_b import (REASON_ABOVE_COUNTER,
+                                             REASON_CLOCK_RANGE,
+                                             REASON_TP_ADDED)
+
+    path = tmp_path / "clocks.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "RESULTS"
+    ws.append(["#", "TESTS", "PROCEDURE"])
+    ws.append([2, "STATIC IMPEDANCE TEST", "x"])
+    ws.append([None, None, "P3V3", "Reference Designator", "Expected Value"])
+    ws.append([None, None, "P3V3", "TP1.1", "30"])
+    ws.append([3, "VOLTAGE MEASUREMENTS", "x"])
+    ws.append([None, None, "P3V3", "Reference Designator", "Min", "Nominal"])
+    ws.append([None, None, "P3V3", "TP1.1", "3.14", "3.3"])
+    ws.append([4, "FREQUENCY MEASURMENTS", "x"])
+    ws.append([None, None, "Part", "Measure at", "Min(Hz)", "Nominal(Hz)"])
+    # RTC, no TP, nominal left blank in the sheet
+    ws.append([None, None, "XTAL 32.768KHZ RTC", "Y2", 0, None])
+    # a 4 MHz clock with a real TP
+    ws.append([None, None, "XTAL 4MHZ", "TP9.1", 3999000, 4000000])
+    # a 4 MHz clock without a TP
+    ws.append([None, None, "XTAL 4MHZ LP", "Y7", 0, None])
+    # above the counter range
+    ws.append([None, None, "OSC 25MHZ", "Y3", 0, None])
+    # a generator covering a range
+    ws.append([None, None, "IC CLK GEN 5MHz-200MHz", "U25", 0, None])
+    wb.save(path)
+
+    result = parse_results_sheet(str(path))
+    clock = {n.name: n for n in result.nets if n.category == "SE Clock"}
+    other = {n.name: n for n in result.nets if n.category == "Other"}
+
+    assert clock["XTAL 32.768KHZ RTC"].test_point == "Y2.1"
+    assert clock["XTAL 32.768KHZ RTC"].nominal == "32.768"
+    assert REASON_TP_ADDED in clock["XTAL 32.768KHZ RTC"].note
+    assert clock["XTAL 4MHZ"].test_point == "TP9.1"
+    assert clock["XTAL 4MHZ LP"].test_point == "Y7.1"
+    assert clock["XTAL 4MHZ LP"].nominal == "4000"
+    assert REASON_ABOVE_COUNTER in other["OSC 25MHZ"].note
+    assert ("IC CLK GEN 5MHz-200MHz", REASON_CLOCK_RANGE) in result.skipped

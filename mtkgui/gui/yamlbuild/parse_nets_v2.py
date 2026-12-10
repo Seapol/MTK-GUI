@@ -292,7 +292,10 @@ def collapse_route_b(result: RouteBResult) -> V2ParseState:
         point, point_pins = _best_test_point(members)
         if point == NA and getattr(net, "test_point", ""):
             candidate = str(net.test_point)
-            if _is_test_point(candidate):
+            # a point Route B had to invent carries the part pin
+            # (Y2.1) and is accepted only because its note says so
+            added = "test point added" in getattr(net, "note", "")
+            if _is_test_point(candidate) or added:
                 point, point_pins = candidate, [candidate]
         if net.category == CATEGORY_POWER:
             nominal = _format_voltage(net.nominal)
@@ -315,12 +318,25 @@ def collapse_route_b(result: RouteBResult) -> V2ParseState:
         elif net.category == CATEGORY_SE_CLOCK:
             nominal = _format_freq(net.nominal)
             warnings = [] if point != NA else ["no test point (TP / CP)"]
+            if getattr(net, "note", ""):
+                warnings.append(net.note)
             state.rows.append(V2NetRow(
                 name=net.name, category=CATEGORY_SE_CLOCK,
                 sub_type=net.block, test_point=point, nominal=nominal,
                 confidence=NA, route=ROUTE_B, members=members,
                 test_point_pins=point_pins, evidence="Excel",
                 status="REVIEW" if warnings else "AUTO", warnings=warnings))
+        elif net.category == CATEGORY_OTHER:
+            # a clock the rack cannot measure (above the counter range);
+            # shown on the Other tab, never tested
+            warnings = [net.note] if getattr(net, "note", "") else []
+            state.rows.append(V2NetRow(
+                name=net.name, category=CATEGORY_OTHER,
+                sub_type=net.block, test_point=net.test_point or NA,
+                nominal=_format_freq(net.nominal) if net.block == "frequency"
+                else NA,
+                confidence=NA, route=ROUTE_B, members=members,
+                evidence="Excel", status="REVIEW", warnings=warnings))
         elif net.category == CATEGORY_GND:
             warnings = [] if point != NA else ["no test point (TP / CP)"]
             state.rows.append(V2NetRow(

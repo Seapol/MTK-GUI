@@ -88,9 +88,10 @@ def _workbook(path):
     sheet.cell(row=freq_row, column=5, value="Min")
     sheet.cell(row=freq_row, column=6, value="Nominal")
     sheet.cell(row=freq_row, column=7, value="Max")
-    sheet.cell(row=freq_row + 1, column=3, value="CLK_24M")
+    # inside the 6 MHz counter range - a faster clock is an Other net
+    sheet.cell(row=freq_row + 1, column=3, value="CLK_4M")
     sheet.cell(row=freq_row + 1, column=4, value="TP3.1")
-    sheet.cell(row=freq_row + 1, column=6, value="24MHz")
+    sheet.cell(row=freq_row + 1, column=6, value="4MHz")
     workbook.save(str(path))
     workbook.close()
     return path
@@ -126,13 +127,13 @@ def test_route_b_parse_fills_testable_nets_for_the_allocation_tables(
     try:
         page = _bridged_allocation(wizard, tmp_path)
         testable = wizard.model.imported["testable_nets"]
-        assert set(testable) == {"VDD_3V3", "VDD_1V8", "CLK_24M"}
+        assert set(testable) == {"VDD_3V3", "VDD_1V8", "CLK_4M"}
         assert testable["VDD_3V3"]["category"] == "Power"
         assert testable["VDD_3V3"]["members"] == ["TP1.1"]
-        assert testable["CLK_24M"]["category"] == "Clock"
+        assert testable["CLK_4M"]["category"] == "Clock"
         assert [r.net for r in page.table_power.rows()] == \
             ["VDD_3V3", "VDD_1V8"]
-        assert [r.net for r in page.table_clock.rows()] == ["CLK_24M"]
+        assert [r.net for r in page.table_clock.rows()] == ["CLK_4M"]
         # M102: a failed parse never touches the applied nets
         sentinel = {"KEEP": {"category": "Power", "members": ["U1.1"]}}
         wizard.model.imported["testable_nets"] = dict(sentinel)

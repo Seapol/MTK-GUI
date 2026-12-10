@@ -64,13 +64,17 @@ def test_real_workbook_passes_all_route_b_checks():
     assert "FREQUENCY MEASUREMENTS block" in names
 
 
-def test_production_workbook_with_zero_probe_clock_is_accepted():
+def test_production_workbook_rtc_gets_a_point_and_is_accepted():
+    """The RTC (32.768 kHz, no TP) gets a verification point."""
     path = os.path.join(
         FIXTURES,
         "96317_FRDM-IMXRT700_SPREADSHEET_revA_for_production.xlsx")
     result = parse_results_sheet(path)
     assert result.validation_ok is True
-    assert "SE Clock 0" in result.summary()
+    assert "SE Clock 1" in result.summary()
+    rtc = [n for n in result.nets if n.category == "SE Clock"][0]
+    assert rtc.nominal == "32.768"
+    assert rtc.note.startswith("no TP in the sheet - test point added")
     assert "FREQUENCY MEASUREMENTS block" in {
         check.name for check in result.checks if check.ok}
 

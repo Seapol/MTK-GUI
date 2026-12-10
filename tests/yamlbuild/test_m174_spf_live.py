@@ -202,7 +202,8 @@ def test_netlist_only_ways_do_not_add_allocation_rows(qapp):
                            sort_keys=True, default=str)
         assert after == before
         assert len(wizard.model.imported["testable_nets"]) == count_before
-        assert count_before == 16
+        # 16 power nets + 1 RTC clock + 2 above-range crystals (Other)
+        assert count_before == 19
         # the parsed net lists (the allocation source) are untouched too
         assert wizard.model.get_parsed_nets() == pack_before
         assert len(wizard.model.get_parsed_nets()["power_nets"]) == 16
