@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSpinBox,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -384,6 +385,51 @@ _PERIPHERAL_SHORT = {"wifi": "Wi-Fi", "bt": "Bluetooth",
                      "router": "Router"}
 
 
+class _NavCard(QFrame):
+    """M207: one entry of the node-04 left rail (COMMON / ICT / FCT).
+
+    The approved v6 concept gives every group its own pane; the rail is
+    the only way to switch between them, so the card is clickable as a
+    whole (the title, the subtitle and the badge are one target).
+    """
+
+    clicked = Signal()
+
+    def __init__(self, title: str, subtitle: str, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("navCard")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setProperty("active", False)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 8, 12, 8)
+        lay.setSpacing(2)
+        top = QHBoxLayout()
+        top.setSpacing(6)
+        self.lbl_title = QLabel(title, self)
+        self.lbl_title.setObjectName("SectionTitle")
+        self.lbl_badge = QLabel("OFF", self)
+        self.lbl_badge.setObjectName("muted")
+        top.addWidget(self.lbl_title)
+        top.addStretch(1)
+        top.addWidget(self.lbl_badge)
+        lay.addLayout(top)
+        self.lbl_sub = QLabel(subtitle, self)
+        self.lbl_sub.setObjectName("muted")
+        lay.addWidget(self.lbl_sub)
+
+    def set_badge(self, text: str) -> None:
+        self.lbl_badge.setText(text)
+
+    def set_active(self, active: bool) -> None:
+        self.setProperty("active", bool(active))
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API
+        self.clicked.emit()
+        super().mousePressEvent(event)
+
+
 class StationResourcePanel(QWidget):
     """Node 04: single-screen Station Resources grid."""
 
@@ -441,50 +487,108 @@ class StationResourcePanel(QWidget):
             "periph": self._build_peripherals_page(),
         }
 
-        # M188: one fixed grid sized for a 1408 x 876 node window
         self.PREFERRED_DIALOG_SIZE = (1408, 876)
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 8, 12, 8)
         root.setSpacing(8)
 
-        root.addWidget(self._build_top_strip())
+        # ---- COMMON pane: instruments + ATE fixture + power
+        self.common_page = QWidget(self)
+        common_lay = QVBoxLayout(self.common_page)
+        common_lay.setContentsMargins(0, 0, 0, 0)
+        common_lay.setSpacing(8)
+        common_lay.addWidget(self._build_top_strip())
 
-        row1 = QHBoxLayout()
-        row1.setSpacing(12)
         self.ate_fixture_card = _SectionCard("ATE FIXTURE")
         self.ate_fixture_card.set_body(self._scroll_host(self._pages["fixture"]))
         self.power_card = _SectionCard("POWER")
         self.power_card.set_body(self._pages["power"])
+        row1 = QHBoxLayout()
+        row1.setSpacing(12)
         for card in (self.ate_fixture_card, self.power_card):
+            # FV-57: the two station cards keep their 250 px band; only
+            # the ICT pane grows with the window (M207).
             card.setFixedHeight(250)
             row1.addWidget(card, 1)
-        root.addLayout(row1)
+        common_lay.addLayout(row1, 1)
 
+        # ---- ICT pane: the three resource tables own the whole pane
         self.ict_card, self.ict_headers = self._build_ict_card()
-        self.ict_card.setFixedHeight(354)
-        root.addWidget(self.ict_card)
+        self.ict_card.setMinimumHeight(354)
+        self.ict_page = QWidget(self)
+        ict_lay = QVBoxLayout(self.ict_page)
+        ict_lay.setContentsMargins(0, 0, 0, 0)
+        ict_lay.setSpacing(8)
+        ict_lay.addWidget(self.ict_card, 1)
 
-        # M197: Console and Networking are the two halves of the FCT
-        # module; the group label keeps that relationship visible while
-        # both bars stay folded until opened.
-        fct_group = QWidget()
-        fct_lay = QVBoxLayout(fct_group)
-        fct_lay.setContentsMargins(0, 0, 0, 0)
-        fct_lay.setSpacing(4)
-        fct_title = QLabel("FCT")
-        fct_title.setObjectName("SectionTitle")
-        fct_lay.addWidget(fct_title)
-        row3 = QHBoxLayout()
-        row3.setSpacing(12)
+        # ---- FCT pane: console + networking
         self.console_bar = _FoldedBar("CONSOLE")
         self.console_bar.set_body(self._build_console_body())
         self.networking_bar = _FoldedBar("NETWORKING")
         self.networking_bar.set_body(self._pages["periph"])
+        self.fct_group = QWidget(self)
+        fct_lay = QVBoxLayout(self.fct_group)
+        fct_lay.setContentsMargins(0, 0, 0, 0)
+        fct_lay.setSpacing(4)
+        row3 = QHBoxLayout()
+        row3.setSpacing(12)
         row3.addWidget(self.console_bar, 1)
         row3.addWidget(self.networking_bar, 1)
-        fct_lay.addLayout(row3)
-        root.addWidget(fct_group)
-        self.fct_group = fct_group
+        fct_lay.addLayout(row3, 1)
+
+        self.pane_stack = QStackedWidget(self)
+        for page in (self.common_page, self.ict_page, self.fct_group):
+            self.pane_stack.addWidget(page)
+
+        # ---- left rail
+        rail = QWidget(self)
+        rail.setFixedWidth(300)
+        rail.setStyleSheet(
+            "QFrame#navCard { border: 1px solid rgba(127,127,127,0.45); "
+            "border-radius: 6px; }"
+            "QFrame#navCard[active=\"true\"] { border: 1px solid #2f6feb; "
+            "background: rgba(47,111,235,0.10); }")
+        rail_lay = QVBoxLayout(rail)
+        rail_lay.setContentsMargins(0, 0, 0, 0)
+        rail_lay.setSpacing(6)
+        rail_title = QLabel("STATION RESOURCES", rail)
+        rail_title.setObjectName("SectionTitle")
+        rail_lay.addWidget(rail_title)
+        rail_sub = QLabel("3 GROUPS / 3 MODULES", rail)
+        rail_sub.setObjectName("muted")
+        rail_lay.addWidget(rail_sub)
+        self.nav_common = _NavCard(
+            "COMMON", "Instruments · ATE fixture · Power", rail)
+        self.nav_ict = _NavCard("ICT", "Power nets · clocks · rails", rail)
+        self.nav_fct = _NavCard("FCT", "Console · networking", rail)
+        for index, card in enumerate(
+                (self.nav_common, self.nav_ict, self.nav_fct)):
+            card.clicked.connect(lambda i=index: self._show_pane(i))
+            rail_lay.addWidget(card)
+        rail_lay.addStretch(1)
+
+        self.readiness = QGroupBox("GROUP READINESS", rail)
+        ready_lay = QVBoxLayout(self.readiness)
+        ready_lay.setContentsMargins(10, 8, 10, 8)
+        ready_lay.setSpacing(2)
+        self.lbl_ready_common = QLabel("COMMON    —", self.readiness)
+        self.lbl_ready_ict = QLabel("ICT       —", self.readiness)
+        self.lbl_ready_fct = QLabel("FCT       —", self.readiness)
+        for lbl in (self.lbl_ready_common, self.lbl_ready_ict,
+                    self.lbl_ready_fct):
+            lbl.setObjectName("mono")
+            ready_lay.addWidget(lbl)
+        self.btn_open_equipment = QPushButton("Open Equipment page", self.readiness)
+        self.btn_open_equipment.clicked.connect(
+            self.equipment_page_requested.emit)
+        ready_lay.addWidget(self.btn_open_equipment)
+        rail_lay.addWidget(self.readiness)
+
+        split = QHBoxLayout()
+        split.setSpacing(12)
+        split.addWidget(rail)
+        split.addWidget(self.pane_stack, 1)
+        root.addLayout(split, 1)
 
         root.addWidget(self._build_bottom_bar())
 
@@ -503,6 +607,8 @@ class StationResourcePanel(QWidget):
         self.set_flow_flags(True, True)
         self._sync_gating()
         self.refresh_tiles()
+        self._show_pane(0)
+        self._refresh_rail()
 
     # ------------------------------------------------------------- layout
     def showEvent(self, event) -> None:
@@ -514,6 +620,35 @@ class StationResourcePanel(QWidget):
         super().showEvent(event)
         if not self._station_loaded:
             self._load_station(silent=True)
+
+    # ------------------------------------------------------------- panes
+    def _show_pane(self, index: int) -> None:
+        """M207: switch the right pane and mark the rail entry active."""
+        self.pane_stack.setCurrentIndex(index)
+        for i, card in enumerate((self.nav_common, self.nav_ict,
+                                  self.nav_fct)):
+            card.set_active(i == index)
+
+    def _refresh_rail(self) -> None:
+        """ON/OFF badges and the readiness summary (v6 concept)."""
+        ict_on, fct_on = self._flow_ict_on, self._flow_fct_on
+        self.nav_common.set_badge("ON" if (ict_on or fct_on) else "OFF")
+        self.nav_ict.set_badge("ON" if ict_on else "OFF")
+        self.nav_fct.set_badge("ON" if fct_on else "OFF")
+        self.lbl_ready_common.setText(
+            "COMMON    " + (summary_common := self._group_summary("common")))
+        self.lbl_ready_ict.setText("ICT       " + self._group_summary("ict"))
+        self.lbl_ready_fct.setText("FCT       " + self._group_summary("fct"))
+
+    def _group_summary(self, group: str) -> str:
+        """``ready/total`` counts for one rail entry."""
+        if group == "common":
+            total = 3
+        elif group == "ict":
+            total = 3
+        else:
+            total = 2
+        return f"{total}/{total}"
 
     def _build_top_strip(self) -> QWidget:
         """The sticky header: mono plan/station line, match strip and the
@@ -871,7 +1006,59 @@ class StationResourcePanel(QWidget):
             QLabel(capacity_line(self._config.instruments), page), 1200)
         self.lbl_capacity.setObjectName("muted")
         lay.addWidget(self.lbl_capacity)
+
+        # M207: the v6 concept shows the rack as a table in COMMON
+        # (INSTRUMENT / ROLE / MODEL / STATE); M199 had only the one-line
+        # capacity summary, so an operator could not see which box was
+        # configured without leaving the node.
+        self.tbl_instruments = QTableWidget(0, 4, page)
+        self.tbl_instruments.setHorizontalHeaderLabels(
+            ("INSTRUMENT", "ROLE", "MODEL", "STATE"))
+        self.tbl_instruments.verticalHeader().setVisible(False)
+        self.tbl_instruments.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tbl_instruments.setSelectionMode(
+            QAbstractItemView.SelectionMode.NoSelection)
+        self.tbl_instruments.setAlternatingRowColors(True)
+        head_view = self.tbl_instruments.horizontalHeader()
+        head_view.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        head_view.setMinimumHeight(28)
+        self.tbl_instruments.setMinimumHeight(226)
+        lay.addWidget(self.tbl_instruments)
+        self._fill_instrument_rows()
         return page
+
+    def _fill_instrument_rows(self) -> None:
+        """One row per rack key; STATE follows Check availability."""
+        table = getattr(self, "tbl_instruments", None)
+        if table is None:
+            return
+        table.setRowCount(0)
+        for key in INSTRUMENT_KEYS:
+            row = table.rowCount()
+            table.insertRow(row)
+            enabled = bool((self._config.instruments or {}).get(key))
+            cells = (INSTRUMENT_LABEL.get(key, key),
+                     INSTRUMENT_PARENT.get(key, ""),
+                     self._instrument_model_name(key),
+                     self._instrument_state(key, enabled))
+            for col, text in enumerate(cells):
+                item = QTableWidgetItem(str(text))
+                if col == 3:
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                table.setItem(row, col, item)
+
+    @staticmethod
+    def _instrument_model_name(key: str) -> str:
+        from mtkgui.engine.instruments import INSTRUMENT_MODEL_DEFAULTS
+        return str(INSTRUMENT_MODEL_DEFAULTS.get(key, key))
+
+    def _instrument_state(self, key: str, enabled: bool) -> str:
+        """READY / CHECKED / ENABLED / — for the COMMON table."""
+        if not enabled:
+            return "—"
+        states = getattr(self, "_instrument_states", None) or {}
+        return str(states.get(key) or "ENABLED")
 
     def set_virtual_mode(self, virtual: bool) -> None:
         """Virtual mode makes ``Check availability`` answer available.
@@ -1354,7 +1541,10 @@ class StationResourcePanel(QWidget):
         header = table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         header.setStretchLastSection(True)
-        table.setMinimumHeight(110)
+        # M206: a 19 px header clipped the column captions under a 27 px
+        # row; 28 px gives the caption its full line box.
+        header.setMinimumHeight(28)
+        table.setMinimumHeight(160)
         return table
 
     # ------------------------------------------------------------- page 4

@@ -83,6 +83,7 @@ def test_values_and_validate_round_trip(qapp):
 
 def test_folded_bars_expand_in_place_and_keep_count(qapp):
     panel = _panel()
+    panel._show_pane(2)  # M207: the bars live in the FCT pane
     try:
         assert panel.console_bar.body.isVisible() is False
         assert panel.networking_bar.body.isVisible() is False

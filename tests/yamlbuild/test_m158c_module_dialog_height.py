@@ -29,7 +29,9 @@ def test_cards_keep_the_fv57_fixed_heights(qapp):
     try:
         assert panel.ate_fixture_card.height() == 250
         assert panel.power_card.height() == 250
-        assert panel.ict_card.height() == 354
+        # M207: the ICT card now absorbs the free pane height, so the
+        # retained property is its minimum (the FV-57 floor).
+        assert panel.ict_card.minimumHeight() == 354
     finally:
         panel.deleteLater()
 

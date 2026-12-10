@@ -57,6 +57,9 @@ def test_ict_tabs_host_the_three_tables(qapp):
 
 def test_peripheral_rows_show_all_three_entries(qapp):
     panel = _panel(qapp)
+    # M207: the peripherals page now lives in the FCT pane
+    panel._show_pane(2)
+    qapp.processEvents()
     try:
         panel.networking_bar.header.setChecked(True)
         qapp.processEvents()
