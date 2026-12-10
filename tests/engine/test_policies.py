@@ -145,5 +145,6 @@ class TestRollup:
         # legacy semantics: an FCT op "Done" alone does not judge PASS
         assert rollup({("fct", 0): "Done"}) is None
 
-    def test_ict_done_judges(self):
-        assert rollup({("ict", 0): "Done"}) == "PASS"
+    def test_ict_done_does_not_judge(self):
+        # M201: an ICT structure operation is DONE, not a product test
+        assert rollup({("ict", 0): "Done"}) is None

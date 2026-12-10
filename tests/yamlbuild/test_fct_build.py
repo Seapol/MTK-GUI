@@ -25,6 +25,8 @@ from mtkgui.gui.yamlbuild.fct_build import (
     FctStep,
     action_args,
     build_fct_sequence,
+    default_fct_step,
+    is_product_test,
     from_project_fct_cases,
     normalize_fct_cases,
     normalize_fct_steps,
@@ -50,8 +52,11 @@ def test_step_validation_rules():
                   retries=-2, on_fail="whatever", depends=["ghost"])
     errors = " ".join(bad.validate({"s1"}))
     for fragment in ("name must not be empty", "unknown category",
-                     "timeout_s", "retries", "on_fail", "unknown dependency"):
+                     "timeout_s"):
         assert fragment in errors, fragment
+    # M201: retries / on_fail / depends were removed from Node 06.
+    for removed in ("retries", "on_fail", "depends"):
+        assert removed not in errors.upper(), removed
     bad_type = FctStep(name="s", category=CATEGORY_CONSOLE, type="flash")
     assert "not valid for category" in " ".join(bad_type.validate({"s"}))
     no_cmd = FctStep(name="c", category=CATEGORY_CONSOLE, type="cli")
@@ -268,7 +273,9 @@ def test_action_args_row_timeout_is_the_single_source():
     assert action_args(step)["timeout_s"] == 45.0
     step.params = {"kind": "sftp_get", "action": "sftp_get"}
     step.timeout_s = 0.0
-    assert action_args(step)["timeout_s"] == 30.0
+    # Transfer rows have no timeout in Node 06; SFTP follows that
+    # contract instead of keeping a hidden 30 s cap.
+    assert action_args(step)["timeout_s"] == 0.0
 
 
 # ------------------------------------------------------ normalization
@@ -395,3 +402,87 @@ def test_external_gui_flash_validate():
     ok = FctStep(name="f", category=CATEGORY_EXTERNAL_GUI, type="flash",
                  params={"slot": "fat"})
     assert ok.validate({"f"}) == []
+
+
+# ------------------------------------------------------------ M201 semantics
+def test_standard_operation_only_sequence_can_lock():
+    """A structure-only sequence is valid; its report is IGNORE.
+
+    It is not "no product test rows" any more: all nine standard
+    operations are legal FCT rows and a run of them reports IGNORE.
+    """
+    seq = FctSequence(name="structure", steps=[
+        default_fct_step(CATEGORY_OPERATION, "init_instruments"),
+        default_fct_step(CATEGORY_OPERATION, "delay"),
+        default_fct_step(CATEGORY_MESSAGE, "ok"),
+    ])
+    assert seq.validate() == []
+
+
+def test_all_not_test_sequence_is_refused():
+    seq = FctSequence(name="empty", steps=[
+        default_fct_step(CATEGORY_CONSOLE, "serial")])
+    seq.steps[0].not_tested = True
+    assert "every FCT row is marked Not test" in " ".join(seq.validate())
+
+
+def test_message_is_a_structure_row_not_a_product_test():
+    assert not is_product_test(CATEGORY_MESSAGE)
+    assert is_product_test(CATEGORY_CONSOLE)
+    assert is_product_test(CATEGORY_TRANSFER)
+
+
+def test_message_external_transfer_delay_have_no_timeout():
+    for category, sub_type in (
+            (CATEGORY_MESSAGE, "ok"),
+            (CATEGORY_MESSAGE, "yesno_console"),
+            (CATEGORY_EXTERNAL_GUI, "test"),
+            (CATEGORY_TRANSFER, "sftp_put"),
+            (CATEGORY_OPERATION, "delay")):
+        assert default_fct_step(category, sub_type).timeout_s == 0.0
+
+
+def test_from_dict_clears_hidden_timeout_for_no_timeout_types():
+    seq = FctSequence.from_dict({"name": "t", "steps": [
+        {"name": "transfer", "category": CATEGORY_TRANSFER,
+         "type": "sftp_put", "timeout_s": 30,
+         "params": {"local": "a", "remote": "b"}},
+        {"name": "gui", "category": CATEGORY_EXTERNAL_GUI,
+         "type": "test", "timeout_s": 30,
+         "params": {"tool": "x"}},
+    ]})
+    assert [s.timeout_s for s in seq.steps] == [0.0, 0.0]
+
+
+def test_from_project_prefers_published_not_test_flag():
+    marker = default_fct_step(CATEGORY_CONSOLE, "serial").to_dict()
+    marker["not_tested"] = False
+    case = {"name": "skip me", "enable": False, "not_tested": True,
+            "op_params": {"fct_step": marker}}
+    seq = from_project_fct_cases([case])
+    assert seq.steps[0].not_tested is True
+
+
+def test_from_project_merges_legacy_wait_row():
+    wait = default_fct_step(CATEGORY_CONSOLE, "serial").to_dict()
+    wait["name"] = "prompt (wait)"
+    wait["params"]["expect_pass_re"] = "login:"
+    test = default_fct_step(CATEGORY_CONSOLE, "serial").to_dict()
+    test["name"] = "prompt"
+    seq = from_project_fct_cases([
+        {"name": "prompt (wait)", "op_params": {"fct_step": wait}},
+        {"name": "prompt", "op_params": {"fct_step": test}},
+    ])
+    assert len(seq.steps) == 1
+    assert seq.steps[0].params["wait_pattern"] == "login:"
+
+
+def test_console_cli_backfills_command_from_host_params():
+    step = FctStep.from_dict({
+        "name": "host command", "category": CATEGORY_CONSOLE,
+        "type": "cli",
+        "params": {"fct_host_cmd": {"cmd": "echo ok",
+                                    "cmd_windows": "echo ok"}},
+    })
+    assert step.command == "echo ok"
+    assert step.validate() == []

@@ -52,14 +52,19 @@ def test_console_serial_default_is_executable(_qapp_session):
     step = _step(panel, index)
     assert step.channel == "ser1"          # first configured channel
     assert step.params["fct_console"] is True
-    assert step.params["kind"] == "send"
-    assert step.params["send_enabled"] is True
-    assert step.params["capture_enabled"] is True
+    assert step.params["kind"] == "console"
+    # M201: a fresh row has no active stage until the operator enables
+    # one; the panel refuses to save an empty row.
+    assert step.params["send_enabled"] is False
+    assert step.params["capture_enabled"] is False
 
+    panel.edit_wait_enabled.setChecked(True)
     panel.edit_wait.setText("login:")
+    panel.edit_send_enabled.setChecked(True)
     panel.edit_send.setText("uname -r")
-    panel.edit_capture_pass.setText("Linux")
-    panel.edit_capture_fail.setText("ERROR")
+    panel.edit_capture_enabled.setChecked(True)
+    panel.edit_capture_pass.setPlainText("Linux")
+    panel.edit_capture_fail.setPlainText("ERROR")
     step = _step(panel, index)
     assert step.expect_pass == ["Linux"]
     assert step.expect_fail == ["ERROR"]
@@ -83,16 +88,22 @@ def test_console_requires_channel_and_judge(_qapp_session):
     assert "channel" in text
 
     panel.edit_channel.setCurrentText("ser1")
-    panel.edit_capture_pass.setText("Linux")
+    panel.edit_wait_enabled.setChecked(True)
+    panel.edit_capture_enabled.setChecked(True)
+    panel.edit_capture_pass.setPlainText("Linux")
     assert panel.validate() == (True, "")
 
 
-def test_console_setup_only_is_explicit_skip(_qapp_session):
+def test_console_not_tested_is_an_explicit_skip(_qapp_session):
     panel = _panel(_qapp_session)
     index = _add(panel, CATEGORY_CONSOLE, "serial")
-    panel.edit_setup_only.setChecked(True)
-    assert _step(panel, index).params["setup_only"] is True
+    panel.edit_not_tested.setChecked(True)
+    step = _step(panel, index)
+    assert step.not_tested is True
     assert panel.validate() == (True, "")
+    case = to_project_fct_cases(panel.sequence())[index]
+    assert case["enable"] is False
+    assert case["not_tested"] is True
 
 
 def test_delay_default_and_write(_qapp_session):
@@ -155,6 +166,21 @@ def test_default_fct_step_skeletons_are_json_serialisable():
                      CATEGORY_TRANSFER, CATEGORY_WIFI):
         step = default_fct_step(category, _first_type(category))
         json.dumps(step.to_dict())
+        if category == CATEGORY_TRANSFER:
+            # A new transfer is intentionally incomplete: it has no
+            # channel / paths until the operator supplies them.
+            errors = " ".join(step.validate(set()))
+            assert "channel" in errors and "Local" in errors
+            step.channel = ("ssh1" if step.type.startswith("sftp")
+                            else "ser1")
+            step.params["local"] = "l"
+            step.params["remote"] = "r"
+            if step.type.startswith("serial"):
+                step.params["fct_serial_transfer"] = {
+                    "direction": ("pull" if step.type == "serial_pull"
+                                  else "push"),
+                    "local": "l", "remote": "r", "baud": 0,
+                    "console_baud": 115200}
         assert step.validate(set()) == []
 
 

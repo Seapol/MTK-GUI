@@ -190,3 +190,15 @@ def test_the_step_page_walks_the_steps():
     assert sv.step_label("design_input") in html
     assert sv.step_label("firmware") in html
     assert "9. Yaml Build Page" in html
+
+
+@pytest.mark.parametrize("key", sv.STEP_KEYS)
+def test_every_step_page_has_a_worked_example(key):
+    text = (ROOT / hc.STEP_TOPICS[key]).read_text(encoding="utf-8")
+    assert re.search(r"^### Example", text, re.M), key
+
+
+@pytest.mark.parametrize("key", sv.STEP_KEYS)
+def test_step_page_does_not_teach_retired_terms(key):
+    text = (ROOT / hc.STEP_TOPICS[key]).read_text(encoding="utf-8")
+    assert not re.search(r"\bGPIO\b|Not tested|not tested", text), key

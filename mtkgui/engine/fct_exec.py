@@ -13,6 +13,7 @@ human answer) — no instrument/ICT logic.
 """
 from __future__ import annotations
 
+import copy
 import os
 import re
 import threading
@@ -21,6 +22,7 @@ from dataclasses import dataclass, field
 
 from .fct_channels import SubprocessFctChannel, VirtualFctChannel
 from .fct_channels import ChannelClosed
+from .fct_vars import render_variables
 from ..startup_timing import begin as _span_begin, end as _span_end
 from ..gui.yamlbuild.fct_build import FctStep
 from .step_types import (
@@ -77,6 +79,7 @@ def _route(step) -> str:
     return _ROUTE_MESSAGE_CHECK
 
 VERDICT_PASS = "PASS"
+VERDICT_DONE = "DONE"
 VERDICT_FAIL = "FAIL"
 VERDICT_ERROR = "ERROR"
 VERDICT_SKIP = "SKIP"
@@ -237,6 +240,11 @@ class FctContext:
     #: DUT Report folder (str) for the ``{{dut_report}}`` template
     #: token in sftp_get / sftp_put local paths. Empty = no replacement.
     dut_report: str = ""
+    #: M200: read-only static variables copied from the Equipment / YAML
+    #: snapshot at run start.  Console commands / transfer paths render
+    #: ``{{name}}`` against this table.  Dynamic per-DUT values are not
+    #: present until the preflight design is signed off.
+    run_vars: dict = field(default_factory=dict)
     #: project folder name under the projects workspace (e.g.
     #: "FRDM-IMX93") - serial-push local files resolve relative to it.
     #: Empty = local paths must be absolute.
@@ -274,6 +282,10 @@ class FctContext:
         line = f"[{self.station_id}] [{self.user}] {message}"
         if self.log_sink is not None:
             self.log_sink(line)
+
+    def render(self, text: str) -> str:
+        """Render ``{{name}}`` tokens from the static run-variable table."""
+        return render_variables(text, self.run_vars)
 
     def channel_for(self, step: FctStep):
         """The bound channel or None (dialog-only steps)."""
@@ -382,46 +394,72 @@ def _fat_summary_outcome(text: str) -> FctOutcome:
 
 
 def _regex_capture(channel, step: FctStep, ctx: FctContext) -> FctOutcome:
-    """B5 console-command capture: REGEX judgement (spec §4.2) —
-    ``expect_fail_re`` wins over ``expect_pass_re``, timeout = FAIL
-    ("TIMEOUT waiting"), never blocks forever.  Falls back to the
-    plain keyword tables when no regex is configured.
+    """Console / host capture stage (M201 Node 06 semantics).
 
-    M78-3: a silent stretch (the app-level watchdog window) while the
-    positive pattern is still unmatched fails the step early; a match
-    still wins instantly.  M78-4: the run-start clear pins the read
-    offset, so only bytes from THIS run can satisfy the pattern."""
-    from .fct_test_runner import match_expectation, _pattern_hit, strip_sent_echo
-    p = step.params
+    * ``expect_fail`` wins immediately when it appears.
+    * A single ``expect_pass`` with no ``expect_fail`` returns PASS on
+      the first hit.
+    * When BOTH are configured, a PASS hit is held until the capture
+      timeout expires; a later fail turns the row into FAIL.  At the
+      timeout the held PASS is returned.
+    * A fail-only capture returns PASS at the timeout when the unwanted
+      message never appeared (no End Line is required any more).
+    * An empty capture timeout (0 / blank) means wait forever; the
+      operator Stop button ends the run.
+    * The sequence-level keyword tables never judge a console row.
+    """
+    from .fct_test_runner import _pattern_hit, strip_sent_echo  # noqa: F401
+    p = dict(step.params or {})
+    pass_list = [str(k) for k in (step.expect_pass or []) if str(k)]
+    fail_list = [str(k) for k in (step.expect_fail or []) if str(k)]
     pass_re = str(p.get("expect_pass_re", "") or "")
     fail_re = str(p.get("expect_fail_re", "") or "")
+    if not pass_list and pass_re:
+        pass_list = [pass_re]
+    if not fail_list and fail_re:
+        fail_list = [fail_re]
     pass_is_re = bool(p.get("expect_pass_is_regex", False))
     fail_is_re = bool(p.get("expect_fail_is_regex", False))
     case = bool(p.get("case_sensitive", True))
     end_line = str(p.get("capture_end_line", "") or "")
     is_expected = bool(p.get("capture_is_expected", True))
-    # End Line shares the main pattern's Regex/Case setting
     end_is_re = pass_is_re if is_expected else fail_is_re
-    if not (pass_re or fail_re or end_line) and not (
-            step.expect_pass or step.expect_fail):
-        # m118: a row with no judge must never PASS on "any output" -
-        # an explicit setup row is SKIP, every other row is a config
-        # error (any echo is not evidence that the command ran).
+    if not (pass_list or fail_list or end_line):
         if p.get("setup_only"):
             return FctOutcome(VERDICT_SKIP,
                               "setup row: no judge configured", [])
         return FctOutcome(
             VERDICT_ERROR,
-            "no judge configured: add expect_pass_re or set "
-            "setup_only: true", [])
+            "no capture keyword configured - add Expect pass / Expect "
+            "fail, or mark the row Not test", [])
+    # capture timeout is independent of the row's other phase budgets.
+    raw_timeout = p.get("capture_timeout", None)
+    if raw_timeout in (None, ""):
+        capture_s = float(step.timeout_s or 0.0)
+    else:
+        try:
+            capture_s = float(raw_timeout)
+        except (TypeError, ValueError):
+            capture_s = 0.0
+    infinite = capture_s <= 0
     stall_s = _watchdog_s(ctx)
     budget_s = _step_budget(step)
-    watchdog = (stall_s > 0 and _expects_positive(step)
-                and not bool(p.get("__watchdog_off")))
+    # A row that waits for an absent message (fail-only or both) is a
+    # deliberate observation window, never a silence/stall defect.
+    watchdog = (stall_s > 0 and bool(pass_list) and not fail_list
+                and not bool(p.get("__watchdog_off"))
+                and not infinite)
     collected: list = []
-    deadline = time.monotonic() + max(step.timeout_s or 5.0, 0.1)
+    deadline = None if infinite else time.monotonic() + capture_s
     last_data = time.monotonic()
     marker = _activity_marker(channel)
+    held_pass: str | None = None
+
+    def _hit(patterns: list, is_re: bool, text: str) -> str | None:
+        for pattern in patterns:
+            if _pattern_hit(pattern, is_re, case, text):
+                return pattern
+        return None
 
     while True:
         try:
@@ -437,93 +475,92 @@ def _regex_capture(channel, step: FctStep, ctx: FctContext) -> FctOutcome:
             last_data = time.monotonic()
         if got:
             collected.extend(got)
-            # m119: the tty echo carries the command text - drop it so a
-            # marker string inside the command can never judge itself
             text = _judge_text(collected, step)
-            if not (pass_re or fail_re or end_line):
-                if not (step.expect_pass or step.expect_fail):
-                    # no expectations at all (e.g. the BT piscan setup
-                    # step): ANY output means the command reached the
-                    # DUT - the caller's timeout still bounds silence
-                    if text.strip():
-                        return FctOutcome(VERDICT_PASS,
-                                          "output present",
-                                          list(collected))
-                else:
-                    verdict, hit = judge_keywords(
-                        got, list(step.expect_pass), list(step.expect_fail))
-                    if verdict:
-                        return FctOutcome(verdict, f"keyword '{hit}'",
-                                          list(collected))
-            else:
-                # negative keyword always wins first
-                if fail_re and _pattern_hit(fail_re, fail_is_re,
-                                            case, text):
-                    return FctOutcome(VERDICT_FAIL,
-                                      f"matched unwanted '{fail_re}'",
-                                      list(collected))
-                if is_expected and pass_re and _pattern_hit(
-                        pass_re, pass_is_re, case, text):
-                    if p.get("parse_summary"):
-                        return _fat_summary_outcome(text)
+            # Fail always wins, even after a held PASS.
+            hit = _hit(fail_list, fail_is_re, text)
+            if hit:
+                return FctOutcome(VERDICT_FAIL,
+                                  f"matched unwanted '{hit}'",
+                                  list(collected))
+            # M201: the positive hit is judged before the End Line,
+            # so a pass printed on the same batch as the prompt is PASS,
+            # never "End Line reached without ...".
+            hit = _hit(pass_list, pass_is_re, text)
+            if hit and not held_pass:
+                held_pass = hit
+                if p.get("parse_summary"):
+                    return _fat_summary_outcome(text)
+                if not fail_list:
                     return FctOutcome(VERDICT_PASS,
-                                      f"matched '{pass_re}'",
+                                      f"matched '{hit}'",
                                       list(collected))
-                if end_line and _pattern_hit(end_line, end_is_re,
-                                             case, text):
-                    if is_expected:
-                        # range ended without the wanted message
-                        return FctOutcome(
-                            VERDICT_FAIL,
-                            f"End Line reached without '{pass_re}'",
-                            list(collected))
-                    # expected=no: clean window, no unwanted message
+                # Both expected: keep listening for a later fail.
+                ctx.log(f"{step.name}: PASS '{hit}' held; watching for "
+                        "an unwanted message until the capture timeout")
+            if end_line and _pattern_hit(end_line, end_is_re, case, text):
+                if is_expected and pass_list and not held_pass:
+                    return FctOutcome(
+                        VERDICT_FAIL,
+                        f"End Line reached without '{pass_list[0]}'",
+                        list(collected))
+                if not is_expected:
                     return FctOutcome(
                         VERDICT_PASS,
-                        "clean window up to End Line",
+                        "no unwanted message before End Line",
                         list(collected))
+                if held_pass:
+                    return FctOutcome(
+                        VERDICT_PASS,
+                        f"matched '{held_pass}' before End Line",
+                        list(collected))
+            elif not (pass_list or fail_list):
+                if text.strip():
+                    return FctOutcome(VERDICT_DONE, "output present",
+                                      list(collected))
         if watchdog and (time.monotonic() - last_data) >= stall_s:
             reason = _watchdog_reason(stall_s, budget_s)
             if not _judge_text(collected, step).strip():
-                # m119: total silence = the platform (nothing ran),
-                # never a DUT defect
                 ctx.log(f"{step.name}: {reason} -> ERROR")
                 return FctOutcome(VERDICT_ERROR, reason, list(collected))
             ctx.log(f"{step.name}: {reason} -> FAIL")
             return FctOutcome(VERDICT_FAIL, reason, list(collected))
-        if step.timeout_s and time.monotonic() > deadline:
-            if not is_expected and not end_line:
-                # m118: silence is not evidence that the command ran -
-                # an expected-absence row needs the End Line as its
-                # positive proof (a fail hit already returned above).
+        if deadline is not None and time.monotonic() > deadline:
+            if held_pass:
+                return FctOutcome(VERDICT_PASS,
+                                  f"matched '{held_pass}' (no fail within "
+                                  f"{capture_s:g}s)",
+                                  list(collected))
+            if fail_list and not pass_list:
+                # A fail-only row is PASS whenever the unwanted message
+                # did not appear inside its timeout.  An optional End
+                # Line only shortens the window; its absence at the
+                # timeout is still a PASS.
+                return FctOutcome(VERDICT_PASS,
+                                  f"no unwanted message within "
+                                  f"{capture_s:g}s", list(collected))
+            if pass_list:
+                # M201: the capture timeout is always a FAIL - the row
+                # did not produce its verdict inside the window, whether
+                # the console stayed silent or printed unrelated text.
                 return FctOutcome(
-                    VERDICT_ERROR,
-                    "expected-absence row needs capture_end_line",
+                    VERDICT_FAIL,
+                    f"TIMEOUT waiting for {pass_list[0]}",
                     list(collected))
-            silent = not _judge_text(collected, step).strip()
-            if silent:
-                # m119: the command produced NO report at all - console
-                # busy / tool hung is a platform problem, not a DUT one
-                return FctOutcome(
-                    VERDICT_ERROR,
-                    f"no verdict within {step.timeout_s or 0:g}s "
-                    "(command produced no report)", list(collected))
-            return FctOutcome(VERDICT_FAIL,
-                              "TIMEOUT waiting for "
-                              f"{pass_re or end_line or 'output'}",
+            return FctOutcome(VERDICT_DONE, "capture window complete",
                               list(collected))
         if not got:
             time.sleep(0.02)
 
 
 def _console_wait(channel, step: FctStep, ctx: FctContext,
-                  pattern: str, timeout_s: float = 0.0,
+                  pattern: str, timeout_s: float | None = None,
                   case_sensitive: bool = True,
                   name_suffix: str = "") -> FctOutcome:
     """WaitFor stage of an interact / dialog step (unified model).
 
-    Bounded by ``params.wait_timeout`` (never blocks forever); the
-    pattern honours the row's Regex / Case sensitivity flags.  A
+    Bounded by ``params.wait_timeout`` (0 / blank = wait forever until
+    the operator presses Stop); the pattern honours the row's Regex /
+    Case sensitivity flags.  A
     non-PASS verdict means the awaited prompt never arrived, so the
     caller must NOT send the answer."""
     p = step.params
@@ -531,8 +568,12 @@ def _console_wait(channel, step: FctStep, ctx: FctContext,
     # clamped by the row budget; it uses its own Wait timeout (fallback
     # the row timeout, then 30 s).  The send / capture stage keeps the
     # budget (``_step_budget``) and the stall watchdog.
-    window = float(timeout_s or p.get("wait_timeout")
-                   or step.timeout_s or 30.0)
+    if timeout_s is not None:
+        window = float(timeout_s)
+    elif p.get("wait_timeout") is not None:
+        window = float(p.get("wait_timeout") or 0.0)
+    else:
+        window = float(step.timeout_s or 30.0)
     # M78-3: operator dialogs are human waits - no stall watchdog there
     dialog = bool(p.get("console_dialog")
                   or _route(step) == _ROUTE_GUI_CONFIRM)
@@ -545,11 +586,15 @@ def _console_wait(channel, step: FctStep, ctx: FctContext,
                 "expect_pass_re": pattern,
                 "expect_pass_is_regex": bool(p.get("wait_is_regex")),
                 "capture_is_expected": True,
+                "capture_timeout": float(window),
+                "wait_stage": True,
                 "case_sensitive": bool(
                     case_sensitive and p.get("case_sensitive", True)),
                 # M78-3: an operator dialog is a human wait - the app
-                # watchdog must not fail its message-arrival phase
-                "__watchdog_off": dialog})
+                # watchdog must not fail its message-arrival phase.
+                # M201: the wait stage has its own timeout, so the
+                # stall watchdog must not turn a quiet wait into ERROR.
+                "__watchdog_off": True})
     ctx.log(f"{step.name}: waiting for console message '{pattern}'")
     return _regex_capture(channel, wait_step, ctx)
 
@@ -729,7 +774,9 @@ def _console_dialog(step: FctStep, ctx: FctContext) -> FctOutcome:
         return FctOutcome(VERDICT_ERROR, "no confirm hook bound")
     go = bool(ctx.human_confirm(step))
     ctx.log(f"human answer {'GO' if go else 'STOP'}")
-    return FctOutcome(VERDICT_PASS if go else VERDICT_FAIL,
+    positive = VERDICT_DONE if step.category == CATEGORY_MESSAGE \
+        else VERDICT_PASS
+    return FctOutcome(positive if go else VERDICT_FAIL,
                       "human GO" if go else "human STOP")
 
 
@@ -1128,16 +1175,10 @@ def execute_fct_step(step: FctStep, ctx: FctContext) -> FctOutcome:
     started = time.monotonic()
     try:
         ctx.log(f"{step.name}: start ({step.category}.{step.type})")
-        attempts = int(step.retries) + 1
-        outcome = FctOutcome(VERDICT_FAIL, "not executed")
-        for attempt in range(1, attempts + 1):
-            if _over_budget(time.monotonic() - started, budget_s):
-                break
-            if attempt > 1:
-                ctx.log(f"retry {attempt}/{attempts}")
-            outcome = _execute_once(step, ctx)
-            if outcome.verdict in (VERDICT_PASS, VERDICT_ERROR):
-                break
+        if int(step.retries or 0):
+            ctx.log(f"{step.name}: legacy retries={step.retries} ignored "
+                    "(FCT retries are not supported)")
+        outcome = _execute_once(step, ctx)
         # M78-2: the budget is a WALL - an overrun can never PASS.
         # m122: but a row that already judged FAIL keeps its FAIL. The
         # wall equals the capture window, so a "the expected message
@@ -1177,6 +1218,12 @@ def _flash_once(step: FctStep, ctx: FctContext) -> FctOutcome:
     item = params.get("firmware_item")
     if isinstance(item, dict) and item:
         return _flash_item_once(step, ctx, item)
+    if (step.category == CATEGORY_EXTERNAL_GUI
+            and step.type == "flash"):
+        manual_path = str(params.get("flash_gui_path")
+                          or params.get("tool") or "").strip()
+        if manual_path:
+            return _flash_gui_tool_once(step, ctx, manual_path)
     slot = str(params.get("slot") or "fat")
     fw = dict((ctx.firmware or {}).get(slot) or {})
     if fw.get("enabled") is False:
@@ -1269,12 +1316,10 @@ def _flash_cli_once(step: FctStep, ctx: FctContext, fw: dict,
 
 
 
-def _flash_gui_once(step: FctStep, ctx: FctContext,
-                    fw: dict) -> FctOutcome:
-    """GUI flash: launch (or reuse) the node-03 GUI tool, then take the
-    operator Go / Stop answer."""
-    gui = dict(fw.get("gui") or {})
-    tool_path = str(gui.get("tool_path") or "").strip()
+def _flash_gui_tool_once(step: FctStep, ctx: FctContext,
+                         tool_path: str) -> FctOutcome:
+    """Launch (or reuse) one GUI tool, then take the operator answer."""
+    tool_path = str(tool_path or "").strip()
     if tool_path:
         from .fct_test_runner import _flash_gui_process_running
         from .flash_tool import launch_tool_gui
@@ -1294,8 +1339,106 @@ def _flash_gui_once(step: FctStep, ctx: FctContext,
                       "human GO" if go else "human STOP")
 
 
+def _flash_gui_once(step: FctStep, ctx: FctContext,
+                    fw: dict) -> FctOutcome:
+    """GUI flash from the legacy slot: use its GUI path."""
+    gui = dict(fw.get("gui") or {})
+    return _flash_gui_tool_once(step, ctx,
+                                str(gui.get("tool_path") or ""))
+
+
+def _render_object(value, ctx):
+    """Recursively render strings inside a step parameter structure."""
+    if isinstance(value, str):
+        return ctx.render(value)
+    if isinstance(value, list):
+        return [_render_object(item, ctx) for item in value]
+    if isinstance(value, dict):
+        return {key: _render_object(item, ctx)
+                for key, item in value.items()}
+    return value
+
+
+def _render_step_variables(step: FctStep, ctx: FctContext) -> FctStep:
+    """Return a copy of *step* with ``{{name}}`` tokens rendered.
+
+    Rendering happens before the route dispatch so every flow (console
+    send, host CLI, SFTP path, flash item, RF config) sees the same run
+    variables.  The original step is never mutated: retries and teardown
+    must start from the authored YAML every time.
+    """
+    if not ctx.run_vars:
+        return step
+    rendered = copy.deepcopy(step)
+    rendered.command = ctx.render(rendered.command)
+    rendered.expect_pass = [ctx.render(item)
+                            for item in rendered.expect_pass]
+    rendered.expect_fail = [ctx.render(item)
+                            for item in rendered.expect_fail]
+    rendered.params = _render_object(rendered.params, ctx)
+    return rendered
+
+
+def _host_capture_outcome(step: FctStep, lines: list,
+                          exit_code: int) -> FctOutcome | None:
+    """Judge a finished HOST command's output (Console CLI template).
+
+    Returns None when the row has no capture stage, so the caller keeps
+    the legacy exit-code decision.  A fail keyword wins; a pass-only
+    row requires a hit; a fail-only row passes when the unwanted text
+    never appeared.
+    """
+    p = dict(step.params or {})
+    capture_enabled = p.get("capture_enabled")
+    if capture_enabled is None:
+        # A legacy host CLI row that declares keywords is a capture row;
+        # a setup row with none stays DONE.
+        capture_enabled = bool(step.expect_pass or step.expect_fail or
+                               p.get("expect_pass_re") or
+                               p.get("expect_fail_re"))
+    if not bool(capture_enabled):
+        return None
+    from .fct_test_runner import _pattern_hit
+    text = "\n".join(str(line) for line in (lines or []))
+    pass_list = [str(k) for k in (step.expect_pass or []) if str(k)]
+    fail_list = [str(k) for k in (step.expect_fail or []) if str(k)]
+    pass_re = str(p.get("expect_pass_re", "") or "")
+    fail_re = str(p.get("expect_fail_re", "") or "")
+    if not pass_list and pass_re:
+        pass_list = [pass_re]
+    if not fail_list and fail_re:
+        fail_list = [fail_re]
+    pass_is_re = bool(p.get("expect_pass_is_regex", False))
+    fail_is_re = bool(p.get("expect_fail_is_regex", False))
+    case = bool(p.get("case_sensitive", True))
+    for pattern in fail_list:
+        if _pattern_hit(pattern, fail_is_re, case, text):
+            return FctOutcome(VERDICT_FAIL,
+                              f"matched unwanted '{pattern}'",
+                              list(lines or []))
+    if exit_code != 0:
+        return FctOutcome(VERDICT_FAIL,
+                          f"command failed: exit code {exit_code}",
+                          list(lines or []))
+    for pattern in pass_list:
+        if _pattern_hit(pattern, pass_is_re, case, text):
+            return FctOutcome(VERDICT_PASS,
+                              f"matched '{pattern}'", list(lines or []))
+    if fail_list and not pass_list:
+        return FctOutcome(VERDICT_PASS,
+                          "no unwanted message in the command output",
+                          list(lines or []))
+    if pass_list:
+        return FctOutcome(VERDICT_FAIL,
+                          f"expected '{pass_list[0]}' not found",
+                          list(lines or []))
+    return FctOutcome(VERDICT_DONE, "command output present",
+                      list(lines or []))
+
+
 def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
     """One attempt, dispatched by the category/type route (B4 §2)."""
+    step = _render_step_variables(step, ctx)
     pass_kw, fail_kw = ctx.effective_keywords(step)
 
     if _route(step) == _ROUTE_OPERATION:
@@ -1313,7 +1456,8 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
         ctx.log(f"standard op: {op_name}")
         verdict = ctx.run_op(op_name, op_params)
         if verdict == "Done":
-            return FctOutcome(VERDICT_PASS, f"{op_name}: {verdict}")
+            # M201: a standard operation completed; it is not a DUT test.
+            return FctOutcome(VERDICT_DONE, f"{op_name}: {verdict}")
         if verdict == "Fail":
             # M38: a failed fixture expectation is a test FAIL
             return FctOutcome(VERDICT_FAIL, f"{op_name}: {verdict}")
@@ -1327,14 +1471,22 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
             # Console-domain operator dialog (user direction 2026-10-18):
             # WAIT the expected console message first, THEN ask
             return _console_dialog(step, ctx)
-        if "flash_gui_path" in step.params:
+        if (step.category == CATEGORY_EXTERNAL_GUI
+                and step.type == "flash"
+                and not step.params.get("firmware_item_id")
+                and bool(str(step.params.get("flash_gui_path")
+                             or step.params.get("tool") or "").strip())):
             # Flash_GUI row (M33): launch (or reuse) the third-party
             # flash GUI on the HOST PC before the Go / Stop prompt.
-            path = str(step.params.get("flash_gui_path") or "").strip()
+            # params.tool is the legacy spelling; flash_gui_path is the
+            # canonical field written by the Node 06 editor.
+            path = str(step.params.get("flash_gui_path")
+                       or step.params.get("tool") or "").strip()
             if not path:
                 return FctOutcome(
                     VERDICT_FAIL,
-                    "Equipment has no Flash Tool Path configured")
+                    "Flash Tool Path is not configured for this manual "
+                    "ExternalGui.flash row")
             from .fct_test_runner import _flash_gui_process_running
             if _flash_gui_process_running(path):
                 ctx.log("flash GUI already running - reusing running GUI "
@@ -1351,8 +1503,10 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
         ctx.log("waiting for human confirmation")
         go = bool(ctx.human_confirm(step))
         ctx.log(f"human answer {'GO' if go else 'STOP'}")
+        positive = VERDICT_DONE if step.category == CATEGORY_MESSAGE \
+            else VERDICT_PASS
         return FctOutcome(
-            VERDICT_PASS if go else VERDICT_FAIL,
+            positive if go else VERDICT_FAIL,
             "human GO" if go else "human STOP")
 
     if _route(step) == _ROUTE_MESSAGE_CHECK:
@@ -1365,7 +1519,8 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
         # the DUT-side file so stale results can never leak into the
         # next run (2026-10-27 user direction: fetch fat_result.json /
         # fat.log into DUT Report, then clear them on the DUT).
-        if step.params.get("kind") in ("sftp_put", "sftp_get"):
+        if (step.params.get("kind") in ("sftp_put", "sftp_get")
+                or step.params.get("action") in ("sftp_put", "sftp_get")):
             if channel is None:
                 # M77-4: no serial fallback and no silent retry - the
                 # runner carries the exact bind failure reason
@@ -1387,8 +1542,10 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
                                   f"'{step.channel}' not bound")
             ok = bool(ctx.human_confirm(step))
             ctx.log(f"human answer {'OK' if ok else 'STOP'}")
+            positive = VERDICT_DONE if step.category == CATEGORY_MESSAGE \
+                else VERDICT_PASS
             return FctOutcome(
-                VERDICT_PASS if ok else VERDICT_FAIL,
+                positive if ok else VERDICT_FAIL,
                 "human OK" if ok else "human STOP")
         # B5: console steps use the REGEX/own-keyword judge - the
         # global keyword tables must NOT judge raw DUT output (a boot
@@ -1404,17 +1561,25 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
                 # (fct_build.normalize_fct_steps).  Never pop silently.
                 ctx.log("legacy implicit confirm ignored - use an "
                         "explicit dialog step")
-            # ONE step, three stages (unified model 2026-10-28):
-            # WaitFor (when configured) -> Send -> Capture.  The old
-            # split "(wait)" pre-step is gone, so the wait stage runs
-            # here before the answer is written.
+            # ONE step, up to three stages (M201 Node 06):
+            # WaitFor -> Send -> Capture.  At least one stage is enabled
+            # by the editor; a wait-only row is DONE when the prompt
+            # arrives, a send-only row is DONE when the write succeeds.
             wait_pattern = str(step.params.get("wait_pattern") or "")
-            if (str(step.params.get("kind") or "") != "wait"
-                    and step.params.get("wait_enabled") and wait_pattern):
+            wait_enabled = bool(step.params.get("wait_enabled")) \
+                and bool(wait_pattern)
+            send_enabled = bool(step.params.get("send_enabled", True))
+            capture_enabled = bool(step.params.get("capture_enabled", True))
+            has_send = "send" in step.params
+            if wait_enabled:
                 outcome = _console_wait(channel, step, ctx, wait_pattern)
                 if outcome.verdict != VERDICT_PASS:
                     return outcome
-            if "send" in step.params:
+                if not send_enabled and not capture_enabled:
+                    return FctOutcome(VERDICT_DONE,
+                                      f"wait matched '{wait_pattern}'",
+                                      list(outcome.lines))
+            if has_send:
                 # Respect send_enabled.  A truly empty send ('') must NOT
                 # emit a bare newline: a stray newline left in the tty input
                 # queue is consumed by the DUT script's later input() (bug
@@ -1424,7 +1589,7 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
                 # make the login prompt re-print itself (verified on
                 # FRDM-IMX93: enter at `login:` re-echoes the banner).
                 _send_text = str(step.params.get("send") or "")
-                if step.params.get("send_enabled", True) and \
+                if send_enabled and \
                         (_send_text.strip() or
                          _send_text in ("\r", "\n", "\r\n")):
                     ctx.log(f"console send: {_send_text!r}")
@@ -1441,12 +1606,27 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
                     _mark_channel(channel)
                     _flush_channel(channel, ctx)
                     from .serial_transport import apply_send_hardening
-                    apply_send_hardening(channel, console_line(_send_text))
+                    send_s = float(step.params.get("send_timeout") or 0.0)
+                    try:
+                        _call_with_timeout(
+                            apply_send_hardening, send_s,
+                            channel, console_line(_send_text))
+                    except SftpTimeout as exc:
+                        return FctOutcome(
+                            VERDICT_FAIL,
+                            f"send timeout: {exc}", [])
                 else:
                     ctx.log("console send skipped "
-                            f"(send_enabled={step.params.get('send_enabled', True)}, "
+                            f"(send_enabled={send_enabled}, "
                             f"send={_send_text!r})")
-            return _regex_capture(channel, step, ctx)
+                if not capture_enabled:
+                    return FctOutcome(VERDICT_DONE,
+                                      "command sent", [])
+            if capture_enabled:
+                return _regex_capture(channel, step, ctx)
+            # A row with no active phase is a configuration error.
+            return FctOutcome(VERDICT_ERROR,
+                              "no Wait / Send / Capture stage enabled", [])
         if not pass_kw and not fail_kw:
             return FctOutcome(VERDICT_FAIL, "no keywords configured")
         return _capture_loop(channel, pass_kw, fail_kw,
@@ -1481,7 +1661,8 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
             wait_ms = max(0, int(step.params.get("fct_delay_ms") or 0))
             ctx.log(f"delay: waiting {wait_ms} ms")
             _time.sleep(wait_ms / 1000.0)
-            return FctOutcome(VERDICT_PASS, f"Done - waited {wait_ms} ms")
+            return FctOutcome(VERDICT_DONE,
+                              f"Done - waited {wait_ms} ms")
         # B5 addendum: DUT-side connectivity / throughput / BT data-path
         # steps (run over the console via the dut_* primitives)
         channel = ctx.channels.get(step.channel)
@@ -1518,15 +1699,22 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
             # wins; the legacy args["cwd"] stays readable.
             res = runner_for(ctx).run(
                 cmd, timeout_s=float(step.timeout_s or 30.0),
-                cwd=str(p.get("cwd") or args.get("cwd") or ""))
-            verdict = VERDICT_PASS if res.exit_code == 0 else VERDICT_FAIL
+                cwd=str(p.get("cwd") or args.get("cwd") or ""),
+                idle_timeout=bool(step.params.get("idle_timeout", False)))
+            out = _host_capture_outcome(step, res.lines, res.exit_code)
             tail = " | ".join(l.strip() for l in res.lines[-3:]
                               if l.strip())
             detail = f"{cmd} -> rc={res.exit_code}"
             if tail:
                 detail += f" | {tail}"
             ctx.log(f"host cli: {detail}")
-            return FctOutcome(verdict, detail)
+            if out is not None:
+                out.reason = (out.reason + " | " + detail).strip(" |")
+                return out
+            if res.exit_code != 0:
+                return FctOutcome(VERDICT_FAIL,
+                                  f"command failed: {detail}")
+            return FctOutcome(VERDICT_DONE, detail)
         if step.category == CATEGORY_CONSOLE and step.type == "cli":
             # M160: Console.cli is the CLI burn path (e.g. uuu.exe) -
             # it runs ON THE HOST PC, exactly like a host CLI row.
@@ -1541,14 +1729,20 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
             res = runner_for(ctx).run(
                 cmd, timeout_s=float(step.timeout_s or 30.0),
                 cwd=str(step.params.get("cwd") or ""))
-            verdict = VERDICT_PASS if res.exit_code == 0 else VERDICT_FAIL
+            out = _host_capture_outcome(step, res.lines, res.exit_code)
             tail = " | ".join(l.strip() for l in res.lines[-3:]
                               if l.strip())
             detail = f"{cmd} -> exit code {res.exit_code}"
             if tail:
                 detail += f" | {tail}"
             ctx.log(f"cli: {detail}")
-            return FctOutcome(verdict, detail)
+            if out is not None:
+                out.reason = (out.reason + " | " + detail).strip(" |")
+                return out
+            if res.exit_code != 0:
+                return FctOutcome(VERDICT_FAIL,
+                                  f"command failed: {detail}")
+            return FctOutcome(VERDICT_DONE, detail)
         if step.params.get("fct_wifi_ping") and channel is not None:
             from .fct_test_runner import ConsoleSerialShim, dut_wifi_ping
             p = step.params["fct_wifi_ping"]

@@ -1249,7 +1249,14 @@ class MainWindow(QMainWindow):
         # (keys follow the Console panel's own add order)
         yb.console_channels_provider = (
             lambda: [{"key": key, "kind": str(ch.get("kind") or ""),
-                      "connected": bool(ch.get("connected"))}
+                      "connected": bool(ch.get("connected")),
+                      "port": str(ch.get("runtime_port") or ""),
+                      "host": str(ch.get("host")
+                                  or (ch.get("params") or {}).get("host")
+                                  or ""),
+                      "username": str(ch.get("username")
+                                      or (ch.get("params") or {})
+                                      .get("username") or "")}
                      for key, ch in self.workflow_page.multi_console
                      .channels.items()])
         # navigation: merged "Build ICT Test Work Flow Sequence" card

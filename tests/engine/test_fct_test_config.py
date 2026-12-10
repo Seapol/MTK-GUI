@@ -409,8 +409,9 @@ def test_host_row_requires_command():
 
 
 def test_fct_exec_host_cli_branch(monkeypatch):
-    """fct_exec runs a host row on the HOST PC and judges by exit code
-    (rc 0 = PASS, rc != 0 = FAIL); the macOS command is the default."""
+    """fct_exec runs a host row on the HOST PC: rc 0 is DONE (a setup
+    command), rc != 0 is FAIL; a Capture row with keywords can judge
+    PASS from the command output.  The macOS command is the default."""
     from mtkgui.engine import fct_exec
     from mtkgui.gui.yamlbuild.fct_build import FctStep
 
@@ -441,15 +442,22 @@ def test_fct_exec_host_cli_branch(monkeypatch):
     import sys
     expected_cmd = ("start /B iperf3 -s" if sys.platform == "win32"
                     else "iperf3 -s -D")
-    assert out.verdict == "PASS"
+    assert out.verdict == "DONE"
     assert out.reason.startswith(f"{expected_cmd} -> rc=0")
     assert seen["cmd"] == expected_cmd   # platform-specific host_cmd
     assert seen["timeout"] == 15.0
 
+    capture_step = FctStep(
+        name="Capture host output", category="Console", type="cli",
+        timeout_s=15.0, expect_pass=["server started"],
+        params={"fct_host_cmd": {"cmd": "iperf3 -s -D"}})
+    out = fct_exec.execute_fct_step(capture_step, ctx)
+    assert out.verdict == "PASS"
+
     monkeypatch.setattr(fct_exec, "runner_for",
                         lambda ctx: FakeRunner(1, []))
     out = fct_exec.execute_fct_step(step, ctx)
-    assert out.verdict == "FAIL"
+    assert out.verdict == "FAIL"       # CLI command failed (exit code)
 
 
 # ------------------------------------------------------------ bare metal DUT

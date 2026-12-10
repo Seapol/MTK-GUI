@@ -519,6 +519,16 @@ class YamlBuildWizard(QWidget):
             # M83: the console channel keys become a pick list; a
             # standalone panel keeps the free-text editable combo.
             panel.set_console_channels(self._console_channels())
+            # M200: static run variables come from the current
+            # Equipment node; the panel shows them read-only.
+            equipment = {}
+            provider = getattr(self, "equipment_provider", None)
+            if callable(provider):
+                try:
+                    equipment = dict(provider() or {})
+                except Exception:             # noqa: BLE001 - standalone
+                    equipment = {}
+            panel.set_station_equipment(equipment)
             # v2-13 D: node 06 seeds from the model's FCT cases and writes
             # back on every change.
             cases = self.model.get_fct_test_cases()

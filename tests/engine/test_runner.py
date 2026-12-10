@@ -340,7 +340,7 @@ class TestStepSignals:
         assert started and finished
         index, result = finished[0]
         assert index == started[0]
-        assert result.status.value in ("PASS", "Done", "FAIL", "ERROR")
+        assert result.status.value in ("PASS", "DONE", "FAIL", "ERROR")
         assert result.message  # display text carried in message
 
 
@@ -451,7 +451,7 @@ class TestStepRetry:
         runner.start(1)
         runner._run_step()
         assert calls["n"] == 2                      # 1 fail + 1 retry
-        assert runner._step_result("ict", (0,)).status is StepStatus.PASS
+        assert runner._step_result("ict", (0,)).status is StepStatus.DONE
         assert any("Retry 1/2" in line for line in lines)
 
     def test_retry_exhausted_reports_fail(self, env):
@@ -767,7 +767,7 @@ class TestFctMessageRows:
     def test_yesno_style_pops_messageyesno(self, env):
         _, dialogs = self._run_row(env, self._marker("yesno"))
         assert dialogs == [("MessageYesNo", "Did the DUT pass?")]
-        assert env.rows[("fct", 0)] == "PASS"
+        assert env.rows[("fct", 0)] == "Done"
 
     def test_ok_style_pops_messageok(self, env):
         _, dialogs = self._run_row(env, self._marker("ok"))

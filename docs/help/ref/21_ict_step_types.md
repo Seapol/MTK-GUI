@@ -64,11 +64,11 @@ Overall Result as FAIL or ERROR.
 
 **What it does**
 
-Measure a clock frequency in hertz and compare it to the row's limits.
+Measure a clock frequency in kilohertz and compare it to the row's limits.
 
 **Fields**
 
-The clock net, a lower and upper limit in Hz, the timeout, and the
+The clock net, a lower and upper limit in kHz, the timeout, and the
 instrument resource (the totalizer for slow clocks, the counter for fast
 ones).
 

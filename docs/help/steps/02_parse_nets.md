@@ -1,28 +1,82 @@
 ## 02 · Parse nets for ICT
 
-This step turns the netlist into test categories. The left table holds the nets the classifier recognised (power / clock / ground), the right table holds the unclassified ones; node 05 seeds its ICT sequence from the result.
+This node classifies the ICT nets into **Power**, **SE Clock**, **GND**
+and **Other**. It also records the test point, the nominal voltage or
+frequency, the evidence source and the operator's `POWER IN` declaration.
+Node 05 later imports the result; node 02 does not own limits.
 
 ![Parse nets for ICT](images/07_yaml_parse_nets.png)
 
 ### Before you start
 
-- Node 01 is locked with a Route A netlist (`SPF + NET + BoM`) - locking it already runs the first parse.
-- On `MTK ICT Excel Sheet` (Route C) this node is skipped and opens read-only, so there is nothing to do here.
+- Node 01 is locked with a Route A netlist (`SPF + NET + BoM`) - locking
+  it already runs the first parse.
+- On `ICT Excel Spreadsheet (Traditional)` (Route B) and
+  `MTK ICT Excel Sheet` (Route C), this node is a read-only preview: there
+  is no `Parse nets` action, no Other table and no Auto-sort.
+- The project's power/clock/GND names and nominal values are the values
+  node 04 and node 05 will read. Check them here before locking.
+
+### What the tables contain
+
+- `Power` table: `Net Name`, `Tree Position`, `Test Point`, `Nominal`,
+  `Evidence`, `POWER IN`.
+- `Clock / GND` table: `Net Name`, `Class`, `Test Point`, `Nominal`,
+  `Evidence`.
+- `Other` table: `Net Name`, `Category`, `Evidence` (Route A only).
+
+`Test Point` accepts only TP / CP names. `POWER IN` may name a connector,
+jumper, test point or CP. A missing `POWER IN` or `Test Point` produces a
+warning, not a lock failure.
 
 ### Steps
 
-1. Open the node and read the summary line under the two tables, e.g. `Power 82 · SE Clock 20 · GND 4 · Other 2124 · skipped 0 rows`.
-2. Review the `Parsed Nets` table: every row carries `Net Name`, `Category`, `Sub-type`, `Test Point`, `Nominal`, `Limits` and `Confidence`.
-3. Move a net between the tables with its `Category` dropdown - no re-parse is needed for that.
-4. Keep the consumption order with `Move Up` / `Move Down`.
-5. Press `Parse nets` only when the NET file changed outside the tool; the run shows a percentage bar with the parser stages.
+1. Read the summary line under the tables, for example
+   `Power 82 · SE Clock 20 · GND 4 · Other 2124 · skipped 0 rows`.
+2. Review the `Power` and `Clock / GND` rows. Correct the `Test Point`,
+   `Nominal` and `POWER IN` values that the parser marked as weak or
+   missing.
+3. Move a net between groups with its `Category` dropdown. No re-parse is
+   needed for that.
+4. Keep the consumption order with `Move Up` / `Move Down` when the table
+   offers it.
+5. Press `Parse nets` only when the NET file changed outside the tool; the
+   run shows a percentage bar with the parser stages.
+
+### Example
+
+```text
+Power table
+VDD_1V8    P3    TP12    1.800    J60.1
+VDD_3V3    P4    TP18    3.300    J60.2
+
+Clock / GND table
+CLK_32K    SE Clock    TP21    32.768
+GND        GND         TP5     -
+
+Other table
+PCIE_TX0   Other       -
+```
+
+The example shows the shape of a Route A result. The nominal values are
+voltage in V and clock frequency in kHz. Node 02 records no impedance
+nominal; node 05 owns impedance limits.
 
 ### Check before you lock
 
-- Locking accepts the current table content; the parse result is already written into the model as it is produced, so node 05 seeds from the latest parse.
-- DNP parts leave the `Power` bucket once a BOM is applied, because they are not testable on the fixture.
-- The five summary numbers are recomputed from the file on each parse and add up to the netlist.
+- The Power, SE Clock, GND and Other counts match the source netlist.
+- Power rows that will feed node 04 have a test point and a `POWER IN`
+  declaration.
+- Clock rows have a nominal frequency, or an intentional blank that the
+  engineer will resolve on node 05.
+- DNP parts have left the Power bucket after the BOM was applied.
 
 ### If the node refuses to lock
 
-- `Parse failed: …` - the netlist could not be read. The warning names the file (`File: <path>`); re-import the NET file on node 01, then press `Parse nets` again.
+- `Parse failed: …` - the netlist could not be read. The warning names the
+  file (`File: <path>`); re-import the NET file on node 01, then press
+  `Parse nets` again.
+- A red `NOM?` or `REVIEW` status is a warning to inspect, not a lock
+  failure. Confirm the value manually or leave it for node 05.
+- On Route B / Route C, the node opens read-only; go back to node 01 if
+  the workbook itself is wrong.

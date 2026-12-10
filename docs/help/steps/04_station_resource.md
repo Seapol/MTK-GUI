@@ -6,9 +6,10 @@ screen (1408 × 876 at the 1440 × 900 reference): a sticky header, an
 `FCT` group holding the folded `CONSOLE` / `NETWORKING` bars, and the
 bottom summary.
 
-Node 04 answers one question: which station resource carries this
-project. It does not decide whether ICT or FCT runs (node 01 owns that),
-and it does not own test limits (node 05 owns them).
+Node 04 answers one question: **which station resource carries this
+project**. It does not decide whether ICT or FCT runs (node 01 owns that),
+it does not own test limits and it does not own `Not test` (node 05 owns
+both).
 
 ### Capability versus project data
 
@@ -20,9 +21,11 @@ and it does not own test limits (node 05 owns them).
   voltage/current, the net→channel rows, the clock resource, the rail AI
   channels, the Wi-Fi path and the three `Use` flags are project data and
   are edited here.
-- **Node 01 owns the test scope.** When node 01 disables ICT, the whole
-  `ICT` card is greyed. When it disables FCT, the whole `FCT` group is
-  greyed. The rows stay visible so the assignment is not lost.
+- **Nominal values are read-only here.** They pass down from node 02.
+  Node 05 is the only place that may change a nominal after it reaches the
+  ICT sequence.
+- **`Not test` is not a node 04 field.** It belongs to node 05 and is
+  stored in the ICT sequence, not in the station assignment.
 
 ### Before you start
 
@@ -50,10 +53,10 @@ and it does not own test limits (node 05 owns them).
    the editor, does not enter `validate()`, does not mark the project
    dirty, and does not block `Lock & Next`.
 4. **`ICT`** is one full-width card with three tabs:
-   - `Power nets` - `Net / Test Point / Nominal (V) / Channel / Not tested`
+   - `Power nets` - `Net / Test Point / Nominal (V) / Channel`
      (80 rows capacity, at least ten visible, the table scrolls inside);
-   - `Clocks` - `Net / Test Point / Nominal (kHz) / Resource / Not tested`;
-   - `Rails` - `Rail / Nominal (V) / AI channel (U2355A) / Move / Not tested`.
+   - `Clocks` - `Net / Test Point / Nominal (kHz) / Resource`;
+   - `Rails` - `Rail / Nominal (V) / AI channel (U2355A) / Move`.
    The nominal and channel are resource facts. **No Min/Max, no R-GND
    threshold and no ppm window are edited here; node 05 owns all limits.**
    Node 02 is the upstream owner of the nominal and test point: a fresh
@@ -75,6 +78,34 @@ and it does not own test limits (node 05 owns them).
    padlock, `Help`, `Save Draft`, `Lock & Next`, `Exit`) lives on the node
    window, not inside the panel.
 
+### Example
+
+```text
+Power source:      PSU
+PSU voltage:       5.0 V
+PSU current limit: 2.0 A
+
+Power net:         VDD_1V8
+Test point:        TP12
+Nominal:           1.800 V   (read-only, from node 02)
+Channel:           daqm908a_1:12
+
+Clock net:         CLK_32K
+Test point:        TP21
+Nominal:           32.768 kHz (read-only, from node 02)
+Resource:          daqm907a:totalizer
+
+Rail:              VDD_1V8
+Nominal:           1.800 V
+AI channel:        U2355A AI01
+Order:             1
+```
+
+The channel spellings come from the station file. If the station cannot
+provide a requested resource, node 04 draws the red requirements strip;
+the plan is still saved, but Test Work Flow preflight refuses to start
+with the same list.
+
 ### Station requirements diff
 
 When the plan uses a resource the station cannot provide (a PSU plan on an
@@ -89,8 +120,7 @@ is not available is a warning and does not switch the Wi-Fi path.
 ### Check before you lock
 
 - A power-on source is selected.
-- Every power and clock row is allocated to a channel / resource, or
-  marked not tested.
+- Every power and clock row is allocated to a channel / resource.
 - Adapter power needs the fixture relay channel or both prompts.
 - The rail rows have their AI channel and no duplicate assignment.
 - The instrument check is **not** on this list; run it for information,
@@ -101,8 +131,7 @@ is not available is a warning and does not switch the Wi-Fi path.
 - `Not complete: power-on source not selected` - pick the source in
   `POWER`.
 - `Not complete: <n> power nets not allocated` / `Not complete: <n> clock
-  nets have no nominal frequency` - assign the missing channels, type the
-  clock nominal or mark those rows not tested.
+  nets not allocated` - assign the missing channels or resources.
 - `Not complete: adapter power needs the fixture relay or a prompt` - set
   the relay channel or both prompts.
 - `Not complete: fixture port address malformed` - use a valid DAQM port
@@ -110,7 +139,7 @@ is not available is a warning and does not switch the Wi-Fi path.
 
 ### Where the limits live
 
-Node 04 stores the nominal voltage / frequency and the channel assignment.
-Node 05 seeds and owns the actual limits: `R-GND ≥ V_PSU / I_limit`
+Node 04 stores only the nominal voltage / frequency and the channel
+assignment. Node 05 owns the actual limits: `R-GND ≥ V_PSU / I_limit`
 (default 30 Ω when the PSU values are absent), `Power Voltage ±0.1 %`,
 and `Clock ±50 ppm`. Edit them on the 05 rows, not here.

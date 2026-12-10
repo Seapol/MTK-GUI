@@ -1,557 +1,558 @@
 # Yaml Build Page
 
-The **Yaml Build** tab is where a test project is authored. It renders
-one horizontal flow of seven nodes; clicking a node opens its panel in
-its own dialog:
+## Overview
 
-```text
-01 Design Input -> (02 Parse nets for ICT  ||  03 Firmware Config)
--> 04 Station Resources
--> (05 Build ICT Test Sequence  || 06 Build FCT Test Sequence)
--> 07 Apply & Save
-```
+### Why this page exists
 
-The bar is linear because a bar can only run left to right: the two
-parallel pairs (02/03 and 05/06) are drawn in sequence. Gating follows
-that diagram - both members of a pair must be locked before the next
-node opens. Nodes the project's ICT / FCT selection switches off stay
-grey and open read-only, so what they hold can still be audited.
+Yaml Build turns a product's design data and the station's resources into
+one validated, repeatable test plan. The seven nodes make that assembly
+explicit: each node owns one decision, and the next node can only open
+after the previous decision is locked.
 
-The page carries the flowchart only. There is no YAML preview pane, no
-in-page footer and no export strip: the YAML is written by the padlock on
-node 07 and by the File menu.
+The page is for **configuration**, not for running the DUT. It produces the
+project YAML that Test Work Flow later loads and executes.
+
+### What you can do here
+
+- Create a project from an Allegro SPF + NET + BOM, a traditional ICT Excel
+  workbook, or an MTK ICT sheet.
+- Classify ICT nets as Power, SE Clock, GND or Other, and record their
+  test points and nominal values.
+- Build a firmware list for CLI flashing or a third-party Flash GUI.
+- Assign the station's power source, instrument channels, clock resources,
+  rail-capture channels, Wi-Fi path and console resources.
+- Build the ICT sequence with its limits, timeout, Not test state and
+  standard operations.
+- Build the FCT sequence from console, message, transfer, ExternalGui and
+  RF steps.
+- Validate the completed plan and write the project YAML.
+- Export the MTK ICT Excel workbook for review.
 
 ![The seven-node Yaml Build flow](images/04_yaml_build.png)
 
-A loaded project also shows what a capacity-limited plan looks like on
-stage 07: the shipped `examples/ict_96624` plan has 82 power nets against
-the 80-point front end and 692 parsed Control-IO candidates against the
-24 DIO lines, and node 07 reports it (`+668 over capacity`,
-`validation: NOK (incomplete rows)`) instead of dropping the extra nets
-quietly.
-
-## How the nodes behave
-
-- **Left-click a node** to open its dialog. Each dialog validates its own
-  fields: invalid input keeps the dialog open with the reason, and a node
-  is never half-saved.
-- **Right-click a node** for `Enable` / `Disable`, plus `Enable All` /
-  `Disable All`. A disabled node renders gray with a `Disabled` badge,
-  keeps its parameters, and is skipped by the flow, the validation and the
-  YAML it generates.
-- **A star** on the node means it has been applied and validated at least
-  once in this project. Stars persist with the project.
-- **Every node dialog has a padlock button** (M128; icon-only since M154)
-  on its right-hand action row.  The glyph is the state, not a word: a
-  closed padlock means the module is locked, an open one means it is still
-  open, and clicking it flips both the state and the drawing.  Locking runs
-  the full validation behind a foreground progress
-  bar, so a long check never freezes the window; a failed check lists the
-  findings in a message box and leaves the node unlocked and editable.
-  Locking means *this module's input is finished and still valid*.  The
-  `Lock & Next  →` caption is fixed on nodes 01-06: it performs the check,
-  the lock and the jump in one click, and never names a particular successor
-  because ICT-only / FCT-only / Full choose different routes.  The real
-  successor is resolved internally from the plan.
-- **Gating follows the padlocks, not the clock**: node 01 unlocks both
-  02 and 03; either branch (02 parse or 03 firmware) unlocks 04
-  Station Resources; 04 unlocks 05 and 06 together; 05 or 06 unlocks 07.
-  An FCT-only project is still legal - the ICT nodes grey out instead of
-  blocking the chain, and an ICT-only project greys 03 and 06 the same
-  way.
-- **Unlocking cascades forward**: releasing a node also releases every
-  later node, so a changed upstream fact always re-opens the modules it
-  feeds.  The cascade only sticks when the node really changes (M139): an
-  `Unlock` you close without editing restores every lock it released.
-- **The padlock on node 07 is the only YAML write** (M135): nodes 01-06
-  write what you type straight into the model and close with `Exit`, so
-  there is no per-node write button to press - the YAML file is written
-  once, on node 07, by the padlock.  The padlock validates, writes
-  atomically and locks; a failed write keeps the window open with the
-  findings.
-- **`Next` and `Save Draft` live inside the dialog** (M124 / M127). Node 01
-  hands over to 02, 02 and 03 both hand over to 04, and 04 to 05. Node 07
-  is the end of the chain and shows no `Next`; `Save Draft` is on every
-  node window and writes the current (possibly incomplete) values to the
-  draft YAML without validating them.
-- **The page carries the flowchart only** (M127): the old `Cancel` /
-  `Save Draft` / `Next` footer and the top `Export to Excel` strip are
-  gone. The workbook export stays in `File -> Export Config Workbook...`.
-- **Cards are colour-coded and badged** (M128): grey = not used by the
-  project (the ICT / FCT switch in node 01 skips it), pale yellow = still
-  to be configured, green = locked and complete. The bottom-right badge
-  reads `Empty`, `Edited` or `Completed` / `Unused` to match. Lock states
-  travel with the project - reopening a YAML restores the padlocks.
-- **Node 04 Station Resources lays out on one screen** (M188/M197): a
-  sticky header with the plan/station line, `Refresh from Station`, the
-  match strip and the red requirements strip; an `ATE FIXTURE` / `POWER`
-  row; one full-width `ICT` card with `Power nets` / `Clocks` / `Rails`
-  tabs; and an `FCT` group holding the folded `CONSOLE` / `NETWORKING`
-  bars. `Check availability` lives inside `INSTRUMENTS` as a read-only
-  status, not a lock or completion gate, and it never marks the draft
-  dirty. Capability is read-only (mirrored from the station), assignment
-  is editable, and node 04 owns no ICT limits (node 05 owns them).
-- **Every node dialog is resizable** (M124): minimize / maximize and
-  free resize are enabled, the width you see is a *minimum*, long
-  content scrolls both ways instead of being clipped, and form fields
-  stop growing at a sensible cap - a wide window no longer stretches a
-  four-character field across the whole row.
-- **Node 01 shows the file name, not the full path** (M124): SPF / NET /
-  BOM / workbook rows display the base name, with the full path in the
-  tooltip.
-- **File -> Close Yaml empties every node** (M124): the project values
-  are replaced by the schema defaults, so opening a node right after a
-  close never shows the previous project's data.
-- **Close Yaml also clears every lock and badge** (M128): the flowchart
-  returns to the untouched state. Loading another YAML clears the old
-  values first, then fills every node from that file - including the
-  padlock state it carries in `yaml_build.locks`.
-
 ### Node window controls
 
-| Control | Behaviour |
-|---|---|
-| `← Back` | previous step, writes nothing; absent on node 01 |
-| `Lock & Next  →` | validate, lock, save the draft, open the next step for the current plan; the caption is constant because ICT-only / FCT-only skip nodes |
-| `Save Draft` | writes the project draft YAML now, stays open, no validation |
-| `Exit` | closes and discards edits made after the last Save Draft |
+Every node opens in its own window with the same footer:
 
-If the draft write fails the window stays open and the status line reads `Draft NOT saved: <reason>.`
-
-The window uses the native macOS / Windows title bar for minimize and
-maximize; there is no custom in-window Maximize button.
+- `← Back` returns to the previous node without locking the current one.
+- `Lock & Next  →` validates the node and opens the next node.
+- `Save Draft` writes the current edits to a draft; it does not lock the
+  node or produce the final YAML.
+- `Exit` closes Yaml Build; unsaved edits trigger
+  `Draft NOT saved: <reason>` and the window stays open.
+- There is no Maximize control; node windows are fixed-size dialogs.
 
 ### Resume a saved draft (M187)
 
-`Save Draft` is the only action that survives a restart; `Exit` only
-discards edits made after the last `Save Draft`. When a draft for this
-project is newer than the last session state, the page shows the inline
-`Draft found for this project` strip (not a pop-up) with `Continue draft`,
-`Open folder`, `Start new`, and `×`. `Continue draft` loads the draft,
-restores its marks / locks / visited and selects the next unlocked node.
-`Start new` and `×` leave the draft on disk and ignore it until a newer
-draft appears. The strip is 66 px tall and never blocks the page.
+When the selected project has an unfinished draft, the page shows the
+strip `Draft found for this project` with `Continue draft` and
+`Start new`. The strip is 66 px high so it never pushes the node cards
+out of the window. Draft state lives in `state/yamlbuild_state.json`;
+it is not stored in the `config/` directory.
 
-## One project at a time (M140)
+### Who does what
 
-The Yaml Build nodes always belong to exactly ONE project. Two rules make
-that safe:
+| Role | Responsibility on this page |
+|---|---|
+| **Supervisor / test engineer** | Opens Yaml Build, edits every node, locks each node, resolves Review findings, writes the YAML on node 07. Only a Supervisor account can enter Yaml Build. |
+| **Operator** | Has no Yaml Build entry. May edit the Equipment page within the permissions granted there. Runs the saved plan in Test Work Flow and reads the result. The Operator cannot change the sequence, limits, timeout or Not test state. |
+| **Supervisor at run time** | May change the temporary Not test state in Test Work Flow while the run is Idle. That state is not written back to YAML. |
 
-- **Close Yaml is a full reset.** It drops the module parameters *and*
-  every piece of project data the nodes hold: the parsed netlist, the
-  channel allocation, the ICT / FCT sequences, the firmware config, the
-  equipment config, the marks and the locks. Every node window is rebuilt
-  from the empty model, so node 02 cannot show the previous project's nets
-  and node 05 cannot keep its steps.
-- **The draft on disk is forgotten too.** The nodes keep a restart-safe
-  draft in `state/yamlbuild_state.json` under the work directory (the
-  package config is never written by this store); Close Yaml removes this
-  project's entry (M141), so a relaunch cannot reload the project you
-  closed.
-- **Loading a YAML replaces the state, it never merges.** A file that
-  carries no netlist (an FCT-only project, for example) therefore starts
-  with an empty netlist instead of inheriting the last ICT project's.
+### The seven-node flow
 
-`01 Design Input` shows the currently loaded project, locked. Unlocking it
-keeps the SAME file: edit the definition, re-lock it, adjust limits or test
-items in 02-06, and node 07 then decides whether to overwrite the YAML or
-save a new file. Every node from 02 to 07 prints the project it edits on its
-first line (`Project ... · Core ... · SW ... · HW ... · Batch ...`), so a
-window can never be mistaken for another project.
+| Node | Owns | Produces |
+|---|---|---|
+| 01 Design Input | Product identity, ICT route, FCT scope | The project shell and the inputs every later node reads |
+| 02 Parse nets for ICT | Net class, test point, nominal value, POWER IN | The classified net tables |
+| 03 Firmware Config | Flash method and flash parameters | The ordered firmware list |
+| 04 Station Resources | Which station resource carries which net | The resource assignment and rail capture plan |
+| 05 Build ICT Test Sequence | ICT rows, limits, timeout, Not test | The executable ICT sequence |
+| 06 Build FCT Test Sequence | FCT rows and console judges | The executable FCT sequence |
+| 07 Apply & Save | Validation and the YAML write | The project YAML and optional ICT workbook |
+
+Nodes 02 and 03 are parallel branches after 01; nodes 05 and 06 are
+parallel branches after 04. A project that enables only one branch skips
+the other. The flow is drawn left to right, but the real successor depends
+on the ICT / FCT switches set on node 01.
 
 ## Node 01 - Design Input
 
-![Design Input panel](images/06_yaml_design_input.png)
+### What it does
 
-Three cards, top to bottom: **Product Information**, then **Design Files
-for ICT** and **Pre-Configure for FCT** side by side.
+Node 01 names the project and decides what kind of project it is. It
+records the five product fields, selects one ICT input route, imports the
+route's files, and enables the FCT test types. Every later node reads these
+values, so node 01 is the only place where the project scope is decided.
 
-**Product Information** is a two-column grid, so the rows use the width
-without stretching a short field across the dialog:
+The five product fields are `Product Part #`, `Core ID`, `FSW Revision`,
+`700 HW Revision` and `Batch #`. At least one of ICT / FCT must be enabled.
 
-| Row | Left | Right |
-|---|---|---|
-| 1 | `Product Part #` (editable) | `Core ID` (editable) |
-| 2 | `FSW Revision` | `700 HW Revision` |
-| 3 | `Batch #` | detail of the customized / deviation batch |
-
-Both revisions are dropdowns: `Rev A` ... `Rev H` plus `Customized ...`.
-Picking `Customized ...` asks for the text; cancelling keeps the previous
-choice. A value loaded from an older YAML is added as its own item and
-stays verbatim (e.g. `1.0.3` or `Rev C-2`), so an old project never gets
-silently rewritten.
-
-Each card has its own `Enable` checkbox. Clearing it turns the whole card
-grey - labels, radios, buttons, dropdowns and text - not just the
-controls, so a disabled card is unmistakable. The `Enable` checkbox
-itself stays clickable.
-
-Three route choices inside **Design Files for ICT**, stacked top to
-bottom:
-
-| Route | Input | What it does |
-|---|---|---|
-| **Route A** `SPF + NET + BoM` | Allegro Smart PDF + netlist (+ BOM) | the normal path: node 02 classifies the nets |
-| **Route B** `ICT Excel Spreadsheet (Traditional)` | a traditional ICT Excel | imports a prepared per-net test list |
-| **Route C** `MTK ICT Excel Sheet` | the four-sheet workbook written by this tool | round trip for stations that review plans in Excel |
-
-Only one route is live at a time: the two you did not pick - radio label
-and its body alike - grey out. **Switching route clears every imported
-ICT file**, so a Route A project can never carry a Route B workbook into
-node 02; the Event Log says so and you import again for the new route.
-
-Route A fields:
-
-- `Import SPF...` - Allegro Smart PDF only. The title block fills
-  **Project Part #** and **Core ID**; both stay editable.
-- `Import NET...` - **load only**. The netlist is kept in memory and parsed
-  by node 02, never by the import.
-- `Import BOM...` - optional and non-blocking. The status line reports
-  `records / DNP / conflicts / warnings`. The BOM matters: DNP parts make
-  their nets untestable (see node 02).
-- **Batch #** - a batch containing `Production` marks the plan as
-  production (OEE counts it); anything else stays engineering.
-
-**Pre-Configure for FCT** holds `DUT Board Software`, the supported FCT
-test types and the Linux asset transfer settings. The list is split into
-`Standard test steps` (Console serial, Serial file transfer, SSH SFTP,
-Message dialogs) and `FCT-specific test steps` (Wi-Fi, Bluetooth).
-`Select all` and `Select none` are shortcuts; selecting nothing is a legal
-configuration.
-
-The board software picks the default tick set and the legal set:
-
-- `linux` enables every test type;
-- `bare_metal` enables `Console serial`, `Message dialogs`, Wi-Fi RSSI and
-  Bluetooth RSSI; `Serial file transfer` and `SSH SFTP` are greyed and can
-  never be ticked, because bare metal has no Linux shell;
-- `slave_daughter` enables `Message dialogs` only.
-
-A project YAML that already stores a list - including an empty one - wins
-over those defaults, but the Linux-only entries are still filtered out on
-`bare_metal` / `slave_daughter`.
-
-For a Linux DUT, **Pre-Configure for FCT** also stores:
-
-- `DUT asset root` - where the `assets/` tree is copied on the DUT, default
-  `/root/fct_assets`;
-- `Transfer baud` - the serial transfer rate, default `115200`;
-- an estimate line under the asset picker: total asset size, chosen baud
-  and the projected transfer time.  The estimate is advisory; changing the
-  baud never changes test timing.
-
-`Assets` opens the project's `assets/` folder.  `Generate Project Folder`
-creates the folder layout and copies the built-in `assets/` skeleton
-(`precheck/`, `drivers/`, `resources/`, `templates/`) into it, so a Linux
-project starts with the scripts the FCT rows expect.
-
-Every edit is written to the model as you type it; node 07 writes the
-project YAML.
-
-### Generate Project Folder (M191)
-
-The **Product Information** card ends with `Generate Project Folder` and
-a status label to its left. The button stays disabled until all five
-identity fields - `Core ID`, `Product Part #`, `FSW Revision`,
-`700 HW Revision` and `Batch #` - are non-empty; clearing any one of them
-greys it again.
-
-Pressing it creates the project workspace under the project root
-(`MTK_GUI\projects` beside the executable in a package, `<repo>/projects`
-from source):
+### Example
 
 ```text
-projects/<Core ID>_<Product Part#>_<FSW Revision>/
-  project.json
-  assets/
-  runs/
-  exports/
+Product Part #   A-96624
+Core ID         96624
+FSW Revision    A
+700 HW Revision B
+Batch #         EVT (Proto-1)
+
+ICT route:      SPF + NET + BoM
+Files:          demo.spf, demo.net, demo.bom
+
+FCT:            Linux DUT
+Test types:     Console, Firmware, Wi-Fi, Bluetooth
 ```
 
-- The folder name joins the three fields with `_`. Whitespace is removed
-  (`Rev A` -> `RevA`), the Windows-forbidden characters (`<>:"/\|?*`)
-  become `-`, a blank component falls back to `NA`, repeated dashes
-  collapse and an over-long name is capped with a short deterministic
-  hash.
-- `project.json` records `schema_version`, `created_at`, the five
-  identity values and the folder name. It is written once, atomically,
-  inside the newly created folder only.
-- `assets/` holds the project's scripts and files, seeded from the built-in
-  `assets/` skeleton; `runs/` holds the per-run evidence folders and
-  `exports/` the archived plan copies.  After the folder exists, the
-  `Assets` button beside `Enable` in `Pre-Configure for FCT` opens it
-  directly.  Before generation the button is grey and its tooltip reads
-  `Generate Project Folder first`; opening the folder never creates it.
-- An existing folder is left untouched: the button reports
-  `Project folder already exists - nothing was changed` and writes
-  nothing at all.
+Press `Import SPF…`, `Import NET…` and `Import BOM…` in that order, then
+enable the FCT types. `Lock & Next →` validates the fields, imports the
+Route A netlist and opens node 02.
 
-`Lock & Next` on node 01 triggers the same generation silently, before it
-parses the netlist. A failure on that path only writes a `WARNING` to the
-Event Log (`Project folder not generated: <reason>`) and never blocks the
-lock. A second trigger on an existing folder does nothing.
+### Before you lock
+
+- At least one of ICT / FCT is enabled.
+- The required product fields are filled and `Batch #` is not empty.
+- The selected route has its files: all three Route A files, the Route B
+  workbook, or the Route C sheet.
+- For Route B, the workbook contains the required `STATIC IMPEDANCE TEST`,
+  `VOLTAGE MEASUREMENTS` and `FREQUENCY MEASUREMENTS` blocks, plus the
+  test-point and `Nominal` columns.
+
+### If the node refuses
+
+- `At least one of ICT / FCT must be enabled` - turn one block back on.
+- `Product Part # is required` (or `Core ID`, `FSW Revision`,
+  `700 HW Revision`) - fill the named field.
+- `Batch # is required` - enter the lot name.
+- `SPF, NET and BoM are all required` - import the missing Route A file.
+- `Route B workbook rejected` - fix the workbook structure or columns.
+- `ICT Excel Spreadsheet is required` / `MTK ICT Excel Sheet is required`
+  - import the workbook for the selected route.
 
 ## Node 02 - Parse nets for ICT
 
-Node 02 classifies the ICT nets and records their nominal values.  It
-does **not** define limits or test purposes; those live in node 05.
-The first line names the source route, because only Route A has a NET
-file to parse.
+### What it does
 
-The panel has three tables:
+Node 02 classifies the ICT nets into **Power**, **SE Clock**, **GND** and
+**Other**. It also records the test point, the nominal voltage or frequency,
+the evidence source and the operator's `POWER IN` declaration.
 
-| Table | Position | Columns |
-|---|---|---|
-| **Power** | top-left | `Net Name`, `Tree Position`, `Test Point`, `Nominal`, `Evidence`, `POWER IN` |
-| **Clock & GND** | bottom-left, directly under Power | `Net Name`, `Class`, `Test Point`, `Nominal`, `Evidence` |
-| **Other** | right, full height | `Net Name`, `Category`, `Evidence` |
+Node 02 does **not** own limits. Limits, impedance thresholds and test
+methods belong to node 05. On Route B and Route C, node 02 is a read-only
+preview: there is no `Parse nets` action, no Other table and no Auto-sort.
 
-`Tree Position` is `P1`, `P2`, ... from the power-tree analysis: main
-input first, then DCDC / LDO / PMIC, then chip rails, then peripherals.
-`Auto sort power nets` reorders only the Power block; the operator can
-still move rows afterwards.
+### Example
 
-`Test Point` is a dropdown of legal test points only - `TP` / `CP`.  A
-connector, jumper, resistor, capacitor, inductor or IC pin is listed grey
-and cannot be selected.  With no legal point the row shows five grey
-fallbacks and a warning; it never invents a point.
+A Route A project might show:
 
-`POWER IN` is one dropdown per Power net: `NA`, legal connector /
-jumper / TP / CP pins, and `Multi-point input…`.  Multi-point opens a
-checklist and writes e.g. `J60.1, J60.2`; the cell shows the first pin
-and the tooltip carries the full set.  R / C / L / U pins are grey.
+```text
+Power table
+VDD_1V8    P3    TP12    1.800    J60.1
+VDD_3V3    P4    TP18    3.300    J60.2
 
-Nominal values use the fixed units: voltage `x.xxx V`, frequency
-`x.xxx kHz`, impedance `Ω`.  Node 02 records no impedance nominal; node
-05 owns `R_min` and the sanity upper guard.
+Clock / GND table
+CLK_32K    SE Clock    TP21    32.768
+GND        GND         TP5     -
 
-Route behaviour:
+Other table
+PCIE_TX0   Other       -
+```
 
-- **Route A** - `Parse nets` and `Auto sort power nets` are live; Other
-  is filled from the NET file.
-- **Route B / C** - read-only preview.  `Parse nets` and `Auto sort` are
-  hidden, Other is empty with the note that no NET file exists, and no
-  cell can add, delete or reorder a net.
+Move a net between tables with its `Category` dropdown. A missing `POWER
+IN` or `Test Point` produces a warning, but it does not block `Lock &
+Next`. `Parse nets` is only needed when the NET file changed outside the
+tool.
 
-Warnings are advisory, never gates: a weak / review / `NOM?` net, a
-missing nominal, a missing `POWER IN` or `Test Point` paints the row
-pale red with a leading `!` and a tooltip, and the footer counts warning
-**rows**, not issues.  `Lock & Next` is never blocked by a warning.
+Node 02 feeds node 04's resource assignment and node 05's nominal values.
+It does not automatically refill an existing node 05 sequence. If node 04
+changes after node 05 was imported, node 05 must be cleared and imported
+again.
 
-## Node 03 - Firmware Flash
+### Before you lock
 
-Node 03 builds a **list of flash items**.  One item is one flash
-operation: FAT, OOBE, an MCUlink update, a debug-probe firmware update,
-or anything
-else the operator wants.  Names are free text; duplicate names are legal
-(two `MCUlink` runs are fine).  Node 03 owns every parameter; node 06
-only places the item in the FCT sequence.
+- Read the summary line and confirm the Power, SE Clock, GND and Other
+  counts.
+- Check the Power rows for a test point and a `POWER IN` declaration.
+- Confirm the clock and GND rows have their nominal or an intentional blank.
+- On Route B / Route C, do not expect Parse or Auto-sort; the tables are
+  read-only previews.
 
-The left column is the item list.  The right side is the template editor.
-Filling the template and pressing `Add to list` appends the item and
-clears the editor for the next one.  The list order is node 06's default
-insertion order; node 06 can move rows afterwards.
+### If the node refuses
 
-Each item picks exactly one method:
+- `Parse failed: …` - the netlist could not be read. Re-import the NET file
+  on node 01, then press `Parse nets` again.
+- A red `NOM?` or `REVIEW` status is a warning to inspect, not a lock
+  failure. The operator confirms the value manually.
 
-| Method | Fields |
-|---|---|
-| `CLI command` | `Terminal` (`cmd` / `powershell`), `Run as admin`, `Show terminal`, `Working Directory` + `Browse…`, `Command`, `Pass keyword`, `Fail keyword` |
-| `Flash GUI` | `Working Directory` + `Browse…`, `Tool path` + `Browse…`, `Arguments` |
+## Node 03 - Firmware Config
 
-Selecting one method greys the whole other block.  Both methods carry a
-`Working Directory`; the CLI runs there and the GUI executable / args
-resolve from there.
+### What it does
 
-`Pass keyword` presets: `PASS`, `COMPLETE`, `COMPLETED`, `SUCCESSFUL`,
-`100%`, `Customized…`.  `Fail keyword` presets: `FAIL`, `ERROR`,
-`EXCEPTION`, `TIMEOUT`, `Customized…`.  `Customized…` opens a small
-one-line input.  One keyword per verdict.
+Node 03 builds an ordered list of firmware flash items. It only configures
+the flash method and its parameters; node 06 places the items in the FCT
+sequence and the FCT run executes them.
 
-`Operator message · Go / Stop` is optional.  Empty means the item runs
-automatically.  Non-empty means a Go / Stop box appears before the flash:
-`Go` continues, `Stop` / closing the box fails the step and aborts the
-run.  The box is built into the flash row; node 06 does not add a
-separate `Message.gostop` row.
+Two methods are supported: a `CLI command` with a working directory and a
+pass / fail keyword pair, or a third-party `Flash GUI` executable. A
+non-empty `Operator message · Go / Stop` asks the operator to confirm before
+the flash starts.
 
-Bottom buttons:
+### Example - CLI
 
-- `Reset` clears the template.
-- `Add to list` appends the current item.
-- `Test this step` runs the current item through the same executor as a
-  real FCT row.
-- `View log` shows the last Test output.
+```text
+Name              FAT image
+Method            CLI command
+Working Directory C:\MTK\frdm-imx93\flash
+Command           flash_tool.exe --image fat.bin
+Pass keyword      PASS
+Fail keyword      FAIL
+CLI idle timeout  60
+```
 
-Right-click an item for `Edit`, `Duplicate`, `Delete`.  `Duplicate`
-copies the item into the list so a near-identical step (FAT -> OOBE)
-only needs a few fields changed.
+### Example - Flash GUI
 
-### Test this step
+```text
+Name              OOBE image
+Method            Flash GUI
+Working Directory C:\MTK\frdm-imx93\oobe
+Tool path         C:\MTK\frdm-imx93\oobe\flash_gui.exe
+Arguments         --image oobe.bin
+Operator message  Connect the DUT, then press Go.
+```
 
-- **CLI**: run `Command` in `Working Directory`.  The pass keyword in the
-  output = PASS; no pass keyword = FAIL.
-- **GUI**: only verify that the third-party GUI starts.  Start = PASS,
-  start failure = FAIL.  It does not wait for a full flash.
-- Both methods open the Go / Stop box when `Operator message` is
-  non-empty; a box that cannot open is a FAIL.
-- A Test failure only warns and still allows `Add to list`; the footer
-  says the step may not run in FCT.
-- Test output stays in `View log` and **never** enters the DUT report -
-  no DUT was tested.  Only a formal FCT run writes the CLI log to the
-  report.
+`Add to list` moves the item to the left list. The list order is node 06's
+default insertion order. One item becomes one flash row in node 06; no
+separate `Message.gostop` row is generated.
 
-### Third-party GUI guard
+### Before you lock
 
-MTK launches the GUI; it never closes it.  Before launching, MTK checks
-whether the same executable is already running.  If it is, a dialog
-offers:
-
-- `Continue in existing GUI` - no new window; the operator continues in
-  the existing one.
-- `Close GUI, then MTK relaunches` - MTK does nothing until the operator
-  closes it, polls the process, and launches a fresh window after it
-  disappears.
-- `Cancel` - the step fails.
-
-### Node 06 and the DUT report
-
-Node 06 lists every node-03 item.  Select a row and choose `Insert
-Firmware Flash…`, then `Insert before this step` or `Insert after this
-step`.  CLI items become `Console.cli` rows; GUI items become
-`ExternalGui.flash` rows; both carry a snapshot of the 03 item.  A
-default sequence with no flash rows is filled in 03 list order.
-
-A formal FCT run records command, working directory, stdout/stderr,
-exit code, matched keyword, duration and timestamp per CLI item.  A GUI
-item opens its `Operator message` Go / Stop first (when filled), launches
-the GUI, then waits for the operator's `PASS` / `FAIL`; that answer is the
-flash verdict.  The DUT report PDF adds a `Firmware Flash` chapter: one
-sub-chapter per item, in FCT order (not 03 order), titled with the item
-name and `FCT #`.
-Short logs print in full; logs over 200 lines or 16 KB keep ±20 lines
-around each pass / fail keyword hit.  Pass keywords are green, fail
-keywords red.
+- Every CLI item has a working directory, a command and its keywords.
+- Every GUI item has a working directory and a tool path.
+- A `Test this step` failure is advisory: the item may still be added, but
+  it may not run in FCT.
+- No items is legal: FCT then runs without flashing.
 
 ## Node 04 - Station Resources
 
-Node 04 lays the plan out on one screen (1408 × 876 at the 1440 × 900
-reference). Its values come from the station file
-(`Station_Equipment_config.yaml`, chapter `07_station_equipment.md`);
-the project YAML stores only an import snapshot and the console channel
-names.
+### What it does
 
-| Region | What it holds |
-|---|---|
-| Sticky header | the mono plan/station line, `Refresh from Station`, the green match strip (fixture type, rail/clock counts, instrument capacity) and the red requirements strip |
-| `INSTRUMENTS` | the enabled instrument list and `Check availability`; the result is a read-only status line (Virtual mode answers all available) |
-| `ATE FIXTURE` / `POWER` | the eight fixture signals (read-only) and the power source, PSU voltage/current, fixture relay, prompt lines and first rails |
-| `ICT` | one full-width card with `Power nets` / `Clocks` / `Rails` tabs; only the active tab draws its own columns |
-| `FCT` | the `CONSOLE` and `NETWORKING` folded bars; `NETWORKING` holds Host/DUT identity, the Wi-Fi path and the three `Use` flags |
-| Bottom bar | the plan-parameter summary (DUT power, nets, clocks, rails) and any note |
+Node 04 assigns the project's nets and rails to the station that will run
+them. Station capability is read-only: the instrument rack, fixture, module
+channels and bench peripherals come from the Equipment page and
+`Station_Equipment_config.yaml`. The project assignment is editable here.
 
-- **Capability is read-only, assignment is editable** (FV-34): the rack,
-  fixture and peripherals are mirrored from the Equipment page; the
-  net→channel rows, clock rows, rail rows, power source and Wi-Fi path
-  are plan data edited here.
-- **Node 04 has no test limits** (M197): nominal voltage/frequency and
-  channel assignment only. Node 05 seeds and owns `R-GND ≥ V_PSU /
-  I_limit`, `Power Voltage ±0.1 %` and `Clock ±50 ppm`.
-- **The requirements diff is always visible** (FV-63): when the plan uses
-  a resource the station cannot provide, a red strip under the match strip
-  lists every missing item as `code: message`. Saving is never blocked,
-  but the node-04 flow card carries a red `N missing` badge and Test Work
-  Flow's Run preflight refuses to start with the same list in a
-  `Station Requirements` box.
+Node 04 does **not** own test limits and does **not** own `Not test`.
+Nominal voltage and frequency are read-only values passed down from node
+02; node 05 may change them later. `Not test` belongs only to node 05.
+
+### Example
+
+```text
+Power source:      PSU
+PSU voltage:       5.0 V
+PSU current limit: 2.0 A
+
+Power net:         VDD_1V8
+Test point:        TP12
+Nominal:           1.800 V   (read-only, from node 02)
+Channel:           daqm908a_1:12
+
+Clock net:         CLK_32K
+Test point:        TP21
+Nominal:           32.768 kHz (read-only, from node 02)
+Resource:          daqm907a:totalizer
+
+Rail:              VDD_1V8
+Nominal:           1.800 V
+AI channel:        U2355A AI01
+Order:             1
+```
+
+`Refresh from Station` re-reads the station file. If the station lacks a
+resource the plan needs, the red requirements strip lists the missing item;
+saving is not blocked, but Test Work Flow preflight will refuse to start
+with the same list.
+
+### Before you lock
+
+- A power source is selected.
+- Every power and clock row has a channel or resource.
+- Adapter power has the fixture relay or both prompts.
+- Rail rows have a unique AI channel.
+- `Check availability` is information only; it is not a completion gate.
+
+### If the node refuses
+
+- `Not complete: power-on source not selected` - pick the source in
+  `POWER`.
+- `Not complete: <n> power nets not allocated` / `Not complete: <n> clock
+  nets not allocated` - assign the missing channels or resources.
+- `Not complete: adapter power needs the fixture relay or a prompt` - set
+  the relay channel or both prompts.
+- `Not complete: fixture port address malformed` - use a valid DAQM port
+  address such as `301` or `302`.
 
 ## Node 05 - Build ICT Test Sequence
 
-This node opens the ICT step editor - one row per test or operation, in the
-canonical order the engine runs them:
+### What it does
+
+Node 05 authors the executable ICT sequence. It starts from the resources
+assigned on node 04 and the nominal values supplied by node 02. The table
+uses six fixed blocks: `SETUP`, `OHM`, `POWER`, `DCV`, `CLK` and
+`TEARDOWN`.
+
+- `Import Nets` is available only when the table is completely empty and
+  node 04 has at least one power net. It inserts the measurement rows and
+  the default control template. It is a one-shot action: after a successful
+  import it stays grey until `Clear Sequence` empties the table.
+- `Clear Sequence` asks for confirmation, clears the whole table and
+  re-enables `Import Nets`. It discards manual limits, timeout, Not test
+  and row order.
+- Measurement rows (`R-GND`, power voltage, clock) come from node 04 and
+  cannot be added, deleted or moved to another block.
+- Control rows (`Init`, `Fixture`, `DAQ`, `Power`, `Reset`) may be deleted
+  and may be moved between blocks. Their default order is a template, not a
+  hard rule.
+- The default template is placed by block: `SETUP` holds `Init Instruments`
+  and `Fixture Ready`; `POWER` holds the inlet prompt, `DAQ AI Start`,
+  `Power On DUT`, `DAQ AI End` and the booted prompt; `TEARDOWN` holds
+  `Power Off DUT` and `Reset Instruments`. The set is adaptive: a PSU supply
+  still gets `Power On DUT` / `Power Off DUT`, while an adapter supply uses
+  `MessageGoStop` for the inlet prompt.
+
+### Standard operations
+
+Use the `Add standard operation` menu for one of the four supported
+operations:
+
+- `Delay` - wait for a fixed time.
+- `MessageOK` - show an information message with an OK button.
+- `MessageYesNo` - ask a Yes / No question.
+- `MessageGoStop` - show the operator Go / Stop prompt.
+
+The default template uses `MessageGoStop` for adapter power prompts and
+`MessageYesNo` for confirmation prompts; `MessageOK` is added manually
+when needed. A standard operation is inserted inside the currently selected
+block and stays block-local.
+
+### Limits, Nominal and Review
+
+- The `Nominal` column starts from node 02, passes through node 04 read-only,
+  and may be changed on node 05. The YAML keeps the last value written on
+  node 05; it is not written back to node 02 or node 04.
+- `R-GND` limits default to `V_PSU / I_limit` when node 04 has both values;
+  with no usable PSU data the default is 30.000 Ω.
+- Voltage limits default to ±0.1 % of the nominal. Clock limits default to
+  ±50 ppm of the nominal. A manual limit is kept when the nominal changes
+  later and the row is marked `Review`.
+- Clock values use **kHz** in the UI, the YAML and the engine. All clock
+  limits are stored and shown in kHz.
+- A row may have a lower limit only, an upper limit only, or neither. With
+  neither side set, a successful reading is PASS. A missing nominal or
+  limit does not block `Lock & Next`.
+
+### Timeout and Not test
+
+- An empty `Timeout` means **wait indefinitely**. The engine receives an
+  explicit `0`; it does not fall back to 30 seconds.
+- Every row, including control rows and standard operations, has a
+  `Not test` checkbox. Checking it skips that row only; it does not
+  disable other rows and does not raise a warning.
+- `Not test` is stored in YAML. It survives save, reload and reopening
+  node 05.
+- If every row is marked `Not test`, there is no executable step and
+  `Lock & Next` is blocked. If at least one row remains executable, the
+  lock is allowed.
+
+### Example
 
 ```text
-Power On DUT -> rails capture (Start) -> voltage rows -> clock rows
--> GPIO drive/read/toggle -> rails capture (End) -> Power Off DUT
+[SETUP]
+1  Init Instruments      Control           -          -          -                   -                   -        -       [ ]
+2  Fixture Ready         Control           -          -          -                   -                   -        -       [ ]
+
+[OHM]
+3  R-GND VDD_1V8         R-GND             TP12       -          min 30.000 Ω        daqm908a_1:12       1000 ms  -       [ ]
+
+[POWER]
+4  MessageGoStop         Standard Op       -          -          12 V inlet          -                   -        -       [ ]
+5  DAQ AI Start          Control           -          -          -                   daqm908a_1:12       -        -       [ ]
+6  Power On DUT          Control           -          -          -                   psu                  -        -       [ ]
+7  DAQ AI End            Control           -          -          -                   daqm908a_1:12       -        -       [ ]
+8  MessageYesNo          Standard Op       -          -          DUT booted?         -                   -        -       [x]
+
+[DCV]
+9  VDD_1V8               Power Voltage     TP12       1.800 V    1.798 - 1.802 V     daqm908a_1:12       1000 ms  -       [ ]
+
+[CLK]
+10 CLK_32K               Clock             TP21       32.768 kHz 32.766 - 32.770 kHz daqm907a:totalizer  1000 ms  -       [ ]
+
+[TEARDOWN]
+11 Power Off DUT         Control           -          -          -                   psu                  -        -       [ ]
+12 Reset Instruments     Control           -          -          -                   -                   -        -       [ ]
 ```
 
-Rails capture brackets the measurement block, so the waveform belongs to one
-run. Each row carries its test point, limits, timeout and channel; double
-click a row to edit it. The dialog re-seeds itself from an existing sequence,
-so loading a saved plan and re-opening node 05 shows the stored rows instead
-of an empty table.
+The exact instrument spelling comes from node 04. The example is a small
+excerpt; the real table has all power, voltage and clock rows, and the
+default template has nine control operations. Row 8 is marked `Not test`
+to show that a standard operation can be skipped without affecting the
+rows around it.
 
-The Test Work Flow table is a read-only result view of this sequence:
-double clicking an ICT row opens the same editor, so there is exactly one
-place to change a step.
+### Before you lock
+
+- At least one row is still executable; the sequence is not entirely
+  `Not test`.
+- Every measurement row belongs to its own block and has not been deleted.
+- Control rows are in an order that makes sense for the fixture; the
+  default order is only a suggestion.
+- Voltage limits are inside the expected range and clock limits are in kHz.
+- `Review` rows have been inspected and confirmed.
+
+### If the node refuses
+
+- `Import Nets` is grey - the table is not empty, or node 04 has no power
+  net. Clear the table or go back to node 04 / node 02.
+- `Lock & Next` is blocked with all rows `Not test` - leave at least one
+  row executable.
+- A measurement row is missing - use `Clear Sequence`, then `Import Nets`
+  again; measurement rows cannot be added manually.
+- A row is in the wrong block - move only a control row; measurement rows
+  stay in `OHM`, `DCV` or `CLK`.
 
 ## Node 06 - Build FCT Test Sequence
 
-Same editor shape, FCT content: Operation rows (`power_on`, `power_off`,
-`reset_instruments`, `delay`), console rows (`Console.serial` / `ssh` /
-`cli`), Message dialogs, Transfer rows (`sftp_put` / `sftp_get` /
-`serial_put` / `serial_pull`), ExternalGui rows (`flash` / `test`), and RF
-rows (`Wifi.scan` / `ping` / `iperf`, `Bluetooth.rssi` / `pair` / `tone`).
-The **Add Step** menu lists the seven FCT categories; Measurement (R-GND /
-voltage / clock) and the ICT-only operations are offered in node 05, not
-here.
+### What it does
 
-Every console row must name what it expects (`Expect pass`, `Expect
-fail`); a row without a judge cannot pass, and the save is blocked with
-that reason.  A deliberate setup row (for example, waiting for a login
-prompt) is marked **Setup only — no verdict (SKIP this row)**; it runs
-as SKIP and never claims a PASS.
+Node 06 authors the FCT sequence. It carries message tests (console Wait
+→ Send → Capture with a Pass / Fail verdict), firmware flash rows from
+node 03, transfer rows, ExternalGui rows and RF rows (Wi-Fi / Bluetooth).
 
-A new row is created with the minimum routing skeleton for its type
-(`fct_console` / `action` / `fct_rf` / `style`), but never with an
-invented command, keyword, SSID or threshold.  The operator still
-supplies the evidence.  The console **Channel** field is a pick list
-fed by the Console panel (`ser1`, `ssh1`, ...); a Console.serial / ssh
-row without a channel is refused at save time.  A GUI flash row
-(`ExternalGui.flash`) keeps `flash_gui_path` empty in the row: the
-runner resolves the **HOST PC ▸ Flash Tool Path** from the Equipment
-page at run time.
+A new row gets only the minimum routing skeleton for its type. It never
+gets an invented command, keyword, SSID or threshold; the engineer supplies
+the evidence.
 
-Steps can also be drafted in the Console window: `Annotate` produces one
-combined step, `Record` splits every TX into its own step.  Press
-`Import from Console capture` here to append those drafts; they are
-ordinary editable rows, not a separate test type.
+### Example
 
+```text
+Name          Boot prompt
+Type          Console.serial
+Channel       ser1
+Wait for      login:
+Send          root
+Expect pass   #
+Expect fail   Login incorrect
+On fail       Stop
+```
+
+For a firmware row, select the node 03 item and choose `Slot` (`fat` or
+`oobe`) and `Flash mode`. The flash row keeps the GUI path empty; the
+runtime resolves the HOST PC Flash Tool Path from the Equipment page.
+
+### Run variables
+
+Node 06 shows a read-only `Run variables` table built from the Node 04
+Station Resource. The values are frozen at the first FCT step of a run
+and are never written into the project YAML. Use `{{name}}` in a console
+command, transfer path, prompt, flash command or RF JSON; `Copy
+{{variable}}` copies the token, and `Insert into command` places it at
+the cursor in the selected editor. The table masks passwords. Unknown
+tokens are refused by `Lock & Next`. Per-DUT dynamic values (a MAC /
+Bluetooth address read from each board) are not in this table yet; they
+need the future preflight variable step.
+
+The full 21-name table, source rules and step examples are in
+`06 · Build FCT Test Sequence`, section `Run variables (read-only)`. Typical
+names: `{{host_ip}}`, `{{ssid}}`, `{{password}}`, `{{bt_name}}`,
+`{{dut_ssh_ip}}`, `{{dut_ssh_user}}` and `{{ser1_port}}`. The SER
+port tokens come from the Test Work Flow Console tab and are runtime-only;
+select the COM port before starting the run.
+
+### Before you lock
+
+- Every console row names its `Expect pass` and, where relevant,
+  `Expect fail`.
+- A deliberate setup row is marked as no-verdict; it runs as SKIP and
+  never claims PASS.
+- An expected-absence row has an end line as evidence.
+- Duplicate step names and unknown dependencies are refused.
+- A Console.serial or Console.ssh row has a channel.
+
+### If the node refuses
+
+- `step name must not be empty` - name the selected step.
+- `duplicate step names in the sequence` - rename one of the two.
+- `step '<name>': Console.cli requires a command` - fill `Command`.
+- `step '<name>': ExternalGui.flash requires params.slot in ('fat',
+  'oobe')` - choose `fat` or `oobe`.
+- `step '<name>': unknown dependency '<name>'` - point at an existing
+  step or remove the dependency.
+- A console row without a judge is refused at save time; add the expected
+  message or mark the row as setup-only.
 
 ## Node 07 - Apply & Save
 
-The end of the chain. It shows the generated YAML read-only and the
-validation state, then offers two independent outputs in a fixed order:
+### What it does
 
-- **The padlock** - validate and write the project YAML in place. It is
-  the only YAML write action.
-- **`YAML → MTK Excel`** - write the four-sheet MTK ICT workbook. It
-  never writes the YAML.
+Node 07 is the end of the chain. It shows the generated YAML read-only, the
+validation state and the target file. There is nothing to edit on this
+node. The padlock is the only YAML write action: validate, write atomically,
+reload and check, then lock.
 
-Node 07 shows no `Next`. If validation fails, the findings are listed and
-nothing is written. A run in progress puts the panel read-only with a
-notice, so configuration cannot change under a running test.
+`YAML → MTK Excel` is a separate output. It writes the four-sheet ICT
+workbook and never writes the YAML. Export stays disabled while validation
+reports findings.
 
-## Saving, validating, exporting
+### Export the MTK ICT workbook
 
-- **The padlock** on node 07: validate, apply to the model, write the
-  project YAML in place (see node 07 above).
-- **`Save Draft`** in every node dialog (M127): snapshot the current node
-  values - no validation, no file is deleted - and the window reports the
-  draft path. An unfinished node can be parked this way and finished later.
-- **File -> Save Yaml (current file)** (`Ctrl+S`) writes the current file;
-  **File -> Save Yaml As... (current file)** (`Ctrl+Shift+S`) writes a named
-  copy; **File -> Close Yaml** clears the page.
-- An empty sequence raises `No Test Items - Save anyway?`; answering **No**
-  keeps you in the editor.
-- **Plan version** in the header is copied into the YAML and bumps with each
-  iteration (`Draft` -> `Final`).
-- **File -> Excel** holds the review paths: export the config workbook,
-  import a traditional ICT plan, import / export the MTK ICT sheet.
+The workbook is `MTK_ICT_<CoreID>_<Product#>_<revX>.xlsx` with four
+sheets: `Info`, `R-GND`, `Voltage` and `Clock`. `Info` carries the project
+identity; the other sheets mirror the locked node 05 rows.
 
-Node 07 also exports the MTK ICT Excel Sheet (Info / R-GND / Voltage / Clock). The default file name is MTK_ICT_<CoreID>_<Product#>_<revX>.xlsx in the folder of the chosen YAML target. Limits are filled, DUT result columns and the SN row stay blank.
+### Example
 
-## Where to go next
+```text
+Target file: C:\MTK\config\A-96624_EVT-Proto-1.yaml
+Validation: OK
+```
 
-- Chapter `15 · Example Build of ICT Test Case` walks the whole page on the
-  shipped 96624 plan, with the real numbers for each step.
-- Chapter `16 · Example Build of FCT Test Case` does the same for the
-  FRDM-IMX93 FCT plan.
+If validation reports a finding, the line reads
+`Validation: <n> error(s)` and the findings are listed underneath. Fix each
+finding in the node that owns it, then return to node 07 and press the padlock
+again.
+
+### Before you lock
+
+- The preview matches the intended project.
+- Validation is `OK`; a failed validation writes nothing.
+- The target folder exists and the file name is the one you want to keep.
+- No test run is in progress; a running plan makes the panel read-only.
+
+### If the node refuses
+
+- `Validation: <n> error(s)` - read the list, fix the named node, then
+  press the padlock again.
+- `Apply failed: <reason>` - the file could not be written; the reason
+  identifies the folder or file problem.
+- `YAML → MTK Excel` is grey - validation is not clean, or the workbook
+  export is not allowed for this plan.
+
+## After you finish
+
+Node 07 closes the loop that node 01 opened: the product identity and
+design inputs have become one validated project YAML. The next step is
+**Test Work Flow**: load the YAML, let an Operator run it, and read the
+report. The Yaml Build page is not used during the run.
+
+Keep these rules in mind:
+
+- The YAML is written only by the node 07 padlock. Nodes 01-06 edit the
+  model; `Save Draft` is not a final YAML write.
+- A YAML from an older format is rejected; rebuild it with the current
+  version instead of hand-editing it.
+- Changing an upstream node unlocks the nodes that depend on it. Recheck
+  node 05 or node 06 after such a change.
+- Node 04 never stores `Not test`; node 05 does. The runtime Not test state
+  in Test Work Flow is temporary and is not written back to YAML.
+- ICT uses Ω, V and kHz everywhere: display, YAML, thresholds and results.
+- Neither ICT nor FCT generates general-purpose I/O test rows.
+- An Operator cannot open Yaml Build or change a saved plan. A Supervisor
+  may change the runtime Not test state only while the run is Idle.

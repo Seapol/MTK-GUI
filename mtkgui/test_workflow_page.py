@@ -1461,6 +1461,12 @@ class TestWorkFlowPage(QWidget):
                 verdict, key = "IGNORE", "warn"
             elif judged == "PASS":
                 verdict, key = "PASS", "ok"
+            elif any(str(text) in ("Done", "Ignore")
+                     for text in self._runner._results.values()):
+                # M201: a run that only completed structure steps (or
+                # only skipped Not test rows) judged no product test.
+                # That is IGNORE, never PASS and never a blank dash.
+                verdict, key = "IGNORE", "warn"
             else:
                 verdict, key = "—", "neutral"
         if self.virtual_mode and verdict in ("PASS", "FAIL") \
@@ -1477,10 +1483,16 @@ class TestWorkFlowPage(QWidget):
         self._refresh_stats()
 
     def _count_product(self):
-        """One complete test cycle finished -> count one product."""
-        if self._judge_verdict() == "FAIL":
+        """One complete test cycle finished -> count one product.
+
+        M201: only a real PASS counts as a passed product.  A run that
+        only completed DONE steps (Overall IGNORE) is neither a passed
+        nor a failed unit; it is not counted at all.
+        """
+        verdict = self._judge_verdict()
+        if verdict == "FAIL":
             self.products_failed += 1
-        else:
+        elif verdict == "PASS":
             self.products_passed += 1
 
     def _build_overall(self):

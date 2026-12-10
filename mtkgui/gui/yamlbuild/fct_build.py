@@ -60,8 +60,8 @@ SEQUENCE_FLASH_MODES = ("gui", "cli")
 #: every old YAML runs exactly as before (fully backward compatible).
 ACTION_DEFAULTS = {
     "sftp_get": {"remove_remote_file": True, "create_local_dir": True,
-                 "timeout_s": 30.0, "retries": 0},
-    "sftp_put": {"timeout_s": 30.0, "retries": 0},
+                 "timeout_s": 0.0, "retries": 0},
+    "sftp_put": {"timeout_s": 0.0, "retries": 0},
     "host_cli": {"timeout_s": 30.0, "retries": 0, "cwd": "", "shell": ""},
     "power_on": {"timeout_s": 0.0},
     "power_off": {"timeout_s": 0.0},
@@ -138,6 +138,114 @@ _DEFAULT_STEP_NAMES = {
     (CATEGORY_BLUETOOTH, "tone"): "Bluetooth tone",
 }
 
+#: operator-facing Type label (table cell + editor combo).  The raw
+#: ``type`` stays the stored value; this label is presentation only.
+FCT_TYPE_LABELS = {
+    (CATEGORY_OPERATION, "init_instruments"): "Init Instruments",
+    (CATEGORY_OPERATION, "reset_instruments"): "Reset Instruments",
+    (CATEGORY_OPERATION, "fixture_ready"): "Fixture Ready",
+    (CATEGORY_OPERATION, "power_on"): "Power On DUT",
+    (CATEGORY_OPERATION, "power_off"): "Power Off DUT",
+    (CATEGORY_OPERATION, "daq_ai_start"): "DAQ AI Start",
+    (CATEGORY_OPERATION, "daq_ai_end"): "DAQ AI End",
+    (CATEGORY_OPERATION, "delay"): "Delay",
+    (CATEGORY_CONSOLE, "serial"): "Console Serial",
+    (CATEGORY_CONSOLE, "ssh"): "Console SSH",
+    (CATEGORY_CONSOLE, "cli"): "Host PC Terminal",
+    (CATEGORY_MESSAGE, "ok"): "Message OK",
+    (CATEGORY_MESSAGE, "yesno"): "Message Yes / No",
+    (CATEGORY_MESSAGE, "gostop"): "Message Go / Stop",
+    (CATEGORY_MESSAGE, "ok_console"): "Message OK (Console)",
+    (CATEGORY_MESSAGE, "yesno_console"): "Message Yes / No (Console)",
+    (CATEGORY_MESSAGE, "gostop_console"): "Message Go / Stop (Console)",
+    (CATEGORY_TRANSFER, "sftp_put"): "SFTP Push",
+    (CATEGORY_TRANSFER, "sftp_get"): "SFTP Pull",
+    (CATEGORY_TRANSFER, "serial_put"): "Serial Push",
+    (CATEGORY_TRANSFER, "serial_pull"): "Serial Pull",
+    (CATEGORY_EXTERNAL_GUI, "flash"): "Firmware Flash",
+    (CATEGORY_EXTERNAL_GUI, "test"): "External Test GUI",
+    (CATEGORY_WIFI, "scan"): "Wi-Fi Scan",
+    (CATEGORY_WIFI, "ping"): "Wi-Fi Ping",
+    (CATEGORY_WIFI, "iperf"): "Wi-Fi iPerf",
+    (CATEGORY_BLUETOOTH, "rssi"): "Bluetooth RSSI",
+    (CATEGORY_BLUETOOTH, "pair"): "Bluetooth Pair",
+    (CATEGORY_BLUETOOTH, "tone"): "Bluetooth Tone",
+}
+
+#: the 8 editor templates (module-level grouping, not a new taxonomy)
+TEMPLATE_OPERATION = "Operation"
+TEMPLATE_CONSOLE = "Console serial / SSH"
+TEMPLATE_CONSOLE_CLI = "Console CLI"
+TEMPLATE_MESSAGE = "Message"
+TEMPLATE_TRANSFER = "Transfer"
+TEMPLATE_EXTERNAL_GUI = "ExternalGui"
+TEMPLATE_WIFI = "Wi-Fi"
+TEMPLATE_BLUETOOTH = "Bluetooth"
+FCT_TEMPLATES = (
+    TEMPLATE_OPERATION,
+    TEMPLATE_CONSOLE,
+    TEMPLATE_CONSOLE_CLI,
+    TEMPLATE_MESSAGE,
+    TEMPLATE_TRANSFER,
+    TEMPLATE_EXTERNAL_GUI,
+    TEMPLATE_WIFI,
+    TEMPLATE_BLUETOOTH,
+)
+
+#: 9 standard operations exposed by the Add Step menu.  Each entry maps
+#: to the existing (category, type) atom; no new step type is invented.
+STANDARD_OPERATIONS = (
+    ("Init Instruments", CATEGORY_OPERATION, "init_instruments"),
+    ("Reset Instruments", CATEGORY_OPERATION, "reset_instruments"),
+    ("Fixture Ready", CATEGORY_OPERATION, "fixture_ready"),
+    ("Power On DUT", CATEGORY_OPERATION, "power_on"),
+    ("Power Off DUT", CATEGORY_OPERATION, "power_off"),
+    ("Message OK", CATEGORY_MESSAGE, "ok"),
+    ("Message Yes / No", CATEGORY_MESSAGE, "yesno"),
+    ("Message Go / Stop", CATEGORY_MESSAGE, "gostop"),
+    ("Delay", CATEGORY_OPERATION, "delay"),
+)
+
+
+def fct_type_label(category: str, sub_type: str) -> str:
+    """Operator-facing label for one ``(category, type)`` atom."""
+    return FCT_TYPE_LABELS.get((str(category), str(sub_type)),
+                               str(sub_type).replace("_", " ").title())
+
+
+def fct_template(category: str, sub_type: str) -> str:
+    """The one editor template that owns a ``(category, type)`` atom."""
+    category = str(category)
+    sub_type = str(sub_type)
+    if category == CATEGORY_OPERATION:
+        return TEMPLATE_OPERATION
+    if category == CATEGORY_CONSOLE:
+        return (TEMPLATE_CONSOLE_CLI if sub_type == "cli"
+                else TEMPLATE_CONSOLE)
+    if category == CATEGORY_MESSAGE:
+        return TEMPLATE_MESSAGE
+    if category == CATEGORY_TRANSFER:
+        return TEMPLATE_TRANSFER
+    if category == CATEGORY_EXTERNAL_GUI:
+        return TEMPLATE_EXTERNAL_GUI
+    if category == CATEGORY_WIFI:
+        return TEMPLATE_WIFI
+    if category == CATEGORY_BLUETOOTH:
+        return TEMPLATE_BLUETOOTH
+    return TEMPLATE_OPERATION
+
+
+def is_product_test(category: str) -> bool:
+    """True when a category row judges the DUT (not a structure row).
+
+    Operation and Message rows only prove a step completed; Console,
+    Transfer, ExternalGui, Wi-Fi and Bluetooth rows judge the DUT and
+    count towards the overall result.
+    """
+    return str(category) in (
+        CATEGORY_CONSOLE, CATEGORY_TRANSFER,
+        CATEGORY_EXTERNAL_GUI, CATEGORY_WIFI, CATEGORY_BLUETOOTH)
+
 
 def default_fct_step_params(category: str, sub_type: str) -> dict:
     """The smallest executable parameter skeleton for one step type.
@@ -151,28 +259,45 @@ def default_fct_step_params(category: str, sub_type: str) -> dict:
     category = str(category or "")
     sub_type = str(sub_type or "")
     if category == CATEGORY_OPERATION:
-        return {"op": OP_TYPE_NAMES.get(sub_type, sub_type)}
+        params = {"op": OP_TYPE_NAMES.get(sub_type, sub_type)}
+        if sub_type == "delay":
+            params["fct_delay_ms"] = 1000
+        return params
     if category == CATEGORY_CONSOLE:
         if sub_type == "cli":
             return {"fct_host_cmd": {"cmd": "", "cmd_windows": "",
-                                     "cwd": ""}}
-        return {"fct_console": True, "kind": "send",
-                "send_enabled": True, "capture_enabled": True,
+                                     "cwd": ""},
+                    "capture_enabled": False,
+                    "capture_fail_wins": True,
+                    "case_sensitive": True,
+                    "capture_timeout": 30.0}
+        return {"fct_console": True, "kind": "console",
+                "wait_enabled": False, "wait_pattern": "",
+                "wait_timeout": 30.0,
+                "send_enabled": False, "send": "", "send_timeout": 4.0,
+                "capture_enabled": False, "capture_fail_wins": True,
                 "capture_is_expected": True, "case_sensitive": True,
-                "send_timeout": 4.0, "capture_timeout": 6.0}
+                "capture_timeout": 30.0}
     if category == CATEGORY_MESSAGE:
         style = ("ok" if sub_type.startswith("ok")
                  else "gostop" if sub_type.startswith("gostop")
                  else "yesno")
-        return {"style": style, "message": "",
-                "message_timeout_s": 4.0}
+        params = {"style": style, "message": "",
+                  "message_timeout_s": 0.0}
+        if sub_type.endswith("_console"):
+            params.update({"console_dialog": True,
+                           "wait_pattern": "", "wait_timeout": 0.0,
+                           "send": "\n", "send_enabled": True})
+        return params
     if category == CATEGORY_TRANSFER:
         if sub_type in ("sftp_put", "sftp_get"):
-            return {"action": sub_type, "local": "", "remote": ""}
+            return {"kind": sub_type, "action": sub_type,
+                    "local": "", "remote": ""}
         direction = "pull" if sub_type == "serial_pull" else "push"
-        return {"fct_serial_transfer": {
-            "direction": direction, "local": "", "remote": "",
-            "baud": 0, "console_baud": 115200}}
+        return {"local": "", "remote": "",
+                "fct_serial_transfer": {
+                    "direction": direction, "local": "", "remote": "",
+                    "baud": 0, "console_baud": 115200}}
     if category == CATEGORY_EXTERNAL_GUI:
         if sub_type == "flash":
             return {"slot": "fat", "style": "gostop",
@@ -195,11 +320,21 @@ def default_fct_step_params(category: str, sub_type: str) -> dict:
 
 
 def default_fct_step(category: str, sub_type: str) -> FctStep:
-    """A new editable step with the routing defaults of its type."""
+    """A new editable step with the routing defaults of its type.
+
+    M201: Message / ExternalGui / Transfer / Delay rows are operator
+    gates or fixed actions - they have no timeout of their own.
+    """
+    no_timeout = (category in (CATEGORY_MESSAGE, CATEGORY_EXTERNAL_GUI,
+                              CATEGORY_TRANSFER)
+                  or (category == CATEGORY_CONSOLE
+                      and sub_type in ("serial", "ssh"))
+                  or sub_type == "delay")
     return FctStep(
         name=_DEFAULT_STEP_NAMES.get(
             (category, sub_type), f"New {sub_type}"),
         category=category, type=sub_type,
+        timeout_s=0.0 if no_timeout else 30.0,
         params=default_fct_step_params(category, sub_type))
 
 
@@ -214,9 +349,19 @@ class FctStep:
     command: str = ""                 # Console.cli / host payload
     expect_pass: list = field(default_factory=list)
     expect_fail: list = field(default_factory=list)
-    timeout_s: float = 30.0           # 0 = wait forever
+    timeout_s: float = 30.0           # 0 = wait forever / no timeout
+    #: M201 Node 06: per-row stop policy.  False = a FAIL/ERROR row is
+    #: recorded and the run continues; True = the whole run stops
+    #: immediately (same semantics as the main Stop button).
+    stop_on_fail: bool = False
+    #: M201 Node 06: a Not test row is published with enable=False and
+    #: is skipped by the Test Work Flow runner.  Not test rows never
+    #: count as product tests.
+    not_tested: bool = False
+    #: Deprecated: kept only so old in-memory builders do not crash.
+    #: They are no longer edited, serialized or used by the runner.
     retries: int = 0
-    on_fail: str = ON_FAIL_ABORT
+    on_fail: str = ON_FAIL_CONTINUE
     depends: list = field(default_factory=list)
     resource: str = ""                # Channel-Allocation / inventory ref
     params: dict = field(default_factory=dict)
@@ -226,12 +371,25 @@ class FctStep:
     ref: dict = field(default_factory=dict)
     override: dict = field(default_factory=dict)
 
+    def is_test(self) -> bool:
+        """True when this row judges the DUT (structure rows are not)."""
+        return is_product_test(self.category)
+
+    def template(self) -> str:
+        """Editor template of this atom (8-template vocabulary)."""
+        return fct_template(self.category, self.type)
+
+    def type_label(self) -> str:
+        """Operator-facing Type cell text."""
+        return fct_type_label(self.category, self.type)
+
     def to_dict(self) -> dict:
         """YAML-safe plain dict (full field set, stable order).
 
         The step is published as ``category`` + ``type`` only: the
         legacy ``step_type`` / ``interact|action|dialog`` vocabulary is
-        gone (M160).
+        gone (M160).  ``retries`` / ``depends`` / ``on_fail`` are NOT
+        published any more (M201 Node 06 removed them from the model).
         """
         out = {
             "name": self.name,
@@ -240,8 +398,9 @@ class FctStep:
             "command": self.command,
             "expect_pass": list(self.expect_pass),
             "expect_fail": list(self.expect_fail),
-            "timeout_s": float(self.timeout_s), "retries": int(self.retries),
-            "on_fail": self.on_fail, "depends": list(self.depends),
+            "timeout_s": float(self.timeout_s),
+            "stop_on_fail": bool(self.stop_on_fail),
+            "not_tested": bool(self.not_tested),
             "resource": self.resource, "params": dict(self.params),
         }
         if self.ref:
@@ -256,21 +415,80 @@ class FctStep:
 
         Only ``category`` / ``type`` are read; a legacy ``step_type``
         key is ignored (the loader rejects such documents instead of
-        silently migrating them).
+        silently migrating them).  ``stop_on_fail`` defaults to False;
+        a legacy ``on_fail`` value is ignored so a pre-M201 document
+        cannot silently keep aborting.
         """
         data = dict(data or {})
         params = dict(data.get("params") or {})
+        category = str(data.get("category", "") or "")
+        sub_type = str(data.get("type", "") or "")
+        no_timeout = (category in (CATEGORY_MESSAGE, CATEGORY_EXTERNAL_GUI,
+                                  CATEGORY_TRANSFER)
+                      or (category == CATEGORY_CONSOLE
+                          and sub_type in ("serial", "ssh"))
+                      or sub_type == "delay")
+        # M201: on_fail is retired.  A pre-M201 marker without the new
+        # flag opens with the new default (continue); it must not
+        # silently inherit the old builder's global abort.
+        stop_on_fail = bool(data.get("stop_on_fail", False))
+        # Current plans built before the editor wrote both forms carry
+        # the keyword only in params.expect_pass_re / expect_fail_re.
+        # Promote it to the step field so the table, validation and
+        # executor all see the same expectation.
+        expect_pass = [str(k) for k in (data.get("expect_pass") or [])]
+        expect_fail = [str(k) for k in (data.get("expect_fail") or [])]
+        if not expect_pass and str(params.get("expect_pass_re") or ""):
+            expect_pass = [str(params["expect_pass_re"])]
+        if not expect_fail and str(params.get("expect_fail_re") or ""):
+            expect_fail = [str(params["expect_fail_re"])]
+        if (bool(params.get("wait_enabled"))
+                and not str(params.get("wait_pattern") or "")
+                and str(params.get("expect_pass_re") or "")):
+            params["wait_pattern"] = str(params["expect_pass_re"])
+        # Current plans carry the SFTP discriminator in params.action
+        # (the editor wrote that before kind existed).  The executor
+        # routes on kind, so mirror it into the canonical key.
+        if sub_type in ("sftp_put", "sftp_get"):
+            params["kind"] = str(params.get("kind") or params.get("action")
+                                 or sub_type)
+        # Serial transfer is driven by params.fct_serial_transfer; a
+        # hand-written current YAML may only carry the top-level paths.
+        command = str(data.get("command", "") or "")
+        if (category == CATEGORY_CONSOLE and sub_type == "cli"
+                and not command):
+            host = params.get("fct_host_cmd")
+            if isinstance(host, dict):
+                command = str(host.get("cmd") or host.get("cmd_windows")
+                              or "")
+        if (category == CATEGORY_TRANSFER
+                and sub_type in ("serial_put", "serial_pull")):
+            nested = params.get("fct_serial_transfer")
+            if not isinstance(nested, dict) or not nested:
+                nested = {
+                    "direction": ("pull" if sub_type == "serial_pull"
+                                  else "push"),
+                    "local": str(params.get("local") or ""),
+                    "remote": str(params.get("remote") or ""),
+                    "baud": 0, "console_baud": 115200,
+                }
+                params["fct_serial_transfer"] = nested
+            params.setdefault("local", str(nested.get("local") or ""))
+            params.setdefault("remote", str(nested.get("remote") or ""))
         return cls(
             name=str(data.get("name", "")),
-            category=str(data.get("category", "") or ""),
-            type=str(data.get("type", "") or ""),
+            category=category,
+            type=sub_type,
             channel=str(data.get("channel", "")),
-            command=str(data.get("command", "")),
-            expect_pass=[str(k) for k in (data.get("expect_pass") or [])],
-            expect_fail=[str(k) for k in (data.get("expect_fail") or [])],
-            timeout_s=float(data.get("timeout_s", 30.0) or 0.0),
+            command=command,
+            expect_pass=expect_pass,
+            expect_fail=expect_fail,
+            timeout_s=0.0 if no_timeout
+            else float(data.get("timeout_s", 30.0) or 0.0),
+            stop_on_fail=bool(stop_on_fail),
+            not_tested=bool(data.get("not_tested", False)),
             retries=int(data.get("retries", 0) or 0),
-            on_fail=str(data.get("on_fail", ON_FAIL_ABORT)),
+            on_fail=str(data.get("on_fail", ON_FAIL_CONTINUE)),
             depends=[str(d) for d in (data.get("depends") or [])],
             resource=str(data.get("resource", "")),
             params=params,
@@ -291,26 +509,47 @@ class FctStep:
                           f"valid for category {self.category!r}")
         if self.timeout_s < 0:
             errors.append(f"step {self.name!r}: timeout_s must be >= 0")
-        if self.retries < 0:
-            errors.append(f"step {self.name!r}: retries must be >= 0")
-        if self.on_fail not in ON_FAIL_POLICIES:
-            errors.append(f"step {self.name!r}: on_fail must be one of "
-                          f"{ON_FAIL_POLICIES}")
+        if self.not_tested:
+            # A Not test row is intentionally incomplete: Node 05 / the
+            # Test Work Flow FCT table skip it, so its payload is not
+            # required to be executable.
+            return errors
         if (self.category == CATEGORY_CONSOLE and self.type == "cli"
                 and not self.command.strip()):
             errors.append(f"step {self.name!r}: Console.cli requires a "
                           "command")
+        params = dict(self.params or {})
         if (self.category == CATEGORY_EXTERNAL_GUI
                 and self.type == "flash"):
-            slot = str((self.params or {}).get("slot", ""))
-            if slot not in ("fat", "oobe"):
+            slot = str(params.get("slot", ""))
+            imported = bool(params.get("firmware_item_id"))
+            if slot not in ("fat", "oobe") and not imported:
                 errors.append(f"step {self.name!r}: ExternalGui.flash "
                               "requires params.slot in ('fat', 'oobe')")
-        known = sibling_names or set()
-        for dep in self.depends:
-            if dep not in known:
-                errors.append(f"step {self.name!r}: unknown dependency "
-                              f"{dep!r}")
+            # A blank flash_gui_path is an operator-confirmed manual
+            # burn (no tool launch); a non-blank path is a tool-driven
+            # row.  Node 03 items carry their own method / path.
+        if self.category == CATEGORY_TRANSFER:
+            channel = str(self.channel or "").strip()
+            if not channel:
+                errors.append(f"step {self.name!r}: transfer requires a "
+                              "configured console / SSH channel")
+            bundle = params.get("fct_serial_push")
+            if isinstance(bundle, dict) and bundle:
+                files = bundle.get("files")
+                if not isinstance(files, list) or not files:
+                    errors.append(f"step {self.name!r}: serial push bundle "
+                                  "has no files")
+            else:
+                nested = params.get("fct_serial_transfer")
+                nested = nested if isinstance(nested, dict) else {}
+                local = str(params.get("local")
+                            or nested.get("local") or "").strip()
+                remote = str(params.get("remote")
+                             or nested.get("remote") or "").strip()
+                if not local or not remote:
+                    errors.append(f"step {self.name!r}: set both Local and "
+                                  "Remote paths")
         # M50: every reference must be a dotted ``equipment.`` path that
         # matches the Equipment schema (value checks need the project yaml
         # and run in :func:`ref_resolver.validate_refs`).
@@ -421,10 +660,13 @@ def normalize_fct_steps(steps: list) -> list:
         if pending is not None:
             wp = dict(getattr(pending, "params", None) or {})
             p = dict(getattr(step, "params", None) or {})
-            p.setdefault("wait_enabled", True)
-            p.setdefault("wait_pattern", str(wp.get("expect_pass_re", "") or ""))
-            p.setdefault("wait_timeout",
-                         float(getattr(pending, "timeout_s", 10.0) or 10.0))
+            p["wait_enabled"] = True
+            if not str(p.get("wait_pattern") or ""):
+                p["wait_pattern"] = str(
+                    wp.get("expect_pass_re", "") or "")
+            if not float(p.get("wait_timeout") or 0.0):
+                p["wait_timeout"] = float(
+                    getattr(pending, "timeout_s", 10.0) or 10.0)
             step.params = p
             pending = None
         merged.append(step)
@@ -510,11 +752,13 @@ def normalize_fct_cases(cases: list) -> list:
         if pending is not None:
             wp = dict(pending[1].params or {})
             p = dict(step.params or {})
-            p.setdefault("wait_enabled", True)
-            p.setdefault("wait_pattern",
-                         str(wp.get("expect_pass_re", "") or ""))
-            p.setdefault("wait_timeout",
-                         float(pending[1].timeout_s or 10.0))
+            p["wait_enabled"] = True
+            if not str(p.get("wait_pattern") or ""):
+                p["wait_pattern"] = str(
+                    wp.get("expect_pass_re", "") or "")
+            if not float(p.get("wait_timeout") or 0.0):
+                p["wait_timeout"] = float(
+                    pending[1].timeout_s or 10.0)
             step.params = p
             pending = None
         dlg = None
@@ -595,11 +839,23 @@ class FctSequence:
                           f"{SEQUENCE_FLASH_MODES}")
         if self.board_role not in BOARD_ROLES:
             errors.append(f"board_role must be one of {BOARD_ROLES}")
-        names = {s.name for s in self.steps if s.name.strip()}
-        if len(names) != len(self.steps):
+        # M201: a firmware row's name comes from Node 03; duplicate
+        # firmware names are allowed (the id is the identity), so they
+        # are excluded from the duplicate-name check.
+        named = [s for s in self.steps
+                 if s.name.strip()
+                 and not (s.params or {}).get("firmware_item_id")]
+        names = {s.name for s in named}
+        if len(names) != len(named):
             errors.append("duplicate step names in the sequence")
         for step in self.steps:
             errors.extend(step.validate(names))
+        # M201: the Node 05 / Test Work Flow rule - a sequence made only
+        # of Not test rows has nothing left to run and cannot be locked
+        # in.  Unknown/deprecated operation rows do not count as tests.
+        if self.steps and all(s.not_tested for s in self.steps):
+            errors.append("every FCT row is marked Not test - there is "
+                          "nothing left to run")
         if equipment is not None:
             from mtkgui.engine.ref_resolver import validate_refs
             errors.extend(validate_refs(self.steps, equipment))
@@ -746,7 +1002,9 @@ def to_project_fct_cases(sequence: FctSequence) -> list:
         marker = dict(op_params or {})
         marker["fct_step"] = s.to_dict()
         cases.append({
-            "name": name, "kind": kind, "enable": True,
+            "name": name, "kind": kind,
+            "enable": not bool(s.not_tested),
+            "not_tested": bool(s.not_tested),
             "wait_ms": 100, "timeout_ms": int(max(s.timeout_s, 1.0)
                                               * 1000),
             "op_params": marker,
@@ -763,6 +1021,7 @@ def from_project_fct_cases(cases: list, name: str = "",
     a legacy document is never silently migrated; the caller turns the
     ``ValueError`` into a load error.
     """
+    cases = normalize_fct_cases(cases)
     steps: list = []
     for index, case in enumerate(cases or []):
         marker = (case.get("op_params") or {}).get("fct_step") \
@@ -781,5 +1040,18 @@ def from_project_fct_cases(cases: list, name: str = "",
                 f"FCT case {index} ({label!r}) carries the unknown "
                 f"category/type {category!r}/{sub_type!r} — rebuild the "
                 "sequence in the FCT builder")
-        steps.append(FctStep.from_dict(marker))
-    return FctSequence(name=name, flash_mode=flash_mode, steps=steps)
+        step = FctStep.from_dict(marker)
+        if isinstance(case, dict):
+            if not step.name:
+                step.name = label
+            # The published case owns enable / not_tested; the marker
+            # may predate those fields.  A disabled row must show the
+            # same Not test state here as in the Test Work Flow table,
+            # so the case always wins over a stale marker copy.
+            if case.get("not_tested") is not None:
+                step.not_tested = bool(case.get("not_tested"))
+            elif case.get("enable") is not None:
+                step.not_tested = not bool(case.get("enable"))
+        steps.append(step)
+    return FctSequence(name=name or "FCT Sequence", flash_mode=flash_mode,
+                       steps=steps)

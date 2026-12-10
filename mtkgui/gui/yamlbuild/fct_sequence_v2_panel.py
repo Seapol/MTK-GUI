@@ -15,14 +15,17 @@ from __future__ import annotations
 import copy
 import json
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -54,6 +57,13 @@ from mtkgui.engine.step_types import (
     FCT_CATEGORY_ORDER,
     FCT_STEP_CATEGORIES,
 )
+from mtkgui.engine.fct_vars import (
+    KNOWN_STATIC_VARIABLES,
+    RUNTIME_VARIABLES,
+    build_static_variables,
+    referenced_variables,
+    variable_rows,
+)
 from mtkgui.gui.yamlbuild.command_snippet_helper import (
     PAGE_WINDOWS,
     with_snippets,
@@ -61,16 +71,27 @@ from mtkgui.gui.yamlbuild.command_snippet_helper import (
 from mtkgui.gui.yamlbuild.fct_build import (
     DEFAULT_KEYWORD_FAIL,
     DEFAULT_KEYWORD_PASS,
-    ON_FAIL_POLICIES,
+    FCT_TEMPLATES,
     OP_TYPE_NAMES,
+    STANDARD_OPERATIONS,
+    TEMPLATE_BLUETOOTH,
+    TEMPLATE_CONSOLE,
+    TEMPLATE_CONSOLE_CLI,
+    TEMPLATE_EXTERNAL_GUI,
+    TEMPLATE_MESSAGE,
+    TEMPLATE_OPERATION,
+    TEMPLATE_TRANSFER,
+    TEMPLATE_WIFI,
     FctSequence,
     FctStep,
     default_fct_step,
     default_fct_step_params,
+    fct_template,
+    fct_type_label,
 )
 
-#: step table columns, in order (M160)
-COLUMNS = ("#", "Name", "Type", "Channel", "Timeout (s)", "Retries")
+#: step table columns, in order (M201 Node 06 six-column design)
+COLUMNS = ("#", "Step", "Type", "Channel", "Stop on fail", "Not test")
 
 _SPINE_TEXT = "Firmware Flash → FCT body → Teardown"
 _SPINE_TEXT_NO_FLASH = "FCT body → Teardown"
@@ -81,14 +102,49 @@ def _split_csv(text: str) -> list:
     return [part.strip() for part in str(text).split(",") if part.strip()]
 
 
+def _split_lines(text: str) -> list:
+    """One keyword/pattern per line -> list; a comma list stays valid."""
+    lines = [part.strip() for part in str(text).splitlines()
+             if part.strip()]
+    if len(lines) == 1 and "," in lines[0]:
+        lines = _split_csv(lines[0])
+    return lines
+
+
 def _type_label(step: FctStep) -> str:
-    """The left ``Type`` cell — the SAME sub-type the right Type combo
-    shows, so the two can never disagree."""
-    return step.type
+    """The left ``Type`` cell - operator-facing label, not the raw atom."""
+    return fct_type_label(step.category, step.type)
+
+
+def _iter_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from _iter_strings(item)
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _iter_strings(item)
+
+
+def _step_variable_refs(step: FctStep) -> list[str]:
+    """Every ``{{name}}`` referenced by one FCT step, first-use order."""
+    texts = [step.command, *step.expect_pass, *step.expect_fail]
+    texts.extend(_iter_strings(step.params))
+    out: list[str] = []
+    for text in texts:
+        for name in referenced_variables(text):
+            if name not in out:
+                out.append(name)
+    return out
 
 
 class BuildFctSequencePanel(QWidget):
     """Node 06: edit the flat FCT sequence + keyword tables."""
+
+    #: M201: the six-column table + full right-hand editor need room;
+    #: below this width the editor becomes a stack of clipped fields.
+    PREFERRED_DIALOG_SIZE = (1500, 950)
 
     content_changed = Signal()
     advanced_requested = Signal()
@@ -104,6 +160,12 @@ class BuildFctSequencePanel(QWidget):
         self._console_channels: list[dict] = []
         #: node 03 flash items (snapshot, source of truth stays on 03)
         self._firmware_items: list[dict] = []
+        #: M200: read-only static variables copied from Station Resource
+        self._run_vars: dict = {}
+        self._station_equipment: dict = {}
+        #: M200: live Test Work Flow serial ports (serN -> COMx)
+        self._serial_ports: dict[str, str] = {}
+        self._console_ssh: dict = {}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -129,11 +191,11 @@ class BuildFctSequencePanel(QWidget):
         self.btn_duplicate = QPushButton("Duplicate")
         self.btn_move_up = QPushButton("Move up")
         self.btn_move_down = QPushButton("Move down")
-        self.btn_insert_flash = QPushButton("Insert Firmware Flash…")
+        self.btn_insert_flash = QPushButton("Import Flash")
         self.btn_insert_flash.setToolTip(
-            "Insert one node 03 firmware flash item before / after the "
-            "selected FCT row.  Parameters stay on node 03.")
-        self.btn_insert_flash.clicked.connect(self._insert_flash_dialog)
+            "Import every Node 03 firmware Flash item once, in Node 03 "
+            "order.  Parameters stay on Node 03.  No single-item insert.")
+        self.btn_insert_flash.clicked.connect(self._import_flash_dialog)
         self.btn_advanced = QPushButton("Advanced…")
         self.btn_delete.clicked.connect(self._delete_step)
         self.btn_duplicate.clicked.connect(self._duplicate_step)
@@ -159,10 +221,14 @@ class BuildFctSequencePanel(QWidget):
             QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(
             QAbstractItemView.SelectionMode.SingleSelection)
+        # M201: the first column already carries the order number; hide
+        # the QTableWidget row header so the table is exactly six
+        # columns and numbers are not printed twice.
+        self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
         header.setStretchLastSection(False)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        for column, width in enumerate((32, 0, 110, 90, 100, 70)):
+        for column, width in enumerate((40, 0, 130, 82, 104, 84)):
             if column == 1:
                 continue
             self.table.setColumnWidth(column, width)
@@ -177,6 +243,7 @@ class BuildFctSequencePanel(QWidget):
         right_lay = QVBoxLayout(right)
         right_lay.setContentsMargins(0, 0, 0, 0)
         self._build_editor(right_lay)
+        self._build_run_variables(right_lay)
         self._build_keywords(right_lay)
         right_lay.addStretch(1)
         split.addWidget(right)
@@ -195,11 +262,19 @@ class BuildFctSequencePanel(QWidget):
     # ------------------------------------------------------------- UI
     def _build_add_menu(self) -> QMenu:
         menu = QMenu(self.btn_add)
+        # 9 standard operations: one predictable entry point for the
+        # structure rows every sequence needs.
+        std = menu.addMenu("Standard operations")
+        for label, category, sub_type in STANDARD_OPERATIONS:
+            std.addAction(
+                label,
+                lambda c=category, t=sub_type: self._add_step(c, t))
+        menu.addSeparator()
         for category in FCT_CATEGORY_ORDER:
             sub = menu.addMenu(category)
             for sub_type in FCT_STEP_CATEGORIES[category]:
                 sub.addAction(
-                    sub_type,
+                    fct_type_label(category, sub_type),
                     lambda c=category, t=sub_type: self._add_step(c, t))
         return menu
 
@@ -214,149 +289,425 @@ class BuildFctSequencePanel(QWidget):
         self.edit_category.addItems(list(FCT_CATEGORY_ORDER))
         self.edit_type = QComboBox()
         self.edit_type.setInsertPolicy(QComboBox.NoInsert)
-        self.edit_timeout = QDoubleSpinBox()
-        self.edit_timeout.setRange(0.0, 86400.0)
-        self.edit_timeout.setDecimals(1)
-        self.edit_timeout.setSpecialValueText("no timeout")
-        self.edit_retries = QSpinBox()
-        self.edit_retries.setRange(0, 99)
-        self.edit_on_fail = QComboBox()
-        self.edit_on_fail.setInsertPolicy(QComboBox.NoInsert)
-        self.edit_on_fail.addItems(list(ON_FAIL_POLICIES))
-
-        common.addRow("Name", self.edit_name)
+        self.edit_channel = QComboBox()
+        self.edit_channel.setEditable(True)
+        self.edit_channel.setInsertPolicy(QComboBox.NoInsert)
+        self.edit_channel.lineEdit().setPlaceholderText(
+            "ser1 / ssh1 / ssh2 (configured console channels)")
+        self.edit_stop_on_fail = QCheckBox(
+            "Stop the whole run immediately on FAIL / ERROR")
+        self.edit_stop_on_fail.setToolTip(
+            "Default off: the row is recorded and the run continues.  "
+            "On = same effect as the main Stop button (no further row).")
+        self.edit_not_tested = QCheckBox(
+            "Not test - publish this row disabled and skip it")
+        self.edit_not_tested.setToolTip(
+            "Same rule as Node 05 / the Test Work Flow FCT Enable cell.  "
+            "All rows Not test blocks Lock & Next.")
+        self._common_form = common
+        common.addRow("Step name", self.edit_name)
         common.addRow("Category", self.edit_category)
         common.addRow("Type", self.edit_type)
-        common.addRow("Timeout (s)", self.edit_timeout)
-        common.addRow("Retries", self.edit_retries)
-        common.addRow("On fail", self.edit_on_fail)
+        common.addRow("Channel", self.edit_channel)
+        self.edit_resource = QLineEdit()
+        self.edit_resource.setPlaceholderText(
+            "Optional resource / inventory reference")
+        common.addRow("Resource", self.edit_resource)
+        common.addRow("", self.edit_stop_on_fail)
+        common.addRow("", self.edit_not_tested)
         outer.addLayout(common)
 
         self.stack = QStackedWidget()
         self._pages = {}
-        for category in FCT_CATEGORY_ORDER:
-            page = QWidget()
-            page.setLayout(self._build_category_page(category))
-            self._pages[category] = page
+        self._phase_widgets: dict[str, dict] = {}
+        for template in FCT_TEMPLATES:
+            page = self._build_template_page(template)
+            self._pages[template] = page
             self.stack.addWidget(page)
+        # compatibility aliases for callers/tests that address a category
+        for category in FCT_CATEGORY_ORDER:
+            self._pages.setdefault(category, self._pages.get(
+                fct_template(category, FCT_STEP_CATEGORIES[category][0]),
+                self._pages[TEMPLATE_OPERATION]))
         outer.addWidget(self.stack)
 
-        for widget in (self.edit_name,):
-            widget.textChanged.connect(self._on_editor_edited)
+        # M201: every field of the step stays reachable in the right
+        # editor, including the ones this panel does not expose as
+        # widgets (ref / override / future params).  The JSON is
+        # read-only and reflects the model after each edit.
+        raw_group = QGroupBox("Step data (read-only, all fields)")
+        raw_group.setCheckable(True)
+        raw_group.setChecked(False)
+        raw_lay = QVBoxLayout(raw_group)
+        self.edit_raw = QPlainTextEdit()
+        self.edit_raw.setReadOnly(True)
+        self.edit_raw.setMaximumHeight(150)
+        self.edit_raw.setPlaceholderText(
+            "Select a step to inspect its full JSON")
+        raw_lay.addWidget(self.edit_raw)
+        outer.addWidget(raw_group)
+
+        self.edit_name.textChanged.connect(self._on_editor_edited)
         self.edit_category.currentTextChanged.connect(self._on_category_changed)
-        self.edit_type.currentTextChanged.connect(self._on_editor_edited)
-        self.edit_timeout.valueChanged.connect(self._on_editor_edited)
-        self.edit_retries.valueChanged.connect(self._on_editor_edited)
-        self.edit_on_fail.currentTextChanged.connect(self._on_editor_edited)
+        self.edit_type.currentIndexChanged.connect(self._on_type_changed)
+        self.edit_channel.currentTextChanged.connect(self._on_editor_edited)
+        self.edit_resource.textChanged.connect(self._on_editor_edited)
+        self.edit_stop_on_fail.toggled.connect(self._on_editor_edited)
+        self.edit_not_tested.toggled.connect(self._on_editor_edited)
         root.addWidget(group)
 
-    def _build_category_page(self, category: str) -> QFormLayout:
-        """One stack page holding ONLY this category's fields."""
-        form = QFormLayout()
-        if category == CATEGORY_MEASUREMENT:
-            self.edit_unit = QLineEdit()
-            self.edit_min = QLineEdit()
-            self.edit_max = QLineEdit()
-            form.addRow("Unit", self.edit_unit)
-            form.addRow("Min", self.edit_min)
-            form.addRow("Max", self.edit_max)
-            self._wire(self.edit_unit, self.edit_min, self.edit_max)
-        elif category == CATEGORY_OPERATION:
-            self.edit_op = QComboBox()
-            self.edit_op.setInsertPolicy(QComboBox.NoInsert)
-            self.edit_op.addItems([
-                OP_TYPE_NAMES[sub_type]
-                for sub_type in FCT_STEP_CATEGORIES[CATEGORY_OPERATION]
-            ])
+    # --------------------------------------------------- 8 templates
+    def _build_template_page(self, template: str) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        if template == TEMPLATE_OPERATION:
+            form = QFormLayout()
+            # The common Type combo is the one authoritative operation
+            # selector.  Keeping a second Operation combo here let the
+            # table show one op while params.op drove another; it is
+            # gone (M201).
             self.edit_args = QLineEdit()
             self.edit_args.setPlaceholderText(
                 'Operation args JSON, e.g. {"rate_hz": 20000}')
-            self.edit_delay_ms = QSpinBox()
+            self.edit_delay_ms = QDoubleSpinBox()
             self.edit_delay_ms.setRange(0, 3_600_000)
+            self.edit_delay_ms.setDecimals(0)
             self.edit_delay_ms.setSuffix(" ms")
             self.edit_delay_ms.setValue(1000)
-            form.addRow("Operation", self.edit_op)
-            form.addRow("Args", self.edit_args)
+            self.edit_op_timeout = self._timeout_box("No timeout")
+            form.addRow("Args (JSON)", self.edit_args)
             form.addRow("Delay", self.edit_delay_ms)
-            self._wire(self.edit_op, self.edit_args, self.edit_delay_ms)
-            form.setRowVisible(self.edit_delay_ms, False)
-        elif category == CATEGORY_CONSOLE:
-            self.edit_channel = QComboBox()
-            self.edit_channel.setEditable(True)
-            self.edit_channel.setInsertPolicy(QComboBox.NoInsert)
-            self.edit_channel.lineEdit().setPlaceholderText(
-                "ser1 / ssh1 (configured console channels)")
-            self.edit_wait = QLineEdit()
-            self.edit_wait.setPlaceholderText("Wait-for pattern")
-            self.edit_send = QLineEdit()
-            self.edit_send.setPlaceholderText("Command sent to the console")
-            self.edit_send_enabled = QCheckBox("Send this command")
-            self.edit_capture_pass = QLineEdit()
-            self.edit_capture_pass.setPlaceholderText("Expect pass (comma)")
-            self.edit_capture_fail = QLineEdit()
-            self.edit_capture_fail.setPlaceholderText("Expect fail (comma)")
-            self.edit_setup_only = QCheckBox(
-                "Setup only — no verdict (SKIP this row)")
+            form.addRow("Timeout", self.edit_op_timeout)
+            self._wire(self.edit_args,
+                       self.edit_delay_ms, self.edit_op_timeout)
+            layout.addLayout(form)
+            self._op_form = form
+        elif template == TEMPLATE_CONSOLE:
+            self._build_phase_group(
+                layout, "ser", wait=True, send=True, capture=True)
+            self.edit_wait = self._phase_widgets["ser"]["wait_text"]
+            self.edit_wait_enabled = self._phase_widgets["ser"]["wait_enabled"]
+            self.edit_wait_timeout = self._phase_widgets["ser"]["wait_timeout"]
+            self.edit_send = self._phase_widgets["ser"]["send_text"]
+            self.edit_send_enabled = self._phase_widgets["ser"]["send_enabled"]
+            self.edit_send_timeout = self._phase_widgets["ser"]["send_timeout"]
+            self.edit_capture_enabled =                 self._phase_widgets["ser"]["capture_enabled"]
+            self.edit_capture_pass =                 self._phase_widgets["ser"]["capture_pass"]
+            self.edit_capture_fail =                 self._phase_widgets["ser"]["capture_fail"]
+            self.edit_capture_timeout =                 self._phase_widgets["ser"]["capture_timeout"]
+            self.edit_capture_regex =                 self._phase_widgets["ser"]["capture_regex"]
+            self.edit_case_sensitive =                 self._phase_widgets["ser"]["case_sensitive"]
+        elif template == TEMPLATE_CONSOLE_CLI:
             self.edit_command = QLineEdit()
+            self.edit_command.setPlaceholderText(
+                "Command run on the Host PC terminal (CMD / PowerShell)")
             self._command_box = with_snippets(
                 self.edit_command, PAGE_WINDOWS)
-            form.addRow("CLI command", self._command_box)
-            form.addRow("Channel", self.edit_channel)
-            form.addRow("Wait for", self.edit_wait)
-            form.addRow("Send", self.edit_send)
-            form.addRow("", self.edit_send_enabled)
-            form.addRow("Expect pass", self.edit_capture_pass)
-            form.addRow("Expect fail", self.edit_capture_fail)
-            form.addRow("", self.edit_setup_only)
-            self._wire(self.edit_channel, self.edit_wait, self.edit_send,
-                       self.edit_send_enabled, self.edit_capture_pass,
-                       self.edit_capture_fail, self.edit_setup_only,
-                       self.edit_command)
-            form.setRowVisible(self._command_box, False)
-            form.setRowVisible(self.edit_setup_only, False)
-        elif category == CATEGORY_MESSAGE:
+            row = QFormLayout()
+            row.addRow("Command", self._command_box)
+            self.edit_cwd = QLineEdit()
+            self.edit_cwd.setPlaceholderText(
+                "Working directory on the Host PC (optional)")
+            self.btn_cwd_browse = QPushButton("Browse...")
+            self.btn_cwd_browse.clicked.connect(self._browse_cwd)
+            cwd_row = QHBoxLayout()
+            cwd_row.addWidget(self.edit_cwd, 1)
+            cwd_row.addWidget(self.btn_cwd_browse)
+            row.addRow("Working directory", cwd_row)
+            self.edit_cli_timeout = self._timeout_box("No timeout")
+            row.addRow("Timeout (idle)", self.edit_cli_timeout)
+            self.edit_cli_idle = QCheckBox(
+                "Idle timeout: reset the timer whenever new output arrives")
+            self.edit_cli_idle.setChecked(True)
+            row.addRow("", self.edit_cli_idle)
+            layout.addLayout(row)
+            self._wire(self.edit_command, self.edit_cwd,
+                       self.edit_cli_timeout, self.edit_cli_idle)
+            self._build_phase_group(
+                layout, "cli", wait=False, send=False, capture=True)
+        elif template == TEMPLATE_MESSAGE:
+            form = QFormLayout()
             self.edit_message = QLineEdit()
             self.edit_message.setPlaceholderText("Operator message body")
+            self.edit_msg_wait = QLineEdit()
+            self.edit_msg_wait.setPlaceholderText(
+                "Console message to wait for before showing the dialog")
+            self.edit_msg_send = QLineEdit()
+            self.edit_msg_send.setPlaceholderText(
+                "Text written back to the console (default: newline)")
             form.addRow("Message", self.edit_message)
-            self._wire(self.edit_message)
-        elif category == CATEGORY_TRANSFER:
+            form.addRow("Console wait for", self.edit_msg_wait)
+            form.addRow("Send to console", self.edit_msg_send)
+            self._wire(self.edit_message, self.edit_msg_wait,
+                       self.edit_msg_send)
+            layout.addLayout(form)
+            self._message_form = form
+        elif template == TEMPLATE_TRANSFER:
+            form = QFormLayout()
             self.edit_local = QLineEdit()
             self.edit_remote = QLineEdit()
+            # Serial-push asset bundles are authored outside Node 06
+            # (Node 03 / YAML).  The editor shows them read-only instead
+            # of pretending a single Local/Remote pair describes them.
+            self.edit_transfer_bundle = QLabel()
+            self.edit_transfer_bundle.setWordWrap(True)
+            self.edit_transfer_bundle.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.edit_transfer_bundle.setStyleSheet("color: #555;")
+            # Transfer is a fire-and-forget file copy: no timeout field.
+            form.addRow("Bundle", self.edit_transfer_bundle)
             form.addRow("Local path", self.edit_local)
             form.addRow("Remote path", self.edit_remote)
             self._wire(self.edit_local, self.edit_remote)
-        elif category == CATEGORY_EXTERNAL_GUI:
+            layout.addLayout(form)
+            self._transfer_form = form
+        elif template == TEMPLATE_EXTERNAL_GUI:
+            form = QFormLayout()
             self.edit_tool = QLineEdit()
-            self.edit_tool.setPlaceholderText("External tool / GUI name")
+            self.edit_tool.setPlaceholderText(
+                "External tool / GUI executable path")
+            self.btn_tool_browse = QPushButton("Browse...")
+            self.btn_tool_browse.clicked.connect(self._browse_tool)
+            tool_row = QHBoxLayout()
+            tool_row.addWidget(self.edit_tool, 1)
+            tool_row.addWidget(self.btn_tool_browse)
             self.edit_prompt = QLineEdit()
             self.edit_prompt.setPlaceholderText("Operator prompt")
-            form.addRow("Slot", self._slot_combo())
-            form.addRow("Tool", self.edit_tool)
+            self.edit_slot = QComboBox()
+            self.edit_slot.setInsertPolicy(QComboBox.NoInsert)
+            self.edit_slot.addItems(["fat", "oobe"])
+            form.addRow("Slot", self.edit_slot)
+            form.addRow("Tool / GUI path", tool_row)
             form.addRow("Prompt", self.edit_prompt)
             self._wire(self.edit_tool, self.edit_prompt, self.edit_slot)
-            form.setRowVisible(self.edit_slot, False)
-        else:  # Wifi / Bluetooth (one field instance per page)
-            field = QLineEdit()
-            field.setPlaceholderText(
+            layout.addLayout(form)
+            self._external_form = form
+        elif template == TEMPLATE_WIFI:
+            form = QFormLayout()
+            self.edit_rf_wifi = QLineEdit()
+            self.edit_rf_wifi.setPlaceholderText(
                 'RF config JSON (fct_rf), e.g. {"mode": "rssi_only"}')
-            setattr(self, self._rf_attr(category), field)
-            form.addRow("RF config", field)
-            self._wire(field)
-        return form
+            self.edit_wifi_timeout = self._timeout_box("No timeout")
+            form.addRow("RF config", self.edit_rf_wifi)
+            form.addRow("Timeout", self.edit_wifi_timeout)
+            self._wire(self.edit_rf_wifi, self.edit_wifi_timeout)
+            layout.addLayout(form)
+            self._build_phase_group(
+                layout, "wifi", wait=False, send=False, capture=True)
+        elif template == TEMPLATE_BLUETOOTH:
+            form = QFormLayout()
+            self.edit_rf_bluetooth = QLineEdit()
+            self.edit_rf_bluetooth.setPlaceholderText(
+                'RF config JSON (fct_rf), e.g. {"mode": "rssi_only"}')
+            self.edit_bt_timeout = self._timeout_box("No timeout")
+            form.addRow("RF config", self.edit_rf_bluetooth)
+            form.addRow("Timeout", self.edit_bt_timeout)
+            self._wire(self.edit_rf_bluetooth, self.edit_bt_timeout)
+            layout.addLayout(form)
+            self._build_phase_group(
+                layout, "bt", wait=False, send=False, capture=True)
+        else:
+            layout.addWidget(QLabel(template))
+        layout.addStretch(1)
+        return page
 
     @staticmethod
-    def _rf_attr(category: str) -> str:
-        return f"edit_rf_{str(category).lower()}"
+    def _timeout_box(empty_text: str = "No timeout") -> QDoubleSpinBox:
+        box = QDoubleSpinBox()
+        box.setRange(0.0, 86400.0)
+        box.setDecimals(1)
+        box.setSingleStep(1.0)
+        box.setSpecialValueText(empty_text)
+        box.setValue(30.0)
+        return box
 
-    def _slot_combo(self) -> QComboBox:
-        self.edit_slot = QComboBox()
-        self.edit_slot.setInsertPolicy(QComboBox.NoInsert)
-        self.edit_slot.addItems(["fat", "oobe"])
-        return self.edit_slot
+    def _build_phase_group(self, layout, prefix: str, *,
+                           wait: bool, send: bool,
+                           capture: bool) -> None:
+        widgets: dict = {}
+        if wait:
+            group = QGroupBox("Wait stage")
+            form = QFormLayout(group)
+            enabled = QCheckBox("Enable Wait")
+            text = QLineEdit()
+            text.setPlaceholderText("Wait-for pattern (literal by default)")
+            timeout = self._timeout_box("0 = wait forever")
+            form.addRow("", enabled)
+            form.addRow("Pattern", text)
+            form.addRow("Timeout", timeout)
+            self._wire(enabled, text, timeout)
+            layout.addWidget(group)
+            widgets.update(wait_enabled=enabled, wait_text=text,
+                           wait_timeout=timeout)
+        if send:
+            group = QGroupBox("Send stage")
+            form = QFormLayout(group)
+            enabled = QCheckBox("Enable Send")
+            text = QLineEdit()
+            text.setPlaceholderText("Text sent to the console")
+            timeout = self._timeout_box("0 = no send timeout")
+            form.addRow("", enabled)
+            form.addRow("Text", text)
+            form.addRow("Timeout", timeout)
+            self._wire(enabled, text, timeout)
+            layout.addWidget(group)
+            widgets.update(send_enabled=enabled, send_text=text,
+                           send_timeout=timeout)
+        if capture:
+            group = QGroupBox("Capture stage")
+            form = QFormLayout(group)
+            enabled = QCheckBox("Enable Capture")
+            pass_box = QPlainTextEdit()
+            pass_box.setPlaceholderText("Expect pass (one per line)")
+            pass_box.setFixedHeight(52)
+            fail_box = QPlainTextEdit()
+            fail_box.setPlaceholderText("Expect fail (one per line)")
+            fail_box.setFixedHeight(52)
+            timeout = self._timeout_box("0 = wait forever")
+            regex = QCheckBox("Regex keywords")
+            case = QCheckBox("Case sensitive")
+            case.setChecked(True)
+            form.addRow("", enabled)
+            form.addRow("Expect pass", pass_box)
+            form.addRow("Expect fail", fail_box)
+            form.addRow("Timeout", timeout)
+            form.addRow("", regex)
+            form.addRow("", case)
+            self._wire(enabled, pass_box, fail_box, timeout, regex, case)
+            layout.addWidget(group)
+            widgets.update(capture_enabled=enabled,
+                           capture_pass=pass_box,
+                           capture_fail=fail_box,
+                           capture_timeout=timeout,
+                           capture_regex=regex,
+                           case_sensitive=case)
+        self._phase_widgets[prefix] = widgets
+
+    def _build_run_variables(self, root) -> None:
+        """M200: read-only static run variables (Equipment / YAML)."""
+        group = QGroupBox("Run variables (read-only)")
+        lay = QVBoxLayout(group)
+        hint = QLabel(
+            "Copy a variable into a command as {{name}}.  Values come "
+            "from the Equipment / YAML snapshot; they are not stored in "
+            "this sequence.")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+
+        self.run_vars_table = QTableWidget(0, 3)
+        self.run_vars_table.setHorizontalHeaderLabels(
+            ["Variable", "Value", "Source"])
+        self.run_vars_table.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.run_vars_table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows)
+        self.run_vars_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection)
+        header = self.run_vars_table.horizontalHeader()
+        header.setStretchLastSection(True)
+        self.run_vars_table.setColumnWidth(0, 110)
+        self.run_vars_table.setColumnWidth(1, 120)
+        self.run_vars_table.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.run_vars_table.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.run_vars_table.setMaximumHeight(170)
+        lay.addWidget(self.run_vars_table)
+
+        row = QHBoxLayout()
+        self.btn_copy_run_var = QPushButton("Copy {{variable}}")
+        self.btn_copy_run_var.clicked.connect(self._copy_run_variable)
+        self.btn_insert_run_var = QPushButton("Insert into command")
+        self.btn_insert_run_var.clicked.connect(self._insert_run_variable)
+        row.addWidget(self.btn_copy_run_var)
+        row.addWidget(self.btn_insert_run_var)
+        row.addStretch(1)
+        lay.addLayout(row)
+        root.addWidget(group)
+        self.run_vars_group = group
+
+    def set_station_equipment(self, equipment) -> None:
+        """Refresh the static variables from an Equipment / station dict."""
+        self._station_equipment = dict(equipment or {}) \
+            if isinstance(equipment, dict) else {}
+        self._rebuild_run_variables()
+
+    def _rebuild_run_variables(self) -> None:
+        """Merge Station Resource values and live Console serial ports."""
+        self._run_vars = build_static_variables(
+            equipment=self._station_equipment,
+            console=self._console_ssh,
+            serial_ports=self._serial_ports)
+        self._fill_run_variables()
+
+    def set_run_variables(self, values: dict) -> None:
+        """Bind a prepared variable table (tests / external owners)."""
+        self._run_vars = {str(k): str(v or "")
+                          for k, v in (values or {}).items()}
+        self._fill_run_variables()
+
+    def run_variable_values(self) -> dict:
+        return dict(self._run_vars)
+
+    def _fill_run_variables(self) -> None:
+        if not hasattr(self, "run_vars_table"):
+            return
+        self.run_vars_table.setRowCount(0)
+        for name, value, source, secret in variable_rows(self._run_vars):
+            row = self.run_vars_table.rowCount()
+            self.run_vars_table.insertRow(row)
+            name_item = QTableWidgetItem(name)
+            name_item.setData(Qt.ItemDataRole.UserRole, name)
+            self.run_vars_table.setItem(row, 0, name_item)
+            shown = ("••••••" if secret and value else value) or \
+                "<not configured>"
+            value_item = QTableWidgetItem(shown)
+            if secret and value:
+                value_item.setToolTip("value is masked")
+            self.run_vars_table.setItem(row, 1, value_item)
+            source_item = QTableWidgetItem(source)
+            source_item.setToolTip(source)
+            self.run_vars_table.setItem(row, 2, source_item)
+
+    def _selected_run_variable(self) -> str:
+        row = self.run_vars_table.currentRow()
+        if row < 0:
+            return ""
+        item = self.run_vars_table.item(row, 0)
+        return str(item.data(Qt.ItemDataRole.UserRole) or "") \
+            if item is not None else ""
+
+    def _copy_run_variable(self) -> None:
+        name = self._selected_run_variable()
+        if not name:
+            return
+        QApplication.clipboard().setText("{{" + name + "}}")
+
+    def _insert_run_variable(self) -> None:
+        name = self._selected_run_variable()
+        if not name:
+            return
+        token = "{{" + name + "}}"
+        target = None
+        category = (self.edit_category.currentText()
+                    if hasattr(self, "edit_category") else "")
+        sub_type = (self.edit_type.currentText()
+                    if hasattr(self, "edit_type") else "").strip().lower()
+        if category == CATEGORY_CONSOLE:
+            target = self.edit_command if sub_type == "cli" else self.edit_send
+        elif category == CATEGORY_TRANSFER:
+            target = self.edit_local
+        elif category == CATEGORY_EXTERNAL_GUI:
+            target = self.edit_prompt
+        if target is None:
+            self._copy_run_variable()
+            return
+        target.insert(token)
+        target.setFocus()
 
     def _wire(self, *widgets) -> None:
         for widget in widgets:
-            if isinstance(widget, QLineEdit):
+            if isinstance(widget, (QLineEdit, QPlainTextEdit)):
                 widget.textChanged.connect(self._on_editor_edited)
             elif isinstance(widget, QComboBox):
                 widget.currentTextChanged.connect(self._on_editor_edited)
@@ -389,6 +740,18 @@ class BuildFctSequencePanel(QWidget):
         self._sequence = copy.deepcopy(sequence)
         self._selected_index = -1
         self._render()
+        if self._sequence.steps:
+            # M201: the first row is selected on entry so the detail
+            # editor is never an empty pane beside a populated table.
+            # Select the whole row (not just a current cell): the theme
+            # paints a bare current cell white-on-white.
+            self._selected_index = 0
+            self.table.selectRow(0)
+            self._loading = True
+            try:
+                self._refresh_editor()
+            finally:
+                self._loading = False
 
     def sequence(self) -> FctSequence:
         """The edited sequence (a deep copy)."""
@@ -440,13 +803,34 @@ class BuildFctSequencePanel(QWidget):
         operator no longer has to remember a magic channel name.
         """
         keys: list[str] = []
+        serial_ports: dict[str, str] = {}
+        ssh_config: dict = {}
         for entry in list(channels or []):
             key = (str(entry.get("key") or "")
                    if isinstance(entry, dict) else str(entry or ""))
             key = key.strip()
-            if key and key not in keys:
+            if not key:
+                continue
+            if key not in keys:
                 keys.append(key)
+            if isinstance(entry, dict):
+                port = str(entry.get("port")
+                           or entry.get("runtime_port") or "").strip()
+                if port:
+                    serial_ports[key] = port
+                kind = str(entry.get("kind") or "").lower()
+                host = str(entry.get("host") or "").strip()
+                user = str(entry.get("username") or "").strip()
+                if (kind == "ssh" or key.startswith("ssh")) \
+                        and not ssh_config:
+                    if host:
+                        ssh_config["ssh_host"] = host
+                    if user:
+                        ssh_config["ssh_username"] = user
         self._console_channels = [{"key": key} for key in keys]
+        self._serial_ports = serial_ports
+        self._console_ssh = ssh_config
+        self._rebuild_run_variables()
         if not hasattr(self, "edit_channel"):
             return
         current = self.edit_channel.currentText().strip()
@@ -468,6 +852,20 @@ class BuildFctSequencePanel(QWidget):
         if value and self.edit_channel.findText(value) < 0:
             self.edit_channel.addItem(value)
         self.edit_channel.setCurrentText(value)
+
+    def _browse_cwd(self) -> None:
+        path = QFileDialog.getExistingDirectory(
+            self, "Select Host PC working directory",
+            self.edit_cwd.text().strip() or "")
+        if path:
+            self.edit_cwd.setText(path)
+
+    def _browse_tool(self) -> None:
+        path, _filter = QFileDialog.getOpenFileName(
+            self, "Select external tool / GUI executable",
+            self.edit_tool.text().strip() or "")
+        if path:
+            self.edit_tool.setText(path)
 
 
     def _refresh_import_button(self) -> None:
@@ -601,29 +999,92 @@ class BuildFctSequencePanel(QWidget):
     # ------------------------------------------------------------- gate
     def validate(self) -> tuple[bool, str]:
         errors = self._sequence.validate()
+        # Static names are known even before Equipment supplies a value;
+        # an unknown {{token}} must never reach the executor just
+        # because the variable table happens to be empty.
+        known_vars = set(KNOWN_STATIC_VARIABLES) | set(RUNTIME_VARIABLES)
         for index, step in enumerate(self._sequence.steps, start=1):
             p = dict(step.params or {})
-            if step.category == CATEGORY_CONSOLE \
-                    and step.type in ("serial", "ssh"):
-                if not str(step.channel or "").strip():
+            if step.not_tested:
+                # A Not test row is intentionally incomplete: it is
+                # published disabled and never reaches the executor, so
+                # neither its payload nor its tokens can block the lock.
+                continue
+            refs = _step_variable_refs(step)
+            for name in refs:
+                if name not in known_vars:
                     errors.append(
-                        f"row {index} ({step.name}): console channel not "
-                        "selected — pick a configured channel")
-                if not (step.expect_pass or step.expect_fail
-                        or p.get("setup_only")):
+                        f"row {index} ({step.name}): unknown run "
+                        f"variable {{{{{name}}}}} — choose one from "
+                        "the Run variables table")
+            if step.category == CATEGORY_CONSOLE:
+                if step.type in ("serial", "ssh"):
+                    if not str(step.channel or "").strip():
+                        errors.append(
+                            f"row {index} ({step.name}): console channel "
+                            "not selected — pick a configured channel")
+                    wait_on = bool(p.get("wait_enabled"))
+                    send_on = bool(p.get("send_enabled"))
+                    capture_on = bool(p.get("capture_enabled"))
+                    if not (wait_on or send_on or capture_on):
+                        errors.append(
+                            f"row {index} ({step.name}): enable at least "
+                            "one of Wait / Send / Capture")
+                    if wait_on and not str(
+                            p.get("wait_pattern", "") or "").strip():
+                        errors.append(
+                            f"row {index} ({step.name}): Wait is enabled "
+                            "but the pattern is empty")
+                    if send_on and not str(p.get("send", "")):
+                        errors.append(
+                            f"row {index} ({step.name}): Send is enabled "
+                            "but the text is empty")
+                    if capture_on and not (step.expect_pass
+                                           or step.expect_fail):
+                        errors.append(
+                            f"row {index} ({step.name}): Capture is "
+                            "enabled but no Expect pass / fail keyword")
+                elif step.type == "cli":
+                    if not str(step.command or "").strip():
+                        errors.append(
+                            f"row {index} ({step.name}): enter the Host PC "
+                            "terminal command")
+                    if p.get("capture_enabled") and not (
+                            step.expect_pass or step.expect_fail):
+                        errors.append(
+                            f"row {index} ({step.name}): Capture is "
+                            "enabled but no Expect pass / fail keyword")
+            if step.category == CATEGORY_MESSAGE:
+                if not str(p.get("message", "") or "").strip():
                     errors.append(
-                        f"row {index} ({step.name}): add Expect pass / "
-                        "Expect fail, or tick Setup only")
-            if step.category == CATEGORY_OPERATION and step.type == "delay":
-                if int(p.get("fct_delay_ms", -1) or -1) < 0:
+                        f"row {index} ({step.name}): the operator message "
+                        "is empty")
+                if step.type.endswith("_console")                         and not str(step.channel or "").strip():
+                    errors.append(
+                        f"row {index} ({step.name}): console message needs "
+                        "a channel")
+            if step.category == CATEGORY_OPERATION                     and step.type == "delay":
+                if int(p.get("fct_delay_ms", -1)) < 0:
                     errors.append(
                         f"row {index} ({step.name}): set the Delay ms")
             if step.category == CATEGORY_TRANSFER:
-                if not str(p.get("local", "") or "").strip() \
-                        or not str(p.get("remote", "") or "").strip():
+                bundle = p.get("fct_serial_push")
+                if not (isinstance(bundle, dict) and bundle):
+                    nested = p.get("fct_serial_transfer")
+                    nested = nested if isinstance(nested, dict) else {}
+                    if not str(p.get("local") or nested.get("local")
+                               or "").strip() \
+                            or not str(p.get("remote")
+                                       or nested.get("remote") or "").strip():
+                        errors.append(
+                            f"row {index} ({step.name}): set both Local "
+                            "and Remote paths")
+            if step.category in (CATEGORY_WIFI, CATEGORY_BLUETOOTH):
+                if p.get("capture_enabled") and not (
+                        step.expect_pass or step.expect_fail):
                     errors.append(
-                        f"row {index} ({step.name}): set both Local and "
-                        "Remote paths")
+                        f"row {index} ({step.name}): Capture is enabled "
+                        "but no Expect pass / fail keyword")
         if errors:
             return False, " | ".join(errors)
         return True, ""
@@ -654,18 +1115,59 @@ class BuildFctSequencePanel(QWidget):
 
     def _render_table(self) -> None:
         steps = self._sequence.steps
+        # setRowCount() keeps the old cell widgets alive when the count
+        # does not change; they pile up at (0,0) and paint a white box
+        # over the first row's #.  Clear the contents first.
+        self.table.clearContents()
         self.table.setRowCount(len(steps))
         for row_index, step in enumerate(steps):
             values = (str(row_index + 1), step.name, _type_label(step),
-                      step.channel,
-                      "" if step.timeout_s == 0 else f"{step.timeout_s:g}",
-                      str(step.retries))
+                      step.channel)
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 if col == 1:
                     item.setToolTip(step.name)
+                if step.not_tested:
+                    item.setForeground(QBrush(QColor("#8a8a8a")))
                 self.table.setItem(row_index, col, item)
+            self.table.setCellWidget(
+                row_index, 4, self._flag_cell(
+                    step.stop_on_fail, row_index, "stop_on_fail"))
+            self.table.setCellWidget(
+                row_index, 5, self._flag_cell(
+                    step.not_tested, row_index, "not_tested"))
+        # setRowCount() drops the selection; restore the editor's row so
+        # a re-render never leaves the table without a highlighted row.
+        if 0 <= self._selected_index < len(steps):
+            self.table.selectRow(self._selected_index)
+
+    def _flag_cell(self, checked: bool, row: int, field: str) -> QWidget:
+        holder = QWidget()
+        lay = QHBoxLayout(holder)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        box = QCheckBox()
+        box.setChecked(bool(checked))
+        box.setToolTip(
+            "Stop the whole run immediately on FAIL / ERROR"
+            if field == "stop_on_fail"
+            else "Publish this row disabled and skip it")
+        box.toggled.connect(
+            lambda state, r=row, f=field: self._set_row_flag(r, f, state))
+        lay.addWidget(box)
+        return holder
+
+    def _set_row_flag(self, row: int, field: str, state: bool) -> None:
+        if self._loading or not (0 <= row < len(self._sequence.steps)):
+            return
+        step = self._sequence.steps[row]
+        if field == "stop_on_fail":
+            step.stop_on_fail = bool(state)
+        elif field == "not_tested":
+            step.not_tested = bool(state)
+        self.content_changed.emit()
+        self._reload_row()
 
     def _render_keywords(self) -> None:
         self.edit_keyword_pass.setPlainText(
@@ -673,93 +1175,252 @@ class BuildFctSequencePanel(QWidget):
         self.edit_keyword_fail.setPlainText(
             "\n".join(self._sequence.keyword_fail))
 
+    def _current_type(self) -> str:
+        data = self.edit_type.currentData()
+        return str(data or self.edit_type.currentText() or "")
+
+    def _set_type_combo(self, raw_type: str) -> None:
+        index = self.edit_type.findData(str(raw_type))
+        if index < 0:
+            index = self.edit_type.findText(str(raw_type))
+        if index >= 0:
+            self.edit_type.setCurrentIndex(index)
+
     def _refresh_editor(self) -> None:
         step = self._selected_step()
         if step is None:
             self.edit_name.clear()
             self.edit_category.setCurrentText(FCT_CATEGORY_ORDER[0])
             self.edit_type.clear()
+            self.edit_raw.clear()
             return
         self._loading = True
         try:
             self.edit_name.setText(step.name)
-            # set category FIRST, then the type (never a stale label)
+            self.edit_resource.setText(step.resource)
             self.edit_category.setCurrentText(step.category)
             self._repopulate_types(step.category)
-            self.edit_type.setCurrentText(step.type)
+            self._set_type_combo(step.type)
             self.stack.setCurrentWidget(
-                self._pages.get(step.category,
-                                self._pages[FCT_CATEGORY_ORDER[0]]))
-            self.edit_timeout.setValue(float(step.timeout_s or 0.0))
-            self.edit_retries.setValue(int(step.retries or 0))
-            self.edit_on_fail.setCurrentText(step.on_fail)
-            self._load_category_fields(step)
+                self._pages.get(step.template(),
+                                self._pages[TEMPLATE_OPERATION]))
+            self.edit_stop_on_fail.setChecked(bool(step.stop_on_fail))
+            self.edit_not_tested.setChecked(bool(step.not_tested))
+            self._load_template_fields(step)
+            self._update_common_visibility(step)
+            self._refresh_raw(step)
         finally:
             self._loading = False
 
-    def _repopulate_types(self, category: str) -> None:
+    def _refresh_raw(self, step: FctStep) -> None:
+        self.edit_raw.setPlainText(json.dumps(
+            step.to_dict(), indent=2, ensure_ascii=False))
+
+    def _repopulate_types(self, category: str,
+                          selected: str | None = None) -> None:
         types = list(FCT_STEP_CATEGORIES.get(category, ()))
-        current = self.edit_type.currentText()
+        current = selected if selected is not None else self._current_type()
         self.edit_type.blockSignals(True)
         self.edit_type.clear()
-        self.edit_type.addItems(types)
-        if current in types:
-            self.edit_type.setCurrentText(current)
+        for sub_type in types:
+            self.edit_type.addItem(fct_type_label(category, sub_type),
+                                   sub_type)
+        self._set_type_combo(current)
         self.edit_type.blockSignals(False)
 
-    def _load_category_fields(self, step: FctStep) -> None:
+    def _update_common_visibility(self, step: FctStep | None = None) -> None:
+        step = step or self._selected_step()
+        if step is None:
+            return
+        category = step.category
+        message_console = (category == CATEGORY_MESSAGE
+                           and step.type.endswith("_console"))
+        channel_needed = (
+            (category == CATEGORY_CONSOLE and step.type in ("serial", "ssh"))
+            or message_console
+            # every Transfer row binds a console (serial_*) or SSH
+            # (sftp_*) channel; the executor needs the key.
+            or category == CATEGORY_TRANSFER)
+        imported_firmware = bool((step.params or {}).get("firmware_item_id"))
+        # A Node 03 firmware row is type-locked: its category / type
+        # and tool fields are defined by the imported item.
+        self.edit_name.setEnabled(not imported_firmware)
+        self.edit_category.setEnabled(not imported_firmware)
+        self.edit_type.setEnabled(not imported_firmware)
+        self._common_form.setRowVisible(self.edit_channel, channel_needed)
+        if category == CATEGORY_TRANSFER:
+            bundle = (step.params or {}).get("fct_serial_push")
+            has_bundle = isinstance(bundle, dict) and bool(bundle)
+            self._transfer_form.setRowVisible(
+                self.edit_transfer_bundle, has_bundle)
+            self._transfer_form.setRowVisible(self.edit_local,
+                                              not has_bundle)
+            self._transfer_form.setRowVisible(self.edit_remote,
+                                              not has_bundle)
+        if step.template() == TEMPLATE_OPERATION:
+            self._op_form.setRowVisible(self.edit_delay_ms,
+                                        step.type == "delay")
+            # Delay is a fixed wait: it has no timeout of its own.
+            self._op_form.setRowVisible(self.edit_op_timeout,
+                                        step.type != "delay")
+        elif step.template() == TEMPLATE_MESSAGE:
+            self._message_form.setRowVisible(
+                self.edit_msg_wait, message_console)
+            self._message_form.setRowVisible(
+                self.edit_msg_send, message_console)
+        elif step.template() == TEMPLATE_EXTERNAL_GUI:
+            imported = bool((step.params or {}).get("firmware_item_id"))
+            self._external_form.setRowVisible(
+                self.edit_slot, step.type == "flash" and not imported)
+            # A firmware row is item-driven (Node 03 is the source of
+            # truth); these two fields are shown but not editable.
+            self.edit_tool.setEnabled(not imported)
+            self.btn_tool_browse.setEnabled(not imported)
+            self.edit_prompt.setEnabled(not imported)
+
+    def _load_template_fields(self, step: FctStep) -> None:
         p = dict(step.params or {})
         category = step.category
-        if category == CATEGORY_MEASUREMENT:
-            self.edit_unit.setText(str(p.get("unit", "")))
-            self.edit_min.setText(str(p.get("min", "")))
-            self.edit_max.setText(str(p.get("max", "")))
-        elif category == CATEGORY_OPERATION:
-            self.edit_op.setCurrentText(
-                OP_TYPE_NAMES.get(step.type, step.name))
+        template = step.template()
+        if template == TEMPLATE_OPERATION:
             self.edit_delay_ms.setValue(
-                int(p.get("fct_delay_ms", 1000) or 0))
-            self._pages[CATEGORY_OPERATION].layout().setRowVisible(
-                self.edit_delay_ms, step.type == "delay")
+                float(p.get("fct_delay_ms", 1000) or 0))
             args = p.get("args")
             self.edit_args.setText(
                 json.dumps(args) if isinstance(args, dict) and args else "")
-        elif category == CATEGORY_CONSOLE:
+            self.edit_op_timeout.setValue(float(step.timeout_s or 0.0))
+        elif template == TEMPLATE_CONSOLE:
             self._set_channel_text(step.channel)
-            self.edit_wait.setText(str(p.get("wait_pattern", "") or
-                                       p.get("expect_pass_re", "")))
-            self.edit_send.setText(str(p.get("send", step.command) or ""))
-            self.edit_send_enabled.setChecked(
-                bool(p.get("send_enabled", bool(step.command))))
-            self.edit_capture_pass.setText(", ".join(step.expect_pass))
-            self.edit_capture_fail.setText(", ".join(step.expect_fail))
-            self.edit_setup_only.setChecked(
-                bool(p.get("setup_only", False)))
-            self.edit_command.setText(step.command)
-            form = self._pages[CATEGORY_CONSOLE].layout()
-            form.setRowVisible(self._command_box, step.type == "cli")
-            form.setRowVisible(self.edit_setup_only,
-                               step.type in ("serial", "ssh"))
-        elif category == CATEGORY_MESSAGE:
+            self._set_phase_fields("ser", step, p)
+        elif template == TEMPLATE_CONSOLE_CLI:
+            cmd = str(step.command or "")
+            if not cmd:
+                host = p.get("fct_host_cmd")
+                if isinstance(host, dict):
+                    cmd = str(host.get("cmd") or host.get("cmd_windows")
+                              or "")
+            self.edit_command.setText(cmd)
+            self.edit_cwd.setText(str(
+                (p.get("fct_host_cmd") or {}).get("cwd")
+                or (p.get("args") or {}).get("cwd") or ""))
+            self.edit_cli_timeout.setValue(float(step.timeout_s or 0.0))
+            self.edit_cli_idle.setChecked(
+                bool(p.get("idle_timeout", True)))
+            self._set_phase_fields("cli", step, p)
+        elif template == TEMPLATE_MESSAGE:
             self.edit_message.setText(str(p.get("message", "") or ""))
-        elif category == CATEGORY_TRANSFER:
-            self.edit_local.setText(str(p.get("local", "") or ""))
-            self.edit_remote.setText(str(p.get("remote", "") or ""))
-        elif category == CATEGORY_EXTERNAL_GUI:
-            self.edit_tool.setText(str(p.get("tool", "") or ""))
-            self.edit_prompt.setText(str(p.get("message", "") or
-                                         p.get("flash_gui_prompt", "") or ""))
+            self.edit_msg_wait.setText(str(p.get("wait_pattern", "") or ""))
+            self.edit_msg_send.setText(
+                str(p.get("send", "\n") if p.get("send") is not None
+                    else "\n"))
+            self._set_channel_text(step.channel)
+        elif template == TEMPLATE_TRANSFER:
+            bundle = p.get("fct_serial_push")
+            nested = p.get("fct_serial_transfer")
+            nested = nested if isinstance(nested, dict) else {}
+            if isinstance(bundle, dict) and bundle:
+                files = [f for f in (bundle.get("files") or [])
+                         if isinstance(f, dict)]
+                mode = str(bundle.get("mode") or "serial push")
+                self.edit_transfer_bundle.setText(
+                    f"{mode}: {len(files)} file(s) from the YAML bundle "
+                    "(read-only; edit the source plan)")
+                self.edit_local.setText("")
+                self.edit_remote.setText("")
+                self.edit_local.setEnabled(False)
+                self.edit_remote.setEnabled(False)
+            else:
+                self.edit_transfer_bundle.setText("")
+                self.edit_local.setEnabled(True)
+                self.edit_remote.setEnabled(True)
+                self.edit_local.setText(str(
+                    p.get("local") or nested.get("local") or ""))
+                self.edit_remote.setText(str(
+                    p.get("remote") or nested.get("remote") or ""))
+        elif template == TEMPLATE_EXTERNAL_GUI:
+            self.edit_tool.setText(str(
+                p.get("flash_gui_path") or p.get("tool") or ""))
+            self.edit_prompt.setText(
+                str(p.get("message", "") or
+                    p.get("flash_gui_prompt", "") or ""))
             self.edit_slot.setCurrentText(str(p.get("slot", "fat")))
-            form = self._pages[CATEGORY_EXTERNAL_GUI].layout()
-            form.setRowVisible(
-                self.edit_slot,
-                step.type == "flash" and not p.get("firmware_item_id"))
-        elif category in (CATEGORY_WIFI, CATEGORY_BLUETOOTH):
+        elif template in (TEMPLATE_WIFI, TEMPLATE_BLUETOOTH):
             rf = p.get("fct_rf")
-            getattr(self, self._rf_attr(category)).setText(
-                json.dumps(rf) if isinstance(rf, dict) and rf else "")
+            attr = (self.edit_rf_wifi if template == TEMPLATE_WIFI
+                    else self.edit_rf_bluetooth)
+            attr.setText(json.dumps(rf) if isinstance(rf, dict) and rf else "")
+            timeout = (self.edit_wifi_timeout
+                       if template == TEMPLATE_WIFI else self.edit_bt_timeout)
+            timeout.setValue(float(step.timeout_s or 0.0))
+            self._set_phase_fields(
+                "wifi" if template == TEMPLATE_WIFI else "bt", step, p)
 
-    # ------------------------------------------------------------ sync
+    def _set_phase_fields(self, prefix: str, step: FctStep,
+                          p: dict) -> None:
+        widgets = self._phase_widgets[prefix]
+        if "wait_enabled" in widgets:
+            widgets["wait_enabled"].setChecked(bool(
+                p.get("wait_enabled", False)))
+            widgets["wait_text"].setText(
+                str(p.get("wait_pattern", "") or ""))
+            widgets["wait_timeout"].setValue(
+                float(p.get("wait_timeout", step.timeout_s or 30.0) or 0.0))
+        if "send_enabled" in widgets:
+            send_default = bool(p.get("send") or step.command)
+            widgets["send_enabled"].setChecked(
+                bool(p.get("send_enabled", send_default)))
+            widgets["send_text"].setText(
+                str(p.get("send", step.command) or ""))
+            widgets["send_timeout"].setValue(
+                float(p.get("send_timeout", 4.0) or 0.0))
+        if "capture_enabled" in widgets:
+            pass_words = list(step.expect_pass or [])
+            fail_words = list(step.expect_fail or [])
+            capture_default = bool(pass_words or fail_words)
+            widgets["capture_enabled"].setChecked(
+                bool(p.get("capture_enabled", capture_default)))
+            widgets["capture_pass"].setPlainText("\n".join(pass_words))
+            widgets["capture_fail"].setPlainText("\n".join(fail_words))
+            widgets["capture_timeout"].setValue(
+                float(p.get("capture_timeout", step.timeout_s or 30.0)
+                      or 0.0))
+            widgets["capture_regex"].setChecked(
+                bool(p.get("expect_pass_is_regex", False)
+                     or p.get("expect_fail_is_regex", False)))
+            widgets["case_sensitive"].setChecked(
+                bool(p.get("case_sensitive", True)))
+
+    def _read_phase_fields(self, prefix: str, step: FctStep,
+                           p: dict) -> None:
+        widgets = self._phase_widgets[prefix]
+        if "wait_enabled" in widgets:
+            p["wait_enabled"] = widgets["wait_enabled"].isChecked()
+            p["wait_pattern"] = widgets["wait_text"].text().strip()
+            p["wait_timeout"] = float(widgets["wait_timeout"].value())
+        if "send_enabled" in widgets:
+            p["send_enabled"] = widgets["send_enabled"].isChecked()
+            p["send"] = widgets["send_text"].text()
+            p["send_timeout"] = float(widgets["send_timeout"].value())
+        if "capture_enabled" in widgets:
+            p["capture_enabled"] = widgets["capture_enabled"].isChecked()
+            pass_words = _split_lines(
+                widgets["capture_pass"].toPlainText())
+            fail_words = _split_lines(
+                widgets["capture_fail"].toPlainText())
+            step.expect_pass = pass_words
+            step.expect_fail = fail_words
+            p["capture_timeout"] = float(
+                widgets["capture_timeout"].value())
+            case = bool(widgets["case_sensitive"].isChecked())
+            regex = bool(widgets["capture_regex"].isChecked())
+            p["case_sensitive"] = case
+            p["expect_pass_is_regex"] = regex
+            p["expect_fail_is_regex"] = regex
+            p["capture_is_expected"] = True
+            p["capture_fail_wins"] = True
+            p["expect_pass_re"] = pass_words[0] if len(pass_words) == 1 else ""
+            p["expect_fail_re"] = fail_words[0] if len(fail_words) == 1 else ""
+
     def _selected_step(self) -> FctStep | None:
         if 0 <= self._selected_index < len(self._sequence.steps):
             return self._sequence.steps[self._selected_index]
@@ -782,20 +1443,58 @@ class BuildFctSequencePanel(QWidget):
         step = self._selected_step()
         if step is None:
             return
+        step.category = category
+        step.type = FCT_STEP_CATEGORIES.get(category, ("",))[0]
+        step.params = default_fct_step_params(step.category, step.type)
         self._loading = True
         try:
-            step.category = category
-            self._repopulate_types(category)
-            if step.type not in FCT_STEP_CATEGORIES.get(category, ()):
-                step.type = FCT_STEP_CATEGORIES[category][0]
-                self.edit_type.setCurrentText(step.type)
-            self.stack.setCurrentWidget(
-                self._pages.get(category, self._pages[FCT_CATEGORY_ORDER[0]]))
-            self._load_category_fields(step)
+            self._repopulate_types(category, step.type)
+            self._set_type_combo(step.type)
+            self.stack.setCurrentWidget(self._pages[step.template()])
+            self._load_template_fields(step)
+            self._update_common_visibility(step)
         finally:
             self._loading = False
         self.content_changed.emit()
         self._reload_row()
+
+    def _on_type_changed(self, _index: int = -1) -> None:
+        if self._loading:
+            return
+        step = self._selected_step()
+        if step is None:
+            return
+        category = self.edit_category.currentText()
+        raw = self._current_type()
+        if not raw:
+            return
+        old_template = step.template()
+        old_type = step.type
+        step.category = category
+        step.type = raw
+        reset_payload = step.template() != old_template or (
+            category in (CATEGORY_TRANSFER, CATEGORY_EXTERNAL_GUI)
+            and raw != old_type)
+        if reset_payload:
+            # A template switch (or a different Transfer / ExternalGui
+            # atom) starts from that atom's skeleton; the common name /
+            # Stop on fail / Not test survive.  A serial-push bundle
+            # must not leak into an SFTP row.
+            step.params = default_fct_step_params(category, raw)
+            step.command = ""
+            step.expect_pass = []
+            step.expect_fail = []
+        else:
+            for key, value in default_fct_step_params(category, raw).items():
+                step.params.setdefault(key, value)
+        self._loading = True
+        try:
+            self.stack.setCurrentWidget(self._pages[step.template()])
+            self._load_template_fields(step)
+            self._update_common_visibility(step)
+        finally:
+            self._loading = False
+        self._on_editor_edited()
 
     def _on_editor_edited(self, *_args) -> None:
         if self._loading:
@@ -804,25 +1503,27 @@ class BuildFctSequencePanel(QWidget):
         if step is None:
             return
         step.name = self.edit_name.text().strip()
+        step.resource = self.edit_resource.text().strip()
         step.category = self.edit_category.currentText()
-        step.type = self.edit_type.currentText()
-        step.timeout_s = float(self.edit_timeout.value())
-        step.retries = int(self.edit_retries.value())
-        step.on_fail = self.edit_on_fail.currentText()
-        self._write_category_fields(step)
+        step.type = self._current_type()
+        step.stop_on_fail = self.edit_stop_on_fail.isChecked()
+        step.not_tested = self.edit_not_tested.isChecked()
+        self._write_template_fields(step)
+        if not self.edit_raw.hasFocus():
+            self._refresh_raw(step)
         self.content_changed.emit()
         self._reload_row()
 
-    def _write_category_fields(self, step: FctStep) -> None:
-        """Persist ONLY the active category's page (no cross-leaks)."""
+    def _write_template_fields(self, step: FctStep) -> None:
+        """Persist ONLY the active template's fields (no cross-leaks)."""
         p = dict(step.params or {})
         category = step.category
-        if category == CATEGORY_MEASUREMENT:
-            p["unit"] = self.edit_unit.text().strip()
-            p["min"] = self.edit_min.text().strip()
-            p["max"] = self.edit_max.text().strip()
-        elif category == CATEGORY_OPERATION:
-            p["op"] = self.edit_op.currentText()
+        template = step.template()
+        if template == TEMPLATE_OPERATION:
+            # step.type is the one authoritative operation selector.
+            p["op"] = OP_TYPE_NAMES.get(step.type, step.type)
+            step.timeout_s = (0.0 if step.type == "delay"
+                              else float(self.edit_op_timeout.value()))
             if step.type == "delay":
                 p["fct_delay_ms"] = int(self.edit_delay_ms.value())
             else:
@@ -837,68 +1538,67 @@ class BuildFctSequencePanel(QWidget):
                     p["args"] = args
             else:
                 p.pop("args", None)
-        elif category == CATEGORY_CONSOLE:
+        elif template == TEMPLATE_CONSOLE:
             step.channel = self._channel_text()
-            if step.type == "cli":
-                step.command = self.edit_command.text().strip()
-                p["fct_host_cmd"] = {
-                    "cmd": step.command,
-                    "cmd_windows": step.command,
-                    "cwd": str((p.get("fct_host_cmd") or {}).get("cwd")
-                               or "")}
-                p.pop("fct_console", None)
-                p.pop("setup_only", None)
-            else:
-                step.command = ""
-                p["fct_console"] = True
-                p.pop("fct_host_cmd", None)
-                wait = self.edit_wait.text().strip()
-                send_text = self.edit_send.text()
-                send_enabled = self.edit_send_enabled.isChecked()
-                pass_words = _split_csv(self.edit_capture_pass.text())
-                fail_words = _split_csv(self.edit_capture_fail.text())
-                setup_only = self.edit_setup_only.isChecked()
-                step.expect_pass = pass_words
-                step.expect_fail = fail_words
-                p["wait_enabled"] = bool(wait)
-                p["wait_pattern"] = wait
-                p["send"] = send_text
-                p["send_enabled"] = send_enabled
-                p["setup_only"] = bool(setup_only)
-                p["capture_is_expected"] = True
-                p["capture_enabled"] = bool(
-                    pass_words or fail_words
-                    or (wait and not send_enabled)) and not setup_only
-                # The panel's fields are exact substrings, so the
-                # one-pattern fast path is used only when exactly one
-                # keyword was entered; several keywords use the
-                # step-level keyword judge (negative wins).
-                if not setup_only and not pass_words and not fail_words \
-                        and wait and not send_enabled:
-                    p["kind"] = "wait"
-                    p["expect_pass_re"] = wait
-                    p.pop("expect_fail_re", None)
-                else:
-                    p["kind"] = "send"
-                    if len(pass_words) == 1:
-                        p["expect_pass_re"] = pass_words[0]
-                    else:
-                        p.pop("expect_pass_re", None)
-                    if len(fail_words) == 1:
-                        p["expect_fail_re"] = fail_words[0]
-                    else:
-                        p.pop("expect_fail_re", None)
-        elif category == CATEGORY_MESSAGE:
+            step.command = ""
+            p["fct_console"] = True
+            p.pop("fct_host_cmd", None)
+            p.pop("setup_only", None)
+            p["kind"] = "console"
+            self._read_phase_fields("ser", step, p)
+            # Each stage owns its own timeout.  A max(Wait, Send,
+            # Capture) outer wall would turn a legitimate Wait 30s +
+            # Capture 30s row into ERROR after a PASS, so the row has
+            # no separate wall.
+            step.timeout_s = 0.0
+        elif template == TEMPLATE_CONSOLE_CLI:
+            step.channel = ""
+            step.command = self.edit_command.text().strip()
+            p.pop("fct_console", None)
+            p.pop("setup_only", None)
+            p["fct_host_cmd"] = {
+                "cmd": step.command,
+                "cmd_windows": step.command,
+                "cwd": self.edit_cwd.text().strip()}
+            step.timeout_s = float(self.edit_cli_timeout.value())
+            p["idle_timeout"] = self.edit_cli_idle.isChecked()
+            self._read_phase_fields("cli", step, p)
+        elif template == TEMPLATE_MESSAGE:
             style = ("ok" if step.type.startswith("ok")
                      else "gostop" if step.type.startswith("gostop")
                      else "yesno")
             p["style"] = style
-            p["console_dialog"] = bool(step.type.endswith("_console"))
+            console = bool(step.type.endswith("_console"))
+            p["console_dialog"] = console
             p["message"] = self.edit_message.text()
-        elif category == CATEGORY_TRANSFER:
+            step.timeout_s = 0.0
+            p["message_timeout_s"] = 0.0
+            if console:
+                step.channel = self._channel_text()
+                p["wait_pattern"] = self.edit_msg_wait.text().strip()
+                p["wait_enabled"] = bool(p["wait_pattern"])
+                p["send"] = self.edit_msg_send.text()
+                p["send_enabled"] = True
+            else:
+                step.channel = ""
+                p.pop("wait_pattern", None)
+                p.pop("wait_enabled", None)
+                p.pop("send", None)
+                p.pop("send_enabled", None)
+        elif template == TEMPLATE_TRANSFER:
+            step.timeout_s = 0.0
+            if isinstance(p.get("fct_serial_push"), dict) \
+                    and p["fct_serial_push"]:
+                # The bundle is the authoritative payload; there is no
+                # single Local/Remote pair to rewrite.
+                p.pop("action", None)
+                p.pop("kind", None)
+                step.params = p
+                return
             p["local"] = self.edit_local.text().strip()
             p["remote"] = self.edit_remote.text().strip()
             if step.type in ("sftp_put", "sftp_get"):
+                p["kind"] = step.type
                 p["action"] = step.type
                 p.pop("fct_serial_transfer", None)
             else:
@@ -913,21 +1613,35 @@ class BuildFctSequencePanel(QWidget):
                                         or 115200)})
                 p["fct_serial_transfer"] = transfer
                 p.pop("action", None)
-        elif category == CATEGORY_EXTERNAL_GUI:
-            p["tool"] = self.edit_tool.text().strip()
+                p.pop("kind", None)
+        elif template == TEMPLATE_EXTERNAL_GUI:
+            tool = self.edit_tool.text().strip()
+            p["tool"] = tool
             p["message"] = self.edit_prompt.text()
             p["style"] = "gostop" if step.type == "flash" else "yesno"
+            step.timeout_s = 0.0
             if step.type == "flash":
-                # A node 03 item carries all parameters; the legacy
-                # fat/oobe slot must never overwrite it.
                 if p.get("firmware_item_id"):
                     p.pop("slot", None)
                 else:
                     p["slot"] = self.edit_slot.currentText()
+                    # Blank = operator-confirmed manual flash.  A path
+                    # makes the executor launch the third-party GUI
+                    # before the Go / Stop prompt (canonical key).
+                    # Keep the canonical keys on every flash row.  An
+                    # empty flash_gui_path is the documented manual /
+                    # Equipment-path fallback; removing the key would
+                    # bypass the runner's Equipment Flash Tool Path bridge.
+                    p["flash_gui_path"] = tool
+                    p["flash_gui_prompt"] = self.edit_prompt.text()
             else:
                 p.pop("slot", None)
-        elif category in (CATEGORY_WIFI, CATEGORY_BLUETOOTH):
-            text = getattr(self, self._rf_attr(category)).text().strip()
+                p.pop("flash_gui_path", None)
+                p.pop("flash_gui_prompt", None)
+        elif template in (TEMPLATE_WIFI, TEMPLATE_BLUETOOTH):
+            is_wifi = template == TEMPLATE_WIFI
+            text = (self.edit_rf_wifi if is_wifi
+                    else self.edit_rf_bluetooth).text().strip()
             if text:
                 try:
                     rf = json.loads(text)
@@ -935,16 +1649,14 @@ class BuildFctSequencePanel(QWidget):
                     rf = None
                 if isinstance(rf, dict):
                     p["fct_rf"] = rf
-            elif step.type == "iperf" and category == CATEGORY_WIFI:
+            elif step.type == "iperf" and is_wifi:
                 p.setdefault("fct_wifi_iperf", {
                     "tool": "iperf3", "server_ip": "",
                     "min_mbps": 10.0, "duration": 10})
             else:
                 p.setdefault("fct_rf", {})
-            p.setdefault("tool_family",
-                         "wifi" if category == CATEGORY_WIFI
-                         else "bluetooth")
-            if category == CATEGORY_WIFI and step.type == "iperf":
+            p["tool_family"] = "wifi" if is_wifi else "bluetooth"
+            if is_wifi and step.type == "iperf":
                 p.setdefault("fct_wifi_iperf", {
                     "tool": "iperf3", "server_ip": "",
                     "min_mbps": 10.0, "duration": 10})
@@ -955,21 +1667,11 @@ class BuildFctSequencePanel(QWidget):
                               "tone": "a2dp_sink"}.get(step.type,
                                                        "rssi_only")
                 p["fct_rf"] = rf
+            step.timeout_s = float(
+                (self.edit_wifi_timeout if is_wifi
+                 else self.edit_bt_timeout).value())
+            self._read_phase_fields("wifi" if is_wifi else "bt", step, p)
         step.params = p
-        # per-type visibility inside the active page
-        if category == CATEGORY_OPERATION:
-            self._pages[CATEGORY_OPERATION].layout().setRowVisible(
-                self.edit_delay_ms, step.type == "delay")
-        elif category == CATEGORY_CONSOLE:
-            self._pages[CATEGORY_CONSOLE].layout().setRowVisible(
-                self._command_box, step.type == "cli")
-            self._pages[CATEGORY_CONSOLE].layout().setRowVisible(
-                self.edit_setup_only, step.type in ("serial", "ssh"))
-        elif category == CATEGORY_EXTERNAL_GUI:
-            self._pages[CATEGORY_EXTERNAL_GUI].layout().setRowVisible(
-                self.edit_slot,
-                step.type == "flash" and not step.params.get(
-                    "firmware_item_id"))
 
     def _reload_row(self) -> None:
         """Re-render the table so the Type cell follows the editor."""
@@ -1000,79 +1702,105 @@ class BuildFctSequencePanel(QWidget):
         step = default_fct_step(category, sub_type)
         if category == CATEGORY_EXTERNAL_GUI and sub_type == "flash":
             step.params.setdefault("slot", "fat")
+        default_channel = ""
         if category == CATEGORY_CONSOLE and sub_type in ("serial", "ssh"):
-            channel = self._default_channel_for(sub_type)
-            if channel:
-                step.channel = channel
+            default_channel = self._default_channel_for(sub_type)
+        elif category == CATEGORY_TRANSFER:
+            default_channel = self._default_channel_for(
+                "ssh" if sub_type in ("sftp_put", "sftp_get") else "ser")
+        elif category == CATEGORY_MESSAGE and sub_type.endswith("_console"):
+            default_channel = self._default_channel_for("ser")
+        if default_channel:
+            step.channel = default_channel
         self._sequence.steps.append(step)
         self.content_changed.emit()
         self._render()
         self.table.setCurrentCell(len(self._sequence.steps) - 1, 0)
 
     # ------------------------------------------------ node 03 insertion
+    def _refresh_flash_step(self, step: FctStep, item: dict) -> None:
+        """Refresh one imported row from its Node 03 item snapshot."""
+        fresh = self._make_flash_step(item)
+        step.name = fresh.name
+        step.params = fresh.params
+        step.command = fresh.command
+        step.expect_pass = list(fresh.expect_pass)
+        step.expect_fail = list(fresh.expect_fail)
+        step.timeout_s = fresh.timeout_s
+        step.resource = fresh.resource
+
     def set_firmware_items(self, items) -> None:
-        """Refresh node 03's item list; existing rows follow their id."""
+        """Refresh Node 03's item list; existing rows follow their id.
+
+        M201: never auto-seed a fresh sequence.  Import Flash is an
+        explicit one-shot action, so the operator decides when the
+        firmware rows enter the FCT body.
+        """
         self._firmware_items = [copy.deepcopy(item) for item in items or []
                                 if isinstance(item, dict)]
         by_id = {str(item.get("id") or ""): item
                  for item in self._firmware_items}
         for step in self._sequence.steps:
-            params = dict(step.params or {})
-            item_id = str(params.get("firmware_item_id") or "")
+            item_id = str((step.params or {}).get("firmware_item_id") or "")
             if item_id and item_id in by_id:
-                params["firmware_item"] = copy.deepcopy(by_id[item_id])
-                step.params = params
-        # A fresh sequence follows node 03's list order by default; an
-        # existing sequence keeps its rows (only their snapshots refresh).
-        if self._firmware_items and not any(
-                (step.params or {}).get("firmware_item_id")
-                for step in self._sequence.steps):
-            if not self._sequence.steps:
-                for item in self._firmware_items:
-                    self._insert_flash(item, "after")
+                self._refresh_flash_step(step, by_id[item_id])
         self._render()
 
-    def _insert_flash_dialog(self) -> None:
-        from PySide6.QtWidgets import QInputDialog
-
+    def _import_flash_dialog(self) -> None:
+        """One-shot Import Flash: every Node 03 item, Node 03 order."""
         if not self._firmware_items:
             QMessageBox.information(
-                self, "Insert Firmware Flash",
-                "Node 03 has no firmware flash item.  Add one there first.")
+                self, "Import Flash",
+                "Node 03 has no firmware Flash item.  Add one there first.")
             return
-        labels = [f"{item.get('name') or '(unnamed)'} · "
-                  f"{str(item.get('method') or 'cli').upper()}"
-                  for item in self._firmware_items]
-        choice, ok = QInputDialog.getItem(
-            self, "Insert Firmware Flash", "Flash item:", labels, 0, False)
-        if not ok or not choice:
+        message = QMessageBox(self)
+        message.setWindowTitle("Import Flash")
+        message.setText(
+            f"Import {len(self._firmware_items)} Node 03 firmware item(s) "
+            "once, in Node 03 order?")
+        message.setInformativeText(
+            "An existing row with the same firmware item id is refreshed "
+            "in place; a missing item is appended.  Duplicate keeps "
+            "work; Import never duplicates.")
+        message.setStandardButtons(
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+        message.setDefaultButton(QMessageBox.StandardButton.Ok)
+        if message.exec() != QMessageBox.StandardButton.Ok:
             return
-        index = labels.index(choice)
-        box = QMessageBox(self)
-        box.setWindowTitle("Insert Firmware Flash")
-        box.setText(
-            f"Insert “{self._firmware_items[index].get('name')}” "
-            "before or after the selected FCT row?")
-        before = box.addButton("Insert before this step",
-                               QMessageBox.ButtonRole.AcceptRole)
-        after = box.addButton("Insert after this step",
-                              QMessageBox.ButtonRole.ActionRole)
-        cancel = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
-        box.exec()
-        if box.clickedButton() is before:
-            self._insert_flash(self._firmware_items[index], "before")
-        elif box.clickedButton() is after:
-            self._insert_flash(self._firmware_items[index], "after")
+        self._import_flash_once()
 
-    def _insert_flash(self, item: dict, placement: str) -> None:
-        """One 03 item -> one sequence row, before/after the selection."""
+    def _import_flash_once(self) -> None:
+        by_id = {str(step.params.get("firmware_item_id") or ""): step
+                 for step in self._sequence.steps
+                 if (step.params or {}).get("firmware_item_id")}
+        imported = 0
+        refreshed = 0
+        for item in self._firmware_items:
+            item_id = str(item.get("id") or "")
+            if item_id and item_id in by_id:
+                self._refresh_flash_step(by_id[item_id], item)
+                refreshed += 1
+                continue
+            step = self._make_flash_step(item)
+            self._sequence.steps.append(step)
+            imported += 1
+        self.content_changed.emit()
+        self._render()
+        if self._sequence.steps:
+            self.table.setCurrentCell(len(self._sequence.steps) - 1, 0)
+        QMessageBox.information(
+            self, "Import Flash",
+            f"Imported {imported} new item(s); refreshed {refreshed} "
+            "existing item(s).")
+
+    def _make_flash_step(self, item: dict) -> FctStep:
+        """One Node 03 item -> one FCT row; all parameters stay on 03."""
         name = str(item.get("name") or "Firmware")
         method = str(item.get("method") or "cli").lower()
         item_id = str(item.get("id") or "")
         if method == "gui":
-            cli = item.get("cli") or {}
             gui = item.get("gui") or {}
-            step = FctStep(
+            return FctStep(
                 name=f"Flash {name}", category=CATEGORY_EXTERNAL_GUI,
                 type="flash", channel="", timeout_s=0.0,
                 resource="operator",
@@ -1083,20 +1811,28 @@ class BuildFctSequencePanel(QWidget):
                     "message": str(item.get("operator_message") or ""),
                     "style": "gostop",
                 })
-        else:
-            cli = item.get("cli") or {}
-            step = FctStep(
-                name=f"Flash {name}", category=CATEGORY_CONSOLE,
-                type="cli", channel="",
-                timeout_s=float(cli.get("timeout_s") or 60.0),
-                command=str(cli.get("command") or ""),
-                expect_pass=list(cli.get("pass_keywords") or []),
-                expect_fail=list(cli.get("fail_keywords") or []),
-                resource="operator",
-                params={
-                    "firmware_item_id": item_id,
-                    "firmware_item": copy.deepcopy(item),
-                })
+        cli = item.get("cli") or {}
+        # M201: a Node 03 CLI flash row is still an ExternalGui.flash
+        # row.  Its method (CLI / GUI) and every parameter live in the
+        # item snapshot; the shared firmware executor applies the CLI
+        # idle timeout and the pass / fail keywords from Node 03.
+        return FctStep(
+            name=f"Flash {name}", category=CATEGORY_EXTERNAL_GUI,
+            type="flash", channel="",
+            timeout_s=float(cli.get("timeout_s") or 60.0),
+            command=str(cli.get("command") or ""),
+            expect_pass=list(cli.get("pass_keywords") or []),
+            expect_fail=list(cli.get("fail_keywords") or []),
+            resource="operator",
+            params={
+                "firmware_item_id": item_id,
+                "firmware_item": copy.deepcopy(item),
+                "message": str(item.get("operator_message") or ""),
+            })
+
+    def _insert_flash(self, item: dict, placement: str) -> None:
+        """Legacy single-item path, kept for programmatic callers."""
+        step = self._make_flash_step(item)
         selected = self.table.currentRow()
         if 0 <= selected < len(self._sequence.steps):
             at = selected if placement == "before" else selected + 1

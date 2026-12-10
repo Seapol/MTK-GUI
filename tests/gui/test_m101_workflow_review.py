@@ -264,3 +264,28 @@ def test_command_helper_has_diagnostics_and_control_groups(page):
     helper._toggle()
     assert not helper._collapsed
     assert helper.scroll.isVisibleTo(helper)
+
+
+class _StubRunner:
+    def __init__(self, verdict, results):
+        self._verdict = verdict
+        self._results = results
+
+    def verdict(self):
+        return self._verdict
+
+
+def test_only_done_steps_report_ignore(qapp):
+    """M201: a run that only completed structure steps is IGNORE."""
+    from PySide6.QtWidgets import QLabel
+    stub = type("Page", (), {})()
+    stub.run_state = "idle"
+    stub._interrupted = False
+    stub.virtual_mode = False
+    stub._runner = _StubRunner(None, {("fct", 0): "Done",
+                                      ("fct", 1): "Done"})
+    stub._judge_verdict = lambda: None
+    stub.result_label = QLabel()
+    stub._refresh_stats = lambda: None
+    TestWorkFlowPage._update_result(stub)
+    assert stub.result_label.text() == "IGNORE"

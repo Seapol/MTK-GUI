@@ -33,7 +33,7 @@ SRC = {
     "bom": PROJ / "96624" / "BoM-750-96624.xlsx",
 }
 FCT_PLAN = (ROOT / "examples" / "fct_frdm_imx93"
-            / "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.1.yaml")
+            / "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml")
 
 FAILED: list[tuple[str, str]] = []
 
@@ -198,8 +198,24 @@ def main() -> int:
                                 window.equipment_page, page.model)
     page.refresh_all()
     pump(app, 1.0)
-    fdlg = BlockConfigDialog("fct_build", page.model.get_params("fct_build")
-                             or {}, page)
+    from PySide6.QtWidgets import QDialog, QVBoxLayout
+    from mtkgui.gui.yamlbuild.fct_build import from_project_fct_cases
+    from mtkgui.gui.yamlbuild.fct_sequence_v2_panel import (
+        BuildFctSequencePanel)
+
+    fpanel = BuildFctSequencePanel()
+    fpanel.set_dut_type(page.model.get_dut_type()
+                        if hasattr(page.model, "get_dut_type") else "linux")
+    fpanel.set_station_equipment(
+        page.model.get_station_resource() or {})
+    fpanel.set_sequence(from_project_fct_cases(
+        page.model.get_fct_test_cases()))
+    fpanel.set_firmware_items(
+        (page.model.get_firmware_config() or {}).get("items") or [])
+    fdlg = QDialog(page)
+    fdlg.setWindowTitle("06 Build FCT Test Sequence")
+    lay = QVBoxLayout(fdlg)
+    lay.addWidget(fpanel)
     fdlg.resize(1500, 950)
     fdlg.show()
     pump(app, 1.0)

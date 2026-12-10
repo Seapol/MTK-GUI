@@ -121,24 +121,29 @@ the match strip listing the missing items.
 
 **What it does**
 
-Author the in-circuit test order — R-GND, voltage and clock rows with
-their limits — in the canonical order the engine runs them.
+Author the in-circuit test sequence — R-GND, voltage and clock rows with
+their limits — from the resources assigned on node 04. Import the rows
+once, then adjust limits, nominal, timeout, order and Not test as needed.
 
 **Fields**
 
-Node 05 rows: test point, limits (min / max), timeout and channel per
-numeric test.
+Node 05 rows: nominal, limits (min / max), timeout and `Not test` per
+row. The test point and instrument channel are read-only from node 04.
+Control rows may be deleted or moved between blocks; measurement rows stay
+in `OHM`, `DCV` or `CLK`.
 
 **Pass / Fail / Error**
 
 A measured value inside its range is a PASS; outside is a FAIL (the
 board under test is faulty). A missing instrument or channel is an
-ERROR on the platform side.
+ERROR on the platform side. A skipped row is reported as SKIPPED.
 
 **Failure you will actually see**
 
-The node refuses to lock with a message such as `no test rows left -
-nothing to run` or a wrong-side-of-power-step warning.
+`Import Nets` is grey when the table is not empty or node 04 has no
+power net. `Lock & Next` is blocked when every row is marked `Not test`
+and no executable step remains. A missing measurement row requires
+`Clear Sequence`, then `Import Nets`.
 
 **See also**
 

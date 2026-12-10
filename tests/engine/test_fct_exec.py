@@ -98,6 +98,17 @@ def test_message_check_timeout_and_retry_then_pass():
     assert flips["n"] >= 2
 
 
+def test_message_check_timeout_without_output_is_fail():
+    """M201: the capture timeout is a FAIL even when the console was
+    completely silent - never an ERROR / platform blame."""
+    ctx, _ = make_virtual_context({"ser1": []})
+    step = FctStep(name="m", category="Console", type="serial", channel="ser1",
+                   expect_pass=["ready"], timeout_s=0.25)
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_FAIL
+    assert "timeout" in out.reason.lower()
+
+
 def test_message_check_unbound_channel_is_error():
     ctx, _ = make_virtual_context()
     ctx.human_confirm = None              # no dialog hook -> hard error
@@ -157,15 +168,15 @@ def test_fct_console_expected_no_clean_window_to_endline_passes():
     assert execute_fct_step(step, ctx).verdict == VERDICT_PASS
 
 
-def test_fct_console_expected_no_without_endline_is_error():
-    # m118: expected=no without an End Line has no evidence that the
-    # command ran - silence is not a PASS (End Line required)
+def test_fct_console_expected_no_without_endline_passes():
+    # M201: a fail-only capture passes when the unwanted message never
+    # appears inside the timeout; no End Line is required.
     ctx, _ = make_virtual_context({"ser1": ["booting", "still fine"]})
     step = _console_step(expect_fail_re="FATAL",
                          capture_is_expected=False)
     out = execute_fct_step(step, ctx)
-    assert out.verdict == VERDICT_ERROR
-    assert out.reason == "expected-absence row needs capture_end_line"
+    assert out.verdict == VERDICT_PASS
+    assert "no unwanted message" in out.reason
 
 
 def test_fct_console_regex_flag_is_honoured():
@@ -241,11 +252,11 @@ def test_skip_marker():
 
 
 def test_gui_confirm_human_answers():
-    # GO -> PASS
+    # GO -> DONE (a message gate is not a product verdict)
     ctx, _ = make_virtual_context(human_answers=[True])
     step = FctStep(name="Flash FAT Firmware", category="Message",
                    type="gostop", timeout_s=0)
-    assert execute_fct_step(step, ctx).verdict == VERDICT_PASS
+    assert execute_fct_step(step, ctx).verdict == "DONE"
     # STOP -> FAIL
     ctx, _ = make_virtual_context(human_answers=[False])
     out = execute_fct_step(step, ctx)
@@ -483,7 +494,7 @@ def test_standard_op_row_runs_instrument_op_not_dialog():
                    type="power_on", timeout_s=0,
                    params={"op": "Power On DUT"})
     out = execute_fct_step(step, ctx)
-    assert out.verdict == VERDICT_PASS
+    assert out.verdict == "DONE"
     assert calls and calls[0][0] == "Power On DUT"
     # catalog defaults (power type / voltage) are supplied to the runner
     assert calls[0][1].get("type") == "power"
@@ -545,7 +556,7 @@ def test_fct_routing_matrix_covers_every_fct_type():
 
 def test_operation_teardown_step_runs_op():
     """A STEP_OPERATION teardown step (Power Off DUT) runs through
-    ctx.run_op and yields PASS on 'Done'."""
+    ctx.run_op and yields DONE on 'Done'."""
     calls = []
 
     def run_op(name, params):
@@ -556,7 +567,7 @@ def test_operation_teardown_step_runs_op():
     step = FctStep(name="Power Off DUT", category="Operation",
                    type="power_off", timeout_s=0,
                    params={"op": "Power Off DUT"})
-    assert execute_fct_step(step, ctx).verdict == VERDICT_PASS
+    assert execute_fct_step(step, ctx).verdict == "DONE"
     assert calls == ["Power Off DUT"]
 
 
@@ -939,9 +950,9 @@ def test_interact_step_does_not_send_when_the_wait_times_out():
                            "send_enabled": True, "send": "y",
                            "capture_enabled": False})
     out = execute_fct_step(step, ctx)
-    # m119: the prompt never arrived and nothing was reported - that is
-    # the platform (cable/console/tool), never a DUT defect
-    assert out.verdict == VERDICT_ERROR
+    # M201: a timeout before the expected prompt never completed the
+    # judgement, so the row is a timeout FAIL.
+    assert out.verdict == VERDICT_FAIL
     assert ch.written == []
 
 
@@ -963,7 +974,8 @@ def test_legacy_confirm_marker_never_pops_a_dialog():
                            "expect_pass_re": "OK",
                            "capture_is_expected": True})
     out = execute_fct_step(step, ctx)
-    assert out.verdict == VERDICT_PASS
+    # no wait/send/capture stage configured: an invalid row, not a PASS
+    assert out.verdict == VERDICT_ERROR
 
 
 def test_explicit_dialog_step_pops_exactly_once():
@@ -987,7 +999,7 @@ def test_explicit_dialog_step_pops_exactly_once():
                            "wait_pattern": "", "wait_timeout": 0.0,
                            "send_yes": "y", "send_no": "n"})
     out = execute_fct_step(step, ctx)
-    assert out.verdict == VERDICT_PASS
+    assert out.verdict == "DONE"
     assert asked == ["Confirm: Earphone"]
 
 
@@ -1045,3 +1057,86 @@ def test_pull_to_a_file_path_still_succeeds(tmp_path):
     out = execute_fct_step(_pull_step(str(dest)), ctx)
     assert out.verdict == VERDICT_PASS
     assert dest.read_bytes() == data
+
+
+def test_console_send_timeout_fails():
+    """Node 06 Send stage: a write that does not complete inside the
+    configured send timeout is a FAIL (Help: send timeout is a FAIL)."""
+    import time
+
+    class SlowVirtual:
+        kind = "virtual"
+
+        def write(self, _text):
+            time.sleep(1.0)
+
+        def drain(self):
+            return []
+
+    ctx, channels = make_virtual_context({"ser1": []})
+    channels["ser1"] = SlowVirtual()
+    step = FctStep(
+        name="slow send", category="Console", type="serial",
+        channel="ser1", timeout_s=0.0,
+        params={"fct_console": True, "send_enabled": True, "send": "go",
+                "capture_enabled": False, "send_timeout": 0.1})
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_FAIL
+    assert "send timeout" in out.reason
+
+
+def test_external_gui_manual_flash_launches_configured_path(monkeypatch):
+    """A hand-written Firmware Flash row uses its Node 06 tool path."""
+    from mtkgui.engine import fct_test_runner, flash_tool
+
+    launched: list[str] = []
+    monkeypatch.setattr(fct_test_runner, "_flash_gui_process_running",
+                        lambda _path: False)
+    monkeypatch.setattr(flash_tool, "launch_tool_gui",
+                        lambda path, args="": (launched.append(path) or True,
+                                              f"{path} started"))
+    step = FctStep(
+        name="manual flash", category="ExternalGui", type="flash",
+        timeout_s=0.0,
+        params={"slot": "fat", "style": "gostop",
+                "flash_gui_path": "C:/Tools/manual.exe",
+                "flash_gui_prompt": "Flash done?"})
+    out = execute_fct_step(
+        step, FctContext(channels={}, human_confirm=lambda _s: True))
+    assert out.verdict == VERDICT_PASS
+    assert launched == ["C:/Tools/manual.exe"]
+
+
+def test_fct_console_expected_no_timeout_without_endline_passes():
+    """Fail-only + End Line: no End Line inside the timeout is still a
+    clean window (the unwanted message never appeared) -> PASS."""
+    ctx, _ = make_virtual_context({"ser1": ["booting"]})
+    step = _console_step(expect_fail_re="FATAL",
+                         capture_is_expected=False,
+                         capture_end_line="PROMPT")
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_PASS
+    assert "no unwanted message" in out.reason
+
+
+def test_capture_both_holds_pass_until_timeout():
+    """Pass + Fail: a Pass hit is held until the capture timeout; an
+    absent Fail then returns the held PASS."""
+    import time
+
+    ctx, _ = make_virtual_context({"ser1": ["READY"]})
+    step = _console_step(expect_pass_re="READY", expect_fail_re="ERROR",
+                         capture_is_expected=True, capture_timeout=0.4)
+    started = time.monotonic()
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_PASS
+    assert time.monotonic() - started >= 0.3
+
+
+def test_capture_both_late_fail_turns_pass_into_fail():
+    ctx, _ = make_virtual_context({"ser1": ["READY", "ERROR boom"]})
+    step = _console_step(expect_pass_re="READY", expect_fail_re="ERROR",
+                         capture_is_expected=True, capture_timeout=0.4)
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_FAIL
+    assert "ERROR" in out.reason

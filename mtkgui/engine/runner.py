@@ -32,6 +32,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from ..qt_guard import qt_safe
 from ..report_paths import dut_folder
 from .failures import FailureKind, classify_exception, failure_log_line
+from .fct_vars import build_static_variables
 from .policies import normalize_retry_count, policy_abort_reason, rollup
 from .rails import ai_wave_review
 from .results import StepResult, StepStatus
@@ -48,7 +49,7 @@ from .steps import (
 
 # display text -> StepStatus (inverse of steps.display_text)
 _STATUS_TO_ENUM = {
-    "PASS": StepStatus.PASS, "Done": StepStatus.PASS,
+    "PASS": StepStatus.PASS, "Done": StepStatus.DONE,
     "FAIL": StepStatus.FAIL, "Error": StepStatus.ERROR,
     "Ignore": StepStatus.IGNORED, "RUNNING": StepStatus.RUNNING,
     "TBD": StepStatus.TBD,
@@ -56,13 +57,28 @@ _STATUS_TO_ENUM = {
 
 #: _run_op verdict string -> row status.  Op steps report "Done" /
 #: "Error"; "Fail" / "Ignore" remain for operator-judged outcomes.
-_OP_VERDICT_STATUS = {"Done": StepStatus.PASS, "Fail": StepStatus.FAIL,
+_OP_VERDICT_STATUS = {"Done": StepStatus.DONE, "Fail": StepStatus.FAIL,
                       "Ignore": StepStatus.IGNORED}
 
 
 def op_verdict_status(verdict: str) -> StepStatus:
     """Map a :meth:`TestRunner._run_op` verdict to the row status."""
     return _OP_VERDICT_STATUS.get(verdict, StepStatus.ERROR)
+
+
+def resolve_flash_tool_path(params: dict, equipment_path: str) -> str:
+    """Resolve one flash row's executable at RUN time.
+
+    An imported Node 03 GUI item, or a Node 06 row with a blank tool
+    path, takes the Equipment "HOST PC ▸ Flash Tool Path".  A
+    hand-written non-blank Node 06 path wins.  Blank everywhere means
+    an operator-confirmed manual flash.
+    """
+    params = dict(params or {})
+    current = str(params.get("flash_gui_path") or "").strip()
+    if params.get("firmware_item_id") or not current:
+        return str(equipment_path or "").strip()
+    return current
 
 
 #: v2-9b: the retired single-row DAQ AI capture name.  The builder emits
@@ -121,6 +137,8 @@ class TestRunner(QObject):
         self._op_interactive = True
         self._run_steps: list[tuple] = []
         self._run_index = 0
+        # M200: the static FCT variable table is frozen for one run.
+        self._fct_vars_cache = None
         # pre-FCT console connect step ("fctconn"): open every console
         # channel the project YAML defines. The worker threads run in
         # the background, so the step polls until they are up or the
@@ -824,13 +842,15 @@ class TestRunner(QObject):
             verdict = "ERROR"
         if verdict is None:
             # FCT is always real: no virtual fault roll here
-            verdict = "PASS"
+            verdict = "Done" if kind in (
+                "MessageOK", "MessageYesNo", "MessageGoStop") else "PASS"
             if kind in ("MessageOK", "MessageYesNo", "MessageGoStop"):
-                env._log(f"FCT {name}: operator confirmed -> PASS")
+                env._log(f"FCT {name}: operator confirmed -> Done")
             else:
                 env._log(f"FCT {name}: operator confirmed PASS")
         self._put("fct", r,
-                  StepStatus.PASS if verdict == "PASS"
+                  StepStatus.DONE if str(verdict).upper() == "DONE"
+                  else StepStatus.PASS if verdict == "PASS"
                   else StepStatus.FAIL if verdict == "FAIL"
                   else StepStatus.ERROR,
                   None, time.monotonic() - t0)
@@ -876,17 +896,18 @@ class TestRunner(QObject):
         on Yes / GO, ``send_no`` on No / STOP and ``send_ok`` (default
         ``ok``) on OK, to the row's own ``channel``.
 
-        - MessageOK(*toConsole): PASS, run continues.
-        - MessageYesNo(*toConsole): Yes PASS; No FAIL (run CONTINUES);
+        - MessageOK(*toConsole): DONE, run continues.
+        - MessageYesNo(*toConsole): Yes DONE; No FAIL (run continues);
           timeout FAIL.
-        - MessageGoStop(*toConsole): GO PASS; STOP FAIL + run stops;
-          timeout FAIL + run stops.
+        - MessageGoStop(*toConsole): GO DONE; STOP FAIL + run stops;
+          timeout FAIL + run stops.  These are structure steps, not DUT
+          tests; only a negative operator decision / timeout fails.
 
         ``tag`` is the log prefix ("FCT" by default; "ICT" for the
         STANDARD message rows an ICT sequence may carry - M48, whose
         semantics are out of M83 scope and stay unchanged).
 
-        Returns the row verdict ("PASS" / "FAIL")."""
+        Returns the row verdict ("DONE" / "FAIL"; ICT keeps "PASS")."""
         env = self.env
         from .fct_test_config import kind_writes_console, \
             normalize_message_kind
@@ -922,8 +943,8 @@ class TestRunner(QObject):
         if base == "MessageOK":
             if writes:
                 self._fct_message_send(send_ok, name, channel, kind)
-            env._log(f"{tag} {name}: operator OK -> PASS")
-            return "PASS"
+            env._log(f"{tag} {name}: operator OK -> Done")
+            return "DONE"
         if base == "MessageYesNo":
             if answer == "timeout":
                 env._log(f"{tag} {name}: operator timeout -> FAIL")
@@ -931,8 +952,8 @@ class TestRunner(QObject):
             if answer == "yes":
                 if writes:
                     self._fct_message_send(send_yes, name, channel, kind)
-                env._log(f"{tag} {name}: operator Yes -> PASS")
-                return "PASS"
+                env._log(f"{tag} {name}: operator Yes -> Done")
+                return "DONE"
             if writes:
                 self._fct_message_send(send_no, name, channel, kind)
             env._log(f"{tag} {name}: operator No -> FAIL")
@@ -946,8 +967,8 @@ class TestRunner(QObject):
         if answer == "go":
             if writes:
                 self._fct_message_send(send_yes, name, channel, kind)
-            env._log(f"{tag} {name}: operator GO -> PASS")
-            return "PASS"
+            env._log(f"{tag} {name}: operator GO -> Done")
+            return "DONE"
         if writes:
             self._fct_message_send(send_no, name, channel, kind)
         env._log(f"{tag} {name}: operator STOP -> FAIL (run stops)")
@@ -1050,6 +1071,58 @@ class TestRunner(QObject):
             f"(source: {endpoint['source']})")
         return True
 
+    def _fct_run_vars(self, env) -> dict:
+        """M200: static run variables from Station Resource and Console.
+
+        Station Resource supplies Host IP, AP credentials and DUT
+        identity.  Test Work Flow Console supplies the runtime serial
+        ports (``ser1`` ... ``ser4``); those ports stay out of the
+        project YAML.  The table is frozen at the first FCT step of a
+        run and never carries per-board dynamic values.
+        """
+        cached = getattr(self, "_fct_vars_cache", None)
+        if cached is not None:
+            return dict(cached)
+        provider = getattr(env, "equipment_configs_provider", None)
+        equipment = {}
+        if callable(provider):
+            try:
+                equipment = dict(provider() or {})
+            except Exception:                 # noqa: BLE001 - headless
+                equipment = {}
+        if not equipment:
+            rack = getattr(env, "_rack_configs", None)
+            if callable(rack):
+                try:
+                    equipment = dict(rack() or {})
+                except Exception:             # noqa: BLE001 - headless
+                    equipment = {}
+        console_cfg = {}
+        serial_ports = {}
+        console = getattr(env, "multi_console", None)
+        channels = getattr(console, "channels", None)
+        if isinstance(channels, dict):
+            for key, record in channels.items():
+                if not isinstance(record, dict):
+                    continue
+                if record.get("kind") == "serial":
+                    port = str(record.get("runtime_port") or "")
+                    if port:
+                        serial_ports[str(key)] = port
+                    continue
+                if record.get("kind") == "ssh":
+                    params = dict(record.get("params") or {})
+                    console_cfg = {
+                        "ssh_host": str(params.get("host") or ""),
+                        "ssh_username": str(params.get("username") or ""),
+                    }
+        values = build_static_variables(equipment=equipment,
+                                       console=console_cfg,
+                                       serial_ports=serial_ports)
+        if self is not None:
+            self._fct_vars_cache = dict(values)
+        return values
+
     def _exec_fct_b3(self, r: int, name: str, marker: dict,
                      t0: float, interactive: bool) -> None:
         """Execute one published fct_build step (B4 §2): the four step
@@ -1066,6 +1139,7 @@ class TestRunner(QObject):
         )
         from .fct_channels import ConsoleBufferChannel, VirtualFctChannel
         from .fct_exec import (
+            VERDICT_DONE,
             VERDICT_ERROR,
             VERDICT_FAIL,
             VERDICT_PASS,
@@ -1077,12 +1151,26 @@ class TestRunner(QObject):
         env = self.env
         _stop_flag = {"stop": False}   # GoStop STOP -> the run stops
         step = FctStep.from_dict(marker)
+        _equipment_flash = self._flash_tool_path()
+        if step.params.get("firmware_item_id"):
+            # A Node 03 GUI item is item-driven; refresh its GUI path
+            # from Equipment so a stale published copy never launches
+            # an old executable.  A blank Equipment path keeps the
+            # item's own path.
+            if _equipment_flash:
+                _item = dict(step.params.get("firmware_item") or {})
+                _gui = dict(_item.get("gui") or {})
+                _gui["tool_path"] = _equipment_flash
+                _item["gui"] = _gui
+                step.params["firmware_item"] = _item
         if "flash_gui_prompt" in step.params or \
                 "flash_gui_path" in step.params:
-            # M83/C12: the executable is resolved from the Equipment
-            # "HOST PC ▸ Flash Tool Path" at RUN time - a stale copy on
-            # the published row is never used.
-            step.params["flash_gui_path"] = self._flash_tool_path()
+            # M83/C12: an imported Node 03 GUI item, or a row with a
+            # blank tool path, resolves its executable from the
+            # Equipment "HOST PC ▸ Flash Tool Path" at RUN time.  A
+            # hand-written non-blank path in Node 06 is kept.
+            step.params["flash_gui_path"] = resolve_flash_tool_path(
+                step.params, _equipment_flash)
         # M78-1: resolve the ONE budget from the published case row
         # (fct_step.timeout_s / case timeout_ms / op params) and make it
         # the executor's truth; a conflicting pair warns once.  Operator
@@ -1160,7 +1248,8 @@ class TestRunner(QObject):
                          gui_guard=self._gui_guard if interactive else None,
                          flash_verdict=(self._flash_verdict
                                         if interactive else None),
-                         rf_demo=bool(getattr(env, "rf_demo", False)))
+                         rf_demo=bool(getattr(env, "rf_demo", False)),
+                         run_vars=self._fct_run_vars(env))
         ch_key = step.channel
         if str(step.params.get("kind") or "") in ("sftp_put", "sftp_get"):
             # M41: a network setup step that emitted a DIFFERENT DUT IP
@@ -1272,10 +1361,10 @@ class TestRunner(QObject):
                 verdict = self._fct_message_action(
                     _k, _t, str(answer).lower(), dict(_cfg), channel=_c,
                     stop_run=False)
-                if verdict != "PASS" and _k == "MessageGoStoptoConsole":
+                if verdict == "FAIL" and _k == "MessageGoStoptoConsole":
                     # STOP / timeout: the run stops after this step
                     _stop_flag["stop"] = True
-                return verdict == "PASS"
+                return verdict in ("PASS", "DONE")
             ctx.human_confirm = _ask
         elif step.category in (CATEGORY_MESSAGE, CATEGORY_EXTERNAL_GUI) \
                 or step.params.get("confirm") \
@@ -1356,6 +1445,7 @@ class TestRunner(QObject):
                      "dialog step")
         outcome = execute_fct_step(step, ctx)
         status = {VERDICT_PASS: StepStatus.PASS,
+                  VERDICT_DONE: StepStatus.DONE,
                   VERDICT_FAIL: StepStatus.FAIL,
                   VERDICT_ERROR: StepStatus.ERROR,
                   VERDICT_SKIP: StepStatus.IGNORED}.get(
@@ -1576,7 +1666,8 @@ class TestRunner(QObject):
             verdict = self._fct_message_action(kind, name, answer, cfg,
                                                channel=channel)
         self._put("fct", w["row"],
-                  StepStatus.PASS if verdict == "PASS"
+                  StepStatus.DONE if verdict == "DONE"
+                  else StepStatus.PASS if verdict == "PASS"
                   else StepStatus.FAIL if verdict == "FAIL"
                   else StepStatus.ERROR,
                   None, time.monotonic() - t0)
@@ -1781,7 +1872,13 @@ class TestRunner(QObject):
             # M115: the published step marker carries the per-step policy
             marker = (self.env.fct_op_params[r] or {}).get("fct_step") \
                 if r < len(self.env.fct_op_params) else None
-            on_fail = str((marker or {}).get("on_fail") or "abort")
+            # M201: the per-row Stop on fail flag (default False).
+            # The retired on_fail string is never read: an old marker
+            # must open with the new default (continue), not silently
+            # keep the old builder's abort.
+            stop_on_fail = bool(marker.get("stop_on_fail", False)) \
+                if isinstance(marker, dict) else False
+            on_fail = "abort" if stop_on_fail else "continue"
             return policy_abort_reason(
                 "fct", result, name, stop_if_failure=stop_fail,
                 on_fail=on_fail)
@@ -1814,6 +1911,7 @@ class TestRunner(QObject):
             raise RuntimeError("cannot start: a run is already active")
         if self.state in ("aborted", "frozen"):
             self._transition("idle", "reset")
+        self._fct_vars_cache = None
         self._transition("running", "operator")
         self._interrupted = False
         self._lr_total = max(1, int(lr_total))
@@ -2161,7 +2259,7 @@ class TestRunner(QObject):
         from ..gui.yamlbuild.fct_build import FctStep
         from .fct_exec import (
             FctContext, execute_fct_step,
-            VERDICT_PASS, VERDICT_FAIL, VERDICT_ERROR,
+            VERDICT_PASS, VERDICT_DONE, VERDICT_FAIL, VERDICT_ERROR,
         )
         env = self.env
         teardown_indices: list[int] = []
@@ -2203,7 +2301,8 @@ class TestRunner(QObject):
                          # Teardown is synchronous cleanup after an abort;
                          # it never owns an interactive flash verdict.
                          flash_verdict=None,
-                         rf_demo=bool(getattr(env, "rf_demo", False)))
+                         rf_demo=bool(getattr(env, "rf_demo", False)),
+                         run_vars=self._fct_run_vars(env))
         # bind console channel (if any teardown needs it)
         needs_console = any(
             FctStep.from_dict(
@@ -2235,6 +2334,8 @@ class TestRunner(QObject):
                 outcome = execute_fct_step(step, ctx)
                 if outcome.verdict == VERDICT_PASS:
                     self._put("fct", r, StepStatus.PASS, outcome.reason)
+                elif outcome.verdict == VERDICT_DONE:
+                    self._put("fct", r, StepStatus.DONE, outcome.reason)
                 elif outcome.verdict == VERDICT_ERROR:
                     self._put("fct", r, StepStatus.ERROR, outcome.reason)
                 else:

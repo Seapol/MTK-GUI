@@ -16,7 +16,10 @@ class StepStatus(str, Enum):
     """Verdict of one executed test step.
 
     RUNNING: step is in progress (console wait / dialog open).
-    PASS:    step judged good (op steps render as "Done" in the tables).
+    PASS:    step judged good (a product test passed).
+    DONE:    the step completed correctly but did not judge the DUT
+             (standard operation / wait-only / send-only row).  It
+             never contributes PASS to the overall result.
     FAIL:    step judged out of limit / unexpected reply.
     ERROR:   instrument or equipment fault (not a DUT verdict).
     IGNORED: rendered as "Ignore" (gray) in the UI; excluded from the
@@ -27,6 +30,7 @@ class StepStatus(str, Enum):
 
     RUNNING = "RUNNING"
     PASS = "PASS"
+    DONE = "DONE"
     FAIL = "FAIL"
     ERROR = "ERROR"
     IGNORED = "IGNORED"

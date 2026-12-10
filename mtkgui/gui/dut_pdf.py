@@ -28,6 +28,7 @@ NAVY = "#16324f"
 GOLD = "#c9a227"
 GREEN = "#1d7a3c"
 RED = "#b02a2a"
+AMBER = "#b07a00"
 INK = "#1c2e6e"
 MUTED = "#5a6b7d"
 
@@ -42,11 +43,26 @@ def esc(v) -> str:
 
 
 def _verdict(result: str) -> str:
-    return "PASS" if "PASS" in (result or "").upper() else "FAIL"
+    """Overall rollup for the report header / seal.
+
+    IGNORE is a valid outcome: only DONE steps ran, no product test
+    judged the DUT.  It is neither PASS nor FAIL.
+    """
+    text = (result or "").upper()
+    if "IGNORE" in text:
+        return "IGNORE"
+    if "PENDING" in text:
+        return "PENDING"
+    return "PASS" if "PASS" in text else "FAIL"
 
 
 def _color(result: str) -> str:
-    return GREEN if _verdict(result) == "PASS" else RED
+    verdict = _verdict(result)
+    if verdict == "PASS":
+        return GREEN
+    if verdict in ("IGNORE", "PENDING"):
+        return AMBER
+    return RED
 
 
 # ------------------------------------------------------------------ seal

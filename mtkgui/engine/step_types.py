@@ -49,14 +49,13 @@ STEP_TYPES_ALL = tuple(
 
 #: (category, type) pairs that belong to ICT only and must never appear
 #: in the FCT sequence builder (node 06).  Measurement is the ICT numeric
-#: block; the four Operation sub-types drive the fixture / DAQ, not the
-#: DUT, so they are out of scope for an FCT flow too.
+#: block; the DAQ AI capture pair drives the fixture capture, not a DUT
+#: test.  M201: Init Instruments and Fixture Ready ARE FCT structure
+#: rows (9 standard operations), so they are no longer excluded.
 FCT_EXCLUDED_TYPES = frozenset({
     (CATEGORY_MEASUREMENT, "r_gnd"),
     (CATEGORY_MEASUREMENT, "voltage"),
     (CATEGORY_MEASUREMENT, "clock"),
-    (CATEGORY_OPERATION, "init_instruments"),
-    (CATEGORY_OPERATION, "fixture_ready"),
     (CATEGORY_OPERATION, "daq_ai_start"),
     (CATEGORY_OPERATION, "daq_ai_end"),
 })
@@ -66,7 +65,7 @@ FCT_CATEGORY_ORDER = tuple(
     category for category in CATEGORY_ORDER
     if category != CATEGORY_MEASUREMENT)
 
-#: FCT-only category -> sub-types (7 categories, 25 sub-types)
+#: FCT-only category -> sub-types (7 categories, 27 sub-types)
 FCT_STEP_CATEGORIES = {
     category: tuple(
         sub_type for sub_type in STEP_CATEGORIES[category]

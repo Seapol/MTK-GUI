@@ -86,3 +86,17 @@ def test_m83_flash_gui_gostop_semantics_preserved(monkeypatch):
 def qapp():
     from PySide6.QtWidgets import QApplication
     return QApplication.instance() or QApplication([])
+
+
+def test_m83_run_time_flash_path_resolution():
+    """Imported / blank rows use Equipment; a manual path is kept."""
+    from mtkgui.engine.runner import resolve_flash_tool_path
+
+    assert resolve_flash_tool_path(
+        {"firmware_item_id": "fat", "flash_gui_path": "C:/old.exe"},
+        "C:/Tools/flash.exe") == "C:/Tools/flash.exe"
+    assert resolve_flash_tool_path(
+        {"flash_gui_path": ""}, "C:/Tools/flash.exe") == "C:/Tools/flash.exe"
+    assert resolve_flash_tool_path(
+        {"flash_gui_path": "C:/manual.exe"},
+        "C:/Tools/flash.exe") == "C:/manual.exe"

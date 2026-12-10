@@ -15,7 +15,8 @@ from __future__ import annotations
 
 # display texts that count as judged per table kind (legacy semantics:
 # ICT op steps report "Done" and count; FCT op "Done" does not judge)
-_JUDGED_OK = {"ict": ("PASS", "Done"), "fct": ("PASS",)}
+# M201: Done is a completed step, never a product-test PASS.
+_JUDGED_OK = {"ict": ("PASS",), "fct": ("PASS",)}
 _JUDGED_BAD = ("FAIL", "Error")
 
 

@@ -357,7 +357,7 @@ def test_yesno_yes_passes_without_console_write(msg_env):
                  {"send_yes": "y", "send_no": "n",
                   "message_timeout_s": 4.0})
     assert msg_env.multi_console.sent == []
-    assert msg_env.rows[("fct", 0)] == "PASS"
+    assert msg_env.rows[("fct", 0)] == "Done"
 
 
 def test_gostop_go_passes_without_console_write(msg_env):
@@ -367,7 +367,7 @@ def test_gostop_go_passes_without_console_write(msg_env):
     _run_message(msg_env, "MessageGoStop",
                  {"send_yes": "y", "send_no": "n"}, abort_spy=stops)
     assert msg_env.multi_console.sent == []
-    assert msg_env.rows[("fct", 0)] == "PASS"
+    assert msg_env.rows[("fct", 0)] == "Done"
     assert stops == []
 
 
@@ -402,7 +402,7 @@ def test_message_ok_does_no_console_action(msg_env):
     msg_env._answers = ["ok"]
     _run_message(msg_env, "MessageOK", {})
     assert msg_env.multi_console.sent == []
-    assert msg_env.rows[("fct", 0)] == "PASS"
+    assert msg_env.rows[("fct", 0)] == "Done"
 
 
 def test_gostop_plain_go_never_writes(msg_env):
@@ -411,7 +411,7 @@ def test_gostop_plain_go_never_writes(msg_env):
     _run_message(msg_env, "MessageGoStop",
                  {"send_yes": "y", "send_no": "n"}, abort_spy=stops)
     assert msg_env.multi_console.sent == []
-    assert msg_env.rows[("fct", 0)] == "PASS"
+    assert msg_env.rows[("fct", 0)] == "Done"
     assert stops == []                     # the run continues
 
 
@@ -545,20 +545,20 @@ def test_console_dialog_empty_pattern_skips_wait():
     """An empty wait pattern prompts straight away (no console I/O) -
     the legacy dialog behaviour is preserved for pattern-less rows."""
     from mtkgui.engine.fct_exec import (
-        VERDICT_FAIL, VERDICT_PASS, FctStep, execute_fct_step,
+        VERDICT_FAIL, VERDICT_DONE, FctStep, execute_fct_step,
         make_virtual_context)
     step = FctStep(name="msg", category="Message", type="ok_console",
                    params={"console_dialog": True, "wait_pattern": "",
                            "style": "ok"})
     ctx, _ = make_virtual_context(human_answers=[True])
-    assert execute_fct_step(step, ctx).verdict == VERDICT_PASS
+    assert execute_fct_step(step, ctx).verdict == VERDICT_DONE
     ctx, _ = make_virtual_context(human_answers=[False])
     assert execute_fct_step(step, ctx).verdict == VERDICT_FAIL
 
 
 def test_console_dialog_waits_console_message_then_asks():
     from mtkgui.engine.fct_exec import (
-        VERDICT_PASS, FctStep, execute_fct_step, make_virtual_context)
+        VERDICT_DONE, FctStep, execute_fct_step, make_virtual_context)
     ctx, _ = make_virtual_context({"ser1": ["DUT ready"]},
                                   human_answers=[True])
     step = FctStep(name="msg", category="Message", type="yesno_console",
@@ -566,7 +566,7 @@ def test_console_dialog_waits_console_message_then_asks():
                    params={"console_dialog": True,
                            "wait_pattern": "DUT ready",
                            "wait_timeout": 2, "style": "yesno"})
-    assert execute_fct_step(step, ctx).verdict == VERDICT_PASS
+    assert execute_fct_step(step, ctx).verdict == VERDICT_DONE
 
 
 def test_console_dialog_pattern_timeout_fails():
@@ -628,7 +628,7 @@ def test_console_message_ok_notice_sends_ok(msg_env):
     runner, w = _console_answer_runner(msg_env, "MessageOKtoConsole", [])
     runner._fct_console_message_answer(w)
     assert msg_env.multi_console.sent == [("VCOM0", b"\n\n")]
-    assert msg_env.rows[("fct", 0)] == "PASS"
+    assert msg_env.rows[("fct", 0)] == "Done"
 
 
 def test_console_message_yesno_no_fails_and_continues(msg_env):
@@ -659,7 +659,7 @@ def test_console_message_gostop_go_writes_y_and_passes(msg_env):
                                        ["go"])
     runner._fct_console_message_answer(w)
     assert msg_env.multi_console.sent == [("VCOM0", b"y\n")]
-    assert msg_env.rows[("fct", 0)] == "PASS"
+    assert msg_env.rows[("fct", 0)] == "Done"
 
 
 def test_console_message_yesno_timeout_fails(msg_env):

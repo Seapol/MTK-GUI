@@ -119,6 +119,8 @@ def test_certificate_html_console_appendix_and_fail():
     assert "\x1b[" not in html
     assert "DUT-FAIL-" in html       # report no carries the verdict
     assert dut_pdf._verdict("Virtual PASS") == "PASS"
+    assert dut_pdf._verdict("IGNORE") == "IGNORE"
+    assert dut_pdf.stamp_image("IGNORE").isNull() is False
 
 
 # ----------------------------------------------------------------- seal

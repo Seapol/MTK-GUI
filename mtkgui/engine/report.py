@@ -246,7 +246,7 @@ class DutReport:
             for i in self.items)
         if "PASS" in self.overall_result:
             color = "#1d7a3c"
-        elif self.overall_result == "Pending":
+        elif self.overall_result in ("Pending", "IGNORE"):
             color = "#b07a00"
         else:
             color = "#b02a2a"
@@ -285,8 +285,20 @@ class BatchSummary:
         return sum(1 for r in self.reports if "PASS" in r.overall_result)
 
     @property
+    def n_ignore(self) -> int:
+        """Units whose run only completed structure steps / skipped rows.
+
+        They are neither passed nor failed; they are not shippable and
+        must not be counted as a failed product.
+        """
+        return sum(1 for r in self.reports
+                   if "IGNORE" in r.overall_result.upper())
+
+    @property
     def n_fail(self) -> int:
-        return self.n_total - self.n_pass
+        """Only a real FAIL is a failed unit; IGNORE is separate."""
+        return sum(1 for r in self.reports
+                   if "FAIL" in r.overall_result.upper())
 
     @property
     def yield_pct(self) -> float:
@@ -316,6 +328,7 @@ class BatchSummary:
         rows.append(["n_total", self.n_total])
         rows.append(["n_pass", self.n_pass])
         rows.append(["n_fail", self.n_fail])
+        rows.append(["n_ignore", self.n_ignore])
         rows.append(["yield_pct", self.yield_pct])
         rows.append([])
         rows.append(["failed_item", "fail_count"])
@@ -328,7 +341,8 @@ class BatchSummary:
             for name, count in self.failures_by_item())
         return (f"<h2>Batch Summary</h2>"
                 f"<p>Total: {self.n_total} · PASS: {self.n_pass} · "
-                f"FAIL: {self.n_fail} · Yield: {self.yield_pct}%</p>"
+                f"FAIL: {self.n_fail} · IGNORE: {self.n_ignore} · "
+                f"Yield: {self.yield_pct}%</p>"
                 f"<table border='1' cellspacing='0' cellpadding='4'>"
                 f"<tr><th>Failed item</th><th>Count</th></tr>{rank}"
                 f"</table>")

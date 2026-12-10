@@ -332,7 +332,8 @@ def display_text(status, kind_hint: str = "") -> str:
     if isinstance(status, StepStatus):
         if status is StepStatus.PASS:
             return "Done" if kind_hint == "op" else "PASS"
-        return {StepStatus.FAIL: "FAIL",
+        return {StepStatus.DONE: "Done",
+                StepStatus.FAIL: "FAIL",
                 StepStatus.ERROR: "Error",
                 StepStatus.RUNNING: "RUNNING",
                 StepStatus.IGNORED: "Ignore",

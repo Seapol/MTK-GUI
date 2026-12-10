@@ -25,6 +25,7 @@ import time
 from datetime import datetime
 
 from .fct_test_config import FctTestConfig, flash_gui_message
+from .fct_vars import build_static_variables, render_variables
 from .host_platform import host_bt_identity
 
 # ---------------------------------------------------------------------------
@@ -101,16 +102,44 @@ def strip_sent_echo(text: str, sent_lines) -> str:
 
 
 def _build_cmd_vars(w, b) -> dict:
-    """{{token}} deployment map for console send / SFTP rendering."""
-    # M117: an unknown address keeps the literal token so the DUT-side
-    # guard still reports BT_L2CAP_UNCONFIGURED instead of l2ping ""
+    """{{token}} deployment map for console send / SFTP rendering.
+
+    M200: the static variable table is shared with the production
+    ``fct_exec`` path (``mtkgui.engine.fct_vars``); this wrapper keeps
+    the historic None / empty-value fallbacks used by the legacy runner
+    and its tests.
+    """
+    values = build_static_variables(wifi=w, bluetooth=b)
+    # The legacy runner discovers the Host LAN address at run time when
+    # the YAML leaves it empty; preserve that behaviour.
+    values["host_ip"] = str(getattr(w, "host_ip", None)
+                            or host_lan_ip() or "")
+    # M117: an unknown address keeps the literal token, so the DUT-side
+    # guard still reports BT_L2CAP_UNCONFIGURED instead of `l2ping ""`.
     addr = host_bt_identity()[1] or "{{host_bt_addr}}"
+    values["host_bt_addr"] = addr
     return {
-        "ssid": w.ap_ssid,
-        "password": w.ap_password,
-        "host_ip": w.host_ip or host_lan_ip(),
-        "bt_name": b.expected_name,
-        "host_bt_addr": addr,
+        "ssid": values.get("ssid", ""),
+        "password": values.get("password", ""),
+        "host_ip": values.get("host_ip", ""),
+        "host_wired_ip": values.get("host_wired_ip", ""),
+        "host_wifi_ip": values.get("host_wifi_ip", ""),
+        "router_ip": values.get("router_ip", ""),
+        "router_ap_ssid": values.get("router_ap_ssid", ""),
+        "router_ap_password": values.get("router_ap_password", ""),
+        "bt_name": values.get("bt_name", ""),
+        "dut_bt_name": values.get("dut_bt_name", ""),
+        "dut_bt_addr": values.get("dut_bt_addr", ""),
+        "host_bt_name": values.get("host_bt_name", ""),
+        "host_bt_addr": values.get("host_bt_addr", ""),
+        "dut_wifi_ssid": values.get("dut_wifi_ssid", ""),
+        "dut_wifi_interface": values.get("dut_wifi_interface", ""),
+        "dut_ssh_ip": values.get("dut_ssh_ip", ""),
+        "dut_ssh_user": values.get("dut_ssh_user", ""),
+        "ser1_port": values.get("ser1_port", ""),
+        "ser2_port": values.get("ser2_port", ""),
+        "ser3_port": values.get("ser3_port", ""),
+        "ser4_port": values.get("ser4_port", ""),
     }
 
 
@@ -873,15 +902,16 @@ class FctTestRunner:
         self._log(f"{self._identity()} {message}")
 
     def _render(self, text: str) -> str:
-        """Substitute {{token}} placeholders in a console send / SFTP
-        path with the deployment values resolved at run start (Wi-Fi
-        SSID / password, Host PC IP, DUT Bluetooth address) - these vary
-        per production site and live in the yaml, never in code."""
-        if not text or "{{" not in text:
-            return text
-        for key, val in self._cmd_vars.items():
-            text = text.replace("{{" + key + "}}", str(val))
-        return text
+        """Substitute ``{{token}}`` placeholders in a console send / SFTP
+        path with the static run variables resolved at run start.
+
+        The table is shared with the production ``fct_exec`` path and
+        contains the Equipment / YAML values (Host IP, AP SSID/password,
+        DUT Bluetooth name, Host Bluetooth address, and the read-only
+        aliases).  Dynamic per-DUT values are intentionally not part of
+        this table yet.
+        """
+        return render_variables(text, getattr(self, "_cmd_vars", {}))
 
     # ---------------------------------------------------------- console
     def run_console(self, serial) -> list:
