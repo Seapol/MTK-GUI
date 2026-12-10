@@ -175,16 +175,17 @@ def test_rail_overflow_is_labelled_with_the_ai_limit(qapp):
             [f"U2355A AI{index:02d}" for index in range(1, 13)]
         for row in rows[12:]:
             assert row.ai_channel == ""
-            assert row.not_tested is True
+            # M208: node 04 assigns resources only - the overflow row
+            # explains itself through the note, no Not tested flag
             assert row.note == "no U2355A AI channel (12 AI limit)"
         overflow = panel.rails_table.cellWidget(12, 2)
         assert overflow is not None and overflow.currentText() == ""
         assert overflow.toolTip() == "no U2355A AI channel (12 AI limit)"
         allocated = panel.rails_table.cellWidget(0, 2)
         assert allocated is not None and allocated.isEnabled()
-        # export keeps every overflow row not tested - no reuse, no dupes
+        # export keeps every overflow row unallocated - no reuse, no dupes
         channels = [row.ai_channel for row in rows if row.ai_channel]
         assert len(channels) == len(set(channels)) == 12
-        assert sum(1 for row in rows if row.not_tested) == 4
+        assert sum(1 for row in rows if not row.ai_channel) == 4
     finally:
         wizard.deleteLater()

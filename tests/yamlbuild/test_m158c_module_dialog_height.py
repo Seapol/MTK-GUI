@@ -27,8 +27,9 @@ def qapp():
 def test_cards_keep_the_fv57_fixed_heights(qapp):
     panel = StationResourcePanel()
     try:
-        assert panel.ate_fixture_card.height() == 250
-        assert panel.power_card.height() == 250
+        # M208: 340 px floor, then the cards absorb the pane height
+        assert panel.ate_fixture_card.minimumHeight() == 340
+        assert panel.power_card.minimumHeight() == 340
         # M207: the ICT card now absorbs the free pane height, so the
         # retained property is its minimum (the FV-57 floor).
         assert panel.ict_card.minimumHeight() == 354

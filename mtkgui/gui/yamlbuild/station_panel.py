@@ -506,10 +506,13 @@ class StationResourcePanel(QWidget):
         row1 = QHBoxLayout()
         row1.setSpacing(12)
         for card in (self.ate_fixture_card, self.power_card):
-            # FV-57: the two station cards keep their 250 px band; only
-            # the ICT pane grows with the window (M207).
-            card.setFixedHeight(250)
+            # M208: a 340 px floor, then the cards absorb the pane's
+            # remaining height - a fixed band left a dead strip at the
+            # bottom AND an internal scrollbar at the same time.
+            card.setMinimumHeight(340)
             row1.addWidget(card, 1)
+        # top alignment: the station cards hug the instruments table and
+        # the free space stays at the bottom (v6 look, M208)
         common_lay.addLayout(row1, 1)
 
         # ---- ICT pane: the three resource tables own the whole pane
@@ -530,11 +533,13 @@ class StationResourcePanel(QWidget):
         fct_lay = QVBoxLayout(self.fct_group)
         fct_lay.setContentsMargins(0, 0, 0, 0)
         fct_lay.setSpacing(4)
-        row3 = QHBoxLayout()
-        row3.setSpacing(12)
-        row3.addWidget(self.console_bar, 1)
-        row3.addWidget(self.networking_bar, 1)
-        fct_lay.addLayout(row3, 1)
+        # M208: stacked full width (side-by-side left two 38 px strips
+        # floating in an empty pane).  Both start expanded so the pane
+        # shows the console channels and the bench peripherals at once.
+        for bar in (self.console_bar, self.networking_bar):
+            bar.header.setChecked(True)
+            fct_lay.addWidget(bar)
+        fct_lay.addStretch(1)
 
         self.pane_stack = QStackedWidget(self)
         for page in (self.common_page, self.ict_page, self.fct_group):
@@ -1511,8 +1516,7 @@ class StationResourcePanel(QWidget):
         self.lbl_rgnd = QLabel("Source: no power nets", page)
         self.lbl_rgnd.setObjectName("muted")
         lay.addWidget(self.lbl_rgnd)
-        columns = ("Net", "Test Point", "Nominal (V)", "Channel",
-                   "Not tested")
+        columns = ("Net", "Test Point", "Nominal (V)", "Channel")
         self.rgnd_table = self._table(page, columns)
         self.rgnd_table.itemChanged.connect(self._on_rgnd_item_changed)
         lay.addWidget(self.rgnd_table, 1)
@@ -1557,8 +1561,7 @@ class StationResourcePanel(QWidget):
         self.lbl_clock.setObjectName("muted")
         lay.addWidget(self.lbl_clock)
 
-        columns = ("Net", "Test Point", "Nominal (kHz)", "Resource",
-                   "Not tested")
+        columns = ("Net", "Test Point", "Nominal (kHz)", "Resource")
         self.clock_table = self._table(page, columns)
         self.clock_table.itemChanged.connect(self._on_clock_item_changed)
         lay.addWidget(self.clock_table, 1)
@@ -1602,8 +1605,7 @@ class StationResourcePanel(QWidget):
         params.setColumnStretch(6, 1)
         lay.addLayout(params)
 
-        columns = ("Rail", "Nominal (V)", "AI channel (U2355A)", "Move",
-                   "Not tested")
+        columns = ("Rail", "Nominal (V)", "AI channel (U2355A)", "Move")
         self.lbl_rails_caption = self._wrap_label(
             QLabel(self._rails_caption(), page), 1100)
         self.lbl_rails_caption.setObjectName("muted")
@@ -2129,12 +2131,9 @@ class StationResourcePanel(QWidget):
                     used.add(candidate)
                     break
             else:
-                row.not_tested = True
                 row.note = "no U2355A AI channel (12 AI limit)"
         for row in rows:
-            if row.ai_channel and row.not_tested:
-                # an allocated rail is testable again after a refresh
-                row.not_tested = False
+            if row.ai_channel:
                 row.note = ""
 
     @staticmethod
@@ -2286,12 +2285,6 @@ class StationResourcePanel(QWidget):
                 combo.lineEdit().editingFinished.connect(
                     lambda row=i: self._on_power_channel(row))
                 table.setCellWidget(i, 3, combo)
-                box = QCheckBox(table)
-                box.setChecked(r.not_tested)
-                box.toggled.connect(
-                    lambda checked, row=i: self._on_power_not_tested(
-                        row, checked))
-                table.setCellWidget(i, 4, box)
         finally:
             table.blockSignals(False)
         self.refresh_tiles()
@@ -2344,16 +2337,6 @@ class StationResourcePanel(QWidget):
         self._accept(combo, self.lbl_rgnd_footer,
                      f"Saved {row.net} channel {text or '(none)'}")
 
-    def _on_power_not_tested(self, index: int, checked: bool) -> None:
-        rows = self._config.power_rows
-        if not (0 <= index < len(rows)):
-            return
-        rows[index].not_tested = checked
-        self._set_footer(
-            self.lbl_rgnd_footer,
-            f"Saved {rows[index].net} not tested {checked}")
-        self.content_changed.emit()
-        self.refresh_tiles()
 
     # ---- clock table
     def _refresh_clock_table(self) -> None:
@@ -2381,7 +2364,7 @@ class StationResourcePanel(QWidget):
                 table.setItem(i, 0, net)
                 # a net whose name carries no number + unit cannot derive
                 # a nominal - the whole row says so, not a tooltip
-                warn = bool(not r.nominal_hz and not r.not_tested)
+                warn = bool(not r.nominal_hz)
                 for col, text in ((1, r.tp),
                                   (2, self._fmt(r.nominal_hz / 1000.0))):
                     item = QTableWidgetItem(text)
@@ -2405,12 +2388,6 @@ class StationResourcePanel(QWidget):
                 combo.activated.connect(
                     lambda _index, row=i: self._on_clock_resource(row))
                 table.setCellWidget(i, 3, combo)
-                box = QCheckBox(table)
-                box.setChecked(r.not_tested)
-                box.toggled.connect(
-                    lambda checked, row=i: self._on_clock_not_tested(
-                        row, checked))
-                table.setCellWidget(i, 4, box)
         finally:
             table.blockSignals(False)
 
@@ -2478,17 +2455,6 @@ class StationResourcePanel(QWidget):
         self._accept(combo, self.lbl_clock_footer,
                      f"Saved {row.net} resource {chosen or '(none)'}")
 
-    def _on_clock_not_tested(self, index: int, checked: bool) -> None:
-        rows = self._config.clock_rows
-        if not (0 <= index < len(rows)):
-            return
-        rows[index].not_tested = checked
-        self._set_footer(
-            self.lbl_clock_footer,
-            f"Saved {rows[index].net} not tested {checked}")
-        self.content_changed.emit()
-        self.refresh_tiles()
-
     def _rails_caption(self) -> str:
         """The 12-AI reality, named instead of hidden (M165 §5)."""
         rows = self._config.rails.rows
@@ -2530,14 +2496,6 @@ class StationResourcePanel(QWidget):
                     lambda _index, row=i: self._on_rail_channel(row))
                 table.setCellWidget(i, 2, combo)
                 table.setCellWidget(i, 3, self._rail_move_cell(i, len(rows)))
-                box = QCheckBox(table)
-                box.setChecked(r.not_tested)
-                box.setEnabled(bool(r.ai_channel))
-                box.setToolTip(r.note)
-                box.toggled.connect(
-                    lambda checked, row=i: self._on_rail_not_tested(
-                        row, checked))
-                table.setCellWidget(i, 4, box)
         finally:
             table.blockSignals(False)
         caption = getattr(self, "lbl_rails_caption", None)
@@ -2595,7 +2553,10 @@ class StationResourcePanel(QWidget):
             row.order = order
             row.ai_channel = channel
             row.not_tested = not_tested
-            row.note = note
+            # M208: the note is derived, never carried in the snapshot -
+            # an unallocated rail always says why it has no channel
+            row.note = note or ("" if channel
+                                else "no U2355A AI channel (12 AI limit)")
 
     @staticmethod
     def _rail_set_channel(row, channel: str) -> None:
@@ -2656,16 +2617,6 @@ class StationResourcePanel(QWidget):
                      f"Saved {row.rail} nominal "
                      f"{self._fmt(row.nominal_v)} V")
 
-    def _on_rail_not_tested(self, index: int, checked: bool) -> None:
-        rows = self._config.rails.rows
-        if not (0 <= index < len(rows)):
-            return
-        row = rows[index]
-        row.not_tested = checked
-        self._set_footer(self.lbl_rails_footer,
-                         f"Saved {row.rail} not tested {checked}")
-        self.content_changed.emit()
-        self.refresh_tiles()
 
     # ------------------------------------------------------------- model io
     def set_values(self, config: StationResource) -> None:

@@ -767,8 +767,7 @@ def validate(config: StationResource) -> tuple[bool, str]:
     # 2. every power row allocated or not tested (missing nominal -> TBD,
     #    allowed).  Limits live in node 05, not here.
     missing_power = sum(
-        1 for r in config.power_rows
-        if not r.not_tested and not r.channel)
+        1 for r in config.power_rows if not r.channel)
     if missing_power:
         return False, f"{missing_power} power nets not allocated"
 
@@ -776,7 +775,7 @@ def validate(config: StationResource) -> tuple[bool, str]:
     #     node until a real net is resolved - it is never sent to the
     #     ICT sequence as a net name
     for r in config.clock_rows:
-        if r.not_tested or str(r.net or "").strip():
+        if str(r.net or "").strip():
             continue
         if r.unverified:
             return False, (
@@ -786,11 +785,10 @@ def validate(config: StationResource) -> tuple[bool, str]:
 
     # 3. every clock row has a resource or is not tested
     missing_clock = sum(
-        1 for r in config.clock_rows
-        if not r.not_tested and not r.resource)
+        1 for r in config.clock_rows if not r.resource)
     if missing_clock:
-        return False, (f"{missing_clock} clock nets have no nominal "
-                       "frequency - type Nominal (kHz) or tick Not tested")
+        return False, (f"{missing_clock} clock nets have no resource - "
+                       "assign a counter or the totalizer")
 
     # 4. adapter requires the relay channel or both prompts
     if config.source == SOURCE_ADAPTER:
@@ -808,8 +806,6 @@ def validate(config: StationResource) -> tuple[bool, str]:
     if config.rails.rows:
         used_ai: set[str] = set()
         for r in config.rails.rows:
-            if r.not_tested:
-                continue
             if not r.ai_channel:
                 return False, "rail missing AI channel"
             if r.ai_channel in used_ai:

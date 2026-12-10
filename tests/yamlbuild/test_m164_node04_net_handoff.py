@@ -100,9 +100,9 @@ def test_node04_rail_rows_get_unique_ai_channels_and_sequence_order(qapp):
         channels = [r.ai_channel for r in rows[:12]]
         assert channels == [f"U2355A AI{i:02d}" for i in range(1, 13)]
         assert len(set(channels)) == 12
-        # overflow: no channel to give -> not tested, never a duplicate
+        # overflow: no channel to give -> unallocated + note, never a dupe
         assert all(not r.ai_channel for r in rows[12:])
-        assert all(r.not_tested for r in rows[12:])
+        assert all("12 AI limit" in r.note for r in rows[12:])
         assert panel.rails_table.rowCount() == 14
         assert panel.rails_table.cellWidget(0, 2).currentText() == \
             "U2355A AI01"
