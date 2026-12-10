@@ -623,13 +623,34 @@ class StationResourcePanel(QWidget):
         read-only station mirrors; it never overwrites the project plan.
         """
         super().showEvent(event)
+        # Row floors were derived from the font that was active while the
+        # page was built; a later application-wide stylesheet can grow the
+        # text, so re-fit the peripheral rows before the first paint.
+        self._fit_peripheral_rows()
         if not self._station_loaded:
             self._load_station(silent=True)
+
+    def _fit_peripheral_rows(self) -> None:
+        """Keep every peripheral row at least as tall as its own text."""
+        grid = getattr(self, "_periph_grid", None)
+        if grid is None:
+            return
+        for index, (key, _label) in enumerate(PERIPHERAL_LABELS):
+            name = self.periph_labels.get(key)
+            if name is None:
+                continue
+            need = max(32, name.sizeHint().height())
+            if name.minimumHeight() < need:
+                name.setMinimumHeight(need)
+            if grid.rowMinimumHeight(index) < need:
+                grid.setRowMinimumHeight(index, need)
 
     # ------------------------------------------------------------- panes
     def _show_pane(self, index: int) -> None:
         """M207: switch the right pane and mark the rail entry active."""
         self.pane_stack.setCurrentIndex(index)
+        if index == 2:
+            self._fit_peripheral_rows()
         for i, card in enumerate((self.nav_common, self.nav_ict,
                                   self.nav_fct)):
             card.set_active(i == index)
@@ -1734,6 +1755,7 @@ class StationResourcePanel(QWidget):
 
         found = QGroupBox("Peripheral use", page)
         grid = QGridLayout(found)
+        self._periph_grid = grid
         grid.setHorizontalSpacing(20)
         grid.setVerticalSpacing(6)
         self.periph_labels: dict[str, QLabel] = {}
