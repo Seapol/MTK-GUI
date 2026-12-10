@@ -98,13 +98,26 @@ def equipment_to_yaml(configs, include_identified=False):
         configs, include_identified=include_identified)
 
 
+#: top-level ``equipment`` keys that are plan-level maps, never devices
+PLAN_MAP_KEYS = ("measure_channels", "rail_channels")
+
+
 def _equipment_to_yaml(configs, include_identified=False):
     """Equipment page configs -> plain YAML-safe structure.  The
     instrument connection (interface / address) and the parameter
     values are carried so a saved project reconnects directly (user
     direction)."""
     data = {}
+    # plan-level maps (measure_channels / rail_channels) are siblings of the
+    # devices, not devices: they are carried verbatim so a save -> open ->
+    # save cycle keeps the engine's channel resolution intact
+    plan_maps = dict(configs.get("plan_maps") or {})
+    for key in PLAN_MAP_KEYS:
+        if key in configs and key not in plan_maps:
+            plan_maps[key] = configs[key]
     for key, cfg in configs.items():
+        if key == "plan_maps" or key in PLAN_MAP_KEYS:
+            continue
         entry = {"title": cfg["title"]}
         if "fields" in cfg:
             entry["fields"] = {label: value for label, value in cfg["fields"]}
@@ -137,6 +150,8 @@ def _equipment_to_yaml(configs, include_identified=False):
         if cfg.get("dio"):
             entry["dio"] = dict(cfg["dio"])
         data[key] = entry
+    for key, value in plan_maps.items():
+        data.setdefault(key, value)
     return data
 
 
@@ -625,7 +640,12 @@ def _equipment_from_yaml(data):
     """YAML structure -> the dict shape the Equipment page expects
     (connection / parameter values included)."""
     configs = {}
+    plan_maps = {}
     for key, entry in data.items():
+        if key in PLAN_MAP_KEYS or not isinstance(entry, dict):
+            # plan-level maps are not device groups (see _equipment_to_yaml)
+            plan_maps[key] = entry
+            continue
         cfg = {"title": entry.get("title", key)}
         if entry.get("fields"):
             cfg["fields"] = [(label, value)
@@ -658,4 +678,6 @@ def _equipment_from_yaml(data):
         if isinstance(entry.get("dio"), dict):
             cfg["dio"] = dict(entry["dio"])
         configs[key] = cfg
+    if plan_maps:
+        configs["plan_maps"] = plan_maps
     return configs
