@@ -158,3 +158,72 @@ def test_rules_v2_accepted(tmp_path):
     }), encoding="utf-8")
     merged = load_external([str(path)])
     assert "NEWRAIL" in merged["tokens"]["add"]["power"]
+
+
+def test_route_b_imports_minimum_common_set(tmp_path):
+    """Impedance-only / voltage-only nets are dropped, not rejected.
+
+    Hand-built workbooks test a few PMIC switching nodes for impedance
+    only; MTK imports the nets that both blocks prove and reports the
+    rest with a named reason.
+    """
+    import openpyxl
+
+    from mtkgui.ict.netparse.route_b import (REASON_NO_IMPEDANCE_ROW,
+                                             REASON_NO_VOLTAGE_ROW)
+
+    path = tmp_path / "common-set.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Results"          # template uses "Results", not "RESULTS"
+    ws.append(["#", "TESTS", "PROCEDURE"])
+    ws.append([2, "STATIC IMPEDANCE TEST", "x"])
+    ws.append([None, None, "P3V3", "Impedance Measure at",
+               "Expected Value (ohm, greater than)"])
+    ws.append([None, None, "P3V3", "TP65.1", "30"])
+    ws.append([None, None, "FS25_BUCK1SW", "TP61.1", "30"])
+    ws.append([3, "VOLTAGE MEASUREMENTS", "POWER ON DUT STEPS"])
+    ws.append([None, None, "Measure voltages for below rails",
+               "Voltage Measure at", "Min(V)", "Nominal(V)", "Max(V)"])
+    ws.append([None, None, "P3V3", "TP65.1", "3.14", "3.3", "3.46"])
+    ws.append([None, None, "P5V0", "TP16.1", "4.75", "5", "5.25"])
+    ws.append([4, "FREQUENCY MEASURMENTS", "x"])
+    ws.append([None, None, "OSC 125MHz", "CLK Reference Designator",
+               "Min(Hz)", "Nominal(Hz)", "Max(Hz)"])
+    ws.append([None, None, "OSC 125MHz", "Y4", "0", "125000000",
+               "125006250"])
+    wb.save(path)
+
+    result = parse_results_sheet(str(path))
+    assert result.validation_ok is True
+    assert result.gate_ok is True
+    assert [net.name for net in result.nets] == ["P3V3"]
+    reasons = dict(result.skipped)
+    assert reasons["FS25_BUCK1SW"] == REASON_NO_VOLTAGE_ROW
+    assert reasons["P5V0"] == REASON_NO_IMPEDANCE_ROW
+    assert result.gate_error.startswith("minimum common set: 1 power nets")
+
+
+def test_route_b_multi_point_cell_is_one_net(tmp_path):
+    """``TP1.1, TP14.1`` is one net row, not a dropped row."""
+    import openpyxl
+
+    path = tmp_path / "multipoint.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "RESULTS"
+    ws.append(["#", "TESTS", "PROCEDURE"])
+    ws.append([2, "STATIC IMPEDANCE TEST", "x"])
+    ws.append([None, None, "Reference Designator", "Expected Value"])
+    ws.append([None, None, "P12V", "TP1.1, TP14.1", "30"])
+    ws.append([3, "VOLTAGE MEASUREMENTS", "x"])
+    ws.append([None, None, "Reference Designator", "Min", "Nominal"])
+    ws.append([None, None, "P12V", "TP1.1", "11.64", "12"])
+    ws.append([4, "FREQUENCY MEASUREMENTS", "x"])
+    ws.append([None, None, "Measure at", "Min", "Nominal"])
+    wb.save(path)
+
+    result = parse_results_sheet(str(path))
+    power = [n for n in result.nets if n.category == "Power"]
+    assert len(power) == 1
+    assert power[0].test_point == "TP1.1, TP14.1"

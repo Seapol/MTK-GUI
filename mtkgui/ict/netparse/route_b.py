@@ -22,8 +22,14 @@ Contract (v2-4, C5):
 * ``GND`` is a single row from the impedance block whose points collapse
   into ``(N points)``; its net name is simply ``GND``;
 * ``Other`` is always empty on this route;
-* the consistency gate: the impedance-block power-net set must equal the
-  voltage-block power-net set (power nets only, GND excluded).
+* the consistency rule: import the minimum common set of the impedance
+  and voltage blocks.  A power net is imported only when both blocks
+  carry it; impedance-only rows (PMIC switching nodes) and voltage-only
+  rows are dropped with a named reason instead of rejecting the book.
+* the "measure at" column keeps whatever the template calls it
+  (``Reference Designator`` / ``Impedance Measure at`` /
+  ``Voltage Measure at`` / ``CLK Reference Designator``); the value
+  columns are still E / F / G.
 """
 from __future__ import annotations
 
@@ -35,6 +41,12 @@ from .model import (CATEGORY_GND, CATEGORY_OTHER, CATEGORY_POWER,
 
 RESULTS_SHEET = "RESULTS"
 REASON_Y_DESIGNATOR = "Y-designator is not probeable from MTK"
+REASON_NO_VOLTAGE_ROW = ("no voltage row - dropped "
+                         "(minimum common set)")
+REASON_NO_IMPEDANCE_ROW = ("no impedance row - dropped "
+                           "(minimum common set)")
+REASON_NO_TEST_POINT = "no test point in column D"
+REASON_BAD_TEST_POINT = "column D is not a probeable test point"
 
 #: probeable clock test point: ``TP35.1``
 _PROBEABLE_TP_RE = re.compile(r"^TP\d+\.\d+$")
@@ -43,10 +55,11 @@ _CRYSTAL_DESIGNATOR_RE = re.compile(r"^(Y\d+|XTAL)", re.IGNORECASE)
 #: GND net name (same matcher as the netlist classifier)
 _GND_RE = re.compile(
     r"^(GND|AGND|DGND|PGND|VSS|GROUND)([_\W].*)?$", re.IGNORECASE)
-#: a reference-designator cell (``TP35.1`` / ``Y1`` / ``D1,D2``) - a
-#: net DATA row, as opposed to a procedure/instruction row whose column
-#: D carries free text (``POWER ON DUT STEPS`` -> ``1.Add DC 5V...``)
-_REFDES_RE = re.compile(r"^[A-Za-z]+\d[\d.,]*$")
+#: one reference designator: ``TP35.1`` / ``Y1`` / ``C471.1``
+_REFDES_ONE_RE = re.compile(r"^[A-Za-z]+\d[\d.]*$")
+#: separators inside a multi-point cell (``TP1.1, TP14.1`` /
+#: ``C471.1 C472.1`` / ``J14.2, J43.3, J47.3``)
+_POINT_SPLIT_RE = re.compile(r"[\s,;/+]+")
 
 #: block headings recognised by the importer
 _IMPEDANCE_RE = re.compile(r"IMPEDANCE", re.IGNORECASE)
@@ -104,9 +117,10 @@ class RouteBResult:
     Attributes:
         nets:       Power / SE Clock / GND nets, in sheet order.
         skipped:    ``(net name, reason)`` for every rejected row.
-        gate_ok:    True when the impedance/voltage power-net sets
-                    match (or a block is absent).
-        gate_error: Human-readable mismatch description ("" when OK).
+        gate_ok:    True whenever the book is loadable; Route B never
+                    rejects a book over block coverage.
+        gate_error: Note about the minimum common set ("" when the two
+                    blocks cover the same power nets).
         checks:     Structural checks the importer ran, with pass/fail.
         validation_ok: False when a required block/column or the
                     impedance/voltage gate is missing.
@@ -162,11 +176,15 @@ def parse_results_sheet(path: str) -> RouteBResult:
         raise ValueError(f"cannot open ICT Excel workbook {path!r}: "
                          f"{exc}") from exc
     try:
-        if RESULTS_SHEET not in workbook.sheetnames:
+        # Excel sheet names are case-insensitive for the operator, so a
+        # workbook saved as "Results" must import exactly like "RESULTS".
+        sheet_name = next((name for name in workbook.sheetnames
+                           if name.strip().upper() == RESULTS_SHEET), None)
+        if sheet_name is None:
             raise ValueError(
                 f"ICT Excel workbook {path!r} has no {RESULTS_SHEET!r} "
                 f"sheet (found {workbook.sheetnames})")
-        sheet = workbook[RESULTS_SHEET]
+        sheet = workbook[sheet_name]
         return _parse_sheet(sheet)
     finally:
         workbook.close()
@@ -194,8 +212,15 @@ def _parse_sheet(sheet) -> RouteBResult:
         if not col_c:
             continue                # empty / separator row
         is_gnd = bool(_GND_RE.match(col_c))
-        if not is_gnd and not _REFDES_RE.match(col_d):
-            continue                # procedure/instruction row
+        if not is_gnd and not _is_designator_cell(col_d):
+            if block and " " not in col_c.strip():
+                # A net name never carries spaces, so this is a data row
+                # we cannot probe: report it, never drop it silently.
+                # Free text in column C is the block's procedure text.
+                reason = (REASON_NO_TEST_POINT if not col_d
+                          else REASON_BAD_TEST_POINT)
+                result.skipped.append((col_c, reason))
+            continue                # procedure / instruction row
 
         if block == "impedance":
             if is_gnd:
@@ -238,9 +263,20 @@ def _parse_sheet(sheet) -> RouteBResult:
             block="impedance", test_point=f"({gnd_points} points)",
             points=gnd_points))
 
-    # consistency gate: impedance power set == voltage power set
-    result.gate_ok, result.gate_error = _gate(
-        impedance_power, voltage_power)
+    # Minimum common set: import only the power nets that both blocks
+    # prove.  Impedance-only rows (PMIC switching nodes) and voltage-only
+    # rows are dropped with a named reason instead of rejecting the book.
+    keep, dropped = _common_set(impedance_power, voltage_power)
+    if keep is not None:
+        if dropped:
+            result.nets = [
+                net for net in result.nets
+                if net.category != CATEGORY_POWER or net.name in keep]
+            result.skipped.extend(dropped)
+            result.gate_error = (
+                f"minimum common set: {len(keep)} power nets kept, "
+                f"{len(dropped)} row(s) dropped")
+    result.gate_ok = True
     _validate_result(result)
     return result
 
@@ -274,24 +310,44 @@ def _validate_layout(rows: list[tuple], result: RouteBResult) -> None:
     for kind, label in block_checks:
         _add_check(result, label, bool(sections[kind]))
 
-    _check_header(result, sections["impedance"],
-                  "STATIC IMPEDANCE TEST Reference Designator column",
-                  3, "referencedesignator")
+    _check_header_any(result, sections["impedance"],
+                      "STATIC IMPEDANCE TEST measure-at column",
+                      3, _MEASURE_AT_TOKENS)
     _check_header(result, sections["impedance"],
                   "STATIC IMPEDANCE TEST Expected Value column",
                   4, "expectedvalue")
-    _check_header(result, sections["voltage"],
-                  "VOLTAGE MEASUREMENTS Reference Designator column",
-                  3, "referencedesignator")
+    _check_header_any(result, sections["voltage"],
+                      "VOLTAGE MEASUREMENTS measure-at column",
+                      3, _MEASURE_AT_TOKENS)
     _check_header(result, sections["voltage"],
                   "VOLTAGE MEASUREMENTS Nominal(V) column",
                   5, "nominal")
-    _check_header(result, sections["frequency"],
-                  "FREQUENCY MEASUREMENTS Measure at column",
-                  3, "measureat")
+    _check_header_any(result, sections["frequency"],
+                      "FREQUENCY MEASUREMENTS measure-at column",
+                      3, _MEASURE_AT_TOKENS)
     _check_header(result, sections["frequency"],
                   "FREQUENCY MEASUREMENTS Nominal column",
                   5, "nominal")
+
+
+#: The template calls column D by several names; the importer accepts
+#: any of them as the "where do I probe" column.
+_MEASURE_AT_TOKENS = ("referencedesignator", "measureat", "testpoint",
+                      "clkreferencedesignator")
+
+
+def _check_header_any(result: RouteBResult, section_rows: list[tuple],
+                      name: str, index: int, tokens: tuple[str, ...]) -> None:
+    header = _header_row(section_rows)
+    found = bool(header) and any(
+        _header_has(header, index, token) for token in tokens)
+    detail = ""
+    if header is None:
+        detail = "no header row found"
+    elif not found:
+        detail = (f"column {chr(ord('A') + index)} is not one of "
+                  f"{' / '.join(tokens)}")
+    _add_check(result, name, found, detail)
 
 
 def _check_header(result: RouteBResult, section_rows: list[tuple],
@@ -326,7 +382,7 @@ def _validate_result(result: RouteBResult) -> None:
     power = result.count(CATEGORY_POWER)
     _add_check(result, "Power net rows", power > 0,
                "" if power else "no Power rows in the impedance block")
-    _add_check(result, "Impedance / voltage net sets", result.gate_ok,
+    _add_check(result, "Power nets (minimum common set)", result.gate_ok,
                result.gate_error)
     failures = [check for check in result.checks if not check.ok]
     result.validation_ok = not failures
@@ -340,27 +396,44 @@ def _validate_result(result: RouteBResult) -> None:
 
 
 def _gate(impedance: list[str], voltage: list[str]) -> tuple[bool, str]:
-    """Impedance power nets must equal voltage power nets (GND excluded).
+    """Deprecated strict gate; see :func:`_common_set`.
 
-    Returns ``(ok, error)``.  A block with no nets is not compared
-    (nothing was enumerated, so nothing can contradict).
+    Kept for callers that still import it, but Route B no longer rejects
+    a workbook because the two blocks differ.
+    """
+    keep, _dropped = _common_set(impedance, voltage)
+    if keep is None:
+        return True, ""
+    return True, ""
+
+
+def _common_set(impedance: list[str], voltage: list[str]):
+    """Minimum common set: import only nets proven by both blocks.
+
+    Hand-built ICT workbooks routinely list a few PMIC switch nodes in
+    the impedance block only (a switching node has no meaningful DC
+    voltage) and occasionally carry a voltage row with no impedance row.
+    MTK therefore imports the intersection:
+
+    * impedance-only rows are dropped with a named reason;
+    * voltage-only rows are dropped too, because MTK never powers a rail
+      it has not short-checked first.
+
+    Returns ``(keep, dropped)``; *keep* is ``None`` when one of the two
+    blocks is empty (nothing can be compared, nothing is dropped), and
+    *dropped* is a list of ``(name, reason)`` pairs.
     """
     imp = set(impedance)
     vol = set(voltage)
     if not imp or not vol:
-        return True, ""
-    missing = sorted(imp - vol)
-    extra = sorted(vol - imp)
-    if not missing and not extra:
-        return True, ""
-    parts = []
-    if missing:
-        parts.append(f"impedance-only {missing}")
-    if extra:
-        parts.append(f"voltage-only {extra}")
-    return False, (
-        "the impedance power nets do not match the voltage power nets "
-        "(same test point serves both): " + "; ".join(parts))
+        return None, []
+    keep = imp & vol
+    dropped: list[tuple[str, str]] = []
+    for name in sorted(imp - vol):
+        dropped.append((name, REASON_NO_VOLTAGE_ROW))
+    for name in sorted(vol - imp):
+        dropped.append((name, REASON_NO_IMPEDANCE_ROW))
+    return keep, dropped
 
 
 def _text(row: tuple, index: int) -> str:
@@ -380,6 +453,24 @@ def _block_kind(heading: str) -> str:
     return ""
 
 
+def _split_points(designator: str) -> list[str]:
+    """Split a designator cell into individual points.
+
+    ``TP1.1, TP14.1`` -> 2 points; ``TP6.1`` -> 1; empty -> [].
+    """
+    return [part for part in _POINT_SPLIT_RE.split(designator) if part]
+
+
+def _is_designator_cell(text: str) -> bool:
+    """True when every token in *text* is a reference designator.
+
+    A procedure/instruction row carries free text in column D
+    (``1. Add DC 12V ...``) and must not be read as a data row.
+    """
+    points = _split_points(text)
+    return bool(points) and all(_REFDES_ONE_RE.match(p) for p in points)
+
+
 def _count_points(designator: str) -> int:
     """Count the test points in one designator cell.
 
@@ -387,4 +478,4 @@ def _count_points(designator: str) -> int:
     """
     if not designator:
         return 1
-    return len(designator.split())
+    return len(_split_points(designator)) or 1

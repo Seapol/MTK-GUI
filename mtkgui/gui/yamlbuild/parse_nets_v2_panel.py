@@ -512,9 +512,14 @@ class ParseNetsV2Panel(QWidget):
                  "edited, on node 05" if self._state.route == ROUTE_C
                  else ""))
             self.lbl_other_note.setVisible(self._state.route != ROUTE_A)
+            status = self._state.summary() + self._spf_note
+            if (self._state.route == ROUTE_B and self._state.gate_error
+                    and self._state.rows):
+                # Route B imports the minimum common set; the operator
+                # must see how many rows were dropped and why.
+                status += " · " + self._state.gate_error
             self.lbl_summary.setText(
-                self._state.summary() + self._spf_note
-                if self._state.rows else "no parse yet")
+                status if self._state.rows else "no parse yet")
             if self._move_line:
                 self.lbl_summary.setText(self.lbl_summary.text()
                                          + " · " + self._move_line)
