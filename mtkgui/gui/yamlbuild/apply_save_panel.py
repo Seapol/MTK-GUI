@@ -265,6 +265,9 @@ class ApplySavePanel(QWidget):
         self.edit_target.setText(str(target))
         self.lbl_saved.setStyleSheet("")
         self.lbl_saved.setText(f"Saves to {target}")
+        # A newly chosen target changes the default sheet folder.  A
+        # sheet path the operator chose explicitly stays untouched.
+        self._refresh_sheet_export()
         return target
 
     def browse_target(self) -> bool:
@@ -309,16 +312,26 @@ class ApplySavePanel(QWidget):
         try:
             written = write_plan_document(
                 build_plan_document(self._model, "draft"), self._target)
-            archive_copy(
-                written,
-                steps_v2.ensure_project_tree(self._model) / "exports", "")
         except OSError as exc:
             self.lbl_saved.setStyleSheet(
                 f"color: {gui_theme_color('bad')};")
             self.lbl_saved.setText(f"Write failed: {exc}")
             return False, str(exc)
-        self.lbl_saved.setStyleSheet("")
-        self.lbl_saved.setText(f"Saves to {written}")
+        # The archive is audit evidence, not the deliverable.  A failed
+        # archive copy must not turn a successful target write into a
+        # lock failure (the deliverable is already readable on disk).
+        archive_error = ""
+        try:
+            archive_copy(
+                written,
+                steps_v2.ensure_project_tree(self._model) / "exports", "")
+        except OSError as exc:
+            archive_error = str(exc)
+        self.lbl_saved.setStyleSheet(
+            f"color: {gui_theme_color('warn')};" if archive_error else "")
+        self.lbl_saved.setText(
+            f"Saves to {written}" if not archive_error else
+            f"Saves to {written}\nArchive copy failed: {archive_error}")
         self.content_changed.emit()
         return True, str(written)
 
@@ -338,21 +351,33 @@ class ApplySavePanel(QWidget):
             return None
         return self._sheet_path or self._default_sheet_path()
 
+    def set_sheet_path(self, path: str | Path | None) -> Path | None:
+        """Record an explicit MTK ICT sheet path (tests / callers)."""
+        if path is None:
+            self._sheet_path = None
+            self._refresh_sheet_export()
+            return None
+        chosen = Path(path).expanduser().absolute()
+        if chosen.suffix.lower() != ".xlsx":
+            chosen = chosen.with_suffix(".xlsx")
+        self._sheet_path = chosen
+        self.edit_sheet.setText(str(chosen))
+        return chosen
+
     def browse_sheet(self) -> bool:
         """``Browse…`` for the MTK ICT sheet: pick an ``.xlsx`` path."""
         if self._model is None:
             return False
+        try:
+            start = self._default_sheet_path()
+        except Exception:          # noqa: BLE001 - never abort Browse
+            start = _work_dir() / "MTK_ICT_sheet.xlsx"
         picked, _filter = QFileDialog.getSaveFileName(
             self, "Export MTK ICT Excel Sheet",
-            str(self._default_sheet_path()), "Excel (*.xlsx)")
+            str(start), "Excel (*.xlsx)")
         if not picked:
             return False
-        path = Path(picked)
-        if path.suffix.lower() != ".xlsx":
-            path = path.with_suffix(".xlsx")
-        self._sheet_path = path.expanduser().absolute()
-        self.edit_sheet.setText(str(self._sheet_path))
-        return True
+        return self.set_sheet_path(picked) is not None
 
     def _sheet_export_gate(self) -> tuple[bool, str]:
         """``(enabled, tooltip)`` for the MTK ICT sheet export (M185 C).
@@ -362,7 +387,7 @@ class ApplySavePanel(QWidget):
         """
         if self._model is None:
             return False, ""
-        errors = list(self._model.validate_all())
+        errors = self.validation_errors()
         if errors:
             return False, "Fix the validation findings before exporting"
         design = self._model.get_params("design_input") or {}
@@ -375,7 +400,8 @@ class ApplySavePanel(QWidget):
     def _refresh_sheet_export(self) -> None:
         """M185 C: repaint the sheet path and gate the export button."""
         try:
-            self.edit_sheet.setText(str(self._default_sheet_path()))
+            path = self._sheet_path or self._default_sheet_path()
+            self.edit_sheet.setText(str(path))
         except Exception:            # noqa: BLE001 - never block the page
             self.edit_sheet.setText("")
         enabled, reason = self._sheet_export_gate()
@@ -389,6 +415,14 @@ class ApplySavePanel(QWidget):
         """Write the four-sheet workbook, report it and round-trip it
         (M185 C).  Returns the data-row count, or ``0`` on failure."""
         if self._model is None or path is None:
+            return 0
+        errors = self.validation_errors()
+        if errors:
+            QMessageBox.warning(self, "Cannot export", "\n".join(errors))
+            return 0
+        enabled, reason = self._sheet_export_gate()
+        if not enabled:
+            QMessageBox.warning(self, "Cannot export", reason)
             return 0
         try:
             rows = export_mtk_sheet(self._model, str(path))
@@ -432,20 +466,25 @@ class ApplySavePanel(QWidget):
         """
         if self._model is None:
             return
-        errors = list(self._model.validate_all())
+        errors = self.validation_errors()
         if errors:
             QMessageBox.warning(self, "Cannot export", "\n".join(errors))
+            return
+        enabled, reason = self._sheet_export_gate()
+        if not enabled:
+            QMessageBox.warning(self, "Cannot export", reason)
             return
         try:
             default_name = default_mtk_sheet_name(self._model)
         except Exception:          # noqa: BLE001 - never abort the dialog
             default_name = "MTK_ICT_sheet.xlsx"
+        start = self._sheet_path
+        if start is None:
+            start = _work_dir() / default_name
         picked, _filter = QFileDialog.getSaveFileName(
             self, "Export MTK ICT Excel Sheet",
-            str(_work_dir() / default_name), "Excel (*.xlsx)")
+            str(start), "Excel (*.xlsx)")
         if not picked:
             return
-        path = Path(picked)
-        if path.suffix.lower() != ".xlsx":
-            path = path.with_suffix(".xlsx")
-        self.export_sheet_to(path)
+        self.set_sheet_path(picked)
+        self.export_sheet_to(self.sheet_path())

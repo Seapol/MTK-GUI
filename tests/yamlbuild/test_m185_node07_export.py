@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QFileDialog,
     QLineEdit,
+    QMessageBox,
     QPushButton,
 )
 
@@ -152,5 +153,70 @@ def test_no_ict_block_disables_the_export(qapp):
         export_btn = _widget(panel, "node07SheetExport")
         assert not export_btn.isEnabled()
         assert export_btn.toolTip() == "no ICT block in this plan"
+    finally:
+        panel.deleteLater()
+
+
+def test_target_change_moves_the_default_sheet_path(qapp, tmp_path):
+    """Choosing a YAML target moves the default sheet into its folder."""
+    panel = _panel(_valid_model())
+    try:
+        panel.set_target(tmp_path / "picked" / "plan")
+        assert panel.sheet_path() == tmp_path / "picked" / DEFAULT_SHEET
+        assert _widget(panel, "node07SheetPath").text() == \
+            str(tmp_path / "picked" / DEFAULT_SHEET)
+        # A second target change follows the same rule without refresh().
+        panel.set_target(tmp_path / "other" / "plan")
+        assert panel.sheet_path() == tmp_path / "other" / DEFAULT_SHEET
+    finally:
+        panel.deleteLater()
+
+
+def test_browsed_sheet_path_survives_refresh(qapp, tmp_path, monkeypatch):
+    """An explicit sheet path is not overwritten by the default repaint."""
+    panel = _panel(_valid_model())
+    try:
+        picked = tmp_path / "chosen" / "book"
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName",
+            staticmethod(lambda *a, **k: (str(picked), "")))
+        assert panel.browse_sheet() is True
+        assert panel.sheet_path() == picked.with_suffix(".xlsx")
+        panel.refresh()
+        assert panel.sheet_path() == picked.with_suffix(".xlsx")
+        assert _widget(panel, "node07SheetPath").text() == \
+            str(picked.with_suffix(".xlsx"))
+    finally:
+        panel.deleteLater()
+
+
+def test_export_gate_honours_the_padlock_validation(qapp):
+    """The export uses the same validation_errors() as the padlock."""
+    model = _valid_model()
+    model.set_enabled("design_input", False)
+    panel = _panel(model)
+    try:
+        export_btn = _widget(panel, "node07SheetExport")
+        assert not export_btn.isEnabled()
+        assert export_btn.toolTip() == \
+            "Fix the validation findings before exporting"
+    finally:
+        panel.deleteLater()
+
+
+def test_direct_export_refuses_an_invalid_model(qapp, tmp_path,
+                                                monkeypatch):
+    """export_sheet_to is safe when called outside the gated button."""
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox, "warning",
+        staticmethod(lambda *a, **k: warnings.append(
+            str(a[2]) if len(a) > 2 else "") or 0))
+    panel = _panel(YamlBuildModel())
+    try:
+        path = tmp_path / "must_not_exist.xlsx"
+        assert panel.export_sheet_to(path) == 0
+        assert not path.exists()
+        assert warnings
     finally:
         panel.deleteLater()

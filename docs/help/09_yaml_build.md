@@ -440,7 +440,7 @@ Wait for      login:
 Send          root
 Expect pass   #
 Expect fail   Login incorrect
-On fail       Stop
+Stop on fail  off
 ```
 
 For a firmware row, select the node 03 item and choose `Slot` (`fat` or
@@ -468,49 +468,55 @@ select the COM port before starting the run.
 
 ### Before you lock
 
-- Every console row names its `Expect pass` and, where relevant,
+- Every Capture-enabled console row names at least one of `Expect pass` /
   `Expect fail`.
-- A deliberate setup row is marked as no-verdict; it runs as SKIP and
-  never claims PASS.
-- An expected-absence row has an end line as evidence.
-- Duplicate step names and unknown dependencies are refused.
+- A Wait-only or Send-only row is a structure step; it ends as `DONE` and
+  never claims `PASS`.
+- A fail-only capture uses the Capture timeout as its end; it returns
+  `PASS` only when the unwanted message never appears.
+- Duplicate non-firmware step names are refused; firmware names may repeat.
 - A Console.serial or Console.ssh row has a channel.
 
 ### If the node refuses
 
 - `step name must not be empty` - name the selected step.
-- `duplicate step names in the sequence` - rename one of the two.
+- `duplicate step names in the sequence` - rename one of the two
+  non-firmware steps.
 - `step '<name>': Console.cli requires a command` - fill `Command`.
 - `step '<name>': ExternalGui.flash requires params.slot in ('fat',
   'oobe')` - choose `fat` or `oobe`.
-- `step '<name>': unknown dependency '<name>'` - point at an existing
-  step or remove the dependency.
-- A console row without a judge is refused at save time; add the expected
-  message or mark the row as setup-only.
+- `step '<name>': capture requires Expect pass / Expect fail` - add
+  evidence, or disable Capture for a structure step.
+- A console row without a channel is refused; choose `ser1`, `ser2`,
+  `ssh1`, … in the Channel column.
 
 ## Node 07 - Apply & Save
 
 ### What it does
 
 Node 07 is the end of the chain. It shows the generated YAML read-only, the
-validation state and the target file. There is nothing to edit on this
-node. The padlock is the only YAML write action: validate, write atomically,
-reload and check, then lock.
+validation state and the target file. There is nothing to edit on this node.
+The padlock is the only YAML write action: validate, write atomically,
+reload and check, then lock. `Browse…` chooses the target directory and file
+name; a name without `.yaml` / `.yml` gets `.yaml` appended. The target
+folder is created when missing.
 
 `YAML → MTK Excel` is a separate output. It writes the four-sheet ICT
-workbook and never writes the YAML. Export stays disabled while validation
-reports findings.
+workbook and never writes the YAML. The export is gated on the same
+validation as the padlock and is disabled when the plan has no ICT block.
 
 ### Export the MTK ICT workbook
 
 The workbook is `MTK_ICT_<CoreID>_<Product#>_<revX>.xlsx` with four
 sheets: `Info`, `R-GND`, `Voltage` and `Clock`. `Info` carries the project
-identity; the other sheets mirror the locked node 05 rows.
+identity; the other sheets mirror the locked node 05 rows. The chosen
+`.xlsx` path survives a preview refresh; `Browse…` is the only way to move
+it.
 
 ### Example
 
 ```text
-Target file: C:\MTK\config\A-96624_EVT-Proto-1.yaml
+Target file: C:\MTK\config\MTK12345_P001_MP-(Production)_rev_1.0.0_Draft.yaml
 Validation: OK
 ```
 
@@ -523,17 +529,28 @@ again.
 
 - The preview matches the intended project.
 - Validation is `OK`; a failed validation writes nothing.
-- The target folder exists and the file name is the one you want to keep.
+- The target file is the one you want to keep; its folder is created when
+  missing.
 - No test run is in progress; a running plan makes the panel read-only.
+
+The archive copy under the project `exports` folder is audit evidence. A
+failed archive copy warns but does not undo the readable target.
 
 ### If the node refuses
 
 - `Validation: <n> error(s)` - read the list, fix the named node, then
   press the padlock again.
-- `Apply failed: <reason>` - the file could not be written; the reason
+- `Not locked - no target file chosen` - `Browse…` was cancelled.
+- `Writing <name>: <reason>` - the file could not be written; the reason
   identifies the folder or file problem.
-- `YAML → MTK Excel` is grey - validation is not clean, or the workbook
-  export is not allowed for this plan.
+- `Loading <name> back: <reason>` - the written file did not reload as the
+  same plan.
+- `YAML → MTK Excel` is grey - validation is not clean (`Fix the validation
+  findings before exporting`), or the plan has no ICT block (`no ICT block
+  in this plan`).
+
+`Close` writes nothing; the preview and paths are read-only, so there are no
+edits to discard.
 
 ## After you finish
 
