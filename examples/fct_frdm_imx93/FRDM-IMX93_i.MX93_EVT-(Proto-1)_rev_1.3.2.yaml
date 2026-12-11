@@ -1791,7 +1791,7 @@ test_workflow:
         params:
           fct_serial_transfer:
             direction: pull
-            local: '{{dut_report}}'
+            local: '{{dut_report}}/fat.log'
             remote: /root/fat.log
             baud: 0
             console_baud: 115200
@@ -4405,7 +4405,7 @@ fct_test_config:
       retries: 0
       extract: ''
       action: ''
-      local: '{{dut_report}}'
+      local: '{{dut_report}}/fat.log'
       remote: /root/fat.log
       parse_summary: false
       host_cmd: ''
