@@ -732,7 +732,7 @@ def _repair_console_json(blob: str) -> str:
             if (prev and cur and cur.lstrip().startswith(prev.lstrip())
                     and not prev.lstrip().startswith(("}", "]"))
                     and not cur.lstrip().startswith(("}", "]"))
-                    and not prev.lstrip().endswith((",", "{", "[", ":"))):
+                    and not prev.lstrip().endswith(",")):
                 out[-1] = line
                 continue
         out.append(line)

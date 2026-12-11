@@ -150,6 +150,18 @@ def test_iperf_json_repairs_replayed_partial_line():
     assert _parse_iperf_mbps(text) == pytest.approx(205.34, abs=0.01)
 
 
+def test_iperf_json_repairs_fragment_cut_after_the_colon():
+    """M229: the replay can also stop right after ``:``.
+
+    Real capture had ``"omitted":`` on its own line and then the full
+    ``"omitted": false,``; the colon must not protect the fragment.
+    """
+    text = ('{\n\t"end": {\n\t\t"sum_received": {\n'
+            '\t\t\t"omitted":\n\t\t\t"omitted":\tfalse,\n'
+            '\t\t\t"bits_per_second": 220915094.14\n\t\t}\n\t}\n}')
+    assert _parse_iperf_mbps(text) == pytest.approx(220.92, abs=0.01)
+
+
 def test_iperf_done_regex_waits_for_the_root_brace():
     """M226: waiting for ``"sum_received"`` cut the JSON at the key.
 
