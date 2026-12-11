@@ -138,6 +138,18 @@ def test_iperf_json_tolerates_serial_control_noise():
     assert _parse_iperf_mbps(text) == pytest.approx(205.34, abs=0.01)
 
 
+def test_iperf_json_repairs_replayed_partial_line():
+    """M228: the console re-delivered 'cookie' before the real key line.
+
+    JSON then failed at 'Expecting : delimiter'; the block itself had a
+    complete 205 Mbps receiver summary.
+    """
+    text = ('{\n\t"connecting_to": {\n\t\t"host": "192.168.71.13"\n\t},\n'
+            '\t"cookie"\n\t"cookie": "dkbxjw",\n'
+            '\t"end": {"sum_received": {"bits_per_second": 205344162.36}}\n}')
+    assert _parse_iperf_mbps(text) == pytest.approx(205.34, abs=0.01)
+
+
 def test_iperf_done_regex_waits_for_the_root_brace():
     """M226: waiting for ``"sum_received"`` cut the JSON at the key.
 

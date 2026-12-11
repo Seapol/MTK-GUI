@@ -714,6 +714,31 @@ IPERF3_DONE_RE = r"(?m)^\}$"
 _JSON_CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f]")
 
 
+def _repair_console_json(blob: str) -> str:
+    """M228: drop a replayed partial line from a serial-captured JSON.
+
+    The console layer can deliver a line fragment twice at a 4 KB read
+    boundary ("cookie" followed by the real "cookie": "…"), which makes
+    an otherwise complete iperf3 block unparseable.  In pretty-printed
+    JSON a line only ever ends with ``,`` ``{`` ``[`` ``:`` or a closing
+    bracket; a line that is a strict prefix of the next one and ends
+    with none of those is that replay, not content.
+    """
+    out: list = []
+    for line in blob.split("\n"):
+        if out:
+            prev = out[-1].rstrip()
+            cur = line.rstrip()
+            if (prev and cur and cur.lstrip().startswith(prev.lstrip())
+                    and not prev.lstrip().startswith(("}", "]"))
+                    and not cur.lstrip().startswith(("}", "]"))
+                    and not prev.lstrip().endswith((",", "{", "[", ":"))):
+                out[-1] = line
+                continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def dut_wifi_iperf(serial, tool: str, server_ip: str, min_mbps: float,
                    duration: int = 10) -> tuple:
     """DUT-side iperf (client -> host PC server).
@@ -782,7 +807,8 @@ def _parse_iperf_mbps(text: str):
         # measured 205 Mbps block failed json.loads and the row reported
         # "no iperf measurement".  Tabs/newlines are legal JSON
         # whitespace and stay; every other C0 byte is transport noise.
-        blob = _JSON_CTRL_RE.sub("", text[start:end + 1])
+        blob = _repair_console_json(_JSON_CTRL_RE.sub(
+            "", text[start:end + 1]))
         try:
             doc = json.loads(blob)
         except ValueError:
