@@ -64,6 +64,7 @@ from mtkgui.engine.fct_vars import (
     referenced_variables,
     variable_rows,
 )
+from mtkgui.gui.theme import StyleSpec
 from mtkgui.gui.yamlbuild.command_snippet_helper import (
     PAGE_WINDOWS,
     with_snippets,
@@ -109,6 +110,16 @@ def _split_lines(text: str) -> list:
     if len(lines) == 1 and "," in lines[0]:
         lines = _split_csv(lines[0])
     return lines
+
+
+def _compact_form(parent=None) -> QFormLayout:
+    """A form whose fields keep their size hint instead of stretching to
+    the editor width (the M185 layout audit treats the stretched fields
+    as input_oversized noise)."""
+    form = QFormLayout(parent)
+    form.setFieldGrowthPolicy(
+        QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
+    return form
 
 
 def _type_label(step: FctStep) -> str:
@@ -294,7 +305,7 @@ class BuildFctSequencePanel(QWidget):
         group = QGroupBox("Selected step")
         outer = QVBoxLayout(group)
 
-        common = QFormLayout()
+        common = _compact_form()
         self.edit_name = QLineEdit()
         self.edit_category = QComboBox()
         self.edit_category.setInsertPolicy(QComboBox.NoInsert)
@@ -374,7 +385,7 @@ class BuildFctSequencePanel(QWidget):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         if template == TEMPLATE_OPERATION:
-            form = QFormLayout()
+            form = _compact_form()
             # The common Type combo is the one authoritative operation
             # selector.  Keeping a second Operation combo here let the
             # table show one op while params.op drove another; it is
@@ -416,7 +427,7 @@ class BuildFctSequencePanel(QWidget):
                 "Command run on the Host PC terminal (CMD / PowerShell)")
             self._command_box = with_snippets(
                 self.edit_command, PAGE_WINDOWS)
-            row = QFormLayout()
+            row = _compact_form()
             row.addRow("Command", self._command_box)
             self.edit_cwd = QLineEdit()
             self.edit_cwd.setPlaceholderText(
@@ -439,7 +450,7 @@ class BuildFctSequencePanel(QWidget):
             self._build_phase_group(
                 layout, "cli", wait=False, send=False, capture=True)
         elif template == TEMPLATE_MESSAGE:
-            form = QFormLayout()
+            form = _compact_form()
             self.edit_message = QLineEdit()
             self.edit_message.setPlaceholderText("Operator message body")
             self.edit_msg_wait = QLineEdit()
@@ -456,7 +467,7 @@ class BuildFctSequencePanel(QWidget):
             layout.addLayout(form)
             self._message_form = form
         elif template == TEMPLATE_TRANSFER:
-            form = QFormLayout()
+            form = _compact_form()
             self.edit_local = QLineEdit()
             self.edit_remote = QLineEdit()
             # Serial-push asset bundles are authored outside Node 06
@@ -466,7 +477,8 @@ class BuildFctSequencePanel(QWidget):
             self.edit_transfer_bundle.setWordWrap(True)
             self.edit_transfer_bundle.setTextInteractionFlags(
                 Qt.TextInteractionFlag.TextSelectableByMouse)
-            self.edit_transfer_bundle.setStyleSheet("color: #555;")
+            self.edit_transfer_bundle.setStyleSheet(
+                f"color: {StyleSpec.TEXT_DIM};")
             # Transfer is a fire-and-forget file copy: no timeout field.
             form.addRow("Bundle", self.edit_transfer_bundle)
             form.addRow("Local path", self.edit_local)
@@ -475,7 +487,7 @@ class BuildFctSequencePanel(QWidget):
             layout.addLayout(form)
             self._transfer_form = form
         elif template == TEMPLATE_EXTERNAL_GUI:
-            form = QFormLayout()
+            form = _compact_form()
             self.edit_tool = QLineEdit()
             self.edit_tool.setPlaceholderText(
                 "External tool / GUI executable path")
@@ -496,7 +508,7 @@ class BuildFctSequencePanel(QWidget):
             layout.addLayout(form)
             self._external_form = form
         elif template == TEMPLATE_WIFI:
-            form = QFormLayout()
+            form = _compact_form()
             self.edit_rf_wifi = QLineEdit()
             self.edit_rf_wifi.setPlaceholderText(
                 'RF config JSON (fct_rf), e.g. {"mode": "rssi_only"}')
@@ -508,7 +520,7 @@ class BuildFctSequencePanel(QWidget):
             self._build_phase_group(
                 layout, "wifi", wait=False, send=False, capture=True)
         elif template == TEMPLATE_BLUETOOTH:
-            form = QFormLayout()
+            form = _compact_form()
             self.edit_rf_bluetooth = QLineEdit()
             self.edit_rf_bluetooth.setPlaceholderText(
                 'RF config JSON (fct_rf), e.g. {"mode": "rssi_only"}')
@@ -540,7 +552,7 @@ class BuildFctSequencePanel(QWidget):
         widgets: dict = {}
         if wait:
             group = QGroupBox("Wait stage")
-            form = QFormLayout(group)
+            form = _compact_form(group)
             enabled = QCheckBox("Enable Wait")
             text = QLineEdit()
             text.setPlaceholderText("Wait-for pattern (literal by default)")
@@ -554,7 +566,7 @@ class BuildFctSequencePanel(QWidget):
                            wait_timeout=timeout)
         if send:
             group = QGroupBox("Send stage")
-            form = QFormLayout(group)
+            form = _compact_form(group)
             enabled = QCheckBox("Enable Send")
             text = QLineEdit()
             text.setPlaceholderText("Text sent to the console")
@@ -568,7 +580,7 @@ class BuildFctSequencePanel(QWidget):
                            send_timeout=timeout)
         if capture:
             group = QGroupBox("Capture stage")
-            form = QFormLayout(group)
+            form = _compact_form(group)
             enabled = QCheckBox("Enable Capture")
             pass_box = QPlainTextEdit()
             pass_box.setPlaceholderText("Expect pass (one per line)")
