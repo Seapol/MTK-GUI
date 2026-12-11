@@ -136,7 +136,7 @@ class TestDelayExecution:
             "console")[0]
         ctx = fe.FctContext()
         out = fe.execute_fct_step(step, ctx)
-        assert out.verdict == "PASS"
+        assert out.verdict == fe.VERDICT_DONE
         assert slept == [0.4]
         assert "Done" in out.reason
 
@@ -149,7 +149,7 @@ class TestDelayExecution:
             "console")[0]
         out = fe.execute_fct_step(step, fe.FctContext())
         assert slept == [9.0]
-        assert out.verdict == "PASS"
+        assert out.verdict == fe.VERDICT_DONE
 
 
 # ---------------------------------------------------------------- GUI

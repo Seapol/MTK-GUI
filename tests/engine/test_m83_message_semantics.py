@@ -71,9 +71,10 @@ def test_m83_yesno_no_fails_but_run_continues():
     assert runner.env.multi_console.sent == []
 
 
-def test_m83_yesno_yes_passes():
+def test_m83_yesno_yes_is_done():
+    """M201: a Message dialog answer is a completed step, not a DUT PASS."""
     runner = _runner()
-    assert _action(runner, "MessageYesNo", "yes") == "PASS"
+    assert _action(runner, "MessageYesNo", "yes") == "DONE"
 
 
 def test_m83_yesno_timeout_fails_without_stop():

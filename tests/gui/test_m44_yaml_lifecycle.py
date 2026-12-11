@@ -26,7 +26,7 @@ FCT_TEXT = yaml.safe_dump({"fct_test_config": {
         # m118: a console row without a positive judge is a save error
         {"name": "Kernel check", "channel": "ser1", "send": "uname -a",
          "timeout": 5, "expect_pass": "Linux"}]},
-    # the setup node must NOT inject Power On/Off or Fixture rows (M44)
+    # M212: node 04 re-attaches its PSU Power On/Off rows around the body
     "setup": {"power_mode": "psu", "use_fixture": True},
 }}, sort_keys=False)
 
@@ -116,8 +116,9 @@ def test_apply_save_reloads_and_gui_equals_file(window, tmp_path, qapp):
 
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     yaml_cases = doc["test_workflow"]["fct_test_cases"]
-    assert [c["name"] for c in yaml_cases] == ["Kernel check"]
-    assert window.workflow_page.fct_rows == ["Kernel check"]
+    expected = ["Power On DUT", "Kernel check", "Power Off DUT"]
+    assert [c["name"] for c in yaml_cases] == expected
+    assert window.workflow_page.fct_rows == expected
     assert window._project_path == str(path)
 
 
@@ -139,19 +140,23 @@ def test_apply_save_twice_does_not_stack(window, tmp_path, qapp):
 
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     yaml_names = [c["name"] for c in doc["test_workflow"]["fct_test_cases"]]
-    assert first == ["Kernel check"]
+    expected = ["Power On DUT", "Kernel check", "Power Off DUT"]
+    assert first == expected
     assert second == first
     assert yaml_names == second
 
 
-def test_no_auto_injected_steps_in_applied_cases(window):
-    """Iron rule: the PSU/fixture setup node never adds run-time rows."""
+def test_power_rows_are_the_only_auto_injected_steps(window):
+    """M212: node 04 adds the PSU Power On/Off envelope; the authored
+    body stays untouched and no fixture row is invented."""
     _configured(window)          # m118: the stored list must not win here
     cases, errors = window.yaml_build_page._emit_fct_sequence(
         {"fct_test_config_yaml": FCT_TEXT})
     assert errors == []
-    assert [c["name"] for c in cases] == ["Kernel check"]
-    assert not any(c.get("kind") == "op" for c in cases)
+    assert [c["name"] for c in cases] == [
+        "Power On DUT", "Kernel check", "Power Off DUT"]
+    assert [c.get("kind") for c in cases] == [
+        "op", "Console_serial", "op"]
 
 
 def test_exit_prompt_only_when_dirty(qapp):

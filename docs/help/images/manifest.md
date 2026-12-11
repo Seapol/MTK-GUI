@@ -19,6 +19,8 @@ Retake rules:
 | 9. Yaml Build Page | 05_channel_allocation.png | | |
 | 9. Yaml Build Page | 06_yaml_design_input.png | | |
 | 9. Yaml Build Page | 07_yaml_parse_nets.png | | |
+| 7. Apply and Save | 07_apply_save_concept.png | | |
+| 7. Apply and Save | 07_apply_save_window_mockup.png | | |
 | 4. Test Work Flow Page | 10_overall_flow.png | | |
 | 4. Test Work Flow Page | 11_power_rails.png | | |
 | 10. Console | 12_console.png | | |
@@ -28,6 +30,7 @@ Retake rules:
 | 15. Example Build of ICT Test Case | 15_02_spf_imported.png | | |
 | 15. Example Build of ICT Test Case | 15_03_three_files.png | | |
 | 15. Example Build of ICT Test Case | 15_04_parse_result.png | | |
+| 15. Example Build of ICT Test Case | 15_05_build_ict.png | | |
 | 6. Instruments | 15_inst_daqm907a.png | | |
 | 16. Example Build of FCT Test Case | 16_01_fct_sequence.png | | |
 | 6. Instruments | 16_inst_u2355a.png | | |

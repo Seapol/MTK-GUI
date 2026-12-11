@@ -168,14 +168,12 @@ def test_m79_error_blocks_apply_and_load(qapp, monkeypatch):
 
 # ------------------------------------------------------ rollup guard
 def test_m79_rollup_ignores_done_and_ignore():
-    """Done keeps counting as executed; Ignore stays skipped - neither
-    changes the Overall Result (operator's lexical rule)."""
+    """Done and Ignore are not DUT verdicts: only PASS makes a PASS."""
     from mtkgui.engine.policies import rollup
-    assert rollup({("ict", 0): "Done", ("fct", 0): "Ignore"}) == "PASS"
+    assert rollup({("ict", 0): "Done", ("fct", 0): "Ignore"}) is None
     assert rollup({("fct", 0): "Ignore", ("fct", 1): "Ignore"}) is None
     assert rollup({("fct", 0): "FAIL", ("fct", 1): "Ignore"}) == "FAIL"
     assert rollup({("fct", 0): "PASS", ("fct", 1): "Done"}) == "PASS"
-    # the judged sets are untouched (regression guard)
-    assert policies._JUDGED_OK == {"ict": ("PASS", "Done"),
-                                   "fct": ("PASS",)}
+    # the judged sets stay PASS-only (regression guard)
+    assert policies._JUDGED_OK == {"ict": ("PASS",), "fct": ("PASS",)}
     assert policies._JUDGED_BAD == ("FAIL", "Error")

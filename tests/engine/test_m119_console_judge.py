@@ -216,7 +216,8 @@ def test_budget_overrun_is_error(monkeypatch):
     assert "budget exceeded" in out.reason
 
 
-def test_silent_console_timeout_is_error():
+def test_silent_console_timeout_is_fail():
+    """M201: a capture timeout is a DUT FAIL, not a bench ERROR."""
     ctx, _ = make_virtual_context({"ser1": []})
     step = FctStep(
         name="no report", category="Console", type="serial", channel="ser1",
@@ -225,8 +226,8 @@ def test_silent_console_timeout_is_error():
                 "capture_enabled": True, "expect_pass_re": "NEVER_THERE",
                 "__watchdog_off": True})
     out = execute_fct_step(step, ctx)
-    assert out.verdict == VERDICT_ERROR
-    assert "no verdict within" in out.reason
+    assert out.verdict == VERDICT_FAIL
+    assert out.reason == "TIMEOUT waiting for NEVER_THERE"
 
 
 def test_output_without_the_pattern_is_still_a_dut_fail():

@@ -43,6 +43,7 @@ def console_settings():
 @pytest.fixture()
 def page(qapp):
     widget = YamlBuildPage()
+    widget.model.set_fct_test_cases([])
     yield widget
     widget.deleteLater()
 
@@ -72,6 +73,8 @@ def test_legacy_wifi_scan_without_scan_via_loads_as_dut_console(page):
     cases, errors = page._emit_fct_sequence(
         {"fct_steps_yaml": yaml.safe_dump(steps, sort_keys=False)})
     assert errors == []
-    # the DUT-console verdict name (a Host-side scan keeps the plain
-    # "Wi-Fi Scan / RSSI" name)
-    assert cases[0]["name"] == "Wi-Fi Scan / RSSI (DUT console)"
+    # M212 puts the node-04 Power On/Off rows around the authored body;
+    # judge the Wi-Fi row itself, not list position 0.
+    wifi = next(c for c in cases
+                if c["name"] == "Wi-Fi Scan / RSSI (DUT console)")
+    assert wifi["name"] == "Wi-Fi Scan / RSSI (DUT console)"

@@ -45,7 +45,7 @@ def test_rails_table_has_no_order_column(qapp):
         assert "Order" not in headers
         assert headers[3] == "Move"
         assert headers == ["Rail", "Nominal (V)",
-                           "AI channel (U2355A)", "Move", "Not tested"]
+                           "AI channel (U2355A)", "Move"]
     finally:
         panel.deleteLater()
 

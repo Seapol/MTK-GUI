@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from mtkgui.engine.fct_exec import (
+    VERDICT_DONE,
     VERDICT_PASS,
     FctContext,
     execute_fct_step,
@@ -60,11 +61,11 @@ def test_power_off_style_is_human_gate():
 
 def test_power_on_with_op_name_still_drives_instrument():
     # regression guard: a step with a concrete op name keeps the legacy
-    # instrument-gateway path (ICT-style Power On DUT)
+    # instrument-gateway path; M201 reports a completed op as DONE.
     step = _step(params={"op": "Power On DUT"})
     ctx, calls = _ctx(confirm_answer=True)
     outcome = execute_fct_step(step, ctx)
-    assert outcome.verdict == VERDICT_PASS
+    assert outcome.verdict == VERDICT_DONE
     assert len(calls["op"]) == 1
     assert calls["op"][0][0] == "Power On DUT"
 

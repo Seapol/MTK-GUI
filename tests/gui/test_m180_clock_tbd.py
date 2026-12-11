@@ -78,10 +78,11 @@ def test_typing_a_nominal_derives_the_resource_only(qapp):
         panel.deleteLater()
 
 
-def test_validate_names_the_missing_nominal(qapp):
+def test_validate_allows_a_missing_nominal(qapp):
+    """M201: a missing nominal is a weak signal, not a lock gate; the row
+    reads PASS once the measurement succeeds (no TBD)."""
     config = StationResource(check_run=True)
     config.clock_rows = [ClockRow(net="DMIC_CLK")]
     ok, message = validate(config)
-    assert ok is False
-    assert message == ("1 clock nets have no nominal frequency - type "
-                       "Nominal (kHz) or tick Not tested")
+    assert ok is True
+    assert message == ""

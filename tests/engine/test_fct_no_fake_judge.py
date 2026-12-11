@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""m118 §3: no PASS without a positive judge.
+"""m118 §3: no PASS without a judge.
 
-Three executor branches used to return PASS without matching anything
-(any output, silence after an expected-absence window, and a
-``capture_is_expected: false`` row hiding its ``expect_pass_re``).
-These tests pin the new verdicts and the two load-time rules.
+The executor must not turn arbitrary output into PASS.  A row with no
+judge at all is an ERROR; a configured fail-only row may PASS when its
+unwanted message stays absent for the capture window (M201).  These
+tests pin the verdicts and the load-time rules.
 """
 import sys
 from pathlib import Path
@@ -22,8 +22,8 @@ from mtkgui.engine.fct_exec import (
 from mtkgui.engine.yaml_validation import (SEVERITY_ERROR,
                                            validate_project_yaml)
 
-NO_JUDGE_REASON = ("no judge configured: add expect_pass_re or set "
-                   "setup_only: true")
+NO_JUDGE_REASON = ("no capture keyword configured - add Expect pass / "
+                   "Expect fail, or mark the row Not test")
 NO_JUDGE_RULE_MSG = ("row has no judge: add expect_pass_re / "
                      "expect_fail_re / capture_end_line, or set "
                      "setup_only: true")
@@ -75,24 +75,24 @@ def test_message_row_without_judge_is_error():
     assert out.reason == NO_JUDGE_REASON
 
 
-def test_expected_absence_without_end_line_is_error():
-    """A clean timeout without an End Line is not evidence any more."""
+def test_expected_absence_without_end_line_passes():
+    """A fail-only row with no End Line passes after a clean timeout."""
     ctx, _ = make_virtual_context({"ser1": ["booting", "still fine"]})
     out = execute_fct_step(
         _console_step(expect_fail_re="FATAL", capture_is_expected=False),
         ctx)
-    assert out.verdict == VERDICT_ERROR
-    assert out.reason == "expected-absence row needs capture_end_line"
+    assert out.verdict == VERDICT_PASS
+    assert out.reason == "no unwanted message within 0.2s"
 
 
 def test_expected_absence_with_end_line_still_passes():
-    """The End Line is real evidence: zero fail hits up to it -> PASS."""
+    """The End Line shortens the window: zero fail hits up to it -> PASS."""
     ctx, _ = make_virtual_context({"ser1": ["all good", "PROMPT"]})
     out = execute_fct_step(
         _console_step(expect_fail_re="ERROR", capture_is_expected=False,
                       capture_end_line="PROMPT"), ctx)
     assert out.verdict == VERDICT_PASS
-    assert out.reason == "clean window up to End Line"
+    assert out.reason == "no unwanted message before End Line"
 
 
 # ------------------------------------------------------------ validator

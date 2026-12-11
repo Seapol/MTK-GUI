@@ -161,8 +161,9 @@ def test_m78_stall_watchdog_setting_from_tools(tmp_path):
     silent2.inject_fault("no_response")
     outcome = execute_fct_step(_wait_step(0.3),
                                _ctx(silent2, [], watchdog_s=0.0))
-    # silent row, watchdog off: its own timeout fires -> still ERROR
-    assert outcome.verdict == "ERROR" and "watchdog" not in outcome.reason
+    # silent row, watchdog off: its own capture timeout fires -> FAIL
+    assert outcome.verdict == "FAIL" and "watchdog" not in outcome.reason
+    assert "TIMEOUT waiting for" in outcome.reason
 
 
 # ------------------------------------------------------ M78-4 run purity

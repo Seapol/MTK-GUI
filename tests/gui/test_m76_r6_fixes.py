@@ -100,9 +100,9 @@ def _console_ctx(channels: dict, **kw):
 # ------------------------------------------------ D1 authored row order
 _AUTHORED_STEPS = [
     {"type": "Delay", "name": "Delay - boot wait", "wait_ms": 800},
-    {"type": "Operation", "name": "Power On DUT",
+    {"type": "Operation", "name": "Reset Instruments",
      "op_kind": "op",
-     "op_params": {"type": "op", "op": "Power On DUT"}},
+     "op_params": {"type": "op", "op": "Reset Instruments"}},
     {"type": "Console_serial", "name": "Console - kernel version",
      "channel": "ser1",
      "override": {"port": "COM1"}, "send": "uname -r",
@@ -128,20 +128,24 @@ _AUTHORED_STEPS = [
 
 def test_apply_keeps_the_authored_order_and_kinds(page):
     cases = _emit(page, _AUTHORED_STEPS)
-    assert len(cases) == len(_AUTHORED_STEPS)
+    # M212 wraps the authored body in the node-04 PSU Power On/Off rows.
+    assert len(cases) == len(_AUTHORED_STEPS) + 2
     names = [c["name"] for c in cases]
-    # 1:1 positions: Delay / Operation / console / RF / serial / SFTP /
-    # cleanup - the RF group must NOT move behind the cleanup row
-    assert names[0] == "Delay - boot wait"
-    assert names[1] == "Power On DUT"
-    assert names[2] == "Console - kernel version"
-    assert names.index("Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host)") \
-        < names.index("Console - clean up")
-    assert names.index("Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host)") \
-        < names.index("Serial - push assets")
-    assert names.index("Serial - push assets") \
-        < names.index("SFTP - pull logs")
-    assert names[-1] == "Console - clean up"
+    assert names[0] == "Power On DUT"
+    assert names[-1] == "Power Off DUT"
+    body = names[1:-1]
+    # 1:1 positions inside the body: Delay / Operation / console / RF /
+    # serial / SFTP / cleanup - the RF group must NOT move behind cleanup
+    assert body[0] == "Delay - boot wait"
+    assert body[1] == "Reset Instruments"
+    assert body[2] == "Console - kernel version"
+    assert body.index("Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host)") \
+        < body.index("Console - clean up")
+    assert body.index("Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host)") \
+        < body.index("Serial - push assets")
+    assert body.index("Serial - push assets") \
+        < body.index("SFTP - pull logs")
+    assert body[-1] == "Console - clean up"
     # kind downgrades are gone
     kinds = [c["kind"] for c in cases]
     idx_delay = names.index("Delay - boot wait")
@@ -198,12 +202,10 @@ def test_console_login_fails_without_the_shell_prompt():
                     "password": "", "shell_prompt": "#",
                     "password_prompt": "pass", "timeout_s": 0.4}})
     outcome = fe.execute_fct_step(step, _console_ctx({"ser1": channel}))
-    # m119/m122: the login sequence ended in TOTAL console silence -
-    # nothing came back after the last send, so this is the platform
-    # (channel busy / dead), not a DUT defect. A DUT that answers but
-    # lacks the shell prompt is the other verdict: FAIL.
-    assert outcome.verdict == fe.VERDICT_ERROR, outcome.reason
-    assert "no verdict" in outcome.reason
+    # M201: a capture timeout is a DUT FAIL; total console silence is no
+    # longer promoted to a bench ERROR.
+    assert outcome.verdict == fe.VERDICT_FAIL, outcome.reason
+    assert "TIMEOUT waiting for #" in outcome.reason
 
 
 # ------------------------------------------- D4 capture offset per send
