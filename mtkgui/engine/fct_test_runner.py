@@ -635,15 +635,20 @@ def capture_stage(serial, pattern: str, end_line: str, expected: bool,
 
 
 
-def host_bt_address(host_runner) -> str:
-    """The host PC's own Bluetooth address (system_profiler); empty
-    when not determinable."""
-    if host_runner is None:
+def host_bt_address(host_runner=None) -> str:
+    """The host PC's own Bluetooth address; empty when not determinable.
+
+    M216: delegates to the platform-aware ``host_bt_identity`` (macOS
+    ``system_profiler``, Windows WinRT), so a Windows station no longer
+    returns an empty address on every BT L2CAP row.  ``host_runner`` is
+    kept for callers that still pass it; the identity probe owns its
+    own host command runner.
+    """
+    try:
+        from .host_platform import host_bt_identity
+        return host_bt_identity()[1]
+    except Exception:                     # noqa: BLE001 - best effort
         return ""
-    res = host_runner.run("system_profiler SPBluetoothDataType",
-                          timeout_s=15)
-    m = re.search(r"Address:\s*([0-9A-Fa-f:]{17})", "\n".join(res.lines))
-    return m.group(1) if m else ""
 
 
 def _console_probe(serial, cmd: str, expect: str, timeout: float):
@@ -791,10 +796,22 @@ def dut_bt_l2ping(serial, host_runner, count: int) -> tuple:
     PASS when 0% loss (all pings answered)."""
     addr = host_bt_address(host_runner)
     if not addr:
-        return "ERROR", "host Bluetooth address not found"
+        return "ERROR", ("BT_L2CAP_UNCONFIGURED (host Bluetooth address "
+                         "not found - open the Host PC Bluetooth adapter "
+                         "and retry)")
+    # M216: one console round-trip tells a missing bluez tool apart from
+    # a real DUT L2CAP failure.  The guard never hides the l2ping summary.
     verdict, text = _console_probe(
-        serial, f"l2ping -c {count} {addr}",
-        r"\d+ sent, \d+ received, [\d.]+% loss", count * 3.0 + 10.0)
+        serial,
+        f"command -v l2ping >/dev/null 2>&1 || "
+        f"{{ echo BT_L2CAP_TOOL_MISSING; exit 0; }}; "
+        f"l2ping -c {count} {addr}",
+        r"(BT_L2CAP_TOOL_MISSING|\d+ sent, \d+ received, [\d.]+% loss)",
+        count * 3.0 + 10.0)
+    if "BT_L2CAP_TOOL_MISSING" in text:
+        return "ERROR", ("BT_L2CAP_TOOL_MISSING (l2ping not found on the "
+                         "DUT - install bluez tools or disable the BT "
+                         "L2CAP row for this product)")
     m = re.search(r"(\d+) sent, (\d+) received, ([\d.]+)% loss", text)
     if not m:
         # m119: no l2ping summary = the command never reported anything

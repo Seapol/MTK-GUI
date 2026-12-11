@@ -24,10 +24,15 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import time
+from pathlib import Path
+
+from mtkgui import app_paths
 
 PORT = 5201
 _START_TIMEOUT_S = 6.0
+PLATFORM = os.name
 _SERVER = None
 
 
@@ -39,10 +44,35 @@ def _port_open(host: str, port: int = PORT, timeout_s: float = 0.8) -> bool:
         return False
 
 
-def _candidates() -> list:
-    names = ["iperf3", "iperf3.exe"]
+def _bundled_candidates(platform_name: str | None = None) -> list:
+    """The iperf3.exe shipped with the Windows package, in probe order.
+
+    A frozen onedir build puts the datas under ``_internal``; development
+    runs from the repo root.  The explicit env var is a lab escape hatch
+    (test a newer build without rebuilding the package), never required.
+    """
+    if (platform_name or PLATFORM) != "nt":
+        return []
+    roots = []
+    env = os.environ.get("MTKGUI_IPERF3")
+    if env:
+        roots.append(Path(env))
+    meipass = getattr(sys, "_MEIPASS", "")
+    if meipass:
+        roots.append(Path(meipass) / "tools" / "iperf3")
+    roots.append(app_paths.program_dir() / "_internal" / "tools" / "iperf3")
+    roots.append(app_paths.program_dir() / "tools" / "iperf3")
     found = []
-    for name in names:
+    for root in roots:
+        path = root if root.suffix.lower() == ".exe" else root / "iperf3.exe"
+        if path.is_file():
+            found.append(str(path))
+    return found
+
+
+def _candidates() -> list:
+    found = _bundled_candidates()
+    for name in ("iperf3", "iperf3.exe"):
         path = shutil.which(name)
         if path:
             found.append(path)
@@ -54,10 +84,18 @@ def _candidates() -> list:
             for fname in files:
                 if fname.lower() == "iperf3.exe":
                     found.append(os.path.join(root, fname))
-    return found
+    # de-dupe while keeping the bundled copy first
+    seen, unique = set(), []
+    for path in found:
+        key = os.path.normcase(os.path.abspath(path))
+        if key not in seen:
+            seen.add(key)
+            unique.append(path)
+    return unique
 
 
 def find_binary() -> str:
+    """The binary to run: bundled copy first, then PATH / WinGet."""
     cands = _candidates()
     return cands[0] if cands else ""
 

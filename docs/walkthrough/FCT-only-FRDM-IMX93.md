@@ -122,6 +122,20 @@ Release 第一次发布出来后，`fct_build.fct_test_config_yaml` 里那段嵌
 
 `prompts.fct_on` 的适配器默认文案也在同一轮修掉：`source: psu` 的台架上不再回填 "Apply the DUT main supply…"，历史文件里逐字等于该默认值的陈旧文案在载入时丢弃（操作员自己写的文案保留）。因此计划应用结果从 42 条回到 **41 条**（39 正文 + Power On + Power Off），与工程 YAML 逐条一致。
 
+### M216（2026-12-11）：iperf3 内置 + BT 三态 marker
+
+**iPerf3 不再要求机台安装。** Windows 包内置 `tools/iperf3/iperf3.exe` 与同版本 `cygwin1.dll`，打包进 `_internal/tools/iperf3/`；`iperf_server.find_binary()` 的解析顺序是：`MTKGUI_IPERF3` 环境变量 → `_internal/tools/iperf3` → 程序目录 `tools/iperf3` → PATH → WinGet。机台部署不再需要下载或指定路径；实验室要换别的 build 时用环境变量覆盖。许可证与 SHA256 记录在 `tools/iperf3/README.md`。
+
+**BT L2CAP 行改成三态。** 原 shell 只有 `BT_L2CAP_UNCONFIGURED / OK / FAIL`，而 `expect_fail_re` 只认 `BT_L2CAP_FAIL`；一旦 Host 地址为空或 DUT 没有 `l2ping`，这一行会静默等到 30 s 超时才报 ERROR。现在：
+
+- Host 地址为空或模板未渲染（含 `{` / `}`）→ 输出 `BT_L2CAP_UNCONFIGURED` **并同时输出** `BT_L2CAP_FAIL`，立即判 FAIL，日志保留原因；
+- DUT 上 `command -v l2ping` 失败 → 输出 `BT_L2CAP_TOOL_MISSING` **并同时输出** `BT_L2CAP_FAIL`；
+- 正常 `l2ping` 有 `bytes from` → `BT_L2CAP_OK`；无回包 → `BT_L2CAP_FAIL`；
+- 引擎侧 `dut_bt_l2ping` 用一次 console round-trip 完成“工具存在性 + ping”两件事，不再依赖 macOS 专用的 `system_profiler`；Host 地址改走跨平台的 `host_bt_identity()`（macOS `system_profiler`、Windows WinRT）；
+- `precheck/01_system_check.sh` 单独报告 `l2ping=present|missing`，`bt_conn.sh` 也先做同样的三态判断；这两处只做日志提示，**没有**自动把 BT 行从计划里删掉。
+
+首件策略不变：先用首片 DUT 跑一次，若日志出现 `BT_L2CAP_TOOL_MISSING`，说明该产品镜像没带 bluez 工具，正式计划关闭/删除 BT L2CAP 行；若出现 `BT_L2CAP_UNCONFIGURED`，先修 Host 蓝牙地址；只有 `BT_L2CAP_FAIL`（有 `l2ping`、地址有效、无回包）才按 DUT 链路失败处理。
+
 
 ## 7. 复现
 
@@ -137,5 +151,5 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_fct_only_plan.py
 1. 把 `COM4` 改成实际枚举到的口；填 Router PSK 与 BT MAC。
 2. `assets_FRDM-IMX93/` 下的 `load_rf_drivers.sh`、`connect_wifi.sh`、`frdm_imx93_board_test.zip` 必须存在，否则 Y06 serial_put 会失败。
 3. 先单步跑 Y01–Y03（上电、等 login、提权），再整段跑；Y39 取回的 `fat.log` 会进 DUT report。
-4. Wi-Fi 的 `iperf3` server 由 MTK 在每行开始前自动拉起（复用健康的 5201 监听，否则启动 `iperf3 -s`；下一次 iperf 行会重启，应用退出时关闭），Host 只需装好 `iperf3` 并拥有计划里的 `192.168.71.8`；找不到二进制时该行报 ERROR `iperf server unavailable`，不判 DUT FAIL。
-5. BT 的 `l2ping` **没有** preflight 自动检查：`precheck/01_system_check.sh` 只看 `hci0` 是否存在，`bt_conn.sh` 也是直接调用 `l2ping`。接板前需人工在 DUT 上确认 `l2ping -c 1 <host_bd_addr>` 能返回 `bytes from`，并确认 Host 蓝牙可被发现/配对。
+4. Wi-Fi 的 `iperf3` server 由 MTK 在每行开始前自动拉起（复用健康的 5201 监听，否则启动 `iperf3 -s`；下一次 iperf 行会重启，应用退出时关闭）。Windows 包已内置 `iperf3.exe` + `cygwin1.dll`，Host 无需安装 iperf3，只需拥有计划里的 `192.168.71.8`；找不到二进制时该行报 ERROR `iperf server unavailable`，不判 DUT FAIL。
+5. BT 的 `l2ping` 仍**不做**自动 preflight：首片 DUT 跑一次，按日志里的 `BT_L2CAP_TOOL_MISSING` / `BT_L2CAP_UNCONFIGURED` / `BT_L2CAP_FAIL` 三态决定正式计划是否保留该行。`precheck/01_system_check.sh` 会额外打印 `l2ping=present|missing` 供留档，但不会替操作员改计划。

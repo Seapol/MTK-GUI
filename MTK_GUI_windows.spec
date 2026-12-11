@@ -72,6 +72,9 @@ datas = [
     ('resources', 'resources'),
     # M46: the project-assets TEMPLATE ships inside _internal/assets.
     ('assets', 'assets'),
+    # M216: the host-side iperf3 server ships with the package so a
+    # station needs no separate download / PATH setup.
+    ('tools/iperf3', 'tools/iperf3'),
     ('docs/help', 'docs/help'),
 ]
 

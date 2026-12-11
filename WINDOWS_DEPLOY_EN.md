@@ -373,7 +373,7 @@ No GPIB card? Use a USB-to-GPIB adapter (e.g. Keysight 82357B) — it needs the 
 | **Keysight IO Libraries Suite** (VISA + **Connection Expert** + GPIB/USB drivers) | any GPIB or USB instrument — recommended on every station | install **before** plugging instruments in, so drivers bind on first enumeration. Then open Connection Expert, confirm each instrument is listed, and query `*IDN?` on all of them — the fastest proof that the instrument layer works |
 | USB-to-serial driver | DUT behind a USB-serial cable | FTDI / CP210x install themselves on Win10/11; CH340 usually needs a manual driver |
 | VC++ Redistributable x64 | the exe reports a missing DLL | install once |
-| `iperf3.exe` | a Wi-Fi throughput step is enabled | drop beside `MTK_GUI.exe` or into `C:\Windows\` |
+| `iperf3.exe` | a Wi-Fi throughput step is enabled | **nothing to install** — the package ships iperf 3.22.1 under `_internal\tools\iperf3\` (exe + `cygwin1.dll`). The resolver prefers that copy, then falls back to `PATH` / WinGet; `MTKGUI_IPERF3` can point at another build for a lab check |
 | **`lswifi`** | the plan runs `Wifi_Scan` — required on every such station | `pip install lswifi`, then get its `Scripts` directory onto `PATH`: the packaged exe calls `lswifi` through the shell, so a missing PATH shows up as "Wifi_Scan always fails". Verify from a **new** terminal with `lswifi --help` |
 | Bluetooth host stack | any BT step | **nothing to install** — BLE scanning uses Windows WinRT (`BluetoothLEAdvertisementWatcher`) via the bundled `bleak`; only a BLE radio and Windows 10+ are needed. Classic pairing is not used |
 | WLAN AutoConfig service | any Wi-Fi step | built into Windows, must be running and not disabled by policy |
@@ -477,7 +477,7 @@ No GPIB card? Use a USB-to-GPIB adapter (e.g. Keysight 82357B) — it needs the 
 | Instrument rows all report **Error** on Run | no gateway — Tools → Connect all before Run (section 7.4) |
 | One instrument silent while others answer | wrong VISA string, or the interface sits on a different board number. Compare with Connection Expert |
 | USB instrument invisible after plugging | IO Libraries Suite was installed *after* the device was attached; replug, or re-run its driver install |
-| Throughput step fails parsing output | non-English locale, or `iperf3.exe` not reachable from the exe folder |
+| Throughput step fails parsing output | non-English locale, or the bundled `iperf3.exe` / `cygwin1.dll` was removed from `_internal\tools\iperf3\`; restore both files from the package |
 | `Wifi_Scan` reports "lswifi output is not valid JSON" or command not found | `lswifi` missing, or its `Scripts` dir not on the `PATH` the exe inherits. `pip install lswifi`, open a new terminal, confirm `lswifi --help`, rerun |
 | `BT_RSSI` finds nothing | classic-only radio, Bluetooth off / Airplane mode, or no BLE advertiser in range — the test reads advertisements, it does not pair |
 | Wi-Fi scan empty now and then | adapter power saving. Device Manager → WLAN adapter → Power Management → clear "Allow the computer to turn off this device" |

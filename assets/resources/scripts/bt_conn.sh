@@ -6,8 +6,23 @@
 # Usage: sh bt_conn.sh <host_bt_name> <host_bd_addr> [count]
 
 HOST_NAME="${1:-HostPC}"
-HOST_ADDR="${2:-AA:BB:CC:DD:EE:FF}"
+HOST_ADDR="${2:-}"
 COUNT="${3:-4}"
+
+# M216: first-article triage - a missing host address / bluez tool must
+# be distinguishable from a real DUT L2CAP failure.
+case "$HOST_ADDR" in
+    ""|*"{"*|*"}"*)
+        echo "BT_L2CAP_UNCONFIGURED host_bd_addr='$HOST_ADDR'"
+        echo "BT_L2CAP_FAIL"
+        exit 2
+        ;;
+esac
+if ! command -v l2ping >/dev/null 2>&1; then
+    echo "BT_L2CAP_TOOL_MISSING (install bluez tools or disable this row)"
+    echo "BT_L2CAP_FAIL"
+    exit 2
+fi
 
 # Wait for hci0 (probe first; the BT prepare step may have loaded it)
 for i in 1 2 3 4 5; do

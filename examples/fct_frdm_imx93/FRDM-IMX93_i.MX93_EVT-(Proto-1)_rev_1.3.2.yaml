@@ -802,9 +802,7 @@ test_workflow:
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: sh -c 'P="{{host_bt_addr}}"; if echo "$P" | grep -q "{"; then 
-            echo BT_L2CAP_UNCONFIGURED; elif l2ping -c 10 "$P" 2>&1 | grep -q 
-            "bytes from"; then echo BT_L2CAP_OK; else echo BT_L2CAP_FAIL; fi'
+          send: sh -c 'P="{{host_bt_addr}}"; if echo "$P" | grep -q "{"; then echo BT_L2CAP_UNCONFIGURED; echo BT_L2CAP_FAIL; elif ! command -v l2ping >/dev/null 2>&1; then echo BT_L2CAP_TOOL_MISSING; echo BT_L2CAP_FAIL; elif l2ping -c 10 "$P" 2>&1 | grep -q "bytes from"; then echo BT_L2CAP_OK; else echo BT_L2CAP_FAIL; fi'
   - name: 'FAT: Root privilege'
     enable: true
     wait_ms: 100

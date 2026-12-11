@@ -27,3 +27,11 @@ if command -v hcitool >/dev/null 2>&1 && hcitool dev | grep -q "$BT_IF"; then
 else
     echo "PRECHECK_FAIL bt_if=$BT_IF missing (load drivers step required)"
 fi
+
+# M216: l2ping is a separate prerequisite; report it independently so a
+# missing bluez tool is never mistaken for a DUT L2CAP defect.
+if command -v l2ping >/dev/null 2>&1; then
+    echo "PRECHECK_OK l2ping=present"
+else
+    echo "PRECHECK_FAIL l2ping=missing (BT_L2CAP_TOOL_MISSING)"
+fi

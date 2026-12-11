@@ -104,3 +104,6 @@ projects/
 
 # packaging: build stamp written beside the exe
 _build_version.txt
+
+# bundled station tool: the iperf3.exe is a runtime dependency
+!tools/iperf3/*.exe
