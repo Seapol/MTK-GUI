@@ -25,14 +25,20 @@
 |---|---|---|---|
 | SXOSC_EXTAL | C820.1 | DAQM907A TOT（0~100 kHz） | 32.768 kHz（BOM QZ1 + 名称 SXOSC） |
 
-其余 19 条保持 SE Clock 行、**不分配任何通道**（`out of range` 或不分配），因此不进 05 序列：
+其余 19 条保持 SE Clock 行、**不分配任何通道**，因此不进 05 序列。逐条复核如下：
 
-| net | 频率证据 | 为什么不分 |
-|---|---|---|
-| CLK_40M / R_CLK_40M | 名字 40M | 40 MHz > 6 MHz 计数器上限 |
-| R_CLK_OSC_125M / DUT_AUXCLKIN | 名字 125M、BOM Y2 = 125 MHz OSC | 125 MHz，超量程 |
-| R_OSC_CLK_12P288M / CODEC_SYS_MCLK | 名字 12P288M；BOM U148 codec 8–27 MHz | 12.288 MHz，超量程 |
-| XTAL / EXTAL / SXOSC_XTAL 等 | 名字不带频率 | 无法证明落在哪档量程 |
+| 分组 | net | 频率证据 | 04 处理 |
+|---|---|---|---|
+| 明确 > 6 MHz | CLK_40M / R_CLK_40M | 名字 40M | `out of range`，40 MHz 超计数器上限 |
+| 明确 > 6 MHz | R_CLK_OSC_125M / DUT_AUXCLKIN | 名字 125M、BOM Y2 = 125 MHz OSC | `out of range`，125 MHz 超量程 |
+| 明确 > 6 MHz | R_OSC_CLK_12P288M / CODEC_SYS_MCLK | 名字 12P288M；BOM Y8 = 12.288 MHz | `out of range`，12.288 MHz 超量程 |
+| 12 MHz 晶振 | FT1_OSCI / FT1_OSCO | BOM Y9 = 12 MHz | 无通道，超 6 MHz |
+| 25 MHz 晶振 | XTAL_XA / XTAL_XA-2 / XTAL_XB / XTAL_XB-2 | BOM Y4/Y5 = 25 MHz | 无通道，超 6 MHz |
+| 无独立频率证据 | EXTAL / EXTAL_OPT / XTAL / XTAL_OPT | 名字不带频率 | 无法证明落在 ≤6 MHz，留空不分配 |
+| 无独立频率证据 | DUT_AUXCLKOUT1 / FSS_CLKOUT | 输出时钟，无 nominal | 留空不分配 |
+| 同一晶振的另一脚 | SXOSC_XTAL | QZ1 的另一脚，32.768 kHz | 与 SXOSC_EXTAL 同一颗晶振，不重复占 TOT |
+
+**结论：剩下 19 条里没有第二个“独立、有频率证据、且低于 6 MHz”的单端时钟。** `SXOSC_XTAL` 虽然也是 32.768 kHz，但它和 `SXOSC_EXTAL` 是同一颗 QZ1 晶振的两个脚，只保留一个 32.768 kHz 测试点，避免重复占 TOT 通道。其余 18 条只保留 SE Clock 归类，没有合适资源，05 不生成时钟测试行。
 
 这一版把"归类"和"分配"彻底拆开了：02 不会因为频率高就把时钟丢进 Other，04 也不会为了凑满 3 个通道把 40 MHz 塞进 100 kHz 的 TOT。
 
