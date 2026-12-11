@@ -41,6 +41,30 @@ class HostCliError(RuntimeError):
     """The command template is malformed / placeholders unresolved."""
 
 
+def decode_output(raw: bytes, fallback: str | None = None) -> str:
+    """Decode one command-output line without assuming a single codec.
+
+    Localized Windows console tools are inconsistent: ``netsh`` emits
+    UTF-8 on this host while ``ping`` emits the OEM code page (936 on a
+    Simplified-Chinese machine).  The GUI process runs in UTF-8 mode, so
+    the old ``text=True`` pipe decoded ping output as UTF-8 and turned
+    ``丢失`` into replacement characters, which silently broke every
+    loss-percent regex.  Try UTF-8 first (scripts, netsh), then the OEM
+    code page (ping/ipconfig and the rest of the console tools).
+    """
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    encoding = fallback or ("oem" if os.name == "nt" else "")
+    if encoding:
+        try:
+            return raw.decode(encoding)
+        except (UnicodeDecodeError, LookupError):
+            pass
+    return raw.decode("utf-8", errors="replace")
+
+
 def render_template(template: str, params: dict) -> str:
     """Substitute ``{{name}}`` placeholders from `params`.
 
@@ -152,8 +176,7 @@ class HostCliRunner:
             command, shell=True, cwd=cwd or None, env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE if split_stderr
-            else subprocess.STDOUT,
-            text=True, errors="replace")
+            else subprocess.STDOUT)
 
         lines: list = []
         err_lines: list = []
@@ -165,25 +188,28 @@ class HostCliRunner:
         err = proc.stderr
 
         def _pump(stream, sink, prefix=""):
-            for line in stream:
+            for raw in stream:
+                line = decode_output(raw)
                 sink.append(f"{prefix}{line.rstrip(chr(13) + chr(10))}"
                             if prefix else line.rstrip("\r\n"))
 
         def _pump_chars(stream, sink, prefix=""):
             """Idle mode: update the clock on every character."""
-            buf = ""
+            buf = b""
             while True:
                 char = stream.read(1)
                 if not char:
                     break
                 last_output[0] = time.monotonic()
-                if char == "\n":
-                    sink.append(f"{prefix}{buf}" if prefix else buf)
-                    buf = ""
-                elif char != "\r":
+                if char == b"\n":
+                    line = decode_output(buf)
+                    sink.append(f"{prefix}{line}" if prefix else line)
+                    buf = b""
+                elif char != b"\r":
                     buf += char
             if buf:
-                sink.append(f"{prefix}{buf}" if prefix else buf)
+                line = decode_output(buf)
+                sink.append(f"{prefix}{line}" if prefix else line)
 
         pump = _pump_chars if idle_timeout else _pump
         t_out = threading.Thread(target=pump, args=(out, lines),

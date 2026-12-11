@@ -10,6 +10,7 @@ import pytest
 from mtkgui.engine.host_cli import (
     HostCliError,
     HostCliRunner,
+    decode_output,
     extract_items,
     judge_keywords,
     render_template,
@@ -61,6 +62,26 @@ def test_extract_items_first_match_wins():
 
 def test_extract_items_missing_is_absent():
     assert extract_items(["nothing"], {"x": r"(\d+)"}) == {}
+
+
+# ------------------------------------------------------------- decoding
+def test_decode_output_prefers_utf8():
+    line = decode_output("系统上有 1 个接口".encode("utf-8"))
+    assert line == "系统上有 1 个接口"
+
+
+def test_decode_output_falls_back_to_oem_codepage():
+    """M225: a Chinese Windows ping line is GBK on the OEM code page.
+
+    Decoding it as UTF-8 used to replace '丢失' with U+FFFD, so the
+    loss regex never matched and a healthy link reported 100% loss.
+    """
+    raw = ("    数据包: 已发送 = 2，已接收 = 2，丢失 = 0 (0% 丢失)，"
+           .encode("gbk"))
+    line = decode_output(raw, fallback="gbk")
+    assert "丢失 = 0" in line
+    loss_re = r"\((\d+(?:\.\d+)?)% ?(?:loss|丢失)\)"
+    assert extract_items([line], {"loss_pct": loss_re}) == {"loss_pct": "0"}
 
 
 # ------------------------------------------------------------- runner real
