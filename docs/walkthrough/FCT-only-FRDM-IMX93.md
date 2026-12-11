@@ -137,4 +137,5 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_fct_only_plan.py
 1. 把 `COM4` 改成实际枚举到的口；填 Router PSK 与 BT MAC。
 2. `assets_FRDM-IMX93/` 下的 `load_rf_drivers.sh`、`connect_wifi.sh`、`frdm_imx93_board_test.zip` 必须存在，否则 Y06 serial_put 会失败。
 3. 先单步跑 Y01–Y03（上电、等 login、提权），再整段跑；Y39 取回的 `fat.log` 会进 DUT report。
-4. Wi-Fi 的 `iperf3` 需要 Host 侧起 server（`192.168.71.8`），BT 需要 `l2ping` 可用。
+4. Wi-Fi 的 `iperf3` server 由 MTK 在每行开始前自动拉起（复用健康的 5201 监听，否则启动 `iperf3 -s`；下一次 iperf 行会重启，应用退出时关闭），Host 只需装好 `iperf3` 并拥有计划里的 `192.168.71.8`；找不到二进制时该行报 ERROR `iperf server unavailable`，不判 DUT FAIL。
+5. BT 的 `l2ping` **没有** preflight 自动检查：`precheck/01_system_check.sh` 只看 `hci0` 是否存在，`bt_conn.sh` 也是直接调用 `l2ping`。接板前需人工在 DUT 上确认 `l2ping -c 1 <host_bd_addr>` 能返回 `bytes from`，并确认 Host 蓝牙可被发现/配对。
