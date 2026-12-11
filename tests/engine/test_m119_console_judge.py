@@ -127,6 +127,17 @@ def test_iperf_text_summary_with_real_transfer_is_used():
     assert _parse_iperf_mbps(SUMMARY + "\n") == pytest.approx(255.0)
 
 
+def test_iperf_json_tolerates_serial_control_noise():
+    """M227: the real rack injects a backspace/escape byte inside a string.
+
+    A complete 205 Mbps result then failed json.loads with 'Invalid
+    control character' and the row reported no measurement.
+    """
+    text = ('{"system_info": "Linux\x08imx93frdm", '
+            '"end": {"sum_received": {"bits_per_second": 205344162.36}}}')
+    assert _parse_iperf_mbps(text) == pytest.approx(205.34, abs=0.01)
+
+
 def test_iperf_done_regex_waits_for_the_root_brace():
     """M226: waiting for ``"sum_received"`` cut the JSON at the key.
 

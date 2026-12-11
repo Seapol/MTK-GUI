@@ -709,6 +709,10 @@ def dut_default_gateway(serial) -> str:
 #: 178 Mbps link was reported as "no iperf measurement".
 IPERF3_DONE_RE = r"(?m)^\}$"
 
+#: M227: C0 bytes the serial transport injects into otherwise valid JSON.
+#: Tab (0x09) and newline (0x0a) are legal JSON whitespace and excluded.
+_JSON_CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f]")
+
 
 def dut_wifi_iperf(serial, tool: str, server_ip: str, min_mbps: float,
                    duration: int = 10) -> tuple:
@@ -772,7 +776,13 @@ def _parse_iperf_mbps(text: str):
     text = normalize_console_text(text or "")
     start, end = text.find("{"), text.rfind("}")
     if start >= 0 and end > start:
-        blob = text[start:end + 1]
+        # M227: the serial line inserts stray C0 control bytes (backspace
+        # and escape noise land inside "system_info" on the real rack).
+        # JSON forbids raw control characters inside strings, so a
+        # measured 205 Mbps block failed json.loads and the row reported
+        # "no iperf measurement".  Tabs/newlines are legal JSON
+        # whitespace and stay; every other C0 byte is transport noise.
+        blob = _JSON_CTRL_RE.sub("", text[start:end + 1])
         try:
             doc = json.loads(blob)
         except ValueError:
