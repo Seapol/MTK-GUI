@@ -702,6 +702,14 @@ def dut_default_gateway(serial) -> str:
         return ""
 
 
+#: M226: iperf3 ``-J`` pretty-prints the JSON over many lines; the root
+#: object closes with a brace at column 0.  Waiting for ``"sum_received"``
+#: alone stopped the capture at the KEY, before its bitrate and the
+#: closing braces arrived, so ``json.loads`` always failed and a healthy
+#: 178 Mbps link was reported as "no iperf measurement".
+IPERF3_DONE_RE = r"(?m)^\}$"
+
+
 def dut_wifi_iperf(serial, tool: str, server_ip: str, min_mbps: float,
                    duration: int = 10) -> tuple:
     """DUT-side iperf (client -> host PC server).
@@ -721,7 +729,7 @@ def dut_wifi_iperf(serial, tool: str, server_ip: str, min_mbps: float,
         # `-O 1 -J` (measured: RC=124, JSON error "interrupt - the
         # client has terminated"), which is the tool, not the DUT.
         cmd = f"iperf3 -c {server_ip} -p 5201 -t {duration} -J"
-        expect = r'"sum_received"'
+        expect = IPERF3_DONE_RE
     else:                                   # iperf2
         cmd = f"iperf -c {server_ip} -t {duration} -i 1"
         expect = r"\d+\.\d+\s+[MG]bits/sec"

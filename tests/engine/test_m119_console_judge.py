@@ -20,6 +20,7 @@ FAIL - whenever nothing ran.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -34,6 +35,7 @@ from mtkgui.engine.fct_exec import (
     make_virtual_context,
 )
 from mtkgui.engine.fct_test_runner import (
+    IPERF3_DONE_RE,
     _parse_iperf_mbps,
     dut_wifi_iperf,
     match_expectation,
@@ -123,6 +125,22 @@ def test_iperf_receiver_with_zero_transfer_is_not_a_measurement():
 
 def test_iperf_text_summary_with_real_transfer_is_used():
     assert _parse_iperf_mbps(SUMMARY + "\n") == pytest.approx(255.0)
+
+
+def test_iperf_done_regex_waits_for_the_root_brace():
+    """M226: waiting for ``"sum_received"`` cut the JSON at the key.
+
+    The DUT emitted a full 178 Mbps result, but the capture stopped at
+    the key's line, json.loads saw an unclosed object, and the row was
+    reported as "no iperf measurement".
+    """
+    truncated = ('{\n\t"end": {\n\t\t"sum_received": {\n'
+                 '\t\t\t"bits_per_second": 177992295.98,\n')
+    assert re.search(IPERF3_DONE_RE, truncated) is None
+    full = (truncated + '\t\t\t"sender": true\n\t\t}\n'
+            '\t}\n}\nroot@imx93frdm:~/fct_assets# ')
+    assert re.search(IPERF3_DONE_RE, full)
+    assert _parse_iperf_mbps(full) == pytest.approx(177.99, abs=0.1)
 
 
 # --------------------------------------------- C/D: tri-state verdict shape
