@@ -109,10 +109,18 @@ Release 第一次发布出来后，`fct_build.fct_test_config_yaml` 里那段嵌
 
 `yaml_build_page._emit_fct_sequence` 增加 `_apply_power_rows()`：从节点 04 的 station 重新生成 `Power On DUT` / `Power Off DUT`，机制与节点 06 进入时的 `power_paths.fct_head_steps / fct_tail_steps` 完全相同；只替换 `power_source == "node04"` 的行，ICT-only（完全没有 FCT 行）不注入。用本计划实测：**38 条 → 41 条**。
 
-同一路径还剩两处待定（写在这里，未改）：
+### M215（2026-12-11）：Deploy 行按配置自动派生
 
-- 计划里的 `prompts.fct_on` 是适配器时代的默认文案（`source: psu` 时本应为空），因此多出一条"Apply the DUT main supply…"人工 Go 提示行；要么重建计划时清空，要么改成 PSU 模式不出提示行。
-- `Deploy test assets to DUT`（serial_put）仍不会自动生成：执行器只在步骤带 `fct_serial_push` 时才推文件，而唯一的自动生成规则要求存在名字含 `login` 的 console 行，这个项目没有该行。接板前需在序列里显式补这一行，或改插入规则。
+`build_fct_steps` 不再用"行名里有没有 login"做锚点。现在的规则：
+
+- `console.serial_deploy` 打开且文件列表非空时，自动生成一行 `Deploy test assets to DUT`（`serial_put` + `fct_serial_push`，带 `deploy_source: config` 标记）；
+- 位置优先落在"创建目标目录"那一行之后（本计划是 `mkdir -p /root/fct_assets`），没有该行时落在登录/启动前导之后、第一条真实测试之前；
+- 序列里已有手写 Deploy 行时不重复生成；
+- 节点 06 把派生行当普通行显示、可审查；开关打开但文件列表为空或缺 Local/Remote 时给黄色提示条，不再静默。
+
+实测本计划：正文 **39 条**（含 Deploy，位于 `Prepare asset dir` 与 `Load RF drivers` 之间），工程 YAML 的 41 条与之一致。
+
+`prompts.fct_on` 的适配器默认文案也在同一轮修掉：`source: psu` 的台架上不再回填 "Apply the DUT main supply…"，历史文件里逐字等于该默认值的陈旧文案在载入时丢弃（操作员自己写的文案保留）。因此计划应用结果从 42 条回到 **41 条**（39 正文 + Power On + Power Off），与工程 YAML 逐条一致。
 
 
 ## 7. 复现

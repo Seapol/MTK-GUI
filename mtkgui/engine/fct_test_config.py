@@ -2110,7 +2110,10 @@ def _serial_deploy_step(c: "ConsoleCfg", channel_key: str) -> "FctStep":
         name="Deploy test assets to DUT",
         category=CATEGORY_TRANSFER, type="serial_put",
         channel=channel_key, timeout_s=300.0,
-        params={"fct_serial_push": {"files": files}})
+        params={"fct_serial_push": {"files": files},
+                # M215: marks a row derived from console.serial_deploy,
+                # so a rebuild can tell it from a hand-authored push
+                "deploy_source": "config"})
 
 
 def _rf_driver_step(cfg: FctTestConfig, channel_key: str) -> "FctStep":
@@ -2283,6 +2286,60 @@ def _bt_subtest_steps(cfg: FctTestConfig, subtest: str,
     return []
 
 
+_PROLOGUE_WORDS = ("boot", "login", "password", "acquire", "root shell",
+                   "shell prompt", "wait for prompt", "log in",
+                   "prepare", "mkdir", "mount", "asset dir")
+
+
+def _is_console_prologue(cmd) -> bool:
+    """A login / boot / shell row that must run before asset deployment.
+
+    M215: the deploy row used to anchor on a row whose NAME contained
+    ``login``.  FRDM-IMX93 calls it "Acquire root shell", so the push
+    silently disappeared.  Detection now looks at the row's meaning
+    (wait for ``login:`` / password, acquire a shell), not one word.
+    """
+    kind = str(getattr(cmd, "kind", "") or "")
+    if kind in (KIND_WIFI_TEST, KIND_BT_TEST):
+        return False
+    name = str(getattr(cmd, "name", "") or "").lower()
+    expect = str(getattr(cmd, "expect_pass", "") or "").lower()
+    if any(word in name for word in _PROLOGUE_WORDS):
+        return True
+    if "login:" in expect or "password:" in expect:
+        return True
+    return False
+
+
+def _deploy_insert_index(commands: list, files: list | None = None) -> int:
+    """Index BEFORE which the derived Deploy row belongs.
+
+    First choice: right after the row that creates the deploy target
+    directory (``mkdir -p /root/fct_assets`` in the FRDM plan).  That row
+    exists because a fresh DUT has no folder to push into, so the push
+    must follow it.  Otherwise: after the leading boot / login / shell
+    prologue and before the first real test row.
+    """
+    import posixpath
+
+    remote_dirs = set()
+    for entry in files or []:
+        remote = str((entry or {}).get("remote") or "").strip()
+        parent = posixpath.dirname(remote)
+        if parent and parent != "/":
+            remote_dirs.add(parent)
+    for index, cmd in enumerate(commands):
+        send = str(getattr(cmd, "send", "") or "")
+        if not send:
+            continue
+        if any(directory in send for directory in remote_dirs):
+            return index + 1
+    for index, cmd in enumerate(commands):
+        if not _is_console_prologue(cmd):
+            return index
+    return len(commands)
+
+
 def build_fct_steps(cfg: FctTestConfig,
                     channel_key: str = "ser1",
                     include_fallback: bool = True,
@@ -2309,6 +2366,13 @@ def build_fct_steps(cfg: FctTestConfig,
         and cfg.wifi.driver_load_cmd.strip())
     expanded: set = set()         # (kind, rf_subtest) reference rows seen
     rf_prologue_done = False      # RF driver load emitted once
+    # M215: one derived Deploy row per sequence - configured files only,
+    # placed after the boot / login / shell prologue (never anchored on
+    # the literal word "login" again).
+    deploy_files = [f for f in (c.serial_deploy_files or []) if f]
+    deploy_at = (_deploy_insert_index(c.test_commands, deploy_files)
+                 if (c.serial_deploy and deploy_files) else None)
+    deploy_done = False
 
     def _emit_rf(family: str, sub_steps: list) -> None:
         """Append RF sub-steps, emitting the one-time driver load before
@@ -2332,7 +2396,10 @@ def build_fct_steps(cfg: FctTestConfig,
     # console difference is that a bare-metal DUT has no SSH/SFTP
     # transport; RF stays RSSI-only.  (M36: no master switch - the rows
     # themselves are the source of truth.)
-    for cmd in c.test_commands:
+    for index, cmd in enumerate(c.test_commands):
+        if deploy_at is not None and not deploy_done and index == deploy_at:
+            steps.append(_serial_deploy_step(c, channel_key))
+            deploy_done = True
         kind = str(getattr(cmd, "kind", "") or "")
         if kind in (KIND_WIFI_TEST, KIND_BT_TEST):
             subtest = str(getattr(cmd, "rf_subtest", "") or "")
@@ -2350,11 +2417,10 @@ def build_fct_steps(cfg: FctTestConfig,
             cmd, channel_key, c.ssh_host, c.ssh_username,
             c.scripts_local_dir, c.scripts_remote_dir,
             c.pull_remote_dir, c.pull_local_dir, c.baudrate))
-        # Serial asset provisioning right after the login (a fresh DUT
-        # has no scripts / board-test package; no SSH yet).
-        if c.serial_deploy and "login" in str(
-                getattr(cmd, "name", "")).lower():
-            steps.append(_serial_deploy_step(c, channel_key))
+    # M215: deploy after the prologue / before the first real test row
+    if deploy_at is not None and not deploy_done:
+        steps.append(_serial_deploy_step(c, channel_key))
+        deploy_done = True
     # Backward-compatible fallback: enabled RF sub-tests with NO reference
     # row still expand after the console body in the old fixed order.
     # M76/D1: the M50 emitter disables this block for its prefix builds

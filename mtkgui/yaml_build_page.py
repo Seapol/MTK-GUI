@@ -112,6 +112,19 @@ GATING_LEVEL_TITLE: dict[str, str] = {
 }
 
 
+def _param_text(value) -> str:
+    """A text parameter that a Release plan stores as a line list.
+
+    M215: ``publish()`` writes long YAML parameters as ``splitlines()``;
+    reading them back with ``str(list)`` produced a Python repr (valid
+    YAML flow sequence, but not a mapping) and crashed the legacy FCT
+    emitter.  Normalize both shapes to one text blob.
+    """
+    if isinstance(value, (list, tuple)):
+        return "\n".join(str(line) for line in value)
+    return str(value or "")
+
+
 def _positive_float(value) -> float | None:
     """*value* as a strictly positive float, else None (tolerant)."""
     try:
@@ -520,7 +533,7 @@ class YamlBuildPage(QWidget):
             step_type_label,
         )
 
-        text = str((params or {}).get("fct_steps_yaml") or "")
+        text = _param_text((params or {}).get("fct_steps_yaml"))
         try:
             node = _yaml.safe_load(text) or {}
         except _yaml.YAMLError as exc:
@@ -548,6 +561,12 @@ class YamlBuildPage(QWidget):
                     "serial_deploy_files"):
             if key in (runtime.get("console") or {}):
                 setattr(cfg.console, key, runtime["console"][key])
+        # M215: a hand-authored Deploy row owns the push; never derive a
+        # second one from console.serial_deploy.
+        if any("fct_serial_push" in (s.get("params") or {})
+               or "fct_serial_push" in s
+               for s in raw_steps if isinstance(s, dict)):
+            cfg.console.serial_deploy = False
         rw = runtime.get("wifi") or {}
         cfg.wifi.interface = str(rw.get("interface") or cfg.wifi.interface)
         cfg.wifi.driver_load_cmd = str(rw.get("driver_load_cmd") or "")
@@ -759,10 +778,19 @@ class YamlBuildPage(QWidget):
         after the authored rows, unchanged."""
         import copy
 
-        from mtkgui.engine.fct_test_config import build_fct_steps
+        from mtkgui.engine.fct_test_config import (
+            _deploy_insert_index,
+            _serial_deploy_step,
+            build_fct_steps,
+        )
         body_cfg = copy.copy(cfg)
         body_cfg.console = copy.copy(cfg.console)
         body_cfg.console.post_rf_commands = []
+        # M215: the derived Deploy row is placed ONCE below, after the
+        # per-prefix lengths are known.  Leaving the switch on would put
+        # a copy at the end of every prefix - and the slice differences
+        # then emit the row twice.
+        body_cfg.console.serial_deploy = False
         cmds = list(cfg.console.test_commands)
         lengths = []
         for i in range(len(cmds) + 1):
@@ -771,11 +799,19 @@ class YamlBuildPage(QWidget):
                 body_cfg, include_fallback=False)))
         body_cfg.console.test_commands = cmds
         cmd_steps = build_fct_steps(body_cfg, include_fallback=False)
+        files = [f for f in (cfg.console.serial_deploy_files or []) if f]
+        if cfg.console.serial_deploy and files:
+            at = _deploy_insert_index(cmds, files)
+            cmd_steps.insert(lengths[at],
+                             _serial_deploy_step(cfg.console, "ser1"))
+            for i in range(at + 1, len(lengths)):
+                lengths[i] += 1
         fallback = build_fct_steps(body_cfg, include_fallback=True)
         fallback = fallback[len(cmd_steps):]
         tail_cfg = copy.copy(cfg)
         tail_cfg.console = copy.copy(cfg.console)
         tail_cfg.console.test_commands = []
+        tail_cfg.console.serial_deploy = False
         teardown = build_fct_steps(tail_cfg, include_fallback=False)
         return lengths, cmd_steps, fallback, teardown
 
@@ -796,7 +832,7 @@ class YamlBuildPage(QWidget):
         # edit source: the Test Work Flow FCT table is a read-only result
         # view)
         seq_cases = self._sequence_cases_from_params(params)
-        text = str((params or {}).get("fct_test_config_yaml", "") or "")
+        text = _param_text((params or {}).get("fct_test_config_yaml"))
         if not text.strip():
             # nothing configured -> ICT-only project is fine (unless the
             # Sequence tab carries steps of its own)
@@ -810,6 +846,14 @@ class YamlBuildPage(QWidget):
         errors = cfg.validate()
         if errors:
             return None, list(errors)
+        # M215: the Sequence tab may already carry a Deploy row (the
+        # derived one an earlier save wrote back).  It wins; do not add a
+        # second push from the legacy console.serial_deploy switch.
+        if any("fct_serial_push" in ((((case.get("op_params") or {})
+                                       .get("fct_step") or {})
+                                      .get("params")) or {})
+               for case in seq_cases if isinstance(case, dict)):
+            cfg.console.serial_deploy = False
         from mtkgui.engine.fct_test_config import build_fct_steps
         body = build_fct_steps(cfg)
         if not body:

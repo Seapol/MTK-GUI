@@ -63,13 +63,27 @@ def _ordered_steps() -> list:
     ]
 
 
-def test_operation_keeps_its_user_position_after_apply(page):
-    steps = _ordered_steps()
+def _user_cases(page, steps):
+    """Emit a plan and drop the node-04 power rows M212 re-attaches.
+
+    The page model ships a default FCT list and a default PSU config, so
+    the stored-list rule and the power head/tail would otherwise hide
+    the user row order this test is about.
+    """
+    page.model.set_fct_test_cases([])
     cases, errors = page._emit_fct_sequence(
         {"fct_steps_yaml": yaml.safe_dump(
             {"fct": {"dut_type": "linux", "steps": steps}},
             sort_keys=False)})
     assert errors == []
+    return [c for c in cases
+            if ((c.get("op_params") or {}).get("fct_step") or {})
+            .get("params", {}).get("power_source") != "node04"]
+
+
+def test_operation_keeps_its_user_position_after_apply(page):
+    steps = _ordered_steps()
+    cases = _user_cases(page, steps)
     names = [c["name"] for c in cases]
     # the row order exactly as configured - the old code put both
     # Operation rows in front of the Delay / Console rows
@@ -79,11 +93,7 @@ def test_operation_keeps_its_user_position_after_apply(page):
 
 def test_emitted_steps_and_source_region_are_one_to_one(page):
     steps = _ordered_steps()
-    cases, errors = page._emit_fct_sequence(
-        {"fct_steps_yaml": yaml.safe_dump(
-            {"fct": {"dut_type": "linux", "steps": steps}},
-            sort_keys=False)})
-    assert errors == []
+    cases = _user_cases(page, steps)
     # no auto-add / auto-delete: one emitted case per user row
     assert len(cases) == len(steps)
     op_cases = [c for c in cases if "fct_step" not in (c["op_params"] or {})]

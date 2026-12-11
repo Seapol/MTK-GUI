@@ -254,7 +254,19 @@ class BuildFctSequencePanel(QWidget):
 
         # M159: one-line authoring hint (never a block)
         self.lbl_recommend = QLabel()
+        # M215: serial deploy misconfiguration is a yellow banner, not a
+        # silent missing row
+        self.lbl_deploy_warn = QLabel()
+        self.lbl_deploy_warn.setWordWrap(True)
+        self.lbl_deploy_warn.setStyleSheet(
+            "color: #8a6d3b; background: #fcf8e3;"
+            " border: 1px solid #faebcc; border-radius: 4px;"
+            " padding: 4px 8px;")
+        self.lbl_deploy_warn.hide()
+        self._deploy_enabled = False
+        self._deploy_files: list = []
         root.addWidget(self.lbl_recommend)
+        root.addWidget(self.lbl_deploy_warn)
         self.set_dut_type("linux")
 
         self._render()
@@ -793,6 +805,38 @@ class BuildFctSequencePanel(QWidget):
         else:
             self.lbl_recommend.setText(
                 "Recommended: Record (auto-split on TX)")
+
+    def set_deploy_config(self, enabled, files) -> None:
+        """M215: show the yellow banner for a broken serial deploy.
+
+        ``enabled`` mirrors ``console.serial_deploy``; ``files`` is the
+        configured local/remote list.  A missing list means the derive
+        will produce no Deploy row - say so instead of staying silent.
+        """
+        self._deploy_enabled = bool(enabled)
+        self._deploy_files = [dict(f) for f in (files or [])
+                              if isinstance(f, dict)]
+        if not self._deploy_enabled:
+            self.lbl_deploy_warn.hide()
+            return
+        if not self._deploy_files:
+            self.lbl_deploy_warn.setText(
+                "Serial deploy is ON but the file list is empty - no "
+                "Deploy row will be generated.  Add the files under "
+                "Console > Serial deploy.")
+            self.lbl_deploy_warn.show()
+            return
+        missing = [f for f in self._deploy_files
+                   if not str(f.get("local") or "").strip()
+                   or not str(f.get("remote") or "").strip()]
+        if missing:
+            self.lbl_deploy_warn.setText(
+                f"Serial deploy has {len(missing)} file entr"
+                f"{'y' if len(missing) == 1 else 'ies'} without a Local "
+                "or Remote path - the Deploy row cannot run until fixed.")
+            self.lbl_deploy_warn.show()
+            return
+        self.lbl_deploy_warn.hide()
 
     def set_console_channels(self, channels) -> None:
         """Bind the Console panel's channel keys to the Channel combo.

@@ -581,6 +581,47 @@ class FctStep:
 # ---------------------------------------------------------------------------
 # unified model helpers (type / action / args / legacy normalization)
 # ---------------------------------------------------------------------------
+def deploy_config_state(params: dict) -> tuple:
+    """M215: ``(serial_deploy, files)`` from the node-07 parameters.
+
+    Reads the new ``fct_steps_yaml`` runtime block first, then the legacy
+    ``fct_test_config_yaml``.  The value feeds the node-06 yellow banner
+    ("deploy is on but the file list is empty") - it never raises.
+    """
+    from mtkgui.engine.fct_test_config import FctTestConfig
+
+    def _text(value) -> str:
+        if isinstance(value, (list, tuple)):
+            return "\n".join(str(line) for line in value)
+        return str(value or "")
+
+    def _files(raw) -> list:
+        return [dict(entry) for entry in (raw or [])
+                if isinstance(entry, dict)]
+
+    steps_text = _text((params or {}).get("fct_steps_yaml"))
+    if steps_text.strip():
+        try:
+            node = yaml.safe_load(steps_text) or {}
+            console = ((((node.get("fct") or {}).get("runtime") or {})
+                        .get("console")) or {})
+            return (bool(console.get("serial_deploy")),
+                    _files(console.get("serial_deploy_files")))
+        except yaml.YAMLError:
+            return False, []
+    legacy_text = _text((params or {}).get("fct_test_config_yaml"))
+    if legacy_text.strip():
+        try:
+            node = yaml.safe_load(legacy_text) or {}
+            cfg = FctTestConfig.from_dict(
+                node.get("fct_test_config") or {})
+            return (bool(cfg.console.serial_deploy),
+                    _files(cfg.console.serial_deploy_files))
+        except yaml.YAMLError:
+            return False, []
+    return False, []
+
+
 def action_name(step) -> str:
     """The registry name of an action step (''-free fallback: 'op')."""
     p = dict(getattr(step, "params", None) or {})

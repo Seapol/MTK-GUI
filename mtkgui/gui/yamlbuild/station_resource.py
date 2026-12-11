@@ -927,9 +927,20 @@ def parse_station_resource(data: dict) -> StationResource:
         psu.get("record_to_event_log", True))
     config.release_delay_ms = int(power.get("release_delay_ms", 200))
     prompts = power.get("prompts") or {}
-    config.prompt_on = prompts.get("on", DEFAULT_PROMPT_ON)
-    config.prompt_off = prompts.get("off", DEFAULT_PROMPT_OFF)
-    config.prompt_fct_on = prompts.get("fct_on", DEFAULT_PROMPT_FCT_ON)
+    # M215: the prompts follow the power source.  A missing key never
+    # resurrects the adapter-era text on a PSU-owned bench, and a stored
+    # value that is exactly the adapter default is stale data from a
+    # pre-M184 save - drop it.  Operator-authored text always survives.
+    adapter = config.source == SOURCE_ADAPTER
+    config.prompt_on = prompts.get(
+        "on", DEFAULT_PROMPT_ON if adapter else "")
+    config.prompt_off = prompts.get(
+        "off", DEFAULT_PROMPT_OFF if adapter else "")
+    config.prompt_fct_on = prompts.get(
+        "fct_on", DEFAULT_PROMPT_FCT_ON if adapter else "")
+    if not adapter:
+        if config.prompt_fct_on.strip() == DEFAULT_PROMPT_FCT_ON:
+            config.prompt_fct_on = ""
 
     channels = data.get("channels") or {}
     config.power_rows = [

@@ -867,10 +867,16 @@ class YamlBuildWizard(QWidget):
         operator's FCT spine survives.
         """
         from mtkgui.gui.yamlbuild import power_paths
+        from mtkgui.gui.yamlbuild.fct_build import deploy_config_state
 
         eq = self.model.get_station_resource()
         panel.insert_power_steps(power_paths.fct_head_steps(eq),
                                  power_paths.fct_tail_steps(eq))
+        # M215: a broken serial deploy (switch on, no files) is a yellow
+        # banner in node 06 instead of a silently missing Deploy row.
+        enabled, files = deploy_config_state(
+            self.model.get_params("fct_build") or {})
+        panel.set_deploy_config(enabled, files)
 
     def _seed_build_ict(self, panel) -> None:
         """Seed node 05 from the latest node 04 equipment facts."""
