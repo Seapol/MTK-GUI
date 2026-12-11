@@ -255,8 +255,14 @@ WIFI_MAC_CMDS_WINDOWS = {
         '-ExpandProperty IPv4DefaultGateway -ExpandProperty NextHop"',
     "gateway_parse": r"(\d+\.\d+\.\d+\.\d+)",
     "ping_cmd": "ping -n {{count}} {{gateway}}",
-    # English Windows ping: "Lost = 0 (0% loss)" - NOT "% packet loss"
-    "ping_loss_parse": r"\((\d+(?:\.\d+)?)% ?loss\)",
+    # Do not delete saved profiles: Windows has no password-less
+    # `add profile` (it needs an XML with the WPA key), so a delete is
+    # irreversible from this process.  Leave the host store untouched.
+    "restore_competing": False,
+    # Windows ping localises the loss word: English "(0% loss)",
+    # Simplified Chinese "(0% 丢失)".  Match both; never fall back to
+    # the mac-only "% packet loss" form.
+    "ping_loss_parse": r"\((\d+(?:\.\d+)?)% ?(?:loss|丢失)\)",
 }
 #: Bluetooth: Windows has NO built-in classic-BT RSSI / A2DP CLI.  There
 #: is deliberately NO BT command table for windows -

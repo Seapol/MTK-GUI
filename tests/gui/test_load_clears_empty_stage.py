@@ -82,3 +82,18 @@ def test_missing_key_keeps_the_rows(window):
                                window.equipment_page,
                                window.yaml_build_page.model)
     assert window.workflow_page.fct.rowCount() == 1
+
+
+def test_large_row_timeout_survives_load(window):
+    """A declared long row budget is not silently capped at 99999 ms.
+
+    The deploy / flash rows legitimately need >100 s on a slow DUT; the
+    engine already honours the value (M78-1), so the GUI loader must not
+    re-introduce the old ceiling.
+    """
+    plan = _plan([], ["Serial - push test assets to the DUT"])
+    plan["test_workflow"]["fct_test_cases"][0]["timeout_ms"] = 600000
+    project_config.apply_config(plan, window.workflow_page,
+                               window.equipment_page,
+                               window.yaml_build_page.model)
+    assert window.workflow_page.fct_timeouts == [600000]

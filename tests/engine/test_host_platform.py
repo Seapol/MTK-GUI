@@ -313,3 +313,20 @@ def test_host_bt_identity_mac_unchanged(monkeypatch):
 
     monkeypatch.setattr(hp, "run_link_cmd", fake_run)
     assert hp.host_bt_identity() == ("Seapol-Mac", "11:22:33:44:55:66")
+
+
+def test_windows_ping_loss_parse_accepts_chinese_output():
+    """Simplified-Chinese Windows localises 'loss' to '丢失'."""
+    import re
+    text = "数据包: 已发送 = 20，已接收 = 20，丢失 = 0 (0% 丢失)，"
+    match = re.search(WIFI_MAC_CMDS_WINDOWS["ping_loss_parse"], text)
+    assert match is not None
+    assert match.group(1) == "0"
+
+
+def test_windows_ping_loss_parse_accepts_english_output():
+    import re
+    text = "Packets: Sent = 20, Received = 19, Lost = 1 (5% loss),"
+    match = re.search(WIFI_MAC_CMDS_WINDOWS["ping_loss_parse"], text)
+    assert match is not None
+    assert match.group(1) == "5"

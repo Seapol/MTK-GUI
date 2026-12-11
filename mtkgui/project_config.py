@@ -487,7 +487,7 @@ def apply_config(config, workflow_page, equipment_page,
                 max(0, min(9999, int(c.get("wait_ms", 100))))
                 for c in cases]
             workflow_page.ict_timeouts = [
-                max(1000, min(99999, int(c.get("timeout_ms", 5000))))
+                max(1000, int(c.get("timeout_ms", 5000)))
                 for c in cases]
             # node comments (P3-B2 debug feature); empty = no comment
             workflow_page.ict_comments = [
@@ -539,7 +539,7 @@ def apply_config(config, workflow_page, equipment_page,
                 max(0, min(9999, int(c.get("wait_ms", 100))))
                 for c in fct_cases]
             workflow_page.fct_timeouts = [
-                max(1000, min(99999, int(c.get("timeout_ms", 5000))))
+                max(1000, int(c.get("timeout_ms", 5000)))
                 for c in fct_cases]
             # node comments (P3-B2 debug feature); empty = no comment
             workflow_page.fct_comments = [

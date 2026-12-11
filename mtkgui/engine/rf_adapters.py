@@ -194,9 +194,13 @@ class WifiAdapter:
             self.cmds["ping_cmd"],
             {"gateway": self.gateway, "count": self.ping_count},
             regex_extracts={"loss_pct": self.cmds.get(
-                # mac: "% packet loss"; Windows ping: "Lost = N (N% loss)"
-                "ping_loss_parse", r"(\d+(?:\.\d+)?)% packet loss")},
-            timeout_s=max(self.ping_count + 10, 30))
+                # mac: "% packet loss"; Windows: "(N% loss)" or
+                # "(N% 丢失)" on a Simplified-Chinese host.
+                "ping_loss_parse",
+                r"(\d+(?:\.\d+)?)%\s*(?:packet loss|loss|丢失)")},
+            # 20 packets take ~20 s on a healthy link; leave room for
+            # DNS/ARP warm-up and a slow first reply.
+            timeout_s=max(self.ping_count * 2, 60))
         loss = float(res.items.get("loss_pct", "100"))
         return {"loss_pct": loss, "verdict": res.verdict,
                 "exit_code": res.exit_code}
@@ -285,10 +289,17 @@ class WifiAdapter:
             return {"verdict": verdict, "items": items, "lines": lines}
 
         # ---- full_stack -------------------------------------------------
-        self._record_competing()
-        for other in self._competing:
-            self._run(self.cmds["remove_network_cmd"], {"ssid":
-                       other.strip()})
+        # A backend that cannot re-add a saved profile MUST NOT delete
+        # one.  Windows ``netsh wlan add profile`` needs an XML file
+        # (and the WPA key), so the old delete-everything approach
+        # destroyed the station's saved networks.  ``restore_competing:
+        # false`` keeps the host profile store untouched.
+        self._competing = []
+        if self.cmds.get("restore_competing", True):
+            self._record_competing()
+            for other in self._competing:
+                self._run(self.cmds["remove_network_cmd"], {"ssid":
+                           other.strip()})
         try:
             self._run(self.cmds["connect_cmd"],
                       {"ssid": ssid, "password": password})

@@ -6,6 +6,8 @@ console serial channel.
 Working examples to copy: `projects/FRDM-IMX93/scripts/`
 - `connect_wifi.sh`   (station connect + power-save off, parameterized)
 - `load_rf_drivers.sh`(driver load + A2DP sink, merged & idempotent)
+- `bt_adv.py`         (BlueZ BLE advertiser; prints `ADV_REGISTERED` /
+                       `ADV_EXPIRED`, keeps the controller discoverable)
 
 Conventions (same as the examples):
 - idempotent; parameterized via env vars / args (no hard-coded MAC/IP)

@@ -485,3 +485,44 @@ def test_bt_tone_sub_range_is_trimmed_to_a_temp_wav(tmp_path):
     trimmed = tone_call.split()[-1]
     assert trimmed != str(src) and trimmed.endswith(".wav")
     assert not Path(trimmed).exists()     # temp segment deleted after play
+
+
+def test_windows_full_stack_never_deletes_saved_profiles(monkeypatch):
+    """Windows cannot re-add a profile without its WPA XML, so the
+    adapter must leave the host profile store untouched."""
+    import mtkgui.engine.rf_adapters as rf_adapters
+    monkeypatch.setattr(rf_adapters, "backend_key_for",
+                        lambda system=None: "windows")
+    cfg = {
+        "wifi": {
+            "mode": "full_stack",
+            "expected_ssid": "DUT-AP",
+            "password": "pw",
+            "gateway": "192.168.1.1",
+            "rssi_min": -70,
+            "cmds": {"windows": {
+                "list_networks_cmd": "netsh wlan show networks",
+                "list_networks_parse": "netsh",
+                "remove_network_cmd": "netsh wlan delete profile name={{ssid}}",
+                "connect_cmd": "netsh wlan connect name={{ssid}}",
+                "add_network_cmd": "cmd /c echo no-profile & exit 1",
+                "restore_competing": False,
+                "rssi_cmd": "netsh wlan show networks mode=bssid",
+                "rssi_parse": r"Signal\s*:\s*(\d+)%",
+                "ping_cmd": "ping -n {{count}} {{gateway}}",
+                "ping_loss_parse": r"\((\d+(?:\.\d+)?)% ?(?:loss|丢失)\)",
+            }},
+        },
+    }
+    script = {
+        "netsh wlan show networks": (0, WINDOWS_NETSH_DUMP.split("\n")),
+        "netsh wlan connect name=DUT-AP": (0, []),
+        "netsh wlan show networks mode=bssid": (
+            0, ["SSID 1 : DUT-AP", "Signal : 80%"]),
+        "ping -n 20 192.168.1.1": (0, ["丢失 = 0 (0% 丢失)，"]),
+    }
+    runner = StubRunner(script)
+    out = WifiAdapter(cfg, runner).run_test()
+    assert out["verdict"] == "Pass"
+    assert not any("delete profile" in call for call in runner.calls)
+    assert not any("add profile" in call for call in runner.calls)

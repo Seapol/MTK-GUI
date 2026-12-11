@@ -503,6 +503,8 @@ test_workflow:
               remote: /root/fct_assets/drivers/load_rf_drivers.sh
             - local: assets_FRDM-IMX93/scripts/connect_wifi.sh
               remote: /root/fct_assets/scripts/connect_wifi.sh
+            - local: assets_FRDM-IMX93/scripts/bt_adv.py
+              remote: /root/fct_assets/scripts/bt_adv.py
             - local: assets_FRDM-IMX93/frdm_imx93_board_test.zip
               remote: /root/fct_assets/frdm_imx93_board_test.zip
               unzip: /root/fct_assets
@@ -513,7 +515,7 @@ test_workflow:
   - name: Load RF drivers
     enable: true
     wait_ms: 100
-    timeout_ms: 40000
+    timeout_ms: 90000
     op_params:
       fct_step:
         name: Load RF drivers
@@ -523,7 +525,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 40.0
+        timeout_s: 90.0
         retries: 0
         on_fail: abort
         depends: []
@@ -538,7 +540,7 @@ test_workflow:
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 40.0
+          capture_timeout: 60.0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
@@ -627,7 +629,7 @@ test_workflow:
   - name: Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host)
     enable: true
     wait_ms: 100
-    timeout_ms: 30000
+    timeout_ms: 60000
     op_params:
       fct_step:
         name: Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host)
@@ -637,7 +639,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 30.0
+        timeout_s: 60.0
         retries: 0
         on_fail: abort
         depends: []
@@ -655,10 +657,10 @@ test_workflow:
             ping_count: 20
             iperf3: false
             any_reply: true
-            rf_timeout_s: 30.0
+            rf_timeout_s: 60.0
           action: rf
           args:
-            timeout_s: 30.0
+            timeout_s: 60.0
             retries: 0
   - name: Wi-Fi iPerf Throughput (iperf3)
     enable: true
@@ -682,7 +684,7 @@ test_workflow:
           tool_family: wifi
           fct_wifi_iperf:
             tool: iperf3
-            server_ip: 192.168.71.8
+            server_ip: ''
             min_mbps: 100.0
             duration: 10
           action: rf
@@ -692,7 +694,7 @@ test_workflow:
   - name: BT discoverable
     enable: true
     wait_ms: 100
-    timeout_ms: 5000
+    timeout_ms: 30000
     op_params:
       fct_step:
         name: BT discoverable
@@ -702,7 +704,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 5.0
+        timeout_s: 30.0
         retries: 0
         on_fail: abort
         depends: []
@@ -717,7 +719,7 @@ test_workflow:
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 5.0
+          capture_timeout: 20.0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
@@ -2789,6 +2791,8 @@ fct_test_config:
     serial_deploy_files:
     - local: assets_FRDM-IMX93/drivers/load_rf_drivers.sh
       remote: /root/fct_assets/drivers/load_rf_drivers.sh
+    - local: assets_FRDM-IMX93/scripts/bt_adv.py
+      remote: /root/fct_assets/scripts/bt_adv.py
     - local: assets_FRDM-IMX93/frdm_imx93_board_test.zip
       remote: /root/fct_assets/frdm_imx93_board_test.zip
       unzip: /root/fct_assets
@@ -3190,9 +3194,15 @@ fct_test_config:
       wait_enabled: false
       send_enabled: true
       capture_enabled: true
-      send: hciconfig hci0 piscan
-      expect_pass: ''
-      expect_fail: ''
+      send: '[ -f /tmp/btadv.pid ] && kill $(cat /tmp/btadv.pid) 2>/dev/null; hciconfig
+        hci0 reset 2>/dev/null; sleep 2; btmgmt --index 0 power off >/dev/null 2>&1;
+        sleep 2; btmgmt --index 0 power on >/dev/null 2>&1; sleep 2; hciconfig hci0
+        up 2>/dev/null; sleep 1; hciconfig hci0 piscan; (nohup python3 /root/fct_assets/scripts/bt_adv.py
+        150 >/tmp/btadv.log 2>&1 & echo $! > /tmp/btadv.pid); sleep 5; hciconfig
+        hci0 | grep -q PSCAN && grep -q ADV_REGISTERED /tmp/btadv.log && printf
+        "BT_DISCOVERABLE_%s\n" OK || printf "BT_DISCOVERABLE_%s\n" FAIL'
+      expect_pass: BT_DISCOVERABLE_OK
+      expect_fail: BT_DISCOVERABLE_FAIL
       expect_pass_is_regex: false
       expect_fail_is_regex: false
       case_sensitive: true
@@ -3202,7 +3212,7 @@ fct_test_config:
       confirm_enabled: false
       confirm_message: ''
       dialog_style: yesno
-      timeout: 5.0
+      timeout: 30.0
       wait_timeout: 10.0
       send_timeout: 4.0
       retries: 0
@@ -3213,8 +3223,8 @@ fct_test_config:
       parse_summary: false
       host_cmd: ''
       host_cmd_windows: ''
-      capture_expected: PSCAN
-      capture_unexpected: ''
+      capture_expected: BT_DISCOVERABLE_OK
+      capture_unexpected: BT_DISCOVERABLE_FAIL
       rf_subtest: ''
       flash_gui_prompt: ''
       wait_ms: 1000
@@ -4463,7 +4473,7 @@ fct_test_config:
     ap_ssid: ChinaNet-4zEc-5G
     ap_password: dgu3vcgs
     ap_ip: 192.168.71.1
-    host_ip: 192.168.71.8
+    host_ip: ''
     rssi_min: -70
     scan_timeout: 15.0
     scan_via: dut_console
@@ -4476,7 +4486,7 @@ fct_test_config:
     iperf_enabled: true
     iperf_tool: iperf3
     iperf_min_mbps: 100.0
-    iperf_server_ip: 192.168.71.8
+    iperf_server_ip: ''
     iperf_duration: 10
     iperf_timeout: 30.0
   bluetooth:
