@@ -20,7 +20,7 @@
 | 96624 | X-S32N79-RDB | A 网表 | 168（80 / 80 / 1 / 7） | 144 PASS · 24 TBD | `projects/96624/X-S32N79-RDB_96624_A_rev-1.0.0.yaml` |
 | 97122 | X-RING-OPTIC-ETH | A 网表 | 135（64 / 64 / 0 / 7） | 95 PASS · 40 TBD | `projects/97122/X-RING-OPTIC-ETH_97122_A_rev-1.0.0.yaml` |
 | 97122 | X-RING-OPTIC-ETH | B 电源树+传统表 | 142（67 / 67 / 1 / 7） | 137 PASS | `..._B_rev-1.0.0.yaml` |
-| FRDM-IMX93 | FRDM-IMX93 | FCT-only | 41 条 FCT（33 console / 2 op / 2 transfer / 3 Wi-Fi / 1 BT） | 真机 33 PASS · 2 台架相关 FAIL | `projects/FRDM-IMX93/release/..._rev-1.3.2.yaml` + `_project.yaml` |
+| FRDM-IMX93 | FRDM-IMX93 | FCT-only | 41 条 FCT（33 console / 2 op / 2 transfer / 3 Wi-Fi / 1 BT） | 续跑 35 行 32 PASS / 3 FAIL，Pull 修复后单行 PASS → 33 PASS / 2 台架相关 FAIL | `projects/FRDM-IMX93/release/..._rev-1.3.2.yaml` + `_project.yaml` |
 
 ## 2. 三份 ICT-only 的编辑过程
 

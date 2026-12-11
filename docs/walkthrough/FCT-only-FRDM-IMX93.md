@@ -186,7 +186,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_fct_only_plan.py \
 
 ### 9.4 全量结果
 
-33 PASS / 2 FAIL。两项 FAIL 都是台架条件，不是产品判据：
+35 行续跑（前 6 行沿用早前 PASS）：32 PASS / 3 FAIL，其中 `Pull FAT log` 修复后单行复验 PASS，折算 33 PASS / 2 FAIL。两项残留 FAIL 都是台架条件，不是产品判据：
 
 - `FAT: Storage (MMC/SD)`：FAT 报告 `has_sd: false`，板上没插 SD 卡；同一段的 eMMC 读写 `W=21.09MB/s R=28.34MB/s VERIFY=OK` 为 PASS。
 - `FAT: Ethernet ports`：报告要求 `eth0 ↔ eth1` 自环线/治具，现场未接；`eth0` 无 link、`eth1` 被占。
