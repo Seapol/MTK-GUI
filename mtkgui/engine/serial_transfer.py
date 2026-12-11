@@ -257,7 +257,8 @@ def pull_file(channel, remote_path: str, local_path: str, *,
         script = (
             f"S=$(wc -c < {remote}); echo \"PULL_START $S\"; i=0; "
             f"base64 {remote} | fold -w {CHUNK_B64} | while read -r l; do "
-            f"i=$((i+1)); echo \"PULL_CHUNK $i $l\"; done; "
+            f"i=$((i+1)); echo \"PULL_CHUNK $i $l\"; "
+            f"read -r _ack </dev/ttyLP0; done; "
             f"echo \"PULL_OK $S\"")
         # M116: a stale prompt must not break the PULL_START framing
         _drain(channel, sleep, now, 0.4)
@@ -286,9 +287,14 @@ def pull_file(channel, remote_path: str, local_path: str, *,
                     buf = buf[m_chunk.end():]
                     # M116: no host ACK - only a strictly increasing seq
                     # reassembles; duplicates and shell noise are ignored
+                    # M232: pull is host-paced - the DUT blocks on the
+                    # tty after every chunk, so the console RX buffer can
+                    # never overflow (a 216 KB fat.log used to lose
+                    # chunks and fail with "Incorrect padding").
                     if seq > last_seq:
                         last_seq = seq
                         collected.append(m_chunk.group(2))
+                        channel.write(f"ACK {seq}\n")
                         if progress is not None and total > 0:
                             done = min(total,
                                        len("".join(collected)) * 6 // 8)

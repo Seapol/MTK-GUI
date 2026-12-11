@@ -192,12 +192,15 @@ def test_push_size_mismatch_is_an_explicit_failure(tmp_path):
     assert "size mismatch" in str(exc.value)
 
 
-def test_pull_does_not_ack_into_the_shell(tmp_path):
-    """M116: `read -r ack` read the pipe, not the console, so every host
-    ACK landed in the shell as `-sh: ACK: command not found`.  The pull
-    now streams chunks with no ACK and ignores interleaved noise."""
+def test_pull_is_host_paced_by_chunk_acks(tmp_path):
+    """M232: a 216 KB fat.log lost chunks on the line console.
+
+    Pull now ACKs every chunk and the DUT blocks on its own tty
+    (`read -r _ack </dev/ttyLP0`) before emitting the next one, so the
+    console RX buffer cannot overflow.
+    """
     clock = Clock()
-    data = b"hello world " * 60          # > 512 b64 chars -> 2 chunks
+    data = b"hello world " * 3800          # ~50 KB -> many chunks
     b64 = base64.b64encode(data).decode()
     chunks = [b64[i:i + st.CHUNK_B64]
               for i in range(0, len(b64), st.CHUNK_B64)]
@@ -206,10 +209,10 @@ def test_pull_does_not_ack_into_the_shell(tmp_path):
 
     def script(m):
         assert "PULL_CHUNK" in m.string
+        assert "read -r _ack </dev/ttyLP0" in m.string
         lines = [f"PULL_START {len(data)}"]
         for i, chunk in enumerate(chunks, 1):
             lines.append(f"PULL_CHUNK {i} {chunk}")
-            lines.append("-sh: ACK: command not found")
         lines.append(f"PULL_OK {len(data)}")
         return lines
 
@@ -219,8 +222,8 @@ def test_pull_does_not_ack_into_the_shell(tmp_path):
                           sleep=clock.sleep, now=clock.now)
     assert dest.read_bytes() == data
     assert result["bytes"] == len(data)
-    assert not any(w.startswith("ACK ") for w in ch.written)
-    assert "base64" in next(w for w in ch.written if "PULL_START" in w)
+    acks = [w.strip() for w in ch.written if w.startswith("ACK ")]
+    assert acks == [f"ACK {i}" for i in range(1, len(chunks) + 1)]
 
 
 # ---------------------------------------------------------------------------
