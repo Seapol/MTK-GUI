@@ -1345,13 +1345,16 @@ class FctTestRunner:
                     "cannot determine AP/gateway IP",
                     duration=time.time() - t0))
             else:
-                # M77-1: platform-aware ping (Windows -n / else -c);
-                # the loss regex matches both dialects and a missing
-                # match still falls back to 100% -> FAIL
-                from .host_platform import PING_LOSS_RE, ping_cmd
+                # M77-1/M221: platform-aware ping (Windows -n / else -c)
+                # AND the backend's own loss token.  Windows localises
+                # "loss" ("丢失" on a Chinese host); the generic English
+                # regex silently fell back to 100% and failed a healthy
+                # link.  A missing match still falls back to 100% -> FAIL.
+                from .host_platform import ping_cmd, wifi_ping_loss_re
+                loss_re = wifi_ping_loss_re()
                 res = host_runner.run(
                     ping_cmd(ap_ip, w.ping_count),
-                    regex_extracts={"loss_pct": PING_LOSS_RE},
+                    regex_extracts={"loss_pct": loss_re},
                     timeout_s=max(w.ping_count + 15, 30))
                 loss = float(res.items.get("loss_pct", "100"))
                 results.append(FctStepResult(

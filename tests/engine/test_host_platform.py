@@ -330,3 +330,17 @@ def test_windows_ping_loss_parse_accepts_english_output():
     match = re.search(WIFI_MAC_CMDS_WINDOWS["ping_loss_parse"], text)
     assert match is not None
     assert match.group(1) == "5"
+
+
+def test_wifi_ping_loss_re_follows_backend(monkeypatch):
+    """M221: the FCT Wi-Fi ping path must take the backend's own token.
+
+    The generic English PING_LOSS_RE cannot see "(0% 丢失)" and silently
+    falls back to 100% loss, failing a healthy link on a Chinese host.
+    """
+    import re
+    monkeypatch.setattr(hp, "platform_key", lambda: "windows")
+    token = hp.wifi_ping_loss_re()
+    text = "数据包: 已发送 = 20，已接收 = 20，丢失 = 0 (0% 丢失)，"
+    match = re.search(token, text)
+    assert match is not None and match.group(1) == "0"

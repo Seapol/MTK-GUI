@@ -139,6 +139,16 @@ def wifi_backend_cmds() -> dict:
         "configure a 'linux' backend in the product YAML.")
 
 
+def wifi_ping_loss_re() -> str:
+    """The ping loss token for THIS platform (M221).
+
+    Windows localises "loss" to "丢失" on a Chinese host.  Every caller
+    that parses a ping must use the backend token, not the generic
+    English regex, or a healthy link silently falls back to 100% loss.
+    """
+    return wifi_backend_cmds().get("ping_loss_parse", PING_LOSS_RE)
+
+
 def bt_backend_cmds() -> dict:
     """The rf_adapters Bluetooth command table for THIS platform.
 
