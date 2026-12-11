@@ -27,6 +27,7 @@ from mtkgui.gui.yamlbuild.channel_allocation import (
     allocation_configured_ok,
 )
 from mtkgui.gui.yamlbuild.station_resource import (
+    RESOURCE_OUT_OF_RANGE,
     StationResource,
     emit_station_resource,
     parse_station_resource,
@@ -518,7 +519,8 @@ class YamlBuildModel:
                 if not info:
                     continue
                 if all(str(row.get(k) or "").strip()
-                       not in ("", UNSET) for k in keys):
+                       not in ("", UNSET, RESOURCE_OUT_OF_RANGE)
+                       for k in keys):
                     out[net] = info
         return out
 

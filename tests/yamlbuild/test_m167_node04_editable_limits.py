@@ -146,12 +146,13 @@ def test_clock_resource_keeps_its_colon_and_follows_the_frequency_rule(qapp):
         assert row.resource == "u2355a:counter"
         assert panel.clock_table.cellWidget(0, 3).currentText() == \
             "u2355a:counter"
-        # above 6 MHz is refused with the named reason
-        old = row.nominal_hz
+        # M213: above 6 MHz stays a legal Clock row - the resource turns
+        # into "out of range" and no channel is taken
         panel.clock_table.item(0, 2).setText("7000")
-        assert row.nominal_hz == old
-        assert "> 6 MHz is not measurable on this rack" in \
-            panel.lbl_clock_footer.text()
+        assert row.nominal_hz == pytest.approx(7e6)
+        assert row.resource == "out of range"
+        assert panel.clock_table.cellWidget(0, 3).currentText() == \
+            "out of range"
     finally:
         wizard.deleteLater()
 

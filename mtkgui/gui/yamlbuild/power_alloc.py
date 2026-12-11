@@ -53,10 +53,18 @@ GPIO_CHANNEL_CAPACITY: int = len(GPIO_DIO_CHANNELS)
 #: DAQM907A TOT 0 ~ 100 kHz, the U2355A counters 0.1 Hz ~ 6 MHz.
 CLOCK_CHANNELS: tuple[str, ...] = (
     "DAQM907A TOT", "U2355A CTR0", "U2355A CTR1")
+#: M213: a single-ended clock the rack cannot reach keeps its Clock row
+#: but takes no resource.  The SE Clock Hz cell carries this explicit
+#: value instead of a channel so "impossible" never looks like
+#: "not assigned yet" and node 05 never builds a test for it.
+CLOCK_NO_INSTRUMENT = "out of range"
+#: what the SE Clock Hz dropdown offers (channels + the explicit N/A)
+CLOCK_CHOICES: tuple[str, ...] = CLOCK_CHANNELS + (CLOCK_NO_INSTRUMENT,)
 CLOCK_BANDS: dict[str, str] = {
     "DAQM907A TOT": "0 ~ 100 kHz",
     "U2355A CTR0": "0.1 Hz ~ 6 MHz",
     "U2355A CTR1": "0.1 Hz ~ 6 MHz",
+    CLOCK_NO_INSTRUMENT: "> 6 MHz - no instrument",
 }
 #: the same bands as numbers (Hz) - the capacity check compares the
 #: row's nominal against the chosen channel

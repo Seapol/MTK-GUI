@@ -82,7 +82,7 @@ _FREQ_TAIL_RE = re.compile(
     r"|((^|_)(CLKOUT|CLKIN|CLK_OUT|CLK_IN|CLK|AUXCLK|REFCLK)"
     r"([0-9_]+)$)", re.IGNORECASE)
 #: known clock-family nominal frequencies (extendable, module-level)
-_NOMINAL_HZ = ((re.compile(r"OSC32K|SUSCLK|RTC|32K", re.IGNORECASE), 32768.0),)
+_NOMINAL_HZ = ((re.compile(r"OSC32K|SUSCLK|RTC|32K|SXOSC", re.IGNORECASE), 32768.0),)
 
 
 def clock_freq_hz(name: str) -> float:

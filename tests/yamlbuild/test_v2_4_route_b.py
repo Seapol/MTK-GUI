@@ -32,16 +32,16 @@ def test_route_b_parses_results_sheet():
     reference (TP6.1 TP46.1) only appears in the impedance PROCEDURE
     text, so the GND bucket is empty here (the directive's "GND 1 net /
     16 points" does not match this workbook).  The two crystals above
-    6 MHz are filed as Other nets, so nothing is skipped.
+    6 MHz stay Clock rows (M213), so nothing is skipped.
     """
     result = parse_results_sheet(VARIANT)
     assert result.count("Power") == 16
-    assert result.count("SE Clock") == 1
+    assert result.count("SE Clock") == 3
     assert result.count("GND") == 0
-    assert result.count("Other") == 2
+    assert result.count("Other") == 0
     assert result.gate_ok is True
     assert result.summary() == (
-        "Power 16 · SE Clock 1 · GND 0 · Other 2 · skipped 0 rows")
+        "Power 16 · SE Clock 3 · GND 0 · Other 0 · skipped 0 rows")
 
 
 def test_route_b_voltage_block_feeds_power_nominal():
@@ -90,14 +90,21 @@ def test_route_b_missing_voltage_nominal_stays_empty_and_warns(tmp_path):
     assert row.status == "REVIEW"
 
 
-def test_route_b_clock_above_counter_becomes_other():
-    """Y1 / Y2 / Y3 are above 6 MHz: Other nets, not rejected rows."""
+def test_route_b_clock_above_counter_stays_a_clock():
+    """Y1 / Y2 / Y3 are above 6 MHz: still Clock rows (M213).
+
+    Node 02 never drops a single-ended clock because of its frequency;
+    the row keeps the "above every counter" note and node 04 decides
+    that no resource exists.
+    """
     from mtkgui.ict.netparse.route_b import REASON_ABOVE_COUNTER
 
     result = parse_results_sheet(PROD)
     other = [n for n in result.nets if n.category == "Other"]
-    assert len(other) == 2
-    assert all(n.note == REASON_ABOVE_COUNTER for n in other)
+    slow = [n for n in result.nets if n.category == "SE Clock"
+            and n.note == REASON_ABOVE_COUNTER]
+    assert other == []
+    assert len(slow) == 2
     assert result.skipped == []
 
 
@@ -201,9 +208,10 @@ def test_route_b_imports_minimum_common_set(tmp_path):
     assert result.gate_ok is True
     assert [net.name for net in result.nets
             if net.category == "Power"] == ["P3V3"]
-    # the 125 MHz oscillator is above the counter range -> Other net
+    # the 125 MHz oscillator is above the counter range but stays a
+    # Clock row (M213)
     assert [net.category for net in result.nets
-            if net.name == "OSC 125MHz"] == ["Other"]
+            if net.name == "OSC 125MHz"] == ["SE Clock"]
     reasons = dict(result.skipped)
     assert reasons["FS25_BUCK1SW"] == REASON_NO_VOLTAGE_ROW
     assert reasons["P5V0"] == REASON_NO_IMPEDANCE_ROW
@@ -236,7 +244,7 @@ def test_route_b_multi_point_cell_is_one_net(tmp_path):
 
 
 def test_route_b_clock_rules(tmp_path):
-    """RTC / <=6 MHz clocks get a point; faster clocks become Other."""
+    """RTC / <=6 MHz clocks get a point; faster clocks stay Clock (M213)."""
     import openpyxl
 
     from mtkgui.ict.netparse.route_b import (REASON_ABOVE_COUNTER,
@@ -278,5 +286,8 @@ def test_route_b_clock_rules(tmp_path):
     assert clock["XTAL 4MHZ"].test_point == "TP9.1"
     assert clock["XTAL 4MHZ LP"].test_point == "Y7.1"
     assert clock["XTAL 4MHZ LP"].nominal == "4000"
-    assert REASON_ABOVE_COUNTER in other["OSC 25MHZ"].note
+    assert REASON_ABOVE_COUNTER in clock["OSC 25MHZ"].note
+    assert clock["OSC 25MHZ"].test_point == ""
+    assert clock["OSC 25MHZ"].nominal == "25000"
+    assert other == {}
     assert ("IC CLK GEN 5MHz-200MHz", REASON_CLOCK_RANGE) in result.skipped

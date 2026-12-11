@@ -63,6 +63,8 @@ from mtkgui.gui.yamlbuild.power_alloc import (
     CLOCK_BANDS,
     CLOCK_CHANNEL_RANGES,
     CLOCK_CHANNELS,
+    CLOCK_CHOICES,
+    CLOCK_NO_INSTRUMENT,
     DAQM908A_SENSE_CHANNELS,
     GPIO_CHANNEL_CAPACITY,
     GPIO_DIO_CHANNELS,
@@ -71,6 +73,10 @@ from mtkgui.gui.yamlbuild.power_alloc import (
 
 #: placeholder for an unconfigured dropdown cell
 UNSET = "—"
+
+#: the fastest counter in the rack (U2355A CTR0/CTR1).  A clock above
+#: this keeps its Clock identity but takes no resource (M213).
+CLOCK_COUNTER_MAX_HZ = 6_000_000
 
 #: fixed GPIO attributes (legacy row defaults - the GPIO tab itself
 #: now picks a U2355A DIO channel directly)
@@ -100,9 +106,15 @@ def clock_range_message(row) -> str:
     """'' when the nominal fits the chosen channel, else the operator
     message naming the range and the channel to use (M99)."""
     channel = str(getattr(row, "se_clock_hz", UNSET))
-    limits = CLOCK_CHANNEL_RANGES.get(channel)
     nominal = _clock_nominal_hz(row)
-    if limits is None or nominal is None or channel in ("", UNSET):
+    if channel in ("", UNSET, CLOCK_NO_INSTRUMENT):
+        return ""
+    if nominal is not None and nominal > CLOCK_COUNTER_MAX_HZ:
+        return (f"Clock out of range: {row.net} {nominal / 1000.0:g} kHz is "
+                f"above every counter in the rack - mark it "
+                f"\"{CLOCK_NO_INSTRUMENT}\"")
+    limits = CLOCK_CHANNEL_RANGES.get(channel)
+    if limits is None or nominal is None:
         return ""
     low, high = limits
     band = CLOCK_BANDS.get(channel, UNSET)
@@ -116,10 +128,26 @@ def clock_range_message(row) -> str:
     return ""
 
 
+def clock_untestable(row) -> bool:
+    """M213: this clock cannot be measured by any instrument in the rack.
+
+    Two ways in: the operator picked the explicit N/A resource, or the
+    nominal is above the fastest counter.  Such a row keeps its Clock
+    identity all the way from node 02 and simply never reaches node 05.
+    """
+    if str(getattr(row, "se_clock_hz", "")) == CLOCK_NO_INSTRUMENT:
+        return True
+    nominal = _clock_nominal_hz(row)
+    return nominal is not None and nominal > CLOCK_COUNTER_MAX_HZ
+
+
 def _pick_clock_channel(free: list[str],
                         nominal_hz: float | None) -> str | None:
     """Frequency-aware SE clock channel: above 100 kHz a U2355A counter,
     otherwise the DAQM907A totalizer (unknown nominal = totalizer)."""
+    if nominal_hz is not None and nominal_hz > CLOCK_COUNTER_MAX_HZ:
+        # nothing in the rack reaches it: the caller marks it N/A
+        return None
     if nominal_hz is not None and nominal_hz > 100e3:
         for channel in ("U2355A CTR0", "U2355A CTR1"):
             if channel in free:
@@ -144,10 +172,11 @@ def allocation_configured_ok(data) -> bool:
     M59: the model reuses this exact footer check when deriving the
     block-03 star from a loaded YAML ("validation: OK").
     """
-    for kind in ("power", "clock"):
-        if any(not row.is_configured(kind)
-               for row in getattr(data, kind)):
-            return False
+    if any(not row.is_configured("power") for row in getattr(data, "power")):
+        return False
+    # M213: a clock resource is optional - 20 clocks share 3 channels and
+    # an above-range clock takes none.  What must never happen is a
+    # resource that cannot cover the band.
     if any(clock_range_message(row) for row in getattr(data, "clock")):
         return False
     return all(row.is_configured("gpio")
@@ -184,7 +213,7 @@ CLOCK_COLUMNS = (
     ("nominal_khz", "Nominal (kHz)", None),
     ("lower_khz", "Lower limit (kHz)", None),
     ("upper_khz", "Upper limit (kHz)", None),
-    ("se_clock_hz", "SE Clock Hz", CLOCK_CHANNELS),
+    ("se_clock_hz", "SE Clock Hz", CLOCK_CHOICES),
     ("band", "Frequency band", None),
 )
 #: GPIO tab (user direction): NO Instrument / Channel / Status /
@@ -1103,9 +1132,17 @@ class ChannelAllocationPage(QWidget):
                             row.impedance = UNSET
                             row.voltage = UNSET
                     if kind == "clock":
+                        nominal = _clock_nominal_hz(row)
+                        if (nominal is not None
+                                and nominal > CLOCK_COUNTER_MAX_HZ):
+                            # nothing in the rack reaches it: keep the
+                            # Clock row, take no resource (M213)
+                            row.se_clock_hz = CLOCK_NO_INSTRUMENT
+                            row.band = CLOCK_BANDS.get(
+                                CLOCK_NO_INSTRUMENT, UNSET)
+                            continue
                         # M99: the channel must cover the nominal
-                        picked = _pick_clock_channel(
-                            clocks, _clock_nominal_hz(row))
+                        picked = _pick_clock_channel(clocks, nominal)
                         if picked is None:
                             row.se_clock_hz = UNSET
                             row.band = UNSET

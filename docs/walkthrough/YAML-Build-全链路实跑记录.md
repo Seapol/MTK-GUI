@@ -7,14 +7,18 @@
 |---|---|
 | [ICT-only-96317-FRDM-IMXRT700.md](ICT-only-96317-FRDM-IMXRT700.md) | 简单板，Route A / B / C 三条路线 + 往返一致性 |
 | [ICT-only-97122-X-RING-OPTIC-ETH.md](ICT-only-97122-X-RING-OPTIC-ETH.md) | 中等复杂板，Route A / B + A/B 逐条对比 |
-| [ICT-only-96624-X-S32N79-RDB.md](ICT-only-96624-X-S32N79-RDB.md) | 复杂板，只走 Route A；20 时钟取 3 通道的落地与 `CLK_40M` 量程问题 |
+| [ICT-only-96624-X-S32N79-RDB.md](ICT-only-96624-X-S32N79-RDB.md) | 复杂板，只走 Route A；20 条时钟按能力只分 1 条通道 |
 | [FCT-only-FRDM-IMX93.md](FCT-only-FRDM-IMX93.md) | FRDM-IMX93 FCT-only 41 步 → Release（接板前停在这里） |
 
-## 三条已拍板的规则（2026-12-10）
+## 四条已拍板的规则（2026-12-11 更新）
 
 1. **缺限值仍记 TBD**：测得值但无判据 → 黄色 TBD → 板级 Pending，行不伪装 PASS，也不阻断 Lock & Next。
 2. **允许没有时钟项的计划导出 MTK sheet**：`export_mtk_sheet` 不再因 Clock 表为空而抛错，空表可被 `parse_mtk_sheet` 回读。
-3. **时钟只留 3 路**：超出机架可测能力（DAQM907A TOT 0~100 kHz、U2355A ≤6 MHz）的一律归 Other 不测。
+3. **02 归类型、04 配通道**（M213，取代旧的"超频归 Other"）：
+   - 02 只看信号类型：单端时钟一律 **SE Clock**，40 MHz / 125 MHz 也不丢进 Other；
+   - 04 只看仪器能力：≤100 kHz → DAQM907A TOT，≤6 MHz → U2355A CTR0/CTR1，>6 MHz → `out of range`；
+   - 分不上通道的时钟保持 SE Clock 行、不进 05 序列，**绝不把高频时钟塞进低量程通道**。
+4. **频率必须有证据**：net 名带频率（`CLK_40M`、`R_OSC_CLK_12P288M`、`SXOSC`→32.768 kHz）才自动分通道；名字不带的留在 04 等人工填 kHz 标称。
 
 ## 统一环境
 

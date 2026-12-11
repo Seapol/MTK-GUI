@@ -71,8 +71,9 @@ def test_production_workbook_rtc_gets_a_point_and_is_accepted():
         "96317_FRDM-IMXRT700_SPREADSHEET_revA_for_production.xlsx")
     result = parse_results_sheet(path)
     assert result.validation_ok is True
-    assert "SE Clock 1" in result.summary()
-    rtc = [n for n in result.nets if n.category == "SE Clock"][0]
+    assert "SE Clock 3" in result.summary()
+    rtc = [n for n in result.nets
+           if n.category == "SE Clock" and n.nominal == "32.768"][0]
     assert rtc.nominal == "32.768"
     assert rtc.note.startswith("no TP in the sheet - test point added")
     assert "FREQUENCY MEASUREMENTS block" in {

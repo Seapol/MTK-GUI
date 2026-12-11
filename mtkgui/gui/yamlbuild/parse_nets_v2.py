@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass, field
 
 from mtkgui.ict.netparse import ParseNetsResult
+from mtkgui.ict.netparse.confidence import clock_freq_hz
 from mtkgui.ict.netparse.model import (CATEGORY_GND, CATEGORY_OTHER,
                                        CATEGORY_POWER,
                                        CATEGORY_SE_CLOCK, NET_TYPE_DIFF_PAIR,
@@ -252,6 +253,13 @@ def collapse_route_a(result: ParseNetsResult) -> V2ParseState:
         members = _members_of(rec)
         point, point_pins = _best_test_point(members)
         nominal = _format_freq(rec.nominal)
+        if nominal == NA:
+            # M213: the net name carries the frequency (CLK_40M,
+            # R_OSC_CLK_12P288M); node 04 needs it to decide whether the
+            # rack can measure the clock at all
+            hz = clock_freq_hz(rec.name)
+            if hz:
+                nominal = _format_freq(hz / 1000.0)
         status, warnings = _status(rec, nominal, point != NA, True,
                                    power=False)
         state.rows.append(V2NetRow(

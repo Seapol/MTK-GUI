@@ -220,7 +220,8 @@ def test_resource_pools_exclusive(page):
     rails = items(power, 7)
     assert rails and all(p.startswith("U2355A") for p in rails)
     clock = items(page.table_clock.table, 5)
-    assert clock == ["DAQM907A TOT", "U2355A CTR0", "U2355A CTR1"]
+    assert clock == ["DAQM907A TOT", "U2355A CTR0", "U2355A CTR1",
+                     "out of range"]
     dio = items(page.table_gpio.table, 2)
     assert dio == [f"U2355A DIO{n:02d}" for n in range(1, 25)]
 
@@ -245,7 +246,8 @@ def test_clock_resource_and_band_mapping(page):
     assert table.columnCount() == 7
     combo = table.cellWidget(0, 5)
     assert [combo.itemText(i) for i in range(combo.count())] == \
-        [UNSET, "DAQM907A TOT", "U2355A CTR0", "U2355A CTR1"]
+        [UNSET, "DAQM907A TOT", "U2355A CTR0", "U2355A CTR1",
+         "out of range"]
     # band is a read-only item, initially unconfigured
     assert table.cellWidget(0, 6) is None
     assert table.item(0, 6).text() == UNSET
@@ -316,10 +318,10 @@ def test_auto_allocate_top_down(page):
     assert power[0].nominal_v == "3.300"
     assert page.table_power.row_status(power[0]) == "OK"
     clock = page.table_clock.rows()[0]
-    # M99: CLK_24M (24 MHz) does not fit the 100 kHz totalizer - Auto
-    # picks a U2355A counter for it
-    assert clock.se_clock_hz == "U2355A CTR0"
-    assert clock.band == "0.1 Hz ~ 6 MHz"
+    # M213: CLK_24M (24 MHz) is above every counter in the rack - Auto
+    # keeps the Clock row but assigns no resource (never invert levels)
+    assert clock.se_clock_hz == "out of range"
+    assert clock.band == "> 6 MHz - no instrument"
     # Control IO is auto-assigned from the U2355A DIO pool (W2)
     gpio = page.table_gpio.rows()[0]
     assert gpio.dio_channel == "U2355A DIO01"

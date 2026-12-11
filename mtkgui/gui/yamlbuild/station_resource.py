@@ -783,12 +783,23 @@ def validate(config: StationResource) -> tuple[bool, str]:
                 f"\"{r.source_text}\" is a component description")
         return False, "clock row: no net name"
 
-    # 3. every clock row has a resource or is not tested
-    missing_clock = sum(
-        1 for r in config.clock_rows if not r.resource)
-    if missing_clock:
-        return False, (f"{missing_clock} clock nets have no resource - "
-                       "assign a counter or the totalizer")
+    # 3. M213: node 02 classifies by signal kind, node 04 allocates what
+    #    the rack can actually reach.  A clock with no resource is a
+    #    legitimate untested row (20 clocks, 3 channels); a resource
+    #    that does not cover the band is still an error (never invert the
+    #    two levels).
+    for r in config.clock_rows:
+        channel = str(r.resource or "").strip()
+        if channel in ("", RESOURCE_OUT_OF_RANGE) or not r.nominal_hz:
+            continue
+        limits = {RESOURCE_TOTALIZER: (0.0, TOTALIZER_MAX_HZ),
+                  RESOURCE_COUNTER: (0.1, COUNTER_MAX_HZ)}.get(channel)
+        if limits is None:
+            return False, f"clock {r.net}: unknown resource {channel}"
+        low, high = limits
+        if not (low <= r.nominal_hz <= high):
+            return False, (f"clock {r.net}: {r.nominal_hz / 1000:g} kHz "
+                           f"does not fit {channel}")
 
     # 4. adapter requires the relay channel or both prompts
     if config.source == SOURCE_ADAPTER:

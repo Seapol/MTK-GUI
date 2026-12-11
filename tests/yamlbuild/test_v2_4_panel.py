@@ -56,7 +56,9 @@ def test_collapse_route_b_carries_gate():
     state = collapse_route_b(parse_results_sheet(VARIANT))
     assert state.route == "excel"
     assert state.count("Power") == 16
-    assert state.count("SE Clock") == 1
+    # M213: 3 clocks - the RTC plus two above every counter, which stay
+    # SE Clock rows (no Other re-classification)
+    assert state.count("SE Clock") == 3
     assert state.gate_ok is True
 
 
@@ -86,7 +88,7 @@ def test_route_b_category_readonly():
     ok, _err = panel.load_route_b(VARIANT)
     assert ok
     assert panel.table.rowCount() == 16        # 16 Power
-    assert panel.table_clock.rowCount() == 1    # 1 SE Clock
+    assert panel.table_clock.rowCount() == 3    # 3 SE Clock (M213)
     # every cell is read-only in a preview route
     assert panel.table.cellWidget(0, 2) is None
     item = panel.table.item(0, 0)

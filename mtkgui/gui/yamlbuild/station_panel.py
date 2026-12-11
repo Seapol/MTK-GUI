@@ -56,9 +56,11 @@ from PySide6.QtWidgets import (
 from mtkgui.gui.yamlbuild.dialog_layout import hint
 from mtkgui.gui.yamlbuild.station_resource import (
     COUNTER_MAX_HZ, DEFAULT_PROMPT_FCT_ON, DEFAULT_PROMPT_OFF,
+    TOTALIZER_MAX_HZ,
     DEFAULT_PROMPT_ON, FIXTURE_SIGNALS,
     FIXTURE_TYPE_ATE, INSTRUMENT_KEYS, INSTRUMENT_LABEL,
     INSTRUMENT_PARENT, RESOURCE_COUNTER,
+    RESOURCE_OUT_OF_RANGE,
     RESOURCE_TOTALIZER, SOURCE_ADAPTER, SOURCE_PSU,
     WIFI_PATH_HOST, WIFI_PATH_ROUTER, WIFI_PATHS,
     ClockRow, StationResource, PowerRow,
@@ -2248,13 +2250,27 @@ class StationResourcePanel(QWidget):
         return issues
 
     def _clock_issues(self, row) -> list[str]:
-        """The per-row clock rule: the frequency must fit the rack."""
+        """The per-row clock rule: a chosen resource must cover the band.
+
+        M213: "out of range" is a legal resource - a clock above every
+        counter stays a Clock row, takes no channel and is never tested.
+        """
         net = row.net
-        issues: list[str] = []
-        if row.nominal_hz > COUNTER_MAX_HZ:
-            issues.append(
-                f"clock {net}: > 6 MHz is not measurable on this rack")
-        return issues
+        channel = str(row.resource or "").strip()
+        if channel in ("", "out of range") or not row.nominal_hz:
+            return []
+        limits = {"daqm907a:totalizer": (0.0, TOTALIZER_MAX_HZ),
+                  "u2355a:counter": (0.1, COUNTER_MAX_HZ)}.get(channel)
+        if limits is None:
+            return [f"clock {net}: unknown resource {channel}"]
+        low, high = limits
+        if row.nominal_hz > high:
+            return [f"clock {net}: {row.nominal_hz / 1000:g} kHz does not "
+                    f"fit {channel} - use \"out of range\""]
+        if row.nominal_hz < low:
+            return [f"clock {net}: {row.nominal_hz / 1000:g} kHz does not "
+                    f"fit {channel}"]
+        return []
 
     def _rail_issues(self) -> list[str]:
         """Unique AI channels across the rails and the power table."""
@@ -2401,10 +2417,12 @@ class StationResourcePanel(QWidget):
                 if warn:
                     net.setBackground(_WARN_BRUSH)
                 combo = QComboBox(table)
-                for choice in ("", RESOURCE_TOTALIZER, RESOURCE_COUNTER):
+                for choice in ("", RESOURCE_TOTALIZER, RESOURCE_COUNTER,
+                               RESOURCE_OUT_OF_RANGE):
                     combo.addItem(choice)
                 if r.resource and r.resource not in (
-                        "", RESOURCE_TOTALIZER, RESOURCE_COUNTER):
+                        "", RESOURCE_TOTALIZER, RESOURCE_COUNTER,
+                        RESOURCE_OUT_OF_RANGE):
                     combo.addItem(r.resource)
                 combo.setCurrentText(r.resource or "")
                 combo.activated.connect(

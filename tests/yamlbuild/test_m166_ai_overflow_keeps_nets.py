@@ -30,7 +30,7 @@ from mtkgui.gui.yamlbuild.wizard_shell import YamlBuildWizard  # noqa: E402
 REAL_POWER = ([f"VDD_RAIL_{index:02d}" for index in range(1, 13)]
               + ["PMIC_LDO3_1V2_OUT", "VDD1", "VDD2", "VDDN"])
 OVERFLOW = ["PMIC_LDO3_1V2_OUT", "VDD1", "VDD2", "VDDN"]
-REAL_CLOCK = ["CLK_24M"]
+REAL_CLOCK = ["CLK_32K"]
 
 
 @pytest.fixture(scope="module")
@@ -50,13 +50,13 @@ def _model_with_real_shape() -> YamlBuildModel:
     model = YamlBuildModel()
     testable = {net: {"category": "Power", "members": [f"TP{i}.1"]}
                 for i, net in enumerate(REAL_POWER, start=1)}
-    testable["CLK_24M"] = {"category": "Clock", "members": ["TP20.1"]}
+    testable["CLK_32K"] = {"category": "Clock", "members": ["TP20.1"]}
     model.imported["testable_nets"] = testable
     model.set_channel_allocation({
         "power": [_power_row(net, i)
                   for i, net in enumerate(REAL_POWER, start=1)],
-        "clock": [{"net": "CLK_24M", "se_clock_hz": "U2355A CTR0",
-                   "band": "0.1 Hz ~ 6 MHz"}],
+        "clock": [{"net": "CLK_32K", "se_clock_hz": "DAQM907A TOT",
+                   "band": "0 ~ 100 kHz"}],
     })
     return model
 
@@ -76,7 +76,7 @@ def test_allocated_testable_keeps_power_nets_without_an_ai_channel(qapp):
         "VDD_3V3": {"category": "Power", "members": ["TP1.1"]},
         "VDD_NOCAP": {"category": "Power", "members": ["TP2.1"]},
         "VDD_NO_908A": {"category": "Power", "members": ["TP3.1"]},
-        "CLK_24M": {"category": "Clock", "members": ["TP4.1"]},
+        "CLK_32K": {"category": "Clock", "members": ["TP4.1"]},
         "GPIO_EN": {"category": "GPIO", "members": ["R1.1"]},
     }
     model.set_channel_allocation({
@@ -91,12 +91,12 @@ def test_allocated_testable_keeps_power_nets_without_an_ai_channel(qapp):
             {"net": "VDD_NO_908A", "impedance": "—",
              "power_rails": "U2355A AI03", "voltage": "—"},
         ],
-        "clock": [{"net": "CLK_24M", "se_clock_hz": "U2355A CTR0",
-                   "band": "0.1 Hz ~ 6 MHz"}],
+        "clock": [{"net": "CLK_32K", "se_clock_hz": "DAQM907A TOT",
+                   "band": "0 ~ 100 kHz"}],
         "gpio": [{"net": "GPIO_EN", "dio_channel": "U2355A DIO01"}],
     })
     got = model.allocated_testable()
-    assert set(got) == {"VDD_3V3", "VDD_NOCAP", "CLK_24M", "GPIO_EN"}
+    assert set(got) == {"VDD_3V3", "VDD_NOCAP", "CLK_32K", "GPIO_EN"}
     # the clock / gpio requirements are unchanged
     model.set_channel_allocation({})
     assert model.allocated_testable() == {}

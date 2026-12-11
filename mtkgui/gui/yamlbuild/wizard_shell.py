@@ -884,9 +884,16 @@ class YamlBuildWizard(QWidget):
                              if r.nominal_v}
         power["psu_voltage"] = eq.psu_voltage
         power["psu_current_limit"] = eq.psu_current_limit
+        from mtkgui.gui.yamlbuild.station_resource import (
+            RESOURCE_OUT_OF_RANGE,
+        )
         panel.refresh(
             [r.net for r in eq.power_rows],
-            [r.net for r in eq.clock_rows],
+            # M213: a clock the rack cannot reach keeps its Clock row in
+            # 04 but never enters the ICT sequence
+            [r.net for r in eq.clock_rows
+             if str(r.resource or "").strip() not in
+             ("", RESOURCE_OUT_OF_RANGE)],
             rails_enabled=bool(eq.rails.rows),
             fixture_type=eq.fixture.type,
             instruments=[k for k, on in eq.instruments.items() if on],

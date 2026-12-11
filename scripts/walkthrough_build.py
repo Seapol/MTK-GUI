@@ -37,6 +37,8 @@ os.chdir(ROOT)
 from mtkgui.gui.yamlbuild.channel_allocation import (  # noqa: E402
     CLOCK_BANDS,
     CLOCK_CHANNELS,
+    CLOCK_COUNTER_MAX_HZ,
+    CLOCK_NO_INSTRUMENT,
     DAQM908A_SENSE_CHANNELS,
     UNSET,
     U2355A_AI_CHANNELS,
@@ -165,14 +167,31 @@ def allocate(testable: dict, rails_enabled: bool = True) -> ChannelAllocationDat
     alloc.power = power_rows
 
     clocks = rows_from_testable(testable, "clock")
-    clock_iter = iter(CLOCK_CHANNELS)
+    # M213: allocate by instrument capability, never round-robin.  A
+    # clock above the fastest counter keeps its Clock row, takes no
+    # resource and never reaches the ICT sequence.
+    free = list(CLOCK_CHANNELS)
     for row in clocks:
         row.test_point = best_point(testable.get(row.net, {}).get("members"))
-        try:
-            row.se_clock_hz = next(clock_iter)
-            row.band = CLOCK_BANDS.get(row.se_clock_hz, UNSET)
-        except StopIteration:
-            pass
+        khz = num(row.nominal_khz) or 0.0
+        if (testable.get(row.net, {}).get("no_instrument")
+                or khz * 1000.0 > CLOCK_COUNTER_MAX_HZ):
+            row.se_clock_hz = CLOCK_NO_INSTRUMENT
+            row.band = CLOCK_BANDS.get(CLOCK_NO_INSTRUMENT, UNSET)
+            continue
+        if not khz:
+            # M213: an unknown nominal cannot be proven to fit any
+            # channel - leave it unallocated (never default the totalizer
+            # for a clock that may run at 125 MHz)
+            continue
+        if khz * 1000.0 > 100e3:
+            picks = [c for c in ("U2355A CTR0", "U2355A CTR1") if c in free]
+        else:
+            picks = [c for c in ("DAQM907A TOT",) if c in free]
+        if picks:
+            free.remove(picks[0])
+            row.se_clock_hz = picks[0]
+            row.band = CLOCK_BANDS.get(picks[0], UNSET)
     alloc.clock = clocks
     return alloc
 
@@ -193,7 +212,8 @@ def rail_nets(alloc: dict) -> list[str]:
 def clock_nets(alloc: dict) -> list[str]:
     return [str(row.get("net") or "").strip()
             for row in (alloc or {}).get("clock") or []
-            if str(row.get("se_clock_hz") or "").strip() not in ("", UNSET)]
+            if str(row.get("se_clock_hz") or "").strip()
+            not in ("", UNSET, CLOCK_NO_INSTRUMENT)]
 
 
 # --------------------------------------------------------------------------
@@ -397,17 +417,19 @@ def fix_config(config: dict, alloc) -> None:
                         row["name"] = f"{name} ({point})"
                     entry = clock.get(net) or {}
                     channel = str(entry.get("se_clock_hz") or "")
-                    try:
-                        khz = float(str(entry.get("nominal_khz") or 0))
-                    except ValueError:
-                        khz = 0.0
+                    khz = num(entry.get("nominal_khz")) or 0.0
                     # auto-assign runs before the nominal is typed in a
                     # headless build: re-pick by band so a >100 kHz clock
                     # never lands on the 907A totalizer
-                    if khz > 100 and channel == "DAQM907A TOT":
+                    if channel == CLOCK_NO_INSTRUMENT:
+                        channel = ""          # no channel: not measured
+                    elif khz > CLOCK_COUNTER_MAX_HZ / 1000.0:
+                        channel = ""          # above the rack
+                    elif khz > 100 and channel == "DAQM907A TOT":
                         channel = "U2355A CTR0"
                         entry["se_clock_hz"] = channel
-                    channel_map[row["name"]] = channel
+                    if channel:
+                        channel_map[row["name"]] = channel
                 elif kind == "R-GND":
                     channel_map[name] = (power.get(net) or {}).get("impedance") or ""
                 else:
@@ -436,6 +458,9 @@ def main() -> int:
                         help="NET=KHZ - engineer-confirmed clock frequency")
     parser.add_argument("--drop-net", action="append", default=[],
                         help="NET - engineer ruling: not testable, belongs to Other")
+    parser.add_argument("--clock-no-instrument", action="append", default=[],
+                        help="NET - engineer ruling: clock above the rack, "
+                             "keep as Clock, assign no resource")
     parser.add_argument("--no-run", action="store_true")
     parser.add_argument("--out", default="")
     args = parser.parse_args()
@@ -456,6 +481,11 @@ def main() -> int:
         dropped = testable.pop(net, None)
         if dropped is not None:
             print(f"[drop] {net} -> Other (engineer ruling, not tested)")
+
+    for net in args.clock_no_instrument:
+        if net in testable:
+            testable[net]["no_instrument"] = True
+            print(f"[clock] {net}: above the rack - no resource, not tested")
 
     model, alloc = build_model(args, testable, meta)
     errors = model.validate_all()

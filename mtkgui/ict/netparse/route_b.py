@@ -49,8 +49,8 @@ REASON_NO_TEST_POINT = "no test point in column D"
 REASON_BAD_TEST_POINT = "column D is not a probeable test point"
 REASON_TP_ADDED = ("no TP in the sheet - test point added for "
                    "verification")
-REASON_ABOVE_COUNTER = ("> 6 MHz - above the counter range, "
-                        "classified Other")
+REASON_ABOVE_COUNTER = ("> 6 MHz - above every counter in the rack; "
+                        "kept as a Clock row, no instrument, not tested")
 REASON_CLOCK_RANGE = ("clock generator with a frequency range - "
                       "no single clock to test")
 
@@ -270,13 +270,15 @@ def _parse_sheet(sheet) -> RouteBResult:
             # MTK keeps frequency in kHz everywhere, the sheet is in Hz
             khz = f"{hz / 1000:g}" if hz else nominal
             if hz is not None and hz > MAX_COUNTER_HZ:
-                # A rail the rack cannot measure is not a test: file it
-                # as an Other net so the operator sees it and it stays
-                # out of the ICT sequence.
+                # M213: node 02 classifies by signal kind only.  A
+                # single-ended clock stays a Clock no matter how fast it
+                # runs; node 04 decides the resource and this one takes
+                # none (kept visible, never tested).
                 result.nets.append(RouteBNet(
-                    name=col_c, category=CATEGORY_OTHER, block=block,
-                    test_point=col_d, nominal=khz,
-                    min_v=_text(row, 4), max_v=_text(row, 6),
+                    name=col_c, category=CATEGORY_SE_CLOCK, block=block,
+                    test_point=(col_d if _PROBEABLE_TP_RE.match(col_d)
+                                else ""),
+                    nominal=khz, min_v=_text(row, 4), max_v=_text(row, 6),
                     note=_join_note(note, REASON_ABOVE_COUNTER)))
             elif _PROBEABLE_TP_RE.match(col_d):
                 result.nets.append(RouteBNet(
