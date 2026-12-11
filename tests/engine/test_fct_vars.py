@@ -193,3 +193,24 @@ def test_runner_reads_runtime_serial_ports_from_console():
     assert values["ser1_port"] == "COM15"
     assert values["ser2_port"] == "COM14"
     assert values["dut_ssh_ip"] == "192.168.71.50"
+
+
+def test_host_bt_addr_falls_back_to_the_adapter(monkeypatch):
+    """M230: an empty Equipment field is filled from the host adapter."""
+    from mtkgui.engine import host_platform
+
+    monkeypatch.setattr(host_platform, "host_bt_identity",
+                        lambda: ("HOST-PC", "2C:6D:C1:AB:93:60"))
+    values = build_static_variables(equipment={})
+    assert values["host_bt_addr"] == "2C:6D:C1:AB:93:60"
+
+
+def test_host_bt_addr_keeps_the_token_when_undiscoverable(monkeypatch):
+    """M230: no adapter must not render `l2ping ""` on the DUT."""
+    from mtkgui.engine import host_platform
+
+    monkeypatch.setattr(host_platform, "host_bt_identity", lambda: ("", ""))
+    values = build_static_variables(equipment={})
+    assert values["host_bt_addr"] == "{{host_bt_addr}}"
+    assert render_variables("P='{{host_bt_addr}}'", values) == \
+        "P='{{host_bt_addr}}'"

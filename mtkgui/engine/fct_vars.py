@@ -214,6 +214,24 @@ def build_static_variables(equipment: Any = None, wifi: Any = None,
     host_bt_addr = _first(
         host_bt.get("host_address"),
         host_bt.get("host_mac"))
+    if not host_bt_addr:
+        # M230: the host adapter's own address is discoverable on this
+        # machine; an empty Equipment field must not render `l2ping ""`.
+        # Windows WinRT / macOS system_profiler answer here, and when
+        # neither can the token stays unresolved so the DUT-side guard
+        # reports BT_L2CAP_UNCONFIGURED instead of a fake FAIL.
+        try:
+            from .host_platform import host_bt_identity
+            adapter_name, adapter_addr = host_bt_identity()
+            host_bt_addr = adapter_addr or ""
+            if not host_bt_name:
+                host_bt_name = adapter_name or ""
+        except Exception:                 # noqa: BLE001 - best effort
+            host_bt_addr = ""
+    if not host_bt_addr:
+        # render_variables() substitutes in one pass, so this literal
+        # survives into the command and the DUT guard can see it.
+        host_bt_addr = "{{host_bt_addr}}"
 
     values: dict[str, str] = {
         "host_ip": _first(
