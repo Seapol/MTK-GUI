@@ -794,7 +794,7 @@ test_workflow:
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 30.0
+          capture_timeout: 20.0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true

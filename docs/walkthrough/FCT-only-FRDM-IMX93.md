@@ -153,3 +153,42 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_fct_only_plan.py
 3. 先单步跑 Y01–Y03（上电、等 login、提权），再整段跑；Y39 取回的 `fat.log` 会进 DUT report。
 4. Wi-Fi 的 `iperf3` server 由 MTK 在每行开始前自动拉起（复用健康的 5201 监听，否则启动 `iperf3 -s`；下一次 iperf 行会重启，应用退出时关闭）。Windows 包已内置 `iperf3.exe` + `cygwin1.dll`，Host 无需安装 iperf3，只需拥有计划里的 `192.168.71.8`；找不到二进制时该行报 ERROR `iperf server unavailable`，不判 DUT FAIL。
 5. BT 的 `l2ping` 仍**不做**自动 preflight：首片 DUT 跑一次，按日志里的 `BT_L2CAP_TOOL_MISSING` / `BT_L2CAP_UNCONFIGURED` / `BT_L2CAP_FAIL` 三态决定正式计划是否保留该行。`precheck/01_system_check.sh` 会额外打印 `l2ping=present|missing` 供留档，但不会替操作员改计划。
+
+## 9. 接上真机后的收口（2026-12-11）
+
+41 条在 Windows 真机 `DLRM9K3` + FRDM-IMX93-1104 上跑到末行。这一轮只改了两处 YAML；其余问题都在引擎侧，YAML 不动。
+
+### 9.1 YAML 改了两处
+
+| 行 | 字段 | 改前 | 改后 | 原因 |
+|---|---|---|---|---|
+| `Pull FAT log` | `fct_serial_transfer.local` | `{{dut_report}}` | `{{dut_report}}/fat.log` | `serial_pull` 的 `local` 必须是文件；`{{dut_report}}` 是 run 目录，`fct_exec._run_serial_transfer` 会明确拒收目录（M231） |
+| `BT L2CAP ping` | `capture_timeout` | `30.0` | `20.0` | 实机判定约 13 s 内出结果；20 s 足够，缩短地址/工具异常时的假 FAIL 等待 |
+
+`BT L2CAP ping` 的 `send` 仍保留 `{{host_bt_addr}}` 与 `{` 保护判断。M230 起 `fct_vars.build_static_variables()` 在该字段为空时自动取本机适配器地址（Windows 实测 `2C:6D:C1:AB:93:60`）；仍取不到才保留 token，让 DUT 打印 `BT_L2CAP_UNCONFIGURED` + `BT_L2CAP_FAIL`，不再空地址跑 `l2ping`。
+
+### 9.2 引擎侧配套（不改 YAML，但决定这些行能不能过）
+
+- M226–M229：iPerf3 JSON 解析——等根级 `}`、剥 C0 控制字节、修复串口 4 KB 边界重放的残片行。
+- M230：Host 蓝牙地址自动发现。
+- M232：`serial_pull` 改为主机按块 ACK 的流控，解决 8 KB console 环形缓冲在 216 KB 日志下的丢块。
+- Excel 基线同步：`Load RF drivers` 40→90 s、`Wi-Fi Ping` 30→60 s、`BT discoverable` 5→30 s，与实机验证过的 YAML 预算一致，重建脚本恢复 0 差异。
+
+### 9.3 Release 重建
+
+```bash
+QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_fct_only_plan.py \
+  --hw A --sw A --plan-version 1.3.2 --out projects/FRDM-IMX93/release
+```
+
+输出：`excel_rows=41`、`yaml_cases=41`、`reloaded_cases=41`、`validation_issues=[]`、`plan_scope=fct`、`plan_version=1.3.2`。
+重建后的 `..._project.yaml` 中 `Pull FAT log.local` 已是 `{{dut_report}}/fat.log`，`BT L2CAP ping.capture_timeout` 为 `20.0`。
+
+### 9.4 全量结果
+
+33 PASS / 2 FAIL。两项 FAIL 都是台架条件，不是产品判据：
+
+- `FAT: Storage (MMC/SD)`：FAT 报告 `has_sd: false`，板上没插 SD 卡；同一段的 eMMC 读写 `W=21.09MB/s R=28.34MB/s VERIFY=OK` 为 PASS。
+- `FAT: Ethernet ports`：报告要求 `eth0 ↔ eth1` 自环线/治具，现场未接；`eth0` 无 link、`eth1` 被占。
+
+证据：`projects/fct_frdm_imx93/runs/..._20261211-222844/`（全量）、`..._20261211-224806/fat.log`（216018 字节，M232 验证产物）。
