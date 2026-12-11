@@ -1179,20 +1179,19 @@ def execute_fct_step(step: FctStep, ctx: FctContext) -> FctOutcome:
             ctx.log(f"{step.name}: legacy retries={step.retries} ignored "
                     "(FCT retries are not supported)")
         outcome = _execute_once(step, ctx)
-        # M78-2: the budget is a WALL - an overrun can never PASS.
-        # m122: but a row that already judged FAIL keeps its FAIL. The
-        # wall equals the capture window, so a "the expected message
-        # never came" row always ends a moment past it; turning that into
-        # ERROR would report a DUT defect as a platform defect, which
-        # reverses the FAIL / ERROR split. Only "no verdict at all" is
-        # the platform's problem (m119).
+        # M78-2: the budget is a WALL - an overrun can never turn an
+        # unjudged row into a product verdict.  m122/M220: a row that
+        # already judged PASS or FAIL keeps its verdict; the wall only
+        # stops retries and the post-verdict capture window, which may
+        # end a few tenths of a second past the budget by design.
         elapsed = time.monotonic() - started
         if _over_budget(elapsed, budget_s):
-            if (outcome.verdict == VERDICT_FAIL
+            if (outcome.verdict in (VERDICT_PASS, VERDICT_FAIL)
                     and outcome.reason != "not executed"):
                 # the row ran and judged, the wall only stops retries
                 ctx.log(f"{step.name}: budget exceeded {elapsed:.1f}s > "
-                        f"{budget_s:g}s - row already judged FAIL")
+                        f"{budget_s:g}s - row already judged "
+                        f"{outcome.verdict}")
             else:
                 ctx.log(f"{step.name}: budget exceeded: {elapsed:.1f}s > "
                         f"{budget_s:g}s -> ERROR")

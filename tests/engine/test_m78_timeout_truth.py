@@ -16,9 +16,12 @@ from mtkgui.engine.fct_channels import VirtualFctChannel
 from mtkgui.engine.fct_exec import (
     DEFAULT_STALL_S,
     FctContext,
+    FctOutcome,
     FctStep,
+    VERDICT_PASS,
     execute_fct_step,
 )
+import mtkgui.engine.fct_exec as fct_exec_mod
 from mtkgui.engine.report import DutReport
 from mtkgui.engine.runner import TestRunner
 from mtkgui.engine.sequence import load_sequence, resolve_step_budget
@@ -97,6 +100,23 @@ def test_m78_no_silent_clamp():
     assert step.timeout_ms != 99999
     budget, source, _warn = resolve_step_budget({"timeout_ms": 600000})
     assert budget == 600.0 and source == "timeout_ms"
+
+
+def test_m78_judged_pass_survives_budget_wall(monkeypatch):
+    """M220: a PASS already judged by the capture window is not erased by
+    a few tenths of a second of budget overrun.  The same rule already
+    protected FAIL; unjudged rows still become ERROR."""
+    step = _wait_step(0.1)
+    lines: list = []
+
+    def _slow_pass(_step, _ctx):
+        time.sleep(0.6)
+        return FctOutcome(VERDICT_PASS, "matched 'ready'", [])
+
+    monkeypatch.setattr(fct_exec_mod, "_execute_once", _slow_pass)
+    out = execute_fct_step(step, _ctx(VirtualFctChannel(), lines))
+    assert out.verdict == VERDICT_PASS
+    assert any("row already judged PASS" in line for line in lines)
 
 
 # ------------------------------------------------------ M78-3 watchdog
