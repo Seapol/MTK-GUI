@@ -95,7 +95,11 @@ def _candidates() -> list:
 
 
 def find_binary() -> str:
-    """The binary to run: bundled copy first, then PATH / WinGet."""
+    """The binary to run: Windows bundled copy first, then PATH / WinGet.
+
+    macOS/Linux never use the Windows ``.exe`` in ``tools/iperf3``; they
+    resolve the native ``iperf3`` from ``PATH``.
+    """
     cands = _candidates()
     return cands[0] if cands else ""
 

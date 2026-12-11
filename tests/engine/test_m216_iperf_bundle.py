@@ -73,3 +73,12 @@ def test_non_windows_uses_path_only(monkeypatch, tmp_path):
     monkeypatch.setattr(iperf_server, "_bundled_candidates",
                         lambda platform_name=None: [])
     assert iperf_server.find_binary() == "/opt/homebrew/bin/iperf3"
+
+def test_bundled_candidates_are_windows_only(monkeypatch, tmp_path):
+    root, _exe = _fake_bundle(tmp_path)
+    monkeypatch.setattr(iperf_server.app_paths, "program_dir",
+                        lambda: root)
+    monkeypatch.setattr(iperf_server.sys, "_MEIPASS", "", raising=False)
+    monkeypatch.delenv("MTKGUI_IPERF3", raising=False)
+    assert iperf_server._bundled_candidates("posix") == []
+    assert iperf_server._bundled_candidates("nt")
