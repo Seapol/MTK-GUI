@@ -205,6 +205,30 @@ class WifiAdapter:
         return {"loss_pct": loss, "verdict": res.verdict,
                 "exit_code": res.exit_code}
 
+    def _wait_gateway_ready(self, seconds: float = 20.0) -> None:
+        """M224: `netsh wlan connect` returns before the data path is
+        usable.  A 20-packet ping started immediately then reports 100%
+        loss although the link is fine seconds later.  Probe the gateway
+        with a 2-packet ping until at least one reply arrives."""
+        if not self.gateway:
+            return
+        deadline = time.monotonic() + max(float(seconds), 0.0)
+        while True:
+            res = self._run(
+                self.cmds["ping_cmd"], {"gateway": self.gateway,
+                                        "count": 2},
+                regex_extracts={"loss_pct": self.cmds.get(
+                    "ping_loss_parse",
+                    r"(\d+(?:\.\d+)?)%\s*(?:packet loss|loss|丢失)")},
+                timeout_s=10)
+            try:
+                loss = float(res.items.get("loss_pct", "100"))
+            except (TypeError, ValueError):
+                loss = 100.0
+            if loss < 100.0 or time.monotonic() >= deadline:
+                return
+            time.sleep(2)
+
     def _iperf3(self, dut_ip: str) -> dict | None:
         """Optional iperf3 throughput step (cmds key ``iperf_cmd``,
         enabled by the ``iperf3: true`` config flag).  Throughput is
@@ -296,6 +320,13 @@ class WifiAdapter:
             if use_current:
                 current, rssi, lines = self._connection()
                 if current == ssid:
+                    if rssi is None:
+                        # Some localized Windows builds omit the
+                        # Signal/Rssi fields from `show interfaces`.
+                        # Fall back to the scan dump for the percentage.
+                        scan_rssi, scan_lines = self.scan_rssi(ssid)
+                        if scan_rssi is not None:
+                            rssi, lines = scan_rssi, scan_lines
                     return rssi, lines
             else:
                 rssi, lines = self.scan_rssi(ssid)
@@ -349,6 +380,7 @@ class WifiAdapter:
             if rssi is not None:
                 items["rssi"] = rssi
             self.gateway = self._discover_gateway(self.gateway)
+            self._wait_gateway_ready()
             ping = self._ping_gateway()
             items["loss_pct"] = ping["loss_pct"]
             iperf = self._iperf3(tv.get("dut_ip", ""))

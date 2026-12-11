@@ -84,6 +84,7 @@ def _wifi_script():
         "networksetup -addpreferredwirelessnetwork en0 HomeNet": (0, []),
         "networksetup -addpreferredwirelessnetwork en0 Office": (0, []),
         "system_profiler SPAirPortDataType": (0, RSSI_OK.split("\n")),
+        "ping -c 2 192.168.1.1": (0, PING_OK.split("\n")),
         "ping -c 20 192.168.1.1": (0, PING_OK.split("\n")),
     }
 
