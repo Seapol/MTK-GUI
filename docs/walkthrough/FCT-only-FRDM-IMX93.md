@@ -105,6 +105,16 @@ Release 第一次发布出来后，`fct_build.fct_test_config_yaml` 里那段嵌
 
 在修好之前，**可运行本体以 `_project.yaml` 为准**，这一点我在交付里写清楚，不假装计划自带步骤。
 
+### M212（2026-12-11）：电源头尾已在应用路径补齐
+
+`yaml_build_page._emit_fct_sequence` 增加 `_apply_power_rows()`：从节点 04 的 station 重新生成 `Power On DUT` / `Power Off DUT`，机制与节点 06 进入时的 `power_paths.fct_head_steps / fct_tail_steps` 完全相同；只替换 `power_source == "node04"` 的行，ICT-only（完全没有 FCT 行）不注入。用本计划实测：**38 条 → 41 条**。
+
+同一路径还剩两处待定（写在这里，未改）：
+
+- 计划里的 `prompts.fct_on` 是适配器时代的默认文案（`source: psu` 时本应为空），因此多出一条"Apply the DUT main supply…"人工 Go 提示行；要么重建计划时清空，要么改成 PSU 模式不出提示行。
+- `Deploy test assets to DUT`（serial_put）仍不会自动生成：执行器只在步骤带 `fct_serial_push` 时才推文件，而唯一的自动生成规则要求存在名字含 `login` 的 console 行，这个项目没有该行。接板前需在序列里显式补这一行，或改插入规则。
+
+
 ## 7. 复现
 
 ```bash

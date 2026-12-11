@@ -29,7 +29,17 @@ def qapp():
 
 @pytest.fixture
 def page(qapp):
-    return YamlBuildPage()
+    # M212: the node-04 station owns the power head/tail rows.  This
+    # module tests the config-derived body only, so the station is
+    # pinned to the adapter (no PSU ops); station-driven rows are
+    # covered by test_m212_plan_only_power_rows.py.
+    from mtkgui.gui.yamlbuild.station_resource import StationResource
+
+    page = YamlBuildPage()
+    station = StationResource()
+    station.source = "adapter"
+    page.model.set_station_resource(station)
+    return page
 
 
 def _params(config_yaml_text):

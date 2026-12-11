@@ -429,7 +429,52 @@ class YamlBuildPage(QWidget):
                 self._tlog("INFO",
                            f"FCT sequence generated: {len(stored)} cases")
             cases = stored
+        else:
+            cases = self._apply_power_rows(cases)
         return cases, []
+
+    def _apply_power_rows(self, cases: list) -> list:
+        """M212: re-attach the node-04 power rows to a derived sequence.
+
+        Node 04 owns the DUT power steps and the Release plan does not
+        carry them, so a plan-only apply used to hand back a sequence
+        that never power-cycles the DUT (38 rows instead of 40).  Mirror
+        the node-06 seeding: drop stale ``power_source == "node04"``
+        rows anywhere in the list, then put the head in front and the
+        tail at the end.  A plan with no PSU / no prompts is untouched.
+        """
+        from mtkgui.gui.yamlbuild import power_paths
+        from mtkgui.gui.yamlbuild.fct_build import (
+            FctSequence,
+            to_project_fct_cases,
+        )
+
+        eq = self.model.get_station_resource()
+        head = power_paths.fct_head_steps(eq)
+        tail = power_paths.fct_tail_steps(eq)
+        if not cases or (not head and not tail):
+            # an ICT-only project has no FCT body: never seed power rows
+            return cases
+        kept = []
+        for case in cases or []:
+            marker = ((case.get("op_params") or {}).get("fct_step")
+                      or {}) if isinstance(case, dict) else {}
+            if str((marker.get("params") or {}).get("power_source")
+                   or "") == "node04":
+                continue
+            kept.append(case)
+
+        def _rows(steps: list) -> list:
+            if not steps:
+                return []
+            seq = FctSequence(name="FCT power rows", steps=list(steps))
+            rows = to_project_fct_cases(seq)
+            for case, step in zip(rows, steps):
+                case.setdefault("op_params", {})["fct_step"] = \
+                    step.to_dict()
+            return rows
+
+        return _rows(head) + kept + _rows(tail)
 
     def _fct_console_config_jump(self, values: dict) -> None:
         """M81/C4: keep the edits in memory, then go to the Console panel.
