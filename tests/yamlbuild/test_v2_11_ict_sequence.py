@@ -155,17 +155,17 @@ def test_generate_sequence_seeds_node05_limits():
     assert voltage.min_val == "3.297"
     assert voltage.max_val == "3.303"
     clock = next(s for s in steps if s.kind == KIND_CLOCK_HZ)
-    assert clock.expected == "24000000"
-    assert clock.min_val == "23998800"
-    assert clock.max_val == "24001200"
+    assert clock.expected == "24000.000"
+    assert clock.min_val == "23998.800"
+    assert clock.max_val == "24001.200"
     assert clock.ppm == "50"
     cases = to_engine_cases(steps, _equipment())
     r_gnd_case = next(c for c in cases if c["kind"] == KIND_RGND)
     assert r_gnd_case["unit"] == "Ω"
     assert r_gnd_case["threshold_min"] == "1.667"
     clock_case = next(c for c in cases if c["kind"] == KIND_CLOCK_HZ)
-    assert clock_case["unit"] == "Hz"
-    assert clock_case["threshold_min"] == "23998800"
+    assert clock_case["unit"] == "kHz"
+    assert clock_case["threshold_min"] == "23998.800"
 
 
 def test_to_engine_cases_op_row_has_enable_and_op_params():

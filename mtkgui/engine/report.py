@@ -155,7 +155,8 @@ class DutReport:
                 method = kind
             else:
                 method = {"Ω": METHOD_R_GND, "V": "Power Voltage",
-                          "Hz": "Clock Hz"}.get(unit, "")
+                          "Hz": "Clock Hz",
+                          "kHz": "Clock Hz"}.get(unit, "")
             report.items.append(ReportItem(
                 test_name=name, category=category,
                 channel="fixture",

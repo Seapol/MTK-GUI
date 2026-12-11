@@ -10,7 +10,7 @@
 | [ICT-only-96624-X-S32N79-RDB.md](ICT-only-96624-X-S32N79-RDB.md) | 复杂板，只走 Route A；20 条时钟按能力只分 1 条通道 |
 | [FCT-only-FRDM-IMX93.md](FCT-only-FRDM-IMX93.md) | FRDM-IMX93 FCT-only 41 步 → Release（接板前停在这里） |
 
-## 四条已拍板的规则（2026-12-11 更新）
+## 五条已拍板的规则（2026-12-11 更新）
 
 1. **缺限值仍记 TBD**：测得值但无判据 → 黄色 TBD → 板级 Pending，行不伪装 PASS，也不阻断 Lock & Next。
 2. **允许没有时钟项的计划导出 MTK sheet**：`export_mtk_sheet` 不再因 Clock 表为空而抛错，空表可被 `parse_mtk_sheet` 回读。
@@ -19,12 +19,13 @@
    - 04 只看仪器能力：≤100 kHz → DAQM907A TOT，≤6 MHz → U2355A CTR0/CTR1，>6 MHz → `out of range`；
    - 分不上通道的时钟保持 SE Clock 行、不进 05 序列，**绝不把高频时钟塞进低量程通道**。
 4. **频率必须有证据**：net 名带频率（`CLK_40M`、`R_OSC_CLK_12P288M`、`SXOSC`→32.768 kHz）才自动分通道；名字不带的留在 04 等人工填 kHz 标称。
+5. **时钟对外全 kHz**（M214）：YAML、表格、报表都是 `unit: kHz`（24 MHz→`24000.000`，32.768 kHz→`32.766~32.770`）；只有仪表驱动边界乘 1000 换 Hz 判定。
 
 ## 统一环境
 
 - macOS，`develop` 分支，`QT_QPA_PLATFORM=offscreen` 跑无头脚本；GUI 用 Virtual mode。
 - 三台虚拟仪器（DAQ973A / U2355A / N5747A）先在 Equipment 页点亮，再进 Yaml Build。
-- 单位口径：阻抗 Ω、电压 V（三位小数）、频率 kHz。
+- 单位口径：阻抗 Ω、电压 V（三位小数）、频率 kHz（含时钟阈值；驱动边界才换 Hz）。
 - 脚本入口：`scripts/walkthrough_build.py`（ICT）、`scripts/route_c_roundtrip.py`（往返）、`scripts/compare_routes.py`（A/B 对比）、`scripts/build_fct_only_plan.py`（FCT）。
 
 ## 一个已知的自动化限制

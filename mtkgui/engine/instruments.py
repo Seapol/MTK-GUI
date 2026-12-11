@@ -712,13 +712,17 @@ class RealGateway:
                     "rail capture goes through capture_rails")
             return float(self._driver("DAQM")
                          .measure_dcv(str(channel)).value)
-        if unit == "Hz":
+        if unit in ("Hz", "kHz"):
             drv = self._driver("DAQ")
             tp = str(channel)
             if "CLK2" in tp or "CLK3" in tp:  # U2355A counters CLK2/CLK3
-                return float(drv.measure_counter(tp).value)
-            return float(self._driver("DAQM")
-                         .measure_frequency(str(channel)).value)
+                hz = float(drv.measure_counter(tp).value)
+            else:
+                hz = float(self._driver("DAQM")
+                           .measure_frequency(str(channel)).value)
+            # M214: the chain speaks kHz; the driver stays in Hz and the
+            # conversion happens exactly here, at the instrument boundary
+            return hz / 1000.0 if unit == "kHz" else hz
         if unit == "ch":
             # digital channel rows: read back the U2355A DIO port
             return float(self._driver("DAQ")

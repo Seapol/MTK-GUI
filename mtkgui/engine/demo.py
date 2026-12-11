@@ -120,7 +120,8 @@ class HeadlessConsole:
 
 # ------------------------------------------------------ scripted drivers
 # unit -> scripted reading for rows whose YAML limits are open
-_UNIT_FALLBACK = {"V": 3.3, "Ω": 12.34, "Hz": 4000200.0, "ch": 24.0}
+_UNIT_FALLBACK = {"V": 3.3, "Ω": 12.34, "Hz": 4000200.0,
+                  "kHz": 4000.2, "ch": 24.0}
 
 
 def _mid_limit(lo_s: str, hi_s: str, fallback: float) -> float:

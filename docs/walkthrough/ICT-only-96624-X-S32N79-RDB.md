@@ -72,5 +72,5 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/walkthrough_build.py \
 
 1. `CLK_40M` / `R_CLK_OSC_125M` 若要测，只能加分频器或换带对应计数能力的仪器；当前机架做不到。
 2. `CODEC_SYS_MCLK` 实际频率按 BOM codec 区间 8–27 MHz、网表疑似 12.288 MHz，均超 6 MHz，已按不测处理。
-3. 时钟阈值当前以 **Hz** 落地（39,998,000~40,002,000），与"全链路 kHz"的约定不一致；这属于显示/单位层，尚未统一，需要一次专项清理。
+3. 时钟阈值已统一为 **kHz**（M214）：YAML 行是 `unit: kHz`、`32.766~32.770`，报表同单位；只有仪表驱动边界才乘 1000 换回 Hz。
 4. 27 条 TBD 要转 PASS，唯一途径是在传统表或 BoM 补 nominal 与容差；工具不会替你编数。

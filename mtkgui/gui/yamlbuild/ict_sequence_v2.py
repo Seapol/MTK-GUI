@@ -218,10 +218,11 @@ def _seed_limits(step: IctStep, power: dict | None) -> None:
         if not hz:
             return
         ppm = 50.0
-        delta = hz * ppm / 1_000_000.0
-        step.expected = f"{round(hz):d}"
-        step.min_val = f"{round(hz - delta):d}"
-        step.max_val = f"{round(hz + delta):d}"
+        khz = hz / 1000.0
+        delta = khz * ppm / 1_000_000.0
+        step.expected = f"{khz:.3f}"
+        step.min_val = f"{khz - delta:.3f}"
+        step.max_val = f"{khz + delta:.3f}"
         step.ppm = f"{ppm:g}"
 
 
@@ -380,7 +381,7 @@ def validate_sequence(steps: list[IctStep],
 # ---------------------------------------------------------------------------
 #: test kind -> engine unit
 _ENGINE_UNITS = {KIND_RGND: "Ω", KIND_POWER_VOLTAGE: "V",
-                 KIND_CLOCK_HZ: "Hz"}
+                 KIND_CLOCK_HZ: "kHz"}
 
 MISSING_LIMIT = "—"
 

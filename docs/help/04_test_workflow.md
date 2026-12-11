@@ -255,7 +255,7 @@ The ICT table executes strictly top -> bottom. Columns:
 - `Test / Operation` - step name; standard operations are blue and
   bold, measurement tests plain.
 - `EN` - single-click the checkbox to enable / disable the step.
-- `Unit` - measurement unit (`Ω`, `V`, `Hz`, `ch`); `—` for operations.
+- `Unit` - measurement unit (`Ω`, `V`, `kHz`, `ch`); `—` for operations.
 - `Measured` - measured / captured value, filled during the run.
 - `Min` / `Max` - numeric limits; R-GND Shorts has only a Min
   threshold (Max stays blank).
@@ -320,12 +320,13 @@ generic `test` row type.
   (3 Hz - 300 kHz); faster clocks go through the U2355A counters
   (0.1 Hz - 6 MHz), per the channel map built in Yaml Build.
 - **Configure** - `Test Method` = `Clock Hz`, `Net` = a clock net,
-  `Expected` plus `Min` / `Max` in Hz, `Unit` fixed to `Hz`.
+  `Expected` plus `Min` / `Max` in kHz, `Unit` fixed to `kHz`
+  (e.g. 32.768 kHz crystal -> `32.768`, window `32.752-32.784`).
 - **Use when** - crystals, PLL outputs or clock buffers must be
   proven alive and within tolerance.
 - **Example** - rows `RTC - 32.768 kHz (907A TOT)` (window
   32752-32784), `CLKOUT1 - 4 MHz (U2355A CTR0)`,
-  `CLKOUT2 - 6 MHz (U2355A CTR1)`.
+  `CLKOUT2 - 6 MHz (U2355A CTR1)`; limits are kHz (`4000.000`).
 
 #### DAQ AI
 

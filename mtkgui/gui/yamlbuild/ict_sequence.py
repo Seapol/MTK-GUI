@@ -25,7 +25,7 @@ from ..steps_editor import StepsEditorDialog
 METHOD_UNITS = {
     METHOD_R_GND: "Ω",
     "Power Voltage": "V",
-    "Clock Hz": "Hz",
+    "Clock Hz": "kHz",
     "test": "—",
 }
 
@@ -185,15 +185,13 @@ def _fmt_power(value: float) -> str:
     return f"{value:.3f}"
 
 
-def _fmt_clock(value: float) -> str:
-    """Clock limits / expected at the counter's gate resolution.
+def _fmt_clock(khz: float) -> str:
+    """Clock limits / expected in kHz with three decimals (M214).
 
-    A 1 s gate resolves 1 Hz, so the cells carry integers; a
-    sub-second gate falls back to one decimal place."""
-    resolution = 1.0 / CLOCK_GATE_S
-    if resolution >= 1.0:
-        return f"{round(value):d}"
-    return f"{value:.1f}"
+    The whole chain speaks kHz (user direction); the instrument layer
+    converts to Hz at the driver boundary.
+    """
+    return f"{khz:.3f}"
 
 
 def generate_sequence(testable: dict,
@@ -263,8 +261,10 @@ def auto_fill_limits(rows: list[tuple],
             tol, fmt = POWER_TOL, _fmt_power
         elif method == "Clock Hz":
             khz = _stored_number(info.get("nominal_khz"))
-            nominal = (khz * 1000.0 if khz is not None
-                       else expected_hz(net))
+            if khz is None:
+                hz = expected_hz(net)
+                khz = hz / 1000.0 if hz else None
+            nominal = khz
             tol, fmt = CLOCK_TOL_PPM * 1e-6, _fmt_clock
         if nominal is None or tol is None:
             out.append(step)
@@ -424,9 +424,9 @@ def apply_allocation_limits(rows: list[tuple],
             khz = float(row["nominal_khz"])
             lo_khz = _stored_number(row.get("lower_khz")) or khz
             hi_khz = _stored_number(row.get("upper_khz")) or khz
-            exp = _fmt_clock(khz * 1000.0)
-            lo = _fmt_clock(lo_khz * 1000.0)
-            hi = _fmt_clock(hi_khz * 1000.0)
+            exp = _fmt_clock(khz)
+            lo = _fmt_clock(lo_khz)
+            hi = _fmt_clock(hi_khz)
         else:
             out.append(step)
             continue

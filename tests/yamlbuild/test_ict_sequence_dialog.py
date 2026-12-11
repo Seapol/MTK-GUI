@@ -55,7 +55,7 @@ def test_generation_order_impedance_voltage_clock(qapp):
         assert names.index("R-GND - 3V3") < names.index("Power On DUT") \
             < names.index("Power Voltage - 3V3")
         units = [r[2] for r in rows]
-        assert units[2:8] == ["Ω", "Ω", "—", "V", "V", "Hz"]
+        assert units[2:8] == ["Ω", "Ω", "—", "V", "V", "kHz"]
     finally:
         dlg.deleteLater()
 
@@ -153,11 +153,10 @@ def test_auto_fills_limits_from_net_names(qapp):
         assert rows["Power Voltage - 1V8_CORE"][3] == "1.800"
         assert rows["Power Voltage - 1V8_CORE"][4] == "1.710"
         assert rows["Power Voltage - 1V8_CORE"][5] == "1.890"
-        # clock: expected 24000000 Hz, +/- 50 ppm; M99 - a 1 s gate
-        # resolves whole Hz, so the cells carry integers
-        assert rows["Clock Hz - CLK_24M"][3] == "24000000"
-        assert rows["Clock Hz - CLK_24M"][4] == "23998800"
-        assert rows["Clock Hz - CLK_24M"][5] == "24001200"
+        # clock: expected 24000.000 kHz, +/- 50 ppm (M214)
+        assert rows["Clock Hz - CLK_24M"][3] == "24000.000"
+        assert rows["Clock Hz - CLK_24M"][4] == "23998.800"
+        assert rows["Clock Hz - CLK_24M"][5] == "24001.200"
         # impedance: no nominal parsed -> untouched
         assert rows["R-GND - 1V8_CORE"][3] == "—"
         assert rows["R-GND - 1V8_CORE"][4] == "—"

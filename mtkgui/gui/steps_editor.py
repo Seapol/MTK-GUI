@@ -750,7 +750,8 @@ class StepsEditorDialog(QDialog):
         # gets its real method from _kind_label), so a clock step that
         # arrived as ("test", "Clock Hz - x", ...) still scales.
         def _clock_scale():
-            return 1000.0 if (kind_combo.currentData() or "") == "Clock Hz" else 1.0
+            # M214: clock rows are kHz end to end - no display scaling
+            return 1.0
 
         def _to_display(value: str, scale: float):
             try:
@@ -842,19 +843,9 @@ class StepsEditorDialog(QDialog):
             # e.g. the R-GND Expected / Max) always saves "—"
             if not spin.isEnabled() or spin.value() <= spin.minimum():
                 return "—"
-            if _clock_scale() > 1:
-                # M19g: the kHz spinner holds Hz/1000 - store the full
-                # Hz value (double precision, 3 decimals) so 32768.1 Hz
-                # does not lose its fraction through the kHz display
-                return f"{spin.value() * _clock_scale():.3f}"
             return f"{spin.value():.{spin.decimals()}f}"
 
-        # M19g: the clock row's Unit field shows "kHz" (user direction)
-        # but the stored step keeps unit "Hz" and Hz values - the
-        # runner / instruments / test-workflow table all stay Hz
         stored_unit = unit_edit.text().strip() or "—"
-        if _clock_scale() > 1:
-            stored_unit = "Hz"
         self._steps[r] = (
             kind_combo.currentData() or kind_combo.currentText(),
             net_combo.currentText().strip() or name,

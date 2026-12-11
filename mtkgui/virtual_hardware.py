@@ -797,8 +797,15 @@ class VirtualRack:
                                    value=value)
             return self.daqm.measure_dcv(name, lo, hi, powered, fault)
 
-        if kind == "Clock Hz" or (unit or "").strip() == "Hz":
-            if lo is None or hi is None:
+        clock_unit = (unit or "").strip()
+        if kind == "Clock Hz" or clock_unit in ("Hz", "kHz"):
+            # M214: limits arrive in the row's own unit (kHz for every
+            # new plan); the virtual rack measures Hz, so convert here
+            # exactly like the real driver boundary does.
+            scale = 1000.0 if clock_unit == "kHz" else 1.0
+            lo_hz = lo * scale if lo is not None else None
+            hi_hz = hi * scale if hi is not None else None
+            if lo_hz is None or hi_hz is None:
                 # v2-9c: no limit -> still measure and report TBD.  The
                 # virtual rack uses the in-code clock identities (CLK1 RTC
                 # 32.768 kHz, CLK2/CLK3 4/6 MHz) as the nominal; a real
@@ -809,17 +816,25 @@ class VirtualRack:
                     nominal = 32768.0
                 value = _on_gate_grid(
                     nominal + self.rng.gauss(0, nominal * 1e-6))
-                return Measurement("TBD", _fmt_hz(value),
+                text = (_fmt_hz(value) if scale == 1.0
+                        else f"{value / 1000.0:.3f}")
+                return Measurement("TBD", text,
                                    [f"{name}: no limits - recorded as TBD"],
-                                   value=value)
+                                   value=value / scale)
             # CLK1 (RTC, 32.768 kHz) -> DAQM907A totalizer;
             # CLK2/CLK3 (4/6 MHz) -> U2355A CTR0/CTR1
             if tp and tp[0] == "C" and tp[1] >= 2:
                 counter = tp[1] - 2
-                return self.daq.measure_counter(
-                    counter, name, lo, hi, powered, fault)
-            return self.daqm.measure_totalizer(
-                name, lo, hi, powered, fault)
+                result = self.daq.measure_counter(
+                    counter, name, lo_hz, hi_hz, powered, fault)
+            else:
+                result = self.daqm.measure_totalizer(
+                    name, lo_hz, hi_hz, powered, fault)
+            if scale == 1.0 or result.value is None:
+                return result
+            return Measurement(result.verdict, f"{result.value / scale:.3f}",
+                               result.lines, value=result.value / scale,
+                               failed_point=result.failed_point)
 
         # unknown aggregate test: healthy placeholder
         if fault == "Error":

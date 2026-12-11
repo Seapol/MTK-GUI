@@ -54,13 +54,13 @@ def test_clock_auto_allocation_prefers_counter_above_100khz():
 
 
 def test_clock_limits_print_at_gate_resolution():
-    """A 1 s gate resolves whole Hz: 3.072 MHz +/- 50 ppm prints
-    3071846 / 3072154 without decimals."""
-    rows = [("test", "Clock Hz - DMIC_CLK", "Hz", "—", "—", "—")]
+    """M214: the chain is kHz - 3.072 MHz +/- 50 ppm prints
+    3071.846 / 3072.154 with three decimals."""
+    rows = [("test", "Clock Hz - DMIC_CLK", "kHz", "—", "—", "—")]
     testable = {"DMIC_CLK": {"category": "Clock", "nominal_khz": 3072.0}}
     _kind, _name, _unit, expected, low, high = auto_fill_limits(
         rows, testable)[0][:6]
-    assert (expected, low, high) == ("3072000", "3071846", "3072154")
+    assert (expected, low, high) == ("3072.000", "3071.846", "3072.154")
 
 
 def test_virtual_counter_refuses_out_of_range_nominal():
