@@ -19,7 +19,7 @@ import dbus.mainloop.glib
 from gi.repository import GLib
 
 ADAPTER = os.environ.get("BT_ADAPTER", "hci0")
-LOCAL_NAME = os.environ.get("BT_LOCAL_NAME", "FRDM-IMX93")
+LOCAL_NAME = os.environ.get("BT_LOCAL_NAME", "FRDM-IMX93-DUT")
 TTL = int(sys.argv[1]) if len(sys.argv) > 1 else 150
 
 
