@@ -244,42 +244,62 @@ class WifiAdapter:
                             "gateway_parse", r"gateway:\s+(\S+)")})
         return res.items.get("gw") or fallback
 
-    def _connected_ssid(self) -> str | None:
-        """The SSID the host is ACTUALLY associated to (M222).
+    def _connection(self) -> tuple:
+        """(SSID, RSSI, lines) the host is ACTUALLY associated to (M222).
 
         A neighbourhood scan lists every visible SSID, so the target
         appearing there is not proof of association.  When the backend
         declares ``connected_ssid_cmd`` (Windows: ``netsh wlan show
-        interfaces``), the association wait requires this confirmation;
-        without the key the historical scan-only behaviour is kept.
+        interfaces``), this is the authoritative source; the same dump
+        also carries the signal percentage.
         """
         cmd = self.cmds.get("connected_ssid_cmd")
         if not cmd:
-            return None
+            return None, None, []
         res = self._run(cmd, timeout_s=10)
         import re
+        text = "\n".join(res.lines)
         pattern = self.cmds.get("connected_ssid_parse",
                                 r"^\s*SSID\s*:\s*(\S.*)$")
-        m = re.search(pattern, "\n".join(res.lines), re.M)
-        return m.group(1).strip() if m else ""
+        m = re.search(pattern, text, re.M)
+        ssid = m.group(1).strip() if m else ""
+        rssi = None
+        rm = re.search(self.cmds.get("rssi_parse", r"Signal\s*:\s*(\d+)%"),
+                       text)
+        if rm:
+            rssi = int(rm.group(1))
+        return ssid, rssi, res.lines
+
+    def _connected_ssid(self) -> str | None:
+        """The current association SSID, or None if unsupported."""
+        if not self.cmds.get("connected_ssid_cmd"):
+            return None
+        return self._connection()[0]
 
     def _wait_associated(self, ssid: str, password: str) -> tuple:
-        """Send connect, then POLL until the SSID shows up in the RSSI
-        source (association actually CONFIRMED - the connect command's
-        exit code alone is not proof; macOS auto-rejoin can steal the
-        association back).  M222: when the backend exposes the current
-        association, require it to be the target too.  One reconnect is
-        re-issued at the halfway point.  Bounded by assoc_wait_s (min 8s)."""
+        """Send connect, then POLL until the host reports the target as
+        its CURRENT association.  One reconnect is re-issued at the
+        halfway point.  Bounded by assoc_wait_s (min 8s).
+
+        M222: a visible SSID is not an association.  When the backend
+        exposes the current association, use that authoritative source
+        instead of a neighbourhood scan (which can also miss a hidden
+        or just-associated SSID).  Without the key, keep scan-only.
+        """
         deadline = time.monotonic() + max(self.assoc_wait_s, 8)
         half = time.monotonic() + max(self.assoc_wait_s, 8) / 2
         reconnected = False
+        use_current = bool(self.cmds.get("connected_ssid_cmd"))
         rssi, lines = None, []
         while True:
             time.sleep(2)
-            rssi, lines = self.scan_rssi(ssid)
-            if rssi is not None:
-                current = self._connected_ssid()
-                if current is None or current == ssid:
+            if use_current:
+                current, rssi, lines = self._connection()
+                if current == ssid:
+                    return rssi, lines
+            else:
+                rssi, lines = self.scan_rssi(ssid)
+                if rssi is not None:
                     return rssi, lines
             now = time.monotonic()
             if now >= deadline:
