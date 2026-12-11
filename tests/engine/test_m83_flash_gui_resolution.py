@@ -25,13 +25,17 @@ def test_m83_flash_gui_path_comes_from_equipment(qapp):
     from mtkgui.yaml_build_page import YamlBuildPage
 
     page = YamlBuildPage()
+    # M212/M215: a bare page carries sample rows; clear them so the
+    # one authored Flash row is what _emit_fct_sequence builds.
+    page.model.set_fct_test_cases([])
     page.equipment_provider = lambda: {"equipment": {
         "host": {"params": {"flash_tool": "C:/Tools/flash.exe"}}}}
     steps = {"fct": {"steps": [{"type": "Flash_GUI", "name": "Flash"}]}}
     cases, errors = page._emit_fct_sequence(
         {"fct_steps_yaml": yaml.safe_dump(steps)})
     assert errors == [] and cases
-    marker = cases[0]["op_params"]["fct_step"]
+    flash = next(case for case in cases if case["name"] == "Flash")
+    marker = flash["op_params"]["fct_step"]
     assert marker["params"]["flash_gui_path"] == "C:/Tools/flash.exe"
     page.deleteLater()
 
