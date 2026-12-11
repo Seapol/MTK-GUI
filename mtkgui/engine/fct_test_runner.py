@@ -263,6 +263,10 @@ WIFI_MAC_CMDS_WINDOWS = {
     # Simplified Chinese "(0% 丢失)".  Match both; never fall back to
     # the mac-only "% packet loss" form.
     "ping_loss_parse": r"\((\d+(?:\.\d+)?)% ?(?:loss|丢失)\)",
+    # M222: a visible SSID is not an association.  `show interfaces`
+    # reports the CURRENT profile; its SSID line is language-neutral.
+    "connected_ssid_cmd": "netsh wlan show interfaces",
+    "connected_ssid_parse": r"^\s*SSID\s*:\s*(\S.*)$",
 }
 #: Bluetooth: Windows has NO built-in classic-BT RSSI / A2DP CLI.  There
 #: is deliberately NO BT command table for windows -

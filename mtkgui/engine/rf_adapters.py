@@ -244,12 +244,32 @@ class WifiAdapter:
                             "gateway_parse", r"gateway:\s+(\S+)")})
         return res.items.get("gw") or fallback
 
+    def _connected_ssid(self) -> str | None:
+        """The SSID the host is ACTUALLY associated to (M222).
+
+        A neighbourhood scan lists every visible SSID, so the target
+        appearing there is not proof of association.  When the backend
+        declares ``connected_ssid_cmd`` (Windows: ``netsh wlan show
+        interfaces``), the association wait requires this confirmation;
+        without the key the historical scan-only behaviour is kept.
+        """
+        cmd = self.cmds.get("connected_ssid_cmd")
+        if not cmd:
+            return None
+        res = self._run(cmd, timeout_s=10)
+        import re
+        pattern = self.cmds.get("connected_ssid_parse",
+                                r"^\s*SSID\s*:\s*(\S.*)$")
+        m = re.search(pattern, "\n".join(res.lines), re.M)
+        return m.group(1).strip() if m else ""
+
     def _wait_associated(self, ssid: str, password: str) -> tuple:
         """Send connect, then POLL until the SSID shows up in the RSSI
         source (association actually CONFIRMED - the connect command's
         exit code alone is not proof; macOS auto-rejoin can steal the
-        association back).  One reconnect is re-issued at the halfway
-        point.  Bounded by assoc_wait_s (min 8s)."""
+        association back).  M222: when the backend exposes the current
+        association, require it to be the target too.  One reconnect is
+        re-issued at the halfway point.  Bounded by assoc_wait_s (min 8s)."""
         deadline = time.monotonic() + max(self.assoc_wait_s, 8)
         half = time.monotonic() + max(self.assoc_wait_s, 8) / 2
         reconnected = False
@@ -258,7 +278,9 @@ class WifiAdapter:
             time.sleep(2)
             rssi, lines = self.scan_rssi(ssid)
             if rssi is not None:
-                return rssi, lines
+                current = self._connected_ssid()
+                if current is None or current == ssid:
+                    return rssi, lines
             now = time.monotonic()
             if now >= deadline:
                 return None, lines

@@ -526,3 +526,18 @@ def test_windows_full_stack_never_deletes_saved_profiles(monkeypatch):
     assert out["verdict"] == "Pass"
     assert not any("delete profile" in call for call in runner.calls)
     assert not any("add profile" in call for call in runner.calls)
+
+
+def test_wifi_connected_ssid_reads_current_association():
+    """M222: a visible SSID is not an association; read the current one."""
+    cfg = {"wifi": {"expected_ssid": "DUT-AP", "cmds": {"mac": {
+        "connected_ssid_cmd": "netsh wlan show interfaces",
+        "connected_ssid_parse": r"^\s*SSID\s*:\s*(\S.*)$",
+    }}}}
+    runner = StubRunner({"netsh wlan show interfaces": (
+        0, ["    Name                   : WLAN",
+            "    State                  : connected",
+            "    SSID                   : DUT-AP",
+            "    AP BSSID               : 11:22:33:44:55:66"])})
+    ad = WifiAdapter(cfg, runner)
+    assert ad._connected_ssid() == "DUT-AP"
