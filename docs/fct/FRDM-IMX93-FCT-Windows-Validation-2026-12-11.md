@@ -254,3 +254,47 @@ Commits: `M218` `70283c5`, `M219` `7baf5d9`, `M220` `948efaa`, `M221` `2615472`,
 - Serial deploy of the 1.2 MB board-test zip: M234 (echo off + seq-idempotent receiver + 3-attempt chunk retry) is committed and unit-tested on the Mac side, but has not been replayed on the Windows station.
 - Console RX loss: `multi_console.on_data` uses an unbounded `bytearray`; the fixed 8 KB ring named earlier does not exist in the source, so the true loss point (OS/driver buffer vs. GUI repaint stall) is still unidentified. M232's ACK pacing only bypasses it.
 - `BT L2CAP ping` on the Mac source is 20 s now; keep the Windows test copy in sync if it is regenerated.
+
+## 8. 2026-12-12 re-run with the SD card inserted
+
+Same station and DUT, second shift. The board was already booted at `root@imx93frdm`, the SD card was inserted (`mmcblk1`, 28.9 GB, mounted at `/run/media/mmcblk1p1`), and `eth0` / `eth1` both reported `UP LOWER_UP` in `ip link` but had no cable between them. The driver enabled every row except the four already-satisfied preconditions (`Power On DUT`, `Boot wait for prompt`, `Acquire root shell`, `Kernel check`), so 37 of 43 run steps executed.
+
+Run: `projects/fct_frdm_imx93/runs/FRDM-IMX93-1104_i.MX93_FRDM-IMX93_RevA_EVT(Proto-1)_20261212-192741/`
+
+| Result | Count | Rows |
+|---|---|---|
+| PASS | 34 | Deploy test assets; Load RF drivers; Wi-Fi connect / RSSI / Ping / iPerf (278.8 Mbps); BT discoverable / RSSI (−36 dBm) / L2CAP; FAT Root privilege / Board-SoC / Memory / memtester DDR / **Storage (MMC/SD)** / Network interfaces / Ethernet throughput / USB sysfs / U-disk presence / U-disk speed / ALSA / MQS / PDM / HDMI connector / HDMI visual / Wi-Fi / Bluetooth / I2C / GPIO / CAN / UART / Thermal / LEDs; Pull FAT log; Power Off DUT |
+| FAIL | 1 | FAT: Ethernet ports |
+| DONE (command rows) | 2 | Prepare asset dir; Cleanup assets |
+| Skipped preconditions | 6 | Power On DUT; Boot wait for prompt; Acquire root shell; Kernel check; plus the two ICT-only steps |
+
+Overall result: **FAIL**, caused only by `FAT: Ethernet ports`.
+
+### 8.1 What this closes
+
+- **SD card branch**: `FAT: Storage (MMC/SD)` is now **PASS**. The previous `has_sd: false` FAIL was the missing card, not a code defect.
+- **1.2 MB serial deploy**: **PASS** in 113 s (`19:27:44 → 19:29:37`) at 921600 baud with `CHUNK_B64 = 4000`. All four files matched their MD5 on the DUT and the zip unzipped to `/root/fct_assets`.
+- **Pull FAT log**: **PASS**, 214,189 bytes written to the run directory in 125 s (`19:39:22 → 19:41:27`). The console-buffer loss seen in the first shift did not recur with the M232 pacing.
+- **M236** replaces the 512-char chunk with a 4000-char chunk. The whole `PUT_CHUNK` line stays below the DUT's 4096-byte canonical line limit; at 512 chars the per-line shell overhead alone exceeded the 300 s deploy budget. The full push was measured at 232 s at 115200 and 113 s at 921600.
+
+### 8.2 Still failing — fixture, not code
+
+`FAT: Ethernet ports` fails because `eth0` reports `link=no` and `eth1` returns `netlink error: Device or resource busy`:
+
+```
+[LINK ] eth0: N/A, duplex=None, link=no
+[ERR  ] ethtool eth1, rc=75
+[FAIL ] Ethernet ports: One or more Ethernet ports failed validation
+```
+
+The FAT checklist for this row requires `eth0 ↔ eth1` to be joined by a known-good cable or the factory loopback fixture. `FAT: Ethernet throughput` passes (15.64 s) because it configures the pair in network namespaces, which does not create a physical link. Connect the loopback and re-run this single row; no code change is planned for this result.
+
+### 8.3 Test-debt status after this run
+
+| Item | Status |
+|---|---|
+| M234 lost-ACK retry | Committed on Mac (`3b33882`), replayed on the station through the successful deploy and pull |
+| M236 chunk size | Committed on Mac (`6641fa1`), validated by the 113 s deploy |
+| Console RX loss root cause | Still open: `multi_console.on_data` has an unbounded `bytearray`; M232's ACK pacing bypasses the symptom |
+| `BT L2CAP ping` 20 s on the Windows copy | Present in this run and PASS |
+| Ethernet ports | Open until the `eth0 ↔ eth1` loopback is fitted |
