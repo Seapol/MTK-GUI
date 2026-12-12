@@ -40,8 +40,11 @@ BAUD_CHOICES = (110, 300, 600, 1200, 2400, 4800, 9600, 14400, 19200,
                 38400, 57600, 115200, 230400, 460800, 921600)
 #: console rate assumed when the row leaves the baud field blank
 DEFAULT_CONSOLE_BAUD = 115200
-#: base64 characters per protocol chunk (one console line)
-CHUNK_B64 = 512
+#: base64 characters per protocol chunk (one console line).
+#: 4000 keeps the whole ``PUT_CHUNK <seq> <data>`` line below the 4096-byte
+#: canonical line limit of the DUT tty (M236).  Larger chunks cut the
+#: per-line shell overhead that dominated the 1.2 MB asset deploy.
+CHUNK_B64 = 4000
 #: staging file on the DUT
 STAGING = "/root/.mtk_xfer.b64"
 #: per-chunk ACK timeout (s) and overall transfer timeout (s)

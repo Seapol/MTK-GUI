@@ -37,6 +37,19 @@ from mtkgui.engine.fct_test_config import (
 )
 
 
+def test_chunk_line_stays_below_the_dut_canonical_limit():
+    """M236: one ``PUT_CHUNK`` line must fit the DUT tty line buffer.
+
+    The FRDM-IMX93 console truncates a canonical line at 4096 bytes; an
+    oversized chunk spills the tail into the shell and logs the session
+    out.  4000 base64 chars keep the whole line at 4018 bytes and cut
+    the per-line shell overhead that dominated the 1.2 MB deploy.
+    """
+    line = f"PUT_CHUNK 99999 {'x' * st.CHUNK_B64}\n"
+    assert len(line.encode()) < 4096
+    assert st.CHUNK_B64 >= 4000
+
+
 # ---------------------------------------------------------------------------
 # fakes
 # ---------------------------------------------------------------------------
