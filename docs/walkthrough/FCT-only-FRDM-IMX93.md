@@ -192,3 +192,24 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_fct_only_plan.py \
 - `FAT: Ethernet ports`：报告要求 `eth0 ↔ eth1` 自环线/治具，现场未接；`eth0` 无 link、`eth1` 被占。
 
 证据：`projects/fct_frdm_imx93/runs/..._20261211-222844/`（全量）、`..._20261211-224806/fat.log`（216018 字节，M232 验证产物）。
+
+## 10. SD 卡复测与 M236（2026-12-12）
+
+板子重新上电、SD 卡已插好，启用 37 条（跳过 4 条已满足的前置 + 2 条 ICT）。结果：**34 PASS / 1 FAIL / 2 DONE**，唯一 FAIL 仍是 `FAT: Ethernet ports`。
+
+- `FAT: Storage (MMC/SD)` 已 **PASS**，确认上一轮是缺卡而不是代码缺陷。
+- `Deploy test assets to DUT` 已 **PASS**：1.2 MB zip + 3 个脚本，921600 baud，113 s，4 个文件 MD5 全部一致。
+- `Pull FAT log` 已 **PASS**：214,189 字节，125 s。
+- `FAT: Ethernet ports` 仍 FAIL：`eth0` 无 link、`eth1` `Device or resource busy`；这一行要求 `eth0 ↔ eth1` 自环线/治具，现场没有接。`FAT: Ethernet throughput` 反而 PASS（15.64 s），因为它在 network namespace 里配对，不建立物理 link。接上自环线后单行重跑即可。
+
+### 10.1 M236：分片必须小于 DUT 的 4096 字节行缓冲
+
+`serial_transfer.CHUNK_B64` 从 512 改为 4000。原因不是协议，而是 DUT 的 canonical line 上限：
+
+- 512 字符/块时，1.2 MB 需要 3,223 块，每块一次 shell `read` + ACK，光协议开销就超过 300 s 部署预算；
+- 4000 字符/块时，`PUT_CHUNK <seq> <data>` 整行 4,018 字节，仍在 4096 以内；块数降到 413，部署 113 s 完成；
+- 8192 字符会超行缓冲，尾部被 shell 当成命令执行，实测会把会话踢回 login，禁止使用。
+
+对应测试：`tests/engine/test_m46_serial_transfer.py::test_chunk_line_stays_below_the_dut_canonical_limit`。Mac 全量 `tests/engine`：1272 passed / 7 skipped。
+
+证据：`projects/fct_frdm_imx93/runs/FRDM-IMX93-1104_i.MX93_FRDM-IMX93_RevA_EVT(Proto-1)_20261212-192741/`（含 214,189 字节 `fat.log`）。
