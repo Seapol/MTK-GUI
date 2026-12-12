@@ -110,6 +110,7 @@ def _push_channel(clock: Clock, size: int, *, fail_baud=(),
     ch.responders = [
         (r"^PUT_CHUNK (\d+) ", ack),
         (r"^PUT_DONE", done),
+        (r"^PUT_ABORT", lambda m: ["PUT_ABORTED"]),
         (r"^echo BAUD_OK (\d+)", baud_ok),
     ]
     return ch
@@ -176,9 +177,52 @@ def test_push_chunked_ack_protocol(tmp_path):
     assert chunks[0].startswith("PUT_CHUNK 1 ")
     assert any(w.startswith("PUT_DONE") for w in ch.written)
     # the receiver shell is busybox-compatible (base64 -d / wc / rm)
-    receiver = next(w for w in ch.written if w.startswith("rm -f "))
+    receiver = next(w for w in ch.written
+                    if w.startswith("stty -echo; rm -f "))
     assert "base64 -d" in receiver and "wc -c" in receiver
+    # M234: echo off + idempotent seq, so a retry cannot double-append
+    assert "_n=$((_n+1))" in receiver
+    assert "stty echo" in receiver
     assert progress and progress[-1][0] == len(payload)
+
+
+def test_push_retries_a_lost_ack_and_keeps_one_copy(tmp_path):
+    """M234: a dropped ACK used to abort the whole 1.2 MB deploy."""
+    clock = Clock()
+    payload = b"B" * 700
+    local = tmp_path / "blob.bin"
+    local.write_bytes(payload)
+    ch = _push_channel(clock, len(payload))
+    seen: list = []
+
+    def flaky_ack(m):
+        seq = m.group(1)
+        seen.append(seq)
+        return [] if seen.count(seq) == 1 else [f"ACK {seq}"]
+
+    ch.responders[0] = (r"^PUT_CHUNK (\d+) ", flaky_ack)
+    result = st.push_file(ch, str(local), "/root/blob.bin", log=None,
+                          sleep=clock.sleep, now=clock.now)
+    assert result["bytes"] == len(payload)
+    seq1 = [w for w in ch.written if w.startswith("PUT_CHUNK 1 ")]
+    assert len(seq1) == 2                     # one retry, same seq
+
+
+def test_push_abort_breaks_the_receiver_loop(tmp_path):
+    """A dead link must not leave the DUT with echo disabled."""
+    clock = Clock()
+    local = tmp_path / "blob.bin"
+    local.write_bytes(b"C" * 32)
+    ch = _push_channel(clock, 32)
+    ch.responders[0] = (r"^PUT_CHUNK (\d+) ", lambda m: [])
+    try:
+        st.push_file(ch, str(local), "/root/blob.bin", log=None,
+                     sleep=clock.sleep, now=clock.now)
+    except st.SerialTransferError:
+        pass
+    else:                                     # pragma: no cover
+        raise AssertionError("push should fail without ACKs")
+    assert any(w.startswith("PUT_ABORT") for w in ch.written)
 
 
 def test_push_size_mismatch_is_an_explicit_failure(tmp_path):

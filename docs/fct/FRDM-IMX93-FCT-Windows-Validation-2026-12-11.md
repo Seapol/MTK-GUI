@@ -232,13 +232,13 @@ Run: `projects/fct_frdm_imx93/runs/FRDM-IMX93-1104_i.MX93_FRDM-IMX93_RevA_EVT(Pr
 | 11 | `timeout_ms` vs `timeout_s` conflict | not observed in the 41-row run |
 | 12 | RF config gaps | Wi-Fi and BT rows PASS with the current station profile |
 | 13 | 41-step doc vs 24-row run drift | resolved: the run above is the 41-row Release |
-| 14 | Serial deploy of 1.2 MB assets restream/timeout | assets deployed manually; product fix still open |
+| 14 | Serial deploy of 1.2 MB assets restream/timeout | M234: DUT receiver runs `stty -echo`, blocks are seq-idempotent and the host retries a lost ACK up to 3 times; re-run on the station still pending |
 | 15 | iPerf3 JSON never parsed (`sum_received` key wait) | M226 wait for the root brace |
 | 16 | Control bytes inside JSON strings | M227 strip C0 bytes |
 | 17 | Replayed partial lines at the 4 KB read boundary | M228/M229 `_repair_console_json` |
 | 18 | Empty BT host address → false L2CAP FAIL | M230 adapter lookup with token fallback |
 | 19 | Pull target was a directory | M231 `{{dut_report}}/fat.log` |
-| 20 | Pull lost bytes in the 8 KB console buffer | M232 host-paced chunk ACKs |
+| 20 | Pull lost bytes while streaming the console | M232 host-paced chunk ACKs; root cause not proven — `multi_console.on_data` holds an unbounded buffer, no fixed 8 KB ring exists in the source |
 
 Commits: `M218` `70283c5`, `M219` `7baf5d9`, `M220` `948efaa`, `M221` `2615472`, `M222` `560668d`, `M223` `4e35b56`, `M224` `e89262f`, `M225` `344aff6`, `M226` `2b76b44`, `M227` `fa15a94`, `M228` `a406dab`, `M229` `2839457`, `M230` `aba0000`, `M231` `ab3cdaf`, `M232` `12e3cd8`.
 
@@ -251,6 +251,6 @@ Commits: `M218` `70283c5`, `M219` `7baf5d9`, `M220` `948efaa`, `M221` `2615472`,
 
 ### 7.3 Still open
 
-- Serial deploy of the 1.2 MB board-test zip still needs the manual `stty` + upload workaround; the product path is not fixed.
-- Console RX is an 8 KB ring; M232 works around the loss with ACKs but the buffer/reader competition is untouched.
+- Serial deploy of the 1.2 MB board-test zip: M234 (echo off + seq-idempotent receiver + 3-attempt chunk retry) is committed and unit-tested on the Mac side, but has not been replayed on the Windows station.
+- Console RX loss: `multi_console.on_data` uses an unbounded `bytearray`; the fixed 8 KB ring named earlier does not exist in the source, so the true loss point (OS/driver buffer vs. GUI repaint stall) is still unidentified. M232's ACK pacing only bypasses it.
 - `BT L2CAP ping` on the Mac source is 20 s now; keep the Windows test copy in sync if it is regenerated.

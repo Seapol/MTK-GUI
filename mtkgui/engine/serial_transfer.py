@@ -12,6 +12,10 @@ interleaving):
 
     push:  PUT_CHUNK <seq> <b64>  -> DUT ``ACK <seq>``
            PUT_DONE               -> DUT ``PUT_OK <bytes>``
+           (M234: the receiver runs with ``stty -echo`` and ignores a
+           duplicate seq, so a lost ACK can be retried safely; without
+           this, the 1.2 MB asset bundle echoed back twice and the
+           chunk ACK timed out.)
     pull:  PULL_START <bytes>     -> ``PULL_CHUNK <seq> <b64>``
            ... host ``ACK <seq>`` per chunk ...
            PULL_OK <bytes>
@@ -43,6 +47,28 @@ STAGING = "/root/.mtk_xfer.b64"
 #: per-chunk ACK timeout (s) and overall transfer timeout (s)
 _CHUNK_TIMEOUT_S = 10.0
 _TRANSFER_TIMEOUT_S = 600.0
+#: send attempts per chunk (M234: a lost ACK must not abort a 1.2 MB push)
+_CHUNK_ATTEMPTS = 3
+
+
+def _push_chunk(channel, seq: int, chunk: str, sleep, now, log=None) -> None:
+    """Send one chunk until its ACK arrives; the DUT ignores repeats."""
+    import re
+    pattern = re.compile(rf"\bACK {seq}\b")
+    last = ""
+    for attempt in range(1, _CHUNK_ATTEMPTS + 1):
+        channel.write(f"PUT_CHUNK {seq} {chunk}\n")
+        try:
+            out = _wait_token(channel, pattern, _CHUNK_TIMEOUT_S, sleep, now)
+        except SerialTransferError as exc:
+            out = str(exc)
+        if pattern.search(out):
+            return
+        last = out.strip().splitlines()[-1] if out.strip() else "no output"
+        if log is not None:
+            log(f"serial push chunk {seq}: retry {attempt} ({last[:60]})")
+    raise SerialTransferError(
+        f"push chunk {seq}: no ACK after {_CHUNK_ATTEMPTS} attempts ({last[:80]})")
 
 
 class SerialTransferError(RuntimeError):
@@ -202,16 +228,19 @@ def push_file(channel, local_path: str, remote_path: str, *,
             log(f"serial push {os.path.basename(local_path)}: "
                 f"{os.path.getsize(local_path)} bytes -> {remote}")
         receiver = (
-            f"rm -f {STAGING}; while read -r tag seq dat; do case \"$tag\" in "
-            f"PUT_CHUNK) printf '%s' \"$dat\" >> {STAGING}; echo \"ACK $seq\";; "
-            f"PUT_DONE) base64 -d {STAGING} > {remote}; "
-            f"echo \"PUT_OK $(wc -c < {remote})\"; break;; esac; done")
+            f"stty -echo; rm -f {STAGING}; _n=1; "
+            f"while read -r tag seq dat; do case \"$tag\" in "
+            f"PUT_CHUNK) if [ \"$seq\" = \"$_n\" ]; then "
+            f"printf '%s' \"$dat\" >> {STAGING}; _n=$((_n+1)); fi; "
+            f"echo \"ACK $seq\";; "
+            f"PUT_DONE) stty echo; base64 -d {STAGING} > {remote}; "
+            f"echo \"PUT_OK $(wc -c < {remote})\"; break;; "
+            f"PUT_ABORT) stty echo; rm -f {STAGING}; "
+            f"echo \"PUT_ABORTED\"; break;; esac; done")
         channel.write(receiver + "\n")
         _drain(channel, sleep, now)
         for i, chunk in enumerate(chunks, 1):
-            channel.write(f"PUT_CHUNK {i} {chunk}\n")
-            _wait_token(channel, re.compile(rf"\bACK {i}\b"), _CHUNK_TIMEOUT_S,
-                        sleep, now)
+            _push_chunk(channel, i, chunk, sleep, now, log)
             if progress is not None and chunks:
                 progress(min(len(data), int(len(data) * i / len(chunks))),
                          len(data), os.path.basename(local_path))
@@ -223,6 +252,16 @@ def push_file(channel, local_path: str, remote_path: str, *,
         if got != len(data):
             raise SerialTransferError(
                 f"push size mismatch: local {len(data)} bytes, DUT {got}")
+    except Exception:
+        # PUT_ABORT breaks the receiver loop and re-enables echo on the DUT;
+        # a bare ``stty echo`` would be swallowed by the loop as a bad line.
+        try:
+            channel.write("PUT_ABORT\n")
+            _wait_token(channel, re.compile(r"PUT_ABORTED"), _CHUNK_TIMEOUT_S,
+                        sleep, now)
+        except Exception:                 # noqa: BLE001 - best effort
+            pass
+        raise
     finally:
         if raised:
             _switch_back(channel, console_baud, log, sleep, now)
