@@ -96,9 +96,37 @@ def test_ignore_result_renders_grey():
         _dut(items=[ReportItem(test_name="IgnoredNet", category="ICT",
                                measured="1.0", result="Ignore")]), META)
     row = _item_row(html, "IgnoredNet")
-    assert "#999999" in row
+    assert dut_pdf.GREY_LIGHT in row
     assert dut_pdf.GREEN not in row
     assert dut_pdf.RED not in row
+    assert dut_pdf.GREY_DARK not in row
+
+
+def test_done_result_renders_dark_grey():
+    """DONE is bookkeeping, not a verdict: dark grey, never red
+    (2026-12-13 user direction)."""
+    html = dut_pdf.dut_report_html(
+        _dut(items=[ReportItem(test_name="PrepareAssets", category="FCT",
+                               result="Done")]), META)
+    row = _item_row(html, "PrepareAssets")
+    assert dut_pdf.GREY_DARK in row
+    assert dut_pdf.RED not in row
+    assert dut_pdf.GREEN not in row
+
+
+def test_verdict_inks_stay_distinct():
+    """PASS green / FAIL red / ERROR deep red - the three judged inks
+    must not collapse into one another."""
+    items = [ReportItem(test_name="GreenRow", category="FCT", result="PASS"),
+             ReportItem(test_name="RedRow", category="FCT", result="FAIL"),
+             ReportItem(test_name="ErrorRow", category="FCT",
+                        result="ERROR")]
+    html = dut_pdf.dut_report_html(_dut(result="FAIL", items=items), META)
+    assert dut_pdf.GREEN in _item_row(html, "GreenRow")
+    assert _item_row(html, "RedRow").count(dut_pdf.RED) == 1
+    assert dut_pdf.DEEP_RED in _item_row(html, "ErrorRow")
+    assert dut_pdf.RED not in _item_row(html, "ErrorRow")
+    assert dut_pdf.DEEP_RED != dut_pdf.RED
 
 
 def test_blank_result_renders_empty_cell():

@@ -28,7 +28,12 @@ NAVY = "#16324f"
 GOLD = "#c9a227"
 GREEN = "#1d7a3c"
 RED = "#b02a2a"
+#: a hard error (ERROR) reads darker than a judged FAIL (2026-12-13)
+DEEP_RED = "#7a1010"
 AMBER = "#b07a00"
+#: bookkeeping rows (DONE / IGNORE) never borrow the verdict inks
+GREY_DARK = "#4a4a4a"
+GREY_LIGHT = "#a3a3a3"
 INK = "#1c2e6e"
 MUTED = "#5a6b7d"
 
@@ -62,6 +67,8 @@ def _color(result: str) -> str:
         return GREEN
     if verdict in ("IGNORE", "PENDING"):
         return AMBER
+    if "ERROR" in (result or "").upper():
+        return DEEP_RED
     return RED
 
 
@@ -341,7 +348,7 @@ def _detail_section(grp_imped, grp_volt, grp_clock, grp_seq, grp_other,
                  f"</b><br>"
                  + "".join(
                      f"<small>{esc(i.test_name)} — <b><font color='"
-                     f"{GREEN if 'PASS' in i.result.upper() else RED}'>"
+                     f"{_color(i.result)}'>"
                      f"{esc(i.result)}</font></b></small><br>"
                      for i in grp_seq)
                  # ROOT CAUSE of the thrice-clipped 96624 report
@@ -578,14 +585,25 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
                     f"{when:%Y%m%d-%H%M%S}") if p)
 
     def _result_cell(result: str) -> str:
-        """One verdict cell: unreached stays blank, Ignore grey, else
-        the green / red verdict coding (M110)."""
-        if not result:
+        """One verdict cell.  PASS green / FAIL red / ERROR deep red are
+        the only bold verdict inks; DONE (dark grey) and IGNORE (light
+        grey) are bookkeeping rows and stay quiet (2026-12-13 user
+        direction)."""
+        text = (result or "").strip()
+        if not text:
             return "<td></td>"
-        if "ignore" in result.lower():
-            return f"<td><font color='#999999'>{esc(result)}</font></td>"
-        colour = GREEN if "PASS" in result.upper() else RED
-        return f"<td><b><font color='{colour}'>{esc(result)}</font></b></td>"
+        upper = text.upper()
+        if "IGNORE" in upper:
+            return f"<td><font color='{GREY_LIGHT}'>{esc(text)}</font></td>"
+        if "DONE" in upper:
+            return f"<td><font color='{GREY_DARK}'>{esc(text)}</font></td>"
+        if "ERROR" in upper:
+            colour = DEEP_RED
+        elif "PASS" in upper:
+            colour = GREEN
+        else:
+            colour = RED
+        return f"<td><b><font color='{colour}'>{esc(text)}</font></b></td>"
 
     def _items_table(items):
         """One judged-rows table (no CATEGORY column: the section
