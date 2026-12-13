@@ -52,7 +52,7 @@ _STATUS_TO_ENUM = {
     "PASS": StepStatus.PASS, "Done": StepStatus.DONE,
     "FAIL": StepStatus.FAIL, "Error": StepStatus.ERROR,
     "Ignore": StepStatus.IGNORED, "RUNNING": StepStatus.RUNNING,
-    "TBD": StepStatus.TBD,
+    "TBD": StepStatus.TBD, "WARN": StepStatus.WARN,
 }
 
 #: _run_op verdict string -> row status.  Op steps report "Done" /
@@ -1144,6 +1144,7 @@ class TestRunner(QObject):
             VERDICT_FAIL,
             VERDICT_PASS,
             VERDICT_SKIP,
+            VERDICT_WARN,
             FctContext,
             bind_sftp_channel,
             execute_fct_step,
@@ -1422,6 +1423,25 @@ class TestRunner(QObject):
                     env._log("human answer GO (simulated)")
                     return True
             ctx.human_confirm = _ask
+        elif step.params.get("fat_confirm"):
+            # M238: a FAT row whose verdict needs the ears of a human
+            # (fat.py MQS 1000 Hz tone).  The suite itself runs with the
+            # script prompt disabled; this row pops the operator dialog.
+            _fc = str(step.params.get("confirm_message") or step.name)
+            if interactive:
+                def _ask(s, _t=_fc):
+                    answer = env._fct_message_dialog("MessageYesNo", _t)
+                    if answer == "no":
+                        _stop_flag["stop"] = True
+                        env._log(f"FCT {_t}: operator NO -> FAIL "
+                                 "(run stops)")
+                        return False
+                    return answer == "yes"
+            else:
+                def _ask(s):
+                    env._log("human answer YES (simulated)")
+                    return True
+            ctx.human_confirm = _ask
         elif (step.category in (CATEGORY_CONSOLE, CATEGORY_TRANSFER)
               and not step.channel):
             if interactive:
@@ -1448,6 +1468,7 @@ class TestRunner(QObject):
                   VERDICT_DONE: StepStatus.DONE,
                   VERDICT_FAIL: StepStatus.FAIL,
                   VERDICT_ERROR: StepStatus.ERROR,
+                  VERDICT_WARN: StepStatus.WARN,
                   VERDICT_SKIP: StepStatus.IGNORED}.get(
             outcome.verdict, StepStatus.ERROR)
         self._put("fct", r, status, None, time.monotonic() - t0)
@@ -2338,6 +2359,8 @@ class TestRunner(QObject):
                     self._put("fct", r, StepStatus.DONE, outcome.reason)
                 elif outcome.verdict == VERDICT_ERROR:
                     self._put("fct", r, StepStatus.ERROR, outcome.reason)
+                elif outcome.verdict == VERDICT_WARN:
+                    self._put("fct", r, StepStatus.WARN, outcome.reason)
                 else:
                     self._put("fct", r, StepStatus.FAIL, outcome.reason)
                 if outcome.sub_items:

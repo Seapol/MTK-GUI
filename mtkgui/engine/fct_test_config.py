@@ -532,6 +532,7 @@ def _console_command_from_marker(marker: dict) -> dict:
         "confirm_enabled": bool(params.get("confirm_enabled", False)),
         "confirm_message": str(params.get("confirm_message", "")),
         "parse_summary": bool(params.get("parse_summary", False)),
+        "fat_item": str(params.get("fat_item", "") or ""),
         "wait_timeout": float(params.get("wait_timeout", 10.0) or 10.0),
         "send_timeout": float(params.get("send_timeout", 4.0) or 4.0),
         "timeout": float(params.get("capture_timeout", 6.0) or 6.0),
@@ -594,6 +595,7 @@ def cases_to_console_commands(cases: list) -> list:
                    "case_sensitive": fields.get("case_sensitive", True),
                    "confirm_enabled": False, "confirm_message": "",
                    "parse_summary": False,
+                   "fat_item": "",
                    "wait_timeout": fields.get("timeout", 10.0),
                    "send_timeout": 4.0, "timeout": 6.0, "retries": 0,
                    "expect_pass": fields.get("expect_pass", ""),
@@ -865,6 +867,13 @@ class ConsoleCommand:
     parse_summary: bool = False     # capture row parses a fat.py-style
                                     # Summary table into per-item report
                                     # rows (one report row per test line)
+    fat_item: str = ""              # M238: fat.py Summary item name(s),
+                                    # comma separated, that THIS row
+                                    # reports.  On the row that runs the
+                                    # suite it also picks one item out of
+                                    # the table; on the rows that follow
+                                    # (empty send) it reads the run-scoped
+                                    # cache and sends nothing.
     host_cmd: str = ""              # kind == "host": command run ON THE
                                     # HOST PC (test station shell)
     host_cmd_windows: str = ""      # Windows (cmd.exe) command line —
@@ -958,6 +967,7 @@ class ConsoleCommand:
              "extract": self.extract, "action": self.action,
              "local": self.local, "remote": self.remote,
              "parse_summary": bool(self.parse_summary),
+             "fat_item": str(self.fat_item or ""),
              "host_cmd": self.host_cmd,
              "host_cmd_windows": self.host_cmd_windows,
              "capture_expected": self.capture_expected,
@@ -1073,6 +1083,7 @@ class ConsoleCommand:
                 local=str(c.get("local", "")),
                 remote=str(c.get("remote", "")),
                 parse_summary=bool(c.get("parse_summary", False)),
+                fat_item=str(c.get("fat_item", "") or ""),
                 host_cmd=str(c.get("host_cmd", "")),
                 host_cmd_windows=str(c.get("host_cmd_windows", "")),
                 cwd=str(c.get("cwd", "") or ""),
@@ -2049,6 +2060,7 @@ def _console_row_steps(cmd: ConsoleCommand, channel_key: str,
         "expect_pass_is_regex": pass_regex,
         "expect_fail_is_regex": neg_regex,
         "parse_summary": bool(cmd.parse_summary),
+        "fat_item": str(getattr(cmd, "fat_item", "") or ""),
     }
     base_name = cmd.name or cmd.send or "Console step"
     confirm = bool(getattr(cmd, "confirm_enabled", False))

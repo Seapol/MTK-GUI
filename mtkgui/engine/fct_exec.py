@@ -83,6 +83,9 @@ VERDICT_DONE = "DONE"
 VERDICT_FAIL = "FAIL"
 VERDICT_ERROR = "ERROR"
 VERDICT_SKIP = "SKIP"
+#: M238: a third-party report (fat.py WARN) says "look at this, it is
+#: not a defect".  Amber in the table, never counted as PASS or FAIL.
+VERDICT_WARN = "WARN"
 
 #: M78-3 stall watchdog: a step that produced NO new bytes for this
 #: long while still waiting for its positive evidence fails EARLY.
@@ -254,6 +257,13 @@ class FctContext:
     #: to show a foreground bar for the long serial asset deploy. None
     #: in headless runs (the transfer proceeds without a dialog).
     progress_factory: object = None
+    #: M238: run-scoped fat.py Summary table.  The FIRST FAT row runs
+    #: the whole suite once and fills this; every later FAT row picks
+    #: its own item out of it instead of re-running the script (a
+    #: 24-row single-test sweep re-printed the 135-line setup block
+    #: 24 times and took ~9 min).  Keys: ``rows`` (the parsed tuples)
+    #: and ``items`` (normalised name -> item dict).
+    fat_cache: dict = field(default_factory=dict)
     #: M80-F: DUT files this run pulled to the host (local paths, newest
     #: last).  The report prefers the newest ``fat.log`` among them.
     pulled_files: list = field(default_factory=list)
@@ -368,15 +378,126 @@ def _capture_loop(channel, pass_kw: list, fail_kw: list,
             time.sleep(0.02)            # engines may poll real channels
 
 
-def _fat_summary_outcome(text: str) -> FctOutcome:
+#: M238: fat.py item status -> MTK row verdict.  A third-party SKIP
+#: (or an INFO bookkeeping line) means "not executed / not a judgement"
+#: and lands on MTK Ignore, exactly as the operator reads it.
+_FAT_STATUS_VERDICT = {
+    "PASS": VERDICT_PASS,
+    "FAIL": VERDICT_FAIL,
+    "WARN": VERDICT_WARN,
+    "INFO": VERDICT_SKIP,
+    "SKIP": VERDICT_SKIP,
+}
+
+#: worst-first ordering used when ONE row aggregates several items.
+_FAT_SEVERITY = (VERDICT_ERROR, VERDICT_FAIL, VERDICT_WARN,
+                 VERDICT_PASS, VERDICT_SKIP)
+
+
+def _fat_norm(name: str) -> str:
+    """Normalise a fat.py item name: case and inner spaces are cosmetic
+    ("Board/SoC detection" vs "Board / SoC detection")."""
+    return "".join(str(name).split()).lower()
+
+
+def _fat_item_verdict(status: str) -> str:
+    return _FAT_STATUS_VERDICT.get(str(status).upper(), VERDICT_ERROR)
+
+
+def _fat_pick_names(step) -> list:
+    """Items a row reads out of the run-scoped Summary table.
+
+    ``params.fat_item`` is a comma separated string (or a YAML list) of
+    fat.py Summary names; blank = the row does not pick.
+    """
+    raw = (step.params or {}).get("fat_item") if step is not None else None
+    if not raw:
+        return []
+    if isinstance(raw, (list, tuple)):
+        return [str(v).strip() for v in raw if str(v).strip()]
+    return [part.strip() for part in str(raw).split(",") if part.strip()]
+
+
+def _fat_items_store(ctx, rows) -> dict:
+    """Parse one Summary table into the item table and store it on the
+    context so the following FAT rows can pick out of it."""
+    items: dict = {}
+    for idx, name, status, dur in rows:
+        try:
+            seconds = float(str(dur).rstrip("s"))
+        except (TypeError, ValueError):
+            seconds = 0.0
+        label = str(name).strip()
+        items[_fat_norm(label)] = {"index": idx, "name": label,
+                                   "status": str(status).upper(),
+                                   "duration_s": seconds}
+    cache = getattr(ctx, "fat_cache", None)
+    if isinstance(cache, dict):
+        cache["rows"] = rows
+        cache["items"] = items
+    return items
+
+
+def _fat_pick_outcome(names: list, items: dict) -> FctOutcome:
+    """One row's verdict from the cached Summary items."""
+    picked: list = []
+    missing: list = []
+    for raw in names:
+        item = items.get(_fat_norm(raw))
+        if item is None:
+            missing.append(str(raw))
+        else:
+            picked.append(item)
+    if not picked:
+        return FctOutcome(
+            VERDICT_ERROR,
+            "fat.py Summary has none of: " + ", ".join(missing), [])
+    if len(picked) == 1:
+        item = picked[0]
+        detail = (f"{item['status']} ({item['duration_s']:.2f}s)")
+        if missing:
+            detail += "; not in Summary: " + ", ".join(missing)
+        return FctOutcome(_fat_item_verdict(item["status"]), detail, [])
+    counts: dict = {}
+    for item in picked:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    detail = f"{len(picked)} items: " + ", ".join(
+        f"{k} {v}" for k, v in sorted(counts.items()))
+    if missing:
+        detail += "; not in Summary: " + ", ".join(missing)
+    verdicts = [_fat_item_verdict(item["status"]) for item in picked]
+    worst = min(verdicts, key=lambda v: _FAT_SEVERITY.index(v)
+                if v in _FAT_SEVERITY else -1)
+    sub_items = [{"label": item["name"], "status": item["status"],
+                  "duration_s": item["duration_s"]} for item in picked]
+    return FctOutcome(worst, detail, [], sub_items=sub_items)
+
+
+def _fat_summary_complete(text: str) -> bool:
+    """Cheap gate before the full regex sweep: a fat.py report is only
+    complete once the table AND its Overall line are on screen."""
+    return "Summary:" in text and "Overall result:" in text
+
+
+def _fat_summary_outcome(text: str, ctx=None, step=None) -> FctOutcome:
     """parse_summary row (GUI work-flow parity): judge the captured
-    fat.py Summary table — FAIL when any item FAILs, else PASS; the
-    per-status counts land in the reason and the per-item rows travel
-    in ``sub_items`` for the GUI table (M107b)."""
+    fat.py Summary table.
+
+    M238: the row that RUNS the suite stores the table on the context
+    and returns its own item (``params.fat_item``); the following rows
+    read the same table through :func:`_fat_pick_outcome`.  Without
+    ``fat_item`` the row keeps the whole-suite behaviour (FAIL when any
+    item FAILs, else PASS) and the per-item rows travel in
+    ``sub_items`` for the GUI table (M107b).
+    """
     from .fct_test_runner import parse_fat_summary
     rows = parse_fat_summary(text)
     if not rows:
         return FctOutcome(VERDICT_FAIL, "no fat.py Summary found", [])
+    items = _fat_items_store(ctx, rows)
+    names = _fat_pick_names(step)
+    if names:
+        return _fat_pick_outcome(names, items)
     counts: dict = {}
     sub_items: list = []
     for idx, name, status, dur in rows:
@@ -476,6 +597,14 @@ def _regex_capture(channel, step: FctStep, ctx: FctContext) -> FctOutcome:
         if got:
             collected.extend(got)
             text = _judge_text(collected, step)
+            # M238: a parse_summary row judges on the COMPLETE table, not
+            # on the Overall line first.  A suite run that ends FAIL must
+            # still fill the run-scoped item table (the following FAT
+            # rows read their own status out of it).
+            if p.get("parse_summary") and _fat_summary_complete(text):
+                from .fct_test_runner import parse_fat_summary
+                if parse_fat_summary(text):
+                    return _fat_summary_outcome(text, ctx, step)
             # Fail always wins, even after a held PASS.
             hit = _hit(fail_list, fail_is_re, text)
             if hit:
@@ -489,7 +618,7 @@ def _regex_capture(channel, step: FctStep, ctx: FctContext) -> FctOutcome:
             if hit and not held_pass:
                 held_pass = hit
                 if p.get("parse_summary"):
-                    return _fat_summary_outcome(text)
+                    return _fat_summary_outcome(text, ctx, step)
                 if not fail_list:
                     return FctOutcome(VERDICT_PASS,
                                       f"matched '{hit}'",
@@ -525,6 +654,14 @@ def _regex_capture(channel, step: FctStep, ctx: FctContext) -> FctOutcome:
             ctx.log(f"{step.name}: {reason} -> FAIL")
             return FctOutcome(VERDICT_FAIL, reason, list(collected))
         if deadline is not None and time.monotonic() > deadline:
+            # M238: a suite that printed its table but never reached the
+            # Overall line still yields the per-item statuses.
+            if p.get("parse_summary"):
+                tail = _judge_text(collected, step)
+                if _fat_summary_complete(tail):
+                    from .fct_test_runner import parse_fat_summary
+                    if parse_fat_summary(tail):
+                        return _fat_summary_outcome(tail, ctx, step)
             if held_pass:
                 return FctOutcome(VERDICT_PASS,
                                   f"matched '{held_pass}' (no fail within "
@@ -1145,6 +1282,32 @@ def execute_fct_step(step: FctStep, ctx: FctContext) -> FctOutcome:
     if step.params.get("skip"):
         ctx.log(f"{step.name}: SKIP (params.skip)")
         return FctOutcome(VERDICT_SKIP, "skipped by params")
+    # M238: a FAT row with no command of its own reads its verdict out
+    # of the ONE suite run of this session (the first FAT row runs the
+    # whole script once and fills the cache).
+    _fat_names = _fat_pick_names(step)
+    if _fat_names and not str(step.params.get("send") or "").strip() \
+            and not step.params.get("parse_summary"):
+        _items = (getattr(ctx, "fat_cache", {}) or {}).get("items") or {}
+        if not _items:
+            ctx.log(f"{step.name}: no fat.py suite result in this run")
+            return FctOutcome(
+                VERDICT_ERROR,
+                "the fat.py suite has not run in this run - start from the "
+                "first FAT row", [])
+        _out = _fat_pick_outcome(_fat_names, _items)
+        if step.params.get("fat_confirm") and _out.verdict == VERDICT_PASS:
+            # M238: the suite proved the aplay command ran; the operator
+            # still has to say the tone was audible.
+            ask = getattr(ctx, "human_confirm", None)
+            if callable(ask) and not ask(step):
+                ctx.log(f"{step.name}: operator did not confirm -> FAIL")
+                return FctOutcome(
+                    VERDICT_FAIL,
+                    "operator did not confirm the hear/see check", [])
+        ctx.log(f"{step.name}: {_out.verdict} (fat.py Summary: "
+                f"{_out.reason})")
+        return _out
     # M78-1: the ONE resolved budget, visible once per step.  A Delay is
     # a fixed wait with NO timeout of its own (M42/M35) - the wall does
     # not apply to it.

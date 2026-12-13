@@ -26,6 +26,9 @@ class StepStatus(str, Enum):
              overall result rollup.
     TBD:     measured, but no limit to compare against - yellow, never
              a verdict.
+    WARN:    the source report flagged something worth a look (fat.py
+             WARN: a boot-log probe failure) - amber, never a verdict,
+             never blocks the run (M238).
     """
 
     RUNNING = "RUNNING"
@@ -35,6 +38,7 @@ class StepStatus(str, Enum):
     ERROR = "ERROR"
     IGNORED = "IGNORED"
     TBD = "TBD"
+    WARN = "WARN"
 
 
 @dataclass

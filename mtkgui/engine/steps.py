@@ -337,5 +337,6 @@ def display_text(status, kind_hint: str = "") -> str:
                 StepStatus.ERROR: "Error",
                 StepStatus.RUNNING: "RUNNING",
                 StepStatus.IGNORED: "Ignore",
-                StepStatus.TBD: "TBD"}[status]
+                StepStatus.TBD: "TBD",
+                StepStatus.WARN: "WARN"}[status]
     return status

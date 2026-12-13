@@ -808,7 +808,7 @@ test_workflow:
   - name: 'FAT: Root privilege'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 150000
     op_params:
       fct_step:
         name: 'FAT: Root privilege'
@@ -818,7 +818,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 150.0
         retries: 0
         on_fail: abort
         depends: []
@@ -833,22 +833,23 @@ test_workflow:
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 140.0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
+          expect_pass_re: 'Overall result:'
           expect_fail_re: 'Overall result: FAIL'
           expect_pass_is_regex: false
           expect_fail_is_regex: false
-          parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests root --no-progress 2>&1 | tee -a /root/fat.log
+          parse_summary: true
+          fat_item: 'Root privilege'
+          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py
+            --mqs-no-user-confirm --no-progress 2>&1 | tee -a /root/fat.log
   - name: 'FAT: Board/SoC detection'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Board/SoC detection'
@@ -858,7 +859,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -867,28 +868,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests basic_system --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'Board / SoC detection'
   - name: 'FAT: Memory'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Memory'
@@ -898,7 +898,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -907,28 +907,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests memory --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'Memory'
   - name: 'FAT: memtester DDR'
     enable: true
     wait_ms: 100
-    timeout_ms: 20000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: memtester DDR'
@@ -938,7 +937,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 20.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -947,28 +946,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 20.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests memtester --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'memtester'
   - name: 'FAT: Storage (MMC/SD)'
     enable: true
     wait_ms: 100
-    timeout_ms: 20000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Storage (MMC/SD)'
@@ -978,7 +976,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 20.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -987,28 +985,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 20.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests storage --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'MMC/eMMC/SD presence,MMC/eMMC/SD read/write speed'
   - name: 'FAT: Network interfaces'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Network interfaces'
@@ -1018,7 +1015,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1027,28 +1024,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests network --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'Network interfaces'
   - name: 'FAT: Ethernet ports'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Ethernet ports'
@@ -1058,7 +1054,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1067,28 +1063,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests ethernet --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'Ethernet ports'
   - name: 'FAT: Ethernet throughput'
     enable: true
     wait_ms: 100
-    timeout_ms: 35000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Ethernet throughput'
@@ -1098,7 +1093,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 35.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1107,29 +1102,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 35.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests ethernet_throughput --no-progress 2>&1 | tee -a 
-            /root/fat.log
+          fat_item: 'Ethernet throughput'
   - name: 'FAT: USB sysfs'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: USB sysfs'
@@ -1139,7 +1132,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1148,28 +1141,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests usb --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'USB sysfs'
   - name: 'FAT: USB U-disk presence'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: USB U-disk presence'
@@ -1179,7 +1171,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1188,28 +1180,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests usb_port --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'USB1_C / USB2_A U-disk presence'
   - name: 'FAT: USB U-disk speed'
     enable: true
     wait_ms: 100
-    timeout_ms: 20000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: USB U-disk speed'
@@ -1219,7 +1210,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 20.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1228,28 +1219,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 20.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests usb_speed --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'USB1_C / USB2_A U-disk read/write speed'
   - name: 'FAT: ALSA devices'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: ALSA devices'
@@ -1259,7 +1249,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1268,28 +1258,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests audio_devices --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'Audio ALSA devices'
   - name: 'FAT: MQS playback'
     enable: true
     wait_ms: 100
-    timeout_ms: 30000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: MQS playback'
@@ -1299,7 +1288,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 30.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1308,29 +1297,28 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 30.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
-          confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          confirm_message: 'Plug the 3.5 mm earphone into the MQS output and confirm you hear the 1000 Hz tone.'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests mqs_playback --no-progress --mqs-no-user-confirm 2>&1 |
-            tee -a /root/fat.log
+          fat_item: 'MQS audio playback'
+          fat_confirm: true
   - name: 'FAT: PDM capture'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: PDM capture'
@@ -1340,7 +1328,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1349,28 +1337,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests pdm_capture --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'PDM audio capture'
   - name: 'FAT: HDMI connector'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: HDMI connector'
@@ -1380,7 +1367,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1389,29 +1376,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests hdmi_connector --no-progress 2>&1 | tee -a 
-            /root/fat.log
+          fat_item: 'HDMI connector'
   - name: 'FAT: HDMI visual'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: HDMI visual'
@@ -1421,7 +1406,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1430,28 +1415,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests hdmi_visual --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'HDMI visual output'
   - name: 'FAT: Wi-Fi'
     enable: true
     wait_ms: 100
-    timeout_ms: 25000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Wi-Fi'
@@ -1461,7 +1445,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 25.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1470,28 +1454,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 25.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests wifi --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'Wi-Fi'
   - name: 'FAT: Bluetooth'
     enable: true
     wait_ms: 100
-    timeout_ms: 30000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Bluetooth'
@@ -1501,7 +1484,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 30.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1510,30 +1493,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 30.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: '[ -f /tmp/btadv.pid ] && kill $(cat /tmp/btadv.pid) 2>/dev/null;
-            hciconfig hci0 reset 2>/dev/null; sleep 2; cd /root/fct_assets/frdm_imx93_board_test
-            && python3 -u fat.py --only-tests bluetooth --no-progress 2>&1 | tee -a
-            /root/fat.log'
+          fat_item: 'Bluetooth'
   - name: 'FAT: I2C bus'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: I2C bus'
@@ -1543,7 +1523,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1552,28 +1532,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests i2c --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'I2C bus'
   - name: 'FAT: GPIO chips'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: GPIO chips'
@@ -1583,7 +1562,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1592,28 +1571,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests gpio --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'GPIO chips'
   - name: 'FAT: CAN'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: CAN'
@@ -1623,7 +1601,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1632,28 +1610,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests can --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'CAN interfaces'
   - name: 'FAT: UART'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: UART'
@@ -1663,7 +1640,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1672,28 +1649,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests uart --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'UART devices'
   - name: 'FAT: Thermal'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: Thermal'
@@ -1703,7 +1679,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1712,28 +1688,27 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests thermal --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'Thermal'
   - name: 'FAT: LEDs'
     enable: true
     wait_ms: 100
-    timeout_ms: 10000
+    timeout_ms: 5000
     op_params:
       fct_step:
         name: 'FAT: LEDs'
@@ -1743,7 +1718,7 @@ test_workflow:
         command: ''
         expect_pass: []
         expect_fail: []
-        timeout_s: 10.0
+        timeout_s: 5.0
         retries: 0
         on_fail: abort
         depends: []
@@ -1752,24 +1727,101 @@ test_workflow:
           fct_console: true
           kind: send
           wait_enabled: false
-          send_enabled: true
-          capture_enabled: true
+          send_enabled: false
+          capture_enabled: false
           wait_pattern: ''
           wait_timeout: 10.0
           wait_is_regex: false
           send_timeout: 4.0
-          capture_timeout: 10.0
+          capture_timeout: 0
           capture_end_line: ''
           capture_is_expected: true
           case_sensitive: true
           confirm_message: ''
-          expect_pass_re: 'Overall result: PASS'
-          expect_fail_re: 'Overall result: FAIL'
+          expect_pass_re: ''
+          expect_fail_re: ''
           expect_pass_is_regex: false
           expect_fail_is_regex: false
           parse_summary: false
-          send: cd /root/fct_assets/frdm_imx93_board_test && python3 -u fat.py 
-            --only-tests leds --no-progress 2>&1 | tee -a /root/fat.log
+          fat_item: 'LEDs'
+  - name: 'FAT: diagnostics'
+    enable: true
+    wait_ms: 100
+    timeout_ms: 5000
+    op_params:
+      fct_step:
+        name: 'FAT: diagnostics'
+        category: Console
+        type: serial
+        channel: ser1
+        command: ''
+        expect_pass: []
+        expect_fail: []
+        timeout_s: 5.0
+        retries: 0
+        on_fail: abort
+        depends: []
+        resource: ''
+        params:
+          fct_console: true
+          kind: send
+          wait_enabled: false
+          send_enabled: false
+          capture_enabled: false
+          wait_pattern: ''
+          wait_timeout: 10.0
+          wait_is_regex: false
+          send_timeout: 4.0
+          capture_timeout: 0
+          capture_end_line: ''
+          capture_is_expected: true
+          case_sensitive: true
+          confirm_message: ''
+          expect_pass_re: ''
+          expect_fail_re: ''
+          expect_pass_is_regex: false
+          expect_fail_is_regex: false
+          parse_summary: false
+          fat_item: 'Script information,Python version,Kernel,OS release,memtester start,lsblk,Root filesystem,lsusb,I2C scan,gpiodetect,Kernel modules'
+  - name: 'FAT: dmesg warning scan'
+    enable: true
+    wait_ms: 100
+    timeout_ms: 5000
+    op_params:
+      fct_step:
+        name: 'FAT: dmesg warning scan'
+        category: Console
+        type: serial
+        channel: ser1
+        command: ''
+        expect_pass: []
+        expect_fail: []
+        timeout_s: 5.0
+        retries: 0
+        on_fail: abort
+        depends: []
+        resource: ''
+        params:
+          fct_console: true
+          kind: send
+          wait_enabled: false
+          send_enabled: false
+          capture_enabled: false
+          wait_pattern: ''
+          wait_timeout: 10.0
+          wait_is_regex: false
+          send_timeout: 4.0
+          capture_timeout: 0
+          capture_end_line: ''
+          capture_is_expected: true
+          case_sensitive: true
+          confirm_message: ''
+          expect_pass_re: ''
+          expect_fail_re: ''
+          expect_pass_is_regex: false
+          expect_fail_is_regex: false
+          parse_summary: false
+          fat_item: 'dmesg warning scan'
   - name: Pull FAT log
     enable: true
     wait_ms: 100

@@ -2583,6 +2583,10 @@ class TestWorkFlowPage(QWidget):
             # v2-9c: measured but no limit to compare against - yellow,
             # no bold, and the rollup reports the board Pending
             return gui_theme_color("warn"), False
+        if status == "WARN":
+            # M238: the source report flagged something worth a look
+            # (fat.py WARN) - amber, no bold, and it is NOT a verdict
+            return gui_theme_color("warn"), False
         return "", False
 
     def _set_status(self, table, row, col, status, virtual=False):

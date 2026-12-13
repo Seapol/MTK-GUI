@@ -117,7 +117,7 @@ def rule_fct_row_without_judge(doc: dict) -> list[YamlIssue]:
     issues: list[YamlIssue] = []
     workflow = (doc or {}).get("test_workflow") or {}
     judge_keys = ("expect_pass_re", "expect_fail_re", "capture_end_line",
-                  "parse_summary", "setup_only")
+                  "parse_summary", "setup_only", "fat_item")
     for index, row in enumerate(workflow.get("fct_test_cases") or []):
         if not isinstance(row, dict):
             continue
