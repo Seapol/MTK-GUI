@@ -53,9 +53,27 @@ def frame_marker(seq: int) -> str:
 
 def write_throttled(channel, text: str, char_delay_ms: int = 0,
                     sleep=time.sleep) -> None:
-    """Write ``text`` with an inter-character delay (0 = one call)."""
+    """Write ``text`` with an inter-character delay (0 = one call).
+
+    M239: a channel that FRAMES its argument as one line (its ``write``
+    terminates the payload - ``SerialFctChannel`` appends "\\n",
+    ``SshFctChannel`` runs it as a command) must never be called once
+    per character: the payload would ship as N one-character commands
+    (the DUT answers "-sh: c: command not found" for every letter).
+    Such channels declare ``frames_lines = True`` and get the bytes in
+    one paced write instead.  Channels whose ``write`` sends bytes
+    verbatim (console buffer / bound console) keep the per-character
+    throttle, which is exactly what a slow shell needs.
+    """
     if char_delay_ms and char_delay_ms > 0 and isinstance(text, str):
         delay = float(char_delay_ms) / 1000.0
+        if getattr(channel, "frames_lines", False):
+            paced = getattr(channel, "write_paced", None)
+            if callable(paced):
+                paced(text, piece_bytes=1, delay_s=delay)
+            else:
+                channel.write(text)
+            return
         for ch in text:
             channel.write(ch)
             if delay:

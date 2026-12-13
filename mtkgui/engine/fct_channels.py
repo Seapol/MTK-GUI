@@ -273,6 +273,10 @@ class SerialFctChannel:
     """
 
     kind = "serial"
+    #: M239: ``write`` terminates its argument as one line, so the
+    #: send hardening must pace the bytes through ``write_paced`` -
+    #: calling ``write`` per character would ship N one-letter commands.
+    frames_lines = True
 
     def __init__(self, port: str, baudrate: int = 115200,
                  bytesize: int = 8, parity: str = "N",
@@ -357,6 +361,9 @@ class SshFctChannel:
     from the YAML."""
 
     kind = "ssh"
+    #: M239: ``write`` EXECUTES its argument as one command, so the send
+    #: hardening must never call it per character.
+    frames_lines = True
 
     def __init__(self, host: str, username: str, credential_ref: str,
                  port: int = 22, timeout: float = 10.0,
