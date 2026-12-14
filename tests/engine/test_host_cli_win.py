@@ -38,8 +38,10 @@ def test_win_runner_echo_roundtrip(runner):
 def test_win_runner_stderr_split(runner):
     r, _ = runner
     res = r.run("echo out & echo err 1>&2", require_exit_zero=True)
-    assert "out" in res.lines
-    assert "[stderr] err" in res.lines
+    # cmd's echo leaves a trailing space before the ``&`` separator.
+    lines = [line.strip() for line in res.lines]
+    assert "out" in lines
+    assert "[stderr] err" in lines
 
 
 def test_win_runner_exit_code_is_the_verdict(runner):
