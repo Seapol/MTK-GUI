@@ -292,7 +292,7 @@ def test_sftp_autobinds_and_pulls_over_the_wifi_path(monkeypatch, tmp_path):
     outcome = execute_fct_step(step, ctx)
     assert outcome.verdict == "PASS", outcome.reason
     assert channel.got == [("/root/fat.log",
-                            f"{tmp_path}/fat.log")]
+                            str(tmp_path / "fat.log"))]
     assert channel.removed == ["/root/fat.log"]
     assert _FakeSshChannel.opened[0]["host"] == "192.168.71.12"
 

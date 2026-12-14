@@ -21,7 +21,7 @@ def env(tmp_path):
     files = []
     for i, nm in enumerate(("r.csv", "rails.csv", "review.txt")):
         p = logs / nm
-        p.write_text(f"data-{i}\n", encoding="utf-8")
+        p.write_bytes(f"data-{i}\n".encode("utf-8"))   # M240: no CRLF
         files.append(p)
     (logs / "x.tmp").write_text("junk")
     (logs / ".hid").write_text("junk")

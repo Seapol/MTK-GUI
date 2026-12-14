@@ -294,5 +294,53 @@ def scripted_drivers():
         del _pkg.drivers
 
 
+#: M240: tests that drive the host CLI / RF adapters through a POSIX shell
+#: (``echo`` without cmd quoting, ``printenv``, ``sleep``, ``sw_vers``,
+#: ``iw``, ``bluetoothctl``).  ``shell=True`` is cmd.exe on Windows, so
+#: those commands cannot exercise the contract there.  The Windows host
+#: contract is pinned by ``test_host_cli_win.py`` instead; skipping here
+#: is explicit and traceable, never a silent pass.
+_POSIX_SHELL_TESTS = frozenset({
+    "test_host_cli.py::test_runner_echo",
+    "test_host_cli.py::test_runner_timeout_kills",
+    "test_host_cli.py::test_runner_stderr_split",
+    "test_host_cli.py::test_runner_sw_vers_extract",
+    "test_host_cli.py::test_runner_env_extra",
+    "test_firmware_flash.py::test_cli_pass_keyword_is_the_verdict",
+    "test_firmware_flash.py::test_cli_idle_timeout_fails_after_no_new_output",
+    # RF adapters: the POSIX backends shell out to iw / bluetoothctl;
+    # the Windows netsh backend keeps its own tests (not in this set).
+    "test_rf_adapters.py::test_wifi_full_stack_pass",
+    "test_rf_adapters.py::test_wifi_full_stack_rssi_fail",
+    "test_rf_adapters.py::test_wifi_full_stack_ping_loss_fail",
+    "test_rf_adapters.py::test_wifi_rssi_only_never_connects",
+    "test_rf_adapters.py::test_wifi_rssi_only_ssid_not_found",
+    "test_rf_adapters.py::test_wifi_iperf3_receiver_line_parsed",
+    "test_rf_adapters.py::test_wifi_iperf3_disabled_is_absent",
+    "test_rf_adapters.py::test_wifi_gateway_falls_back_to_ap_ip",
+    "test_rf_adapters.py::test_wifi_explicit_gateway_preferred_over_discovery",
+    "test_rf_adapters.py::test_bt_a2dp_sink_pass",
+    "test_rf_adapters.py::test_bt_a2dp_sink_no_operator_confirm",
+    "test_rf_adapters.py::test_bt_a2dp_sink_not_found",
+    "test_rf_adapters.py::test_bt_rssi_only_never_connects",
+    "test_rf_adapters.py::test_bt_inquiry_retries_then_hits",
+    "test_rf_adapters.py::test_bt_tone_plays_with_duration",
+    "test_rf_adapters.py::test_bt_tone_sub_range_is_trimmed_to_a_temp_wav",
+    "test_rf_adapters.py::test_wifi_connected_ssid_reads_current_association",
+})
+
+
+def pytest_collection_modifyitems(config, items):
+    """Skip the POSIX-shell simulations on a Windows host (M240)."""
+    if sys.platform != "win32":
+        return
+    reason = ("POSIX shell command; the Windows host contract is pinned "
+              "by test_host_cli_win.py")
+    for item in items:
+        key = item.nodeid.split("tests/engine/", 1)[-1]
+        if key in _POSIX_SHELL_TESTS:
+            item.add_marker(pytest.mark.skip(reason=reason))
+
+
 __all__ = ["HeadlessConsole", "HeadlessEnv", "make_config", "make_env",
            "load_sequence", "pytest"]

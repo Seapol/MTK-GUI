@@ -2,6 +2,8 @@
 """M200: static FCT run variables from the Equipment / YAML snapshot."""
 from __future__ import annotations
 
+import os
+
 from mtkgui.engine.fct_exec import (
     FctContext,
     execute_fct_step,
@@ -148,7 +150,8 @@ def test_execute_sftp_renders_run_vars_in_path():
                      run_vars={"host_ip": "10.10.0.2"})
     outcome = execute_fct_step(step, ctx)
     assert outcome.verdict == "PASS"
-    assert channel.put == ("10.10.0.2/assets/run.sh", "/root/run.sh")
+    assert channel.put == (os.path.normpath("10.10.0.2/assets/run.sh"),
+                           "/root/run.sh")
 
 
 def test_runner_builds_run_vars_from_equipment_provider():

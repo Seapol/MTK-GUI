@@ -50,7 +50,7 @@ def test_serial_pull_resolves_dut_report_token(monkeypatch):
     ctx = FctContext(dut_report=DUT_REPORT)
     outcome = _run_serial_transfer(step, ctx, _Channel())
     assert outcome.verdict == VERDICT_PASS
-    assert calls == [("pull", os.path.join(DUT_REPORT, "fat.log"),
+    assert calls == [("pull", os.path.normpath(os.path.join(DUT_REPORT, "fat.log")),
                       "/root/fat.log")]
 
 
