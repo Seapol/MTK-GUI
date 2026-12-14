@@ -74,13 +74,17 @@ class ExportPage(QWidget):
         root.addWidget(self.preview, 1)
 
         bar2 = QHBoxLayout()
-        self.refresh_btn = QPushButton("Refresh preview", self)
+        # M244: "Refresh preview" / "Batch summary export" pushed the
+        # action row to 603 px, wider than the 533 px page body - the
+        # page grew a horizontal scrollbar (layout audit overflow_x).
+        # The two shorter captions keep the four actions on one row.
+        self.refresh_btn = QPushButton("Refresh", self)
         self.refresh_btn.clicked.connect(self.refresh)
         self.html_btn = QPushButton("Export HTML", self)
         self.html_btn.clicked.connect(self.export_html)
         self.pdf_btn = QPushButton("Export PDF", self)
         self.pdf_btn.clicked.connect(self.export_pdf_file)
-        self.batch_btn = QPushButton("Batch summary export", self)
+        self.batch_btn = QPushButton("Batch summary", self)
         self.batch_btn.clicked.connect(self.export_batch_summary)
         for w in (self.refresh_btn, self.html_btn, self.pdf_btn,
                   self.batch_btn):

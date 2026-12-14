@@ -355,7 +355,13 @@ class BlockFlowWidget(QWidget):
                 # without an arrow and a stray arrow after card 05)
                 arrow = QLabel("\u2192")
                 arrow.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                arrow.setFixedWidth(12)
+                # M244: the arrow was pinned to 12 px, which is exactly
+                # the macOS glyph width - on Windows the same glyph
+                # needs 15 px and the label clipped (layout audit).
+                # Fixed policy + sizeHint keeps the gutter as narrow as
+                # the glyph of the active font allows.
+                arrow.setSizePolicy(QSizePolicy.Policy.Fixed,
+                                    QSizePolicy.Policy.Preferred)
                 self.flow.addWidget(arrow, 0)
             card = BlockCard(stage, index)
             card.configure_requested.connect(self.configure_requested)

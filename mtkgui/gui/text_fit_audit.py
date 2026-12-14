@@ -239,10 +239,18 @@ def _audit_input(widget: QWidget, path: str,
             f"width={widget.width()}px < {_min_width(widget)}px"))
     hint_width = widget.sizeHint().width()
     if hint_width > 0 and widget.width() > hint_width * MAX_INPUT_RATIO:
-        issues.append(TextFitIssue(
-            "input_oversized", path, type(widget).__name__,
-            f"width={widget.width()}px > {MAX_INPUT_RATIO} x sizeHint "
-            f"{hint_width}px"))
+        # M244: a field sitting exactly on its OWN width floor is a
+        # deliberate design width, not a layout stretch - the Run Control
+        # Long Run / Interval box carries an 88 px numeric floor
+        # (M163-D3 §3.9 band) and a Windows font only needs a 45 px
+        # hint, which made the ratio rule read a fixed floor as
+        # "stretched".  Stretched fields always exceed their floor.
+        at_own_floor = widget.width() <= widget.minimumWidth()
+        if not at_own_floor:
+            issues.append(TextFitIssue(
+                "input_oversized", path, type(widget).__name__,
+                f"width={widget.width()}px > {MAX_INPUT_RATIO} x sizeHint "
+                f"{hint_width}px"))
     return issues
 
 

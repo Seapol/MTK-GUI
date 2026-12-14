@@ -1,10 +1,9 @@
-# Windows UI debt — open layout items (M242 baseline)
+# Windows UI debt — closed by M244
 
-Scope: `tests/gui` on the Windows station after the M240–M242 cleanup.
-Baseline at `fb55d6a`: **1138 passed, 3 skipped, 6 failed** — the six
-failures below are the entire remaining UI debt. They are visual only:
-no engine, FCT, report or packaging behaviour depends on them, and the
-packaged `MTK_GUI.exe` starts and runs with them open.
+Scope: the six `tests/gui` failures measured on the Windows station at
+`fb55d6a` (1138 passed, 3 skipped, 6 failed). M244 fixed all six in
+production code; the section at the end states what changed. The items
+are kept here as the measurement record.
 
 ## How to reproduce
 
@@ -71,9 +70,34 @@ and the same case for `YamlBuildPage` (four labels each).
 - Cause: same column-stretch pattern in a `QGroupBox` on the main window.
 - Fix direction: cap the spin box width or insert a stretch after it.
 
-## Deliberately not changed in M242
+## Resolved in M244 — this list is now closed
 
-Each fix above touches production layout code, needs a macOS regression
-run and a Windows re-measure, and can shift the whitelist in
-`test_layout_audit.py`. They are grouped as one follow-up task so the
-layout work is reviewed as a unit instead of piecemeal.
+M244 fixed every item above in production code (macOS suite green
+first, then re-measured on Windows):
+
+1. **Step arrows** — `BlockFlowWidget` pinned the `→` gutter to 12 px
+   (the macOS glyph width). The label now keeps a `Fixed` size policy
+   and takes its own `sizeHint`, so a 15 px Windows glyph is no longer
+   clipped. Same widget, so `YamlBuildPage` is fixed too.
+2. **ChannelAllocationPage** — two changes. The tab bar elides its
+   captions and no longer uses scroll buttons (Qt used to squeeze the
+   two arrows into a 16 px gutter and overlap them), and the allocation
+   summary label now word-wraps: unwrapped it reported a 438 px size
+   hint, which forced a horizontal scrollbar at every station width.
+3. **ExportPage** — the two long action captions became `Refresh` and
+   `Batch summary`; the row no longer exceeds the page body (603 → 533).
+4. **Node 03 combos** — no product change: the five dropdowns carry a
+   deliberate 180 px `setMaximumWidth` cap (the design width of the
+   field column). `layout_audit` now treats a field sitting on its own
+   cap as intent instead of a form stretch.
+5. **Run Control spin boxes** — no product change: the 88 px width is
+   the M163-D3 §3.9 numeric floor (`setMinimumWidth`). `text_fit_audit`
+   now skips a field sitting on its own floor; a stretched field always
+   exceeds its floor.
+
+Both former `overflow_x` whitelist entries (ChannelAllocationPage,
+ExportPage) were deleted — the pages audit clean, so the entries were
+dead. The audit gained two guards: `at_own_cap` (a capped field is not
+oversized/narrow) and a 2 px tolerance on the 80 % narrow band
+(1–2 px shortfalls are font rounding, the same tolerance the clipped
+rule already had).

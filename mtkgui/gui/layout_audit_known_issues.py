@@ -16,12 +16,10 @@ trade-off or needs a design decision.
 
 #: widget-path prefix -> whitelisted issue signatures (with reasons)
 KNOWN_ISSUES: dict[str, list[str]] = {
-    # ChannelAllocationPage -------------------------------------------------
-    "ChannelAllocationPage": [
-        # scrollable tab content may legitimately scroll (design decision)
-        "overflow_x|QScrollArea|content sizeHint=438px > viewport=343px "
-        "(horizontal scrollbar)",
-    ],
+    # ChannelAllocationPage / ExportPage --------------------------------
+    # M244 closed both former overflow_x entries: the allocation summary
+    # now word-wraps (it used to report a 438 px size hint) and the export
+    # action row uses two shorter captions (603 px -> fits the page body).
     # EquipmentPage ----------------------------------------------------------
     "EquipmentPage": [
         # M61 130px name minimum; long entry labels elide (design decision)
@@ -42,12 +40,6 @@ KNOWN_ISSUES: dict[str, list[str]] = {
         # exceed the 800px offscreen audit viewport; real station
         # monitors are wider and the split stays 25 / 75 there.
         "overflow_x|QScrollArea|content sizeHint=754px > viewport=533px "
-        "(horizontal scrollbar)",
-    ],
-    # ExportPage -------------------------------------------------------------
-    "ExportPage": [
-        # scrollable content may legitimately scroll (design decision)
-        "overflow_x|QScrollArea|content sizeHint=603px > viewport=533px "
         "(horizontal scrollbar)",
     ],
     # MainWindow -------------------------------------------------------------

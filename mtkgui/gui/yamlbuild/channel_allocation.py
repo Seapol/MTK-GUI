@@ -879,6 +879,16 @@ class ChannelAllocationPage(QWidget):
         body_lay.addWidget(hint)
 
         self.tabs = QTabWidget()
+        # M244: three tab captions ("Power Nets" / "Clock Nets" /
+        # "Control IO Nets") exceed the panel width on a Windows font;
+        # Qt then squeezes its two scroll arrows into a 16 px gutter
+        # that cannot hold them (they clipped to 16 px and overlapped).
+        # Eliding the captions keeps the three tabs inside the bar and
+        # removes the arrows on every platform (macOS bar already fits,
+        # so the labels keep their full text there).
+        tab_bar = self.tabs.tabBar()
+        tab_bar.setElideMode(Qt.TextElideMode.ElideRight)
+        tab_bar.setUsesScrollButtons(False)
         self._members_of = self._net_members
         self.table_power = _NetTable("power", POWER_COLUMNS,
                                      self._members_of)
@@ -896,6 +906,12 @@ class ChannelAllocationPage(QWidget):
         body_lay.addWidget(self.tabs, 1)
 
         self.lbl_summary = QLabel("")
+        # M244: the allocation summary is one long line (allocated /
+        # unallocated / CONFLICT counts).  Unwrapped it reports a
+        # 438 px sizeHint, wider than the page body, so the page showed
+        # a horizontal scrollbar at every station width; wrapped, the
+        # label follows the body and the scrollbar disappears.
+        self.lbl_summary.setWordWrap(True)
         body_lay.addWidget(self.lbl_summary)
         # mark the pre-built body as scroll-protected (idempotent no-op
         # re-parent: it already sits in the scroll area)

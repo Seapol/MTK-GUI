@@ -62,6 +62,8 @@ _CLIP_CONTROLS = (
 #: editable inputs audited by the input-sizing rules (§1.2)
 _INPUT_CONTROLS = (QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox,
                    QDateTimeEdit, QFontComboBox)
+#: Qt's "no maximum" sentinel of QWidget.maximumWidth()
+_UNBOUNDED = 16777215
 
 
 @dataclass(frozen=True)
@@ -209,12 +211,25 @@ def _audit_one(root: QWidget, w: QWidget, tol: int) -> list[LayoutIssue]:
         if hint >= 40:
             # a read-only path / URL field is stretched by design to show
             # its full content - that is not an oversized input (M185 E)
+            # M244: so is a field sitting on its OWN declared cap: the
+            # flash template editor caps its five short dropdowns at
+            # 180 px (the design width of that column) and the form
+            # stretches them to exactly that cap.  A capped field is
+            # intent; a stretched one always exceeds its cap.
+            at_own_cap = (0 < w.maximumWidth() < _UNBOUNDED
+                          and w.width() >= w.maximumWidth())
             if (not (isinstance(w, QLineEdit) and w.isReadOnly())
+                    and not at_own_cap
                     and w.width() > hint * 2.5 + 50):
                 add("input_oversized", "low",
                     f"width={w.width()}px sizeHint={hint}px "
                     f"content-length={_content_length(w)}")
-            elif w.width() < hint * 0.8:
+            elif not at_own_cap and w.width() + tol < hint * 0.8:
+                # the 80% band is a target, not a pixel exact floor: a
+                # 1-2 px shortfall is font rounding (the same ``tol`` the
+                # clipped rule above already allows); a field the app
+                # capped (e.g. the 120 px release revision) is as wide
+                # as it was designed to be
                 add("input_narrow", "low",
                     f"width={w.width()}px < sizeHint={hint}px (80%)")
 

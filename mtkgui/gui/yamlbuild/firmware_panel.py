@@ -68,6 +68,12 @@ from mtkgui.gui.yamlbuild.firmware_config import (
 )
 
 _CUSTOM = "Customized…"
+#: M244: declared cap of every short dropdown in the flash template
+#: editor.  The cap is the design width of the field column (the
+#: Terminal / keyword rows need the room); a capped combo is intentionally
+#: as wide as it is, so the layout audit treats "width == cap" as intent
+#: instead of a QFormLayout stretch.
+_COMBO_MAX_W = 180
 NO_SLOT_FOOTER = ("No firmware flash item — no firmware slot enabled; "
                    "FCT will run without flashing.")
 
@@ -192,17 +198,17 @@ class TemplateEditor(QWidget):
         form.setContentsMargins(0, 0, 0, 0)
         self.combo_terminal = QComboBox()
         self.combo_terminal.setInsertPolicy(QComboBox.NoInsert)
-        self.combo_terminal.setMaximumWidth(180)
+        self.combo_terminal.setMaximumWidth(_COMBO_MAX_W)
         self.combo_terminal.addItems(list(TERMINALS))
         form.addRow("Terminal:", self.combo_terminal)
         self.combo_admin = QComboBox()
         self.combo_admin.setInsertPolicy(QComboBox.NoInsert)
-        self.combo_admin.setMaximumWidth(180)
+        self.combo_admin.setMaximumWidth(_COMBO_MAX_W)
         self.combo_admin.addItems(["No", "Yes"])
         form.addRow("Run as admin:", self.combo_admin)
         self.combo_show = QComboBox()
         self.combo_show.setInsertPolicy(QComboBox.NoInsert)
-        self.combo_show.setMaximumWidth(180)
+        self.combo_show.setMaximumWidth(_COMBO_MAX_W)
         self.combo_show.addItems(["Yes", "No"])
         form.addRow("Show terminal:", self.combo_show)
         self.spin_timeout = QDoubleSpinBox()
@@ -222,10 +228,10 @@ class TemplateEditor(QWidget):
             "Command to flash this item (run in the working dir)")
         form.addRow("Command:", with_snippets(self.edit_command, PAGE_WINDOWS))
         self.combo_pass = KeywordCombo(PASS_KEYWORD_PRESETS)
-        self.combo_pass.setMaximumWidth(180)
+        self.combo_pass.setMaximumWidth(_COMBO_MAX_W)
         form.addRow("Pass keyword:", self.combo_pass)
         self.combo_fail = KeywordCombo(FAIL_KEYWORD_PRESETS)
-        self.combo_fail.setMaximumWidth(180)
+        self.combo_fail.setMaximumWidth(_COMBO_MAX_W)
         form.addRow("Fail keyword:", self.combo_fail)
         lay.addWidget(self._cli_body)
 
