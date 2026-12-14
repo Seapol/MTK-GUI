@@ -231,8 +231,11 @@ def test_virtual_run_never_shows_a_fourth_word(tmp_path):
     app = QApplication.instance() or QApplication([])
     window = MainWindow()
     page = window.workflow_page
-    plan = ("projects/96624/X-S32N79-RDB_96624_A_rev-1.0.0.yaml")
-    project_config.apply_config(plan and project_config.load_config(plan),
+    # a TRACKED plan (projects/ is local station data, absent on the
+    # Windows line machine): op rows + the DAQ rails pair are enough to
+    # produce the Done / Recorded words this test forbids
+    plan = "examples/ict_96624/A-96624_ICT_Demo_v1.0.1.yaml"
+    project_config.apply_config(project_config.load_config(plan),
                                 page, window.equipment_page,
                                 window.yaml_build_page.model)
     page.set_mode("Virtual")
