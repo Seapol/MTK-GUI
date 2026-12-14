@@ -217,12 +217,14 @@ def test_real_ict_keeps_done_tbd_recorded():
     assert display_text(StepStatus.PASS, "op") == "Done"
 
 
-def test_virtual_run_never_shows_a_fourth_word(tmp_path):
+def test_virtual_run_never_shows_a_fourth_word(tmp_path, monkeypatch):
     """End to end: the Virtual ICT cells speak PASS / FAIL / Ignore only."""
     import os
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    os.environ["MTK_SMOKE_NO_REPORT"] = "1"
+    # monkeypatch, not os.environ: a leaked flag makes every later counted
+    # run skip its report and fail in another file
+    monkeypatch.setenv("MTK_SMOKE_NO_REPORT", "1")
     from PySide6.QtWidgets import QApplication
 
     from mtkgui import project_config
