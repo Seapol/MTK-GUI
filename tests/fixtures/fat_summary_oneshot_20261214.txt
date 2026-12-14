@@ -1,0 +1,54 @@
+[1m========== FRDM-i.MX93 FAT Board Test Report ==========[0m
+
+[1mSummary:[0m
+--------------------------------------------------------------------------------------------
+Index   Test Name                                     Status        Duration    
+--------------------------------------------------------------------------------------------
+1       Script information                            [34mINFO          [0m    0.00s
+2       Root privilege                                [32mPASS          [0m    0.00s
+3       Python version                                [34mINFO          [0m    0.00s
+4       Kernel                                        [34mINFO          [0m    0.00s
+5       OS release                                    [34mINFO          [0m    0.00s
+6       Board / SoC detection                         [32mPASS          [0m    0.00s
+7       Memory                                        [32mPASS          [0m    0.00s
+8       memtester start                               [34mINFO          [0m    0.00s
+9       memtester                                     [32mPASS          [0m    0.88s
+10      MMC/eMMC/SD presence                          [32mPASS          [0m    0.01s
+11      MMC/eMMC/SD read/write speed                  [32mPASS          [0m    3.26s
+12      lsblk                                         [34mINFO          [0m    3.29s
+13      Root filesystem                               [34mINFO          [0m    3.31s
+14      Network interfaces                            [32mPASS          [0m    0.16s
+15      Ethernet ports                                [32mPASS          [0m    0.03s
+16      Ethernet throughput                           [32mPASS          [0m   15.78s
+17      USB sysfs                                     [32mPASS          [0m    0.03s
+18      lsusb                                         [34mINFO          [0m    0.07s
+19      USB1_C / USB2_A U-disk presence               [32mPASS          [0m    0.03s
+20      USB1_C / USB2_A U-disk read/write speed       [32mPASS          [0m    1.46s
+21      Audio ALSA devices                            [32mPASS          [0m    0.03s
+22      MQS audio playback                            [32mPASS          [0m    2.85s
+23      PDM audio capture                             [90mSKIP          [0m    0.02s
+24      HDMI connector                                [32mPASS          [0m    0.00s
+25      HDMI visual output                            [32mPASS          [0m    0.08s
+26      Wi-Fi                                         [32mPASS          [0m    5.38s
+27      Bluetooth                                     [32mPASS          [0m   11.60s
+28      I2C bus                                       [32mPASS          [0m    0.00s
+29      I2C scan                                      [34mINFO          [0m    0.05s
+30      GPIO chips                                    [32mPASS          [0m    0.00s
+31      gpiodetect                                    [34mINFO          [0m    0.03s
+32      CAN interfaces                                [32mPASS          [0m    0.00s
+33      UART devices                                  [32mPASS          [0m    0.01s
+34      Thermal                                       [32mPASS          [0m    0.00s
+35      LEDs                                          [32mPASS          [0m    0.00s
+36      Kernel modules                                [34mINFO          [0m    0.00s
+37      dmesg warning scan                            [33mWARN          [0m    0.04s
+--------------------------------------------------------------------------------------------
+
+[1mResult Count:[0m
+  [32mPASS [0m: 24
+  [31mFAIL [0m: 0
+  [33mWARN [0m: 1
+  [34mINFO [0m: 11
+  [90mSKIP [0m: 1
+
+[33m[1mOverall result: PASS with WARNINGS[0m
+[1mCycle time    : 00:00:42 (42.32s)[0m

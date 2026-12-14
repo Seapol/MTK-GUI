@@ -135,6 +135,20 @@ final marker in sync with that row's capture pattern. Every script prints
 exactly one OK line on success and one FAIL line on failure, so the capture
 pattern is unambiguous.
 
+### One suite run feeds every FAT row
+
+The FAT block is a **single** `python3 -u fat.py --mqs-no-user-confirm
+--no-progress` run: the first FAT row sends it and parses the one
+`Summary:` table it prints, and every later FAT row is display-only
+(`send_enabled: false`) with a `fat_item:` selector naming the lines it
+owns. Never build the plan as one `--only-tests` run per row — that starts
+the script once per row, reprints the wiring diagram and SETUP CHECKLIST
+every time, spreads a dozen separate Summary tables through the DUT
+report, and turns a 42-second suite into nine minutes. If a capture does
+contain more than one Summary table, the step detail says so
+(`N Summary tables in one capture`) so the mistake is visible in the run
+log instead of only in the report.
+
 The rows call the interpreter explicitly (`sh …` / `bash …`), which only
 needs **read** permission on the file: no execute bit is required, so a
 serial push never has to preserve file modes. Do **not** add `chmod +x`

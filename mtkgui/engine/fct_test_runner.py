@@ -1173,6 +1173,17 @@ class FctTestRunner:
                 duration=seconds))
         detail = f"{len(rows)} items: " + ", ".join(
             f"{k} {v}" for k, v in sorted(counts.items()))
+        # The row that carries parse_summary must run the suite ONCE: one
+        # `fat.py` invocation prints one Summary table, every later FAT row
+        # reads its own line out of it.  A plan that slipped back to
+        # `--only-tests` per row prints one table per row, which shows up
+        # here as several anchors in the same capture — keep the verdict
+        # (the rows are still right) but say so in the step detail.
+        tables = sum(1 for line in strip_ansi(text).splitlines()
+                     if line.strip() == "Summary:")
+        if tables > 1:
+            detail += (f"; {tables} Summary tables in one capture - run the "
+                       "suite once, not once per row")
         return "PASS", detail, extras
 
     def _run_pipeline(self, serial, cmd) -> tuple:
