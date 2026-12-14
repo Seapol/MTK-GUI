@@ -36,13 +36,17 @@ def isolated_state_store(tmp_path, monkeypatch):
     """M240: never consult the station's persisted Yaml Build draft.
 
     ``YamlBuildPage()`` restores ``work_dir()/state/yamlbuild_state.json``
-    on construction.  A machine that already ran the GUI keeps a draft
-    whose ``fct_build`` params differ from the shipped project file, so
-    the derived row count would depend on WHICH station ran the suite
-    (Windows once measured 41 rows, macOS 38).
+    AND the last draft under ``work_dir()/drafts`` on construction.  A
+    station that already ran the GUI keeps a draft whose legacy
+    ``fct_test_config_yaml`` block expands to a different row count (41
+    on the Windows station vs 38 on macOS), so the derived count would
+    depend on WHICH machine ran the suite.  ``MTKGUI_WORK_DIR`` is the
+    module's own override - point it at tmp_path so neither store is read.
     """
+    work = tmp_path / "work"
+    monkeypatch.setenv("MTKGUI_WORK_DIR", str(work))
     monkeypatch.setattr(store, "STATE_FILE",
-                        tmp_path / "yamlbuild_state.json")
+                        work / "state" / "yamlbuild_state.json")
 
 
 @pytest.fixture(scope="module")
