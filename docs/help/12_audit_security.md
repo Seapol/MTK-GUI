@@ -15,6 +15,8 @@ every guarded call is written to the append-only audit ledger.
 
 The audit page is the human window onto the `AuditLog` ledger:
 
+![AuditPage - login box, session badge and the ledger table](images/12_audit_page.png)
+
 - **Login box** — username/password log in through the access control
   object; after login the session badge shows the role
   (`管理员(全权限)` / `操作员(受限权限)`) or `未登录`.

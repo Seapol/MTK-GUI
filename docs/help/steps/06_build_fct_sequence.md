@@ -7,6 +7,8 @@ and before the OOBE firmware flash:
 ICT → FAT firmware flash → FCT body → OOBE firmware flash
 ```
 
+![Node 06 panel - sequence table, selected step form, Run variables and keyword tables](images/steps_06_build_fct.png)
+
 The left side is the sequence table. The right side is the complete
 editor for the selected row. A step is authored once and is executed by
 the Test Work Flow FCT tab.

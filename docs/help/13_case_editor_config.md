@@ -7,6 +7,8 @@ the Config page does.
 
 ## CaseEditorPage (route `cases`)
 
+![CaseEditorPage - test cases grouped by network with the edit form](images/13_case_editor.png)
+
 The visual case editor is a two-pane page:
 
 - **Left: case tree** — groups the YAML cases by their dimension
@@ -107,6 +109,8 @@ review Excel:
 ## ConfigPage (route `config`)
 
 The configuration page is a schema-driven visual YAML editor:
+
+![ConfigPage - schema-driven sections with inline validation](images/13_config_page.png)
 
 - Sections and fields come from the registered schema; each field
   shows its label, an editor widget and an inline error label.

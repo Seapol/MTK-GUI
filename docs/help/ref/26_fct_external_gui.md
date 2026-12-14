@@ -1,4 +1,4 @@
-# FCT ExternalGui
+# FCT External GUI
 
 The `ExternalGui` category launches a third-party tool and asks the
 operator to judge its outcome with a Go / Stop or Yes / No dialog. A

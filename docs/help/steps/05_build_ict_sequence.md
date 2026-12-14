@@ -8,6 +8,12 @@ uses six fixed blocks: `SETUP`, `OHM`, `POWER`, `DCV`, `CLK` and
 Node 05 is available to a Supervisor account only. An Operator never opens
 this page.
 
+![Node 05 panel - the block skeleton a fresh project starts from](images/steps_05_build_ict.png)
+
+A fresh project opens with the skeleton only: `Init Instruments`,
+`Fixture Ready`, `Power Off DUT` and `Reset Instruments` around two empty
+test slots. `Add test` fills a slot with the next test item.
+
 ### Before you start
 
 - Node 04 is locked and has at least one power net.

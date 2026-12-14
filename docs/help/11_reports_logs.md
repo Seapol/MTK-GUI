@@ -19,6 +19,8 @@
 The **ReportPage** is a read-only dashboard: it recomputes every chart
 from the metrics engine on demand and never mutates engine state.
 
+![ReportPage with the charts fed by recorded steps](images/11_reports_page.png)
+
 - Data source: the `MetricsEngine` record list — zero metric logic is
   duplicated in the page.
 - Filter bar:
@@ -197,15 +199,11 @@ built-in `FakeSharePoint` transport and never contacts the site.
 2. Paste the folder share link into **Site link** (a link to a project
    sub-folder is accepted - it becomes the upload root).
 3. Click **Connect & Sign in...** to open the embedded WebEngine
-   sign-in window.
-
-   ![SharePoint Upload dialog](images/20_sharepoint_upload_dialog.png)
+   sign-in window (screenshot in chapter 19).
 
 4. Sign in with the station account (MFA included).  MTK GUI stores no
    password - only the resulting `FedAuth` / `rtFa` session cookies,
    under `sharepoint_state/webprofile` and `session.json`.
-
-   ![SharePoint sign-in window](images/21_sharepoint_signin.png)
 
 5. The dialog reports
    `Signed in as <name> - SharePoint test-data upload ready` after a

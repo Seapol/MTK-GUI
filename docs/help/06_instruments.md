@@ -191,7 +191,7 @@ with the project YAML.
 
 ## How the Rack Connects
 
-![Rack block diagram](images/03_equipment.png)
+The rack block diagram itself is described in chapter 5; this chapter lists what hangs on it.
 
 **PC to instruments** - one bus per instrument family: the DAQ973A
 mainframe (with all three slot modules) answers on GPIB address 9 -

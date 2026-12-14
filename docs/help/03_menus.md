@@ -39,6 +39,22 @@ Project file and account handling.
   2026-10-15), rails and the Overall Flow clear, the Overall Result
   resets (the Event Log history is kept). *Dialog: confirmation
   box.*
+- **Excel** - one submenu holding the four spreadsheet bridges
+  (`main_window.py` `file_menu.addMenu("Excel")`):
+  - **Export Config Workbook…** - writes the current configuration
+    to an `.xlsx` workbook.
+  - **Import Traditional ICT Test Plan…** - reads a traditional ICT
+    plan sheet into the project.
+  - **Import MTK ICT Sheet (Route C)…** - reads an MTK ICT sheet
+    (Route C layout) into the project.
+  - **Export MTK ICT Sheet (Route C)…** - writes the ICT plan back
+    out in the Route C layout.
+  All four keep the YAML-build gate, so they are enabled only when
+  the current configuration is legitimately editable. The two
+  imports additionally need no run in progress; the Route C export
+  needs a loaded project whose validation reports no error. The
+  entries are re-checked every time the submenu opens, so a stale
+  enabled state is impossible. *Dialog: file open / save dialog.*
 - **Switch Account…** - opens the login dialog again for an account
   change; switching to Supervisor requires the password
   re-authentication. *Dialog: login window.*
@@ -57,10 +73,9 @@ Project file and account handling.
 Look-and-feel of the station.
 
 - **Console Background Color…** - opens a colour picker and applies
-  the chosen background to every console pane. *Dialog: colour
-  picker (QColorDialog).*
-- **Reset Background (Black)** - restores the factory black console
-  background. No dialog.
+  the chosen background to every console pane. Pick pure black to get
+  the factory look back - the View menu has no separate reset entry.
+  *Dialog: colour picker (QColorDialog).*
 - **GUI Theme** - submenu with five exclusive colour schemes:
   `Light`, `Dark`, `Ocean`, `Forest`, `High Contrast`. Selecting one
   restyles the whole application immediately and the choice is
@@ -204,6 +219,9 @@ covers the file formats).
   an indeterminate `Rendering Help` progress bar.  The action is
   disabled until the browser opens, so a double-click cannot start two
   renders.
+- **Version History** - renders the release log (releases only, no
+  draft entries) the same way: temporary HTML, system browser,
+  background render, disabled while opening.
 - **About** - opens the About dialog with the version, branch and
   build information (silently degraded when the build metadata is
   unavailable). *Dialog: About window.*

@@ -28,8 +28,11 @@ and the packaging step needs a quiet machine.
 
 ## 2. Build it
 
+The build VM has one volume, `C:`. Keep the checkout on it - a `D:\` path
+fails immediately on that machine.
+
 ```powershell
-mkdir D:\work ; cd D:\work
+mkdir C:\work ; cd C:\work
 git clone git@github.com:Seapol/MTK-GUI.git mtk-gui
 cd mtk-gui
 git checkout develop
@@ -37,8 +40,16 @@ python -m venv .venv
 .venv\Scripts\activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-pyinstaller --noconfirm MTK_GUI_windows.spec
+.\build_windows.ps1
 ```
+
+`build_windows.ps1` is the single build entry. It kills a running
+`MTK_GUI.exe` first (a locked DLL otherwise fails the copy), runs the
+iron-rule gate, calls PyInstaller with the spec and copies `tools\iperf3`
+into the bundle. The default output is `dist\MTK_GUI\`; the exe is
+`dist\MTK_GUI\MTK_GUI.exe`. Use `-OutDir C:\release\v1.9` to package
+elsewhere. Calling `pyinstaller` on the spec by hand still works, but it
+skips the gate and the iperf3 copy, so prefer the script.
 
 The spec stamps the build: right after `COLLECT` it writes
 `dist\MTK_GUI\_build_version.txt` holding the branch, the short commit and
@@ -128,7 +139,7 @@ can leave a partial DAQ CSV.
    every instrument block must show `connected`. A yellow block is a
    connection that has not been opened yet, not a broken instrument.
 
-   ![Equipment page](images/03_equipment.png)
+   The Equipment page is shown in chapter 5.
 
 5. Load the station's project plan, check the COM port and the GPIB address,
    then run one unit. Only a real PASS on real hardware closes a rollout.

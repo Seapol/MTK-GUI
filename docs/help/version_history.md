@@ -35,12 +35,89 @@ Entry format:
   permission management; five GUI themes; Windows packaging via
   PyInstaller + GitHub Actions.
 
-## Latest activity (2026-11)
+## Latest activity (2026-12)
 
-GUI head: **`4974c85` (M156) - 2026-11-26**. Everything up to it is on
+GUI head: **`4b3ce7d` (M249a) - 2026-12-14**. Everything up to it is on
 `origin/develop`; a bundle built from this commit runs the same test
 logic as the head. This log itself rides one docs-only commit after the
 code head (the commit hash cannot name its own commit).
+
+- `M249a` - the Virtual-mode vocabulary test runs off a tracked plan
+  instead of a fixture invented inside the test, so the suite exercises
+  the same code a bench run does.
+- `M249` - the DUT report carries a **TEST TIME** column and separates
+  the PASS / FAIL / ERROR inks, so a reviewer can tell a judgement from
+  a timestamp. The Virtual vocabulary follows the same wording.
+- `M248` - the one-shot FAT suite contract is pinned: one `fat.py` run
+  feeds every FAT row (see M238), and a second run is not allowed to
+  re-derive rows behind the first.
+- `M247` / `M247a` / `M247b` - the DUT console appendix is compacted
+  with generic terminal rules and paged one row per line, and a cluster
+  soak is compared against a serial baseline instead of a hand-picked
+  number.
+- `M246` - two drafts are compared by wall-clock time, not by
+  `mktime`, so a draft saved before and after a DST change keeps its
+  order.
+- `M245` - the yamlbuild suite runs on Windows as well as macOS: the
+  paths, fonts and line endings it asserted were true of one platform
+  only.
+- `M244` - the six Windows UI layout items from the 2026-12-12 review
+  are closed (M243 recorded the debt and the GUI test font
+  requirement first).
+- `M241` / `M242` - GUI and roundtrip tests are isolated from
+  station-local state (`work_dir` stores, station config), so a test PC
+  with a real station file no longer changes a test result.
+- `M240` / `M240a` - test assertions are platform-correct and the
+  Windows host CLI path has its own coverage; `cmd` echo lines are
+  trimmed out of the stderr split.
+- `M239` - framed console channels are paced instead of written one
+  character at a time, which is what the DUT line limit needs (M236).
+- `M238` - one `fat.py` run feeds every FAT row of the walkthrough, so
+  the record is one execution, not a composite.
+- `M237` - the DUT report separates the verdict inks (PASS / FAIL /
+  ERROR) from the body text.
+- `M233` - the FCT-only YAML closes at the hardware-validated state and
+  the 41-row accounting is explicit in the records.
+- `M231` / `M232` - **Pull FAT log** writes `fat.log` into the run
+  folder and host-paced ACKs are sent every console chunk.
+- `M229` / `M228` / `M227` / `M226` - iperf3 JSON parsing survives a
+  replayed console: transport control bytes and colon-terminated
+  fragments are repaired first, and the parser waits for the JSON root
+  brace instead of the `sum_received` key.
+- `M225` - host CLI output is decoded as UTF-8 and falls back to the
+  Windows OEM code page.
+- `M221` / `M222` / `M223` / `M224` - the FCT Wi-Fi path requires a
+  real association before the ping stage, waits on the current
+  association instead of a neighbourhood scan, waits for the gateway
+  data path and falls back for Windows RSSI, and uses the platform's
+  own ping loss token.
+- `M219` / `M230` - the BLE name the FCT RSSI row expects is
+  advertised, and the host Bluetooth address is filled from the adapter
+  while an unknown token is kept.
+- `M216` - **iperf3 ships inside the bundle** (`tools\iperf3` in the
+  Windows spec), the BT L2CAP tri-state is explicit, and the platform
+  split is documented.
+- `M212` / `M213` / `M214` - a plan-only FCT apply re-attaches the
+  node-04 power rows, clocks are classified by kind at node 02 and
+  allocated by rack capability at node 04, and clock values speak kHz
+  end to end (Hz only at the driver boundary).
+- `M203` / `M203b` / `M204` / `M205` - node 07 becomes the single
+  release gate, Route B imports the minimum common set, and the clock
+  rule grants a point inside 6 MHz.
+- `M201` / `M202` - the node 06 sequence audit adds the read-only
+  **Run variables** block, and node 07 gets its Apply & Save audit,
+  export gates and concept map.
+- `M199` - nodes 01-04 close: Route B validation, strict limits,
+  Station Resource naming and the CLI flash idle timeout.
+- `M196` / `M195` / `M194` / `M193` / `M193b` - the 2026-12-07 UI
+  feedback batch, host wired-IP detection on macOS and Windows, Host PC
+  auto-detect with clarified SSH DUT fields, the five-tab console with
+  batched FCT capture, and the equipment cleanup with runtime console
+  ports.
+
+## Earlier activity (2026-11)
+
+GUI head for this block: **`4974c85` (M156) - 2026-11-26**.
 
 - `M156` - a node window can walk backwards, and every node explains itself.
   `← Back: <previous>` (objectName `nodeBackButton`) is the leftmost footer

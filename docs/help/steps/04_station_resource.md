@@ -6,6 +6,8 @@ screen (1408 × 876 at the 1440 × 900 reference): a sticky header, an
 `FCT` group holding the folded `CONSOLE` / `NETWORKING` bars, and the
 bottom summary.
 
+![Node 04 panel - the station resource layout](images/steps_04_station_resource.png)
+
 Node 04 answers one question: **which station resource carries this
 project**. It does not decide whether ICT or FCT runs (node 01 owns that),
 it does not own test limits and it does not own `Not test` (node 05 owns

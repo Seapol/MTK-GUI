@@ -164,6 +164,10 @@ def _find(page, keyword: str):
 
 
 EXAMPLE_ICT = ROOT / "examples" / "ict_96624" / "A-96624_ICT_Demo_v1.0.1.yaml"
+#: the 1.3.1 sample is the only plan that carries both ICT cases (5) and
+#: a full FCT sequence (45), so nodes 05/06 illustrate it
+EXAMPLE_RICH = (ROOT / "examples" / "fct_frdm_imx93"
+                / "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.1.yaml")
 EXAMPLE_FCT = (ROOT / "examples" / "fct_frdm_imx93"
                / "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.1.yaml")
 
@@ -237,6 +241,177 @@ def _capture_examples(app, window) -> list[tuple[str, str]]:
     return failures
 
 
+# ------------------------------------------------------------------ panels
+#: Pages and dialogs that no chapter used to illustrate.  Every builder
+#: reuses the layout-audit factories or the demo builders, so a shot needs
+#: no hand-clicking and no hardware.  A builder that raises is reported
+#: and skipped - it never aborts the run.
+def _shot_panel(app, name: str, widget, pad: int = 0) -> str:
+    widget.resize(widget.sizeHint().expandedTo(widget.minimumSizeHint()))
+    if widget.width() < 1100:
+        widget.resize(1200, max(widget.height(), 1000))
+    for _ in range(5):
+        app.processEvents()
+    pix = widget.grab()
+    if pix.isNull():
+        raise RuntimeError("empty grab")
+    path = OUT / f"{name}.png"
+    if not pix.save(str(path), "PNG"):
+        raise RuntimeError("save failed")
+    return f"captured {path.name} ({pix.width()}x{pix.height()})"
+
+
+def _station_bar(app, window):
+    """Equipment page: the station save / identify / help action bar."""
+    page = window.equipment_page
+    return page.btn_apply_save.parentWidget()
+
+
+def _audit_page(app, window):
+    from mtkgui.gui.layout_audit import _factory_audit_page
+    return _factory_audit_page()
+
+
+def _case_page(app, window):
+    from mtkgui.gui.case_editor import CaseEditorPage
+    page = CaseEditorPage(str(EXAMPLE_ICT))
+    page.interactive = False
+    return page
+
+
+def _config_page(app, window):
+    from mtkgui.gui.config_page import ConfigPage
+    page = ConfigPage(str(EXAMPLE_ICT))
+    page.interactive = False
+    return page
+
+
+def _report_page(app, window):
+    from datetime import datetime, timedelta
+    from mtkgui.engine.metrics import MetricsEngine, TestRecord
+    from mtkgui.engine.results import StepStatus
+    from mtkgui.gui.report_page import ReportPage
+    t0 = datetime(2026, 12, 1, 9, 0, 0)
+    eng = MetricsEngine()
+    rows = [("PWR 1V8 Voltage", StepStatus.PASS, 1.80, 0.9),
+            ("PWR 3V3 Voltage", StepStatus.PASS, 3.30, 1.0),
+            ("PWR 1V8 Voltage", StepStatus.PASS, 1.81, 0.9),
+            ("PWR 3V3 Voltage", StepStatus.FAIL, None, 4.0),
+            ("CLK1 32.768kHz", StepStatus.PASS, 32.768, 0.6),
+            ("PWR 1V8 Voltage", StepStatus.PASS, 1.79, 0.8)]
+    for i, (name, status, measured, dur) in enumerate(rows):
+        eng.add(TestRecord(name=name, status=status, duration_s=dur,
+                           measured=measured, ts=t0 + timedelta(minutes=12 * i),
+                           batch="B001", station="STN"))
+    page = ReportPage(eng)
+    page.interactive = False
+    page.refresh()
+    return page
+
+
+def _node_dialog(app, window, key: str):
+    """The real node-0x panel of the Yaml Build wizard.
+
+    ``_open_step_dialog()`` builds a modal frame and ends in ``exec()``;
+    the panel inside it is the production widget and is what the guide
+    needs to show, so the harness asks the wizard for the panel itself.
+    """
+    wiz = window._yaml_wizard
+    panel = (wiz._panels or {}).get(key)
+    if panel is None:
+        panel = wiz._make_panel(key)
+        wiz._panels = getattr(wiz, "_panels", {}) or {}
+        wiz._panels[key] = panel
+    try:                       # the wizard's own seeding, same as a click
+        if key == "build_ict":
+            cases = _rich_yaml_state().get("ict_test_cases") or []
+            if cases:
+                wiz.model.set_ict_test_cases(cases)
+            wiz._seed_build_ict(panel)
+        elif key == "build_fct":
+            wiz._seed_build_fct(panel)
+        elif key == "equipment":
+            wiz._refresh_equipment_nets()
+        elif key == "firmware":
+            _seed_firmware(panel)
+        elif key == "apply_save":
+            panel.refresh()
+    except Exception as exc:                    # noqa: BLE001
+        print(f"  seed {key} skipped: {exc!r}")
+    # a child of the (hidden) wizard cannot be grabbed - promote it
+    panel.setParent(None)
+    return panel
+
+
+def _rich_yaml_state() -> dict:
+    """yaml_build_state of the sample that carries real test cases."""
+    import yaml
+    with open(EXAMPLE_RICH, encoding="utf-8") as fh:
+        return (yaml.safe_load(fh) or {}).get("yaml_build_state") or {}
+
+
+def _seed_firmware(panel) -> None:
+    """One representative flash item so the shot is not an empty list."""
+    from mtkgui.gui.yamlbuild.firmware_config import default_item
+    item = default_item()
+    item.update({"id": "fw-1", "name": "FAT-OOBE", "method": "cli"})
+    item["cli"].update({
+        "working_dir": "firmware\\imx93",
+        "command": "uuu -b emmc_all flash.bin",
+        "pass_keywords": ["SUCCESSFUL"],
+        "fail_keywords": ["ERROR"],
+    })
+    panel.set_values({"items": [item]})
+
+
+PANEL_SCREENS = {
+    "07_station_equipment": _station_bar,
+    "11_reports_page": _report_page,
+    "12_audit_page": _audit_page,
+    "13_case_editor": _case_page,
+    "13_config_page": _config_page,
+    "steps_03_firmware": lambda app, w: _node_dialog(app, w, "firmware"),
+    "steps_04_station_resource":
+        lambda app, w: _node_dialog(app, w, "equipment"),
+    "steps_05_build_ict": lambda app, w: _node_dialog(app, w, "build_ict"),
+    "steps_06_build_fct": lambda app, w: _node_dialog(app, w, "build_fct"),
+    "steps_07_apply_save": lambda app, w: _node_dialog(app, w, "apply_save"),
+}
+
+
+#: which example plan a panel shot needs in order to show real rows
+PLAN_FOR = {
+    "steps_05_build_ict": "RICH",
+    "steps_06_build_fct": "RICH",
+}
+
+
+def _capture_panels(app, window) -> list[tuple[str, str]]:
+    failures: list[tuple[str, str]] = []
+    current_plan = None
+    for name, build in PANEL_SCREENS.items():
+        try:
+            want = PLAN_FOR.get(name)
+            if want and want != current_plan:
+                _load_plan(app, window, {"ICT": EXAMPLE_ICT,
+                                         "FCT": EXAMPLE_FCT,
+                                         "RICH": EXAMPLE_RICH}[want])
+                current_plan = want
+                while _DIALOGS:
+                    _DIALOGS.pop().close()
+            while _DIALOGS:
+                _DIALOGS.pop().close()
+            widget = build(app, window)
+            if hasattr(widget, "show"):
+                widget.show()
+            print(_shot_panel(app, name, widget))
+        except Exception as exc:                    # noqa: BLE001
+            failures.append((name, repr(exc)))
+    while _DIALOGS:
+        _DIALOGS.pop().close()
+    return failures
+
+
 def main() -> int:
     from PySide6.QtWidgets import QApplication
     from mtkgui.main_window import MainWindow
@@ -302,6 +477,8 @@ def main() -> int:
 
     if "--examples" in sys.argv:
         failures += _capture_examples(app, window)
+    if "--panels" in sys.argv:
+        failures += _capture_panels(app, window)
 
     for name, why in failures:
         print(f"FAILED {name}: {why}", file=sys.stderr)

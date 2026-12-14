@@ -20,7 +20,7 @@ but it is never runnable.
   **MTK ICT sheet** path.
 - **State** - `EMPTY`, `UNRELEASED` or `RELEASED`.
 
-![Node 07 window layout (mock-up, values illustrative)](images/07_apply_save_window_mockup.png)
+![Node 07 panel - release preview, revision, file paths and state](images/steps_07_apply_save.png)
 
 Node 07 is not a seventh lock. It never appears in the YAML lock set, and
 unlocking an upstream node does not lock or unlock 07 itself.

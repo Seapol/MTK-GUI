@@ -3,6 +3,8 @@
 This node builds a list of **firmware flash items**. It only configures;
 node 06 places the items in the FCT sequence and the FCT run executes them.
 
+![Node 03 panel - one flash item on the CLI branch](images/steps_03_firmware.png)
+
 ### Before you start
 
 - Have the flash method ready: a `CLI command` with its working directory,

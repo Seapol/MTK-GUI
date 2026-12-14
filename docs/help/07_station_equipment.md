@@ -57,6 +57,12 @@ shows up on the Equipment page as soon as the file is loaded.
 The single-source rule: **the station owns the ports and credentials;
 the project stores the channel names.**
 
+![The Equipment page action bar - Apply Save Station Config and Help](images/07_station_equipment.png)
+
+The bar sits at the bottom of the Equipment page. `Apply Save Station
+Config` is the only writer of the station file; the same bar carries the
+page's `Help` button, which opens this chapter.
+
 ## Startup load
 
 On every launch, before the first paint, the GUI reads

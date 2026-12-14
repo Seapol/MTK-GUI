@@ -74,6 +74,13 @@ measured rate to the plan's expectation.
 The RF configuration (server address, duration), the timeout and the
 retries. The host runs the iperf3 server.
 
+The host binary ships inside the bundle: the Windows spec copies
+`tools\iperf3` into the package
+(`MTK_GUI_windows.spec`, `_internal\tools\iperf3`), so no separate
+iperf3 install is needed on the test PC. A PC that runs the exe from a
+folder where `tools\iperf3` was deleted reports the platform-side ERROR
+described below.
+
 **Pass / Fail / Error**
 
 A throughput at or above the expected rate is a PASS. A rate below it,
