@@ -125,8 +125,18 @@ while nothing is saved.
 - The Event Log is not part of the report tree: it lives under
   `<station root>/logs/event/event_<PROJECT>_<ts>.log` so a package
   upgrade never touches it.
-- The PDF appendix is capped at 10 pages (800 wrapped lines); above
-  that the PDF carries a one-line pointer to the ASCII dump file
+- The PDF appendix is compacted before it is paginated, with rules that
+  only look at the transcript itself: ANSI colours and DEC line drawing
+  are replayed the way a terminal would (`\r` rewrites the line, `\b`
+  erases the previous character), trailing blanks are trimmed, a run of
+  blank lines becomes one, a run of identical lines becomes one line
+  plus `(xN)`, and a block that repeats an earlier block becomes one
+  `[+N lines repeated: "..."]` marker. The ASCII dump is unaffected and
+  keeps every line.
+- A transcript that still exceeds the 10-page cap (800 wrapped lines)
+  is printed as a verdict-context excerpt - every `PASS` / `FAIL` /
+  `ERROR` / `TIMEOUT` line with its surrounding lines, `PASS` in green
+  and the rest in red - plus the pointer to the ASCII dump file
   (`<pdf name>_console_log.txt`), which always holds the full
   transcript.
 - Older folders are never rewritten; re-running the same DUT appends a

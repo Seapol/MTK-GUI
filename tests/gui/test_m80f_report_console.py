@@ -168,23 +168,27 @@ def test_dump_file_is_ascii_and_keeps_every_line(tmp_path):
     assert len(text.splitlines()) == len(sanitize(log).splitlines())
 
 
-def test_appendix_omitted_above_ten_pages_and_replaced_by_pointer(tmp_path):
+def test_appendix_over_budget_shows_verdict_excerpt_not_a_dropped_log(
+        tmp_path):
     from mtkgui.engine.report import DutReport
     from mtkgui.gui import dut_pdf
 
-    # ~468 000 characters -> far above 800 wrapped lines
+    # 6000 DISTINCT lines -> nothing for the compactor to fold
     report = DutReport(serial_no="SN1", station_id="S", user="op",
                        overall_result="PASS",
-                       console_log=("A" * 78 + "\n") * 6000)
+                       console_log="\n".join(f"line {index:05d} " + "A" * 60
+                                             for index in range(6000)) + "\n")
     dump_name = "DUT_PASS_SN1_console_log.txt"
     html = dut_pdf.dut_report_html(report, {"console_dump": dump_name})
-    assert "Full console log: " + dump_name in html
-    assert "(ASCII, " in html
-    assert "omitted from this PDF (limit 10 pages)." in html
-    assert "Menlo,Consolas,monospace" not in html   # no console table at all
+    # M247: an over-budget log is no longer dropped - the appendix carries
+    # a head excerpt plus the pointer to the full ASCII dump
+    assert "Menlo,Consolas,monospace" in html
+    assert "Full ASCII transcript: " + dump_name in html
+    assert "Console excerpt: " in html
+    assert "omitted" in html
 
-    # a 800-line log still fits and is rendered as the terminal table
+    # a log inside the budget renders whole, with no excerpt note
     report.console_log = ("B" * 40 + "\n") * 800
     html = dut_pdf.dut_report_html(report, {"console_dump": dump_name})
     assert "Menlo,Consolas,monospace" in html
-    assert "omitted from this PDF" not in html
+    assert "Console excerpt: " not in html
