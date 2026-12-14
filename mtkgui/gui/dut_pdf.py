@@ -249,7 +249,17 @@ RAIL_BAND = 0.05
 A4_W_PX = 793.7                 # A4 width @ 96 dpi
 A4_H_PX = 1122.5                # A4 height @ 96 dpi
 PAGE_MARGIN_MM = 18             # paper margin around the certificate
-_CONTENT_CHROME_PX = 92         # wrapper padding + 4 frame tables, measured
+#: Certificate frame, painted by :func:`_render_pdf` instead of nested
+#: full-width tables (M250).  Qt re-lays a nested table out once per
+#: nesting level, so the five frame tables multiplied the cost of the
+#: whole 200-row body (~0.4 s -> ~8 s on a 6-page report).  The frame
+#: is pure geometry - drawing it costs microseconds and repeats on
+#: every page exactly like the table cells did.
+FRAME_INSET_PX = 40             # frame edge -> body content (white)
+FRAME_RINGS = ((20.0, 5.0, NAVY),      # (inset px, pen px, colour)
+               (25.0, 2.0, "#ffffff"),
+               (27.0, 1.0, NAVY))
+_CONTENT_CHROME_PX = 84         # 2 * FRAME_INSET_PX + 4 px slack
 
 
 def page_body_px() -> float:
@@ -724,15 +734,9 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
         grp_imped, grp_volt, grp_clock, grp_seq, grp_other, report,
         _items_table)
     parts = [
-        # certificate double-ring frame: navy / white / navy / white
-        "<table width='100%' cellspacing='0' cellpadding='5'><tr>"
-        f"<td bgcolor='{NAVY}'>"
-        "<table width='100%' cellspacing='0' cellpadding='2'><tr>"
-        "<td bgcolor='#ffffff'>"
-        "<table width='100%' cellspacing='0' cellpadding='1'><tr>"
-        f"<td bgcolor='{NAVY}'>"
-        "<table width='100%' cellspacing='0' cellpadding='12'><tr>"
-        "<td bgcolor='#ffffff'>"
+        # body content only: the certificate frame (navy / white / navy
+        # double ring + paper padding) is PAINTED by _render_pdf, not
+        # built from nested full-width tables - see FRAME_RINGS
         "<table width='100%' cellspacing='0' cellpadding='0'>"
         # ---- header (fixed px sizes: legacy <font size=N> resolves
         # through the platform dpi - px keeps every platform identical)
@@ -821,9 +825,8 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
         f"Electronically sealed by MTK GUI — this seal is bound to the "
         f"report data by trace hash<br>sha256 · {esc(digest)}"
         f"</small></td></tr>"
-        # close the 5 nested frame tables (content -> white -> navy
-        # thin -> white ring -> navy outer)
-        + "</table></td></tr>" * 5]
+        # close the body content table (the frame is painted, not nested)
+        "</table>"]
 
     html = "".join(parts)
     log = report.console_log or ""
@@ -848,11 +851,9 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
         else:
             html += console_log_html(
                 log, wrap=wrap, paged=True, break_first=True)
-    # fullPage printing has zero page margins: this white wrapper IS
-    # the paper margin (the navy ring would otherwise touch the paper
-    # edge and get cut by physical printers)
-    return (f"<table width='100%' cellspacing='0' cellpadding='20'>"
-            f"<tr><td bgcolor='#ffffff'>{html}</td></tr></table>")
+    # the frame is painted around the body, so the body itself needs no
+    # outer padding table (M250: that table stack cost ~8 s of layout)
+    return html
 
 
 # ------------------------------------------------------------------ name
@@ -917,14 +918,21 @@ def _render_pdf(html: str, images: dict, path: Path,
     layout identical on every platform; the returned value is the
     chosen BASE point size (8 = no shrink).
 
-    AUTO-FIT safety net: if the unconstrained layout is wider than the
-    paintable body - some table / token combination will always be able
-    to exceed it - the default font shrinks in 0.5 pt steps (8 -> 6 pt)
-    until it fits."""
-    from PySide6.QtCore import QMarginsF, QRectF, QSizeF, QUrl
+    AUTO-FIT safety net: some table / token combination will always be
+    able to exceed the body, so the DEFAULT font is measured once and
+    - only when it really overflows - scaled down analytically to the
+    largest 0.1 pt step that fits (never below 6 pt).  The old code
+    re-ran a full ``setHtml`` + ``idealWidth`` pass in 0.5 pt steps up
+    to four times on the PREVIOUS document, which dominated the export
+    (M250: 21 s -> below 2 s on the 6-page 96624 certificate).
+
+    The certificate frame (``FRAME_RINGS``) is painted per page here;
+    it used to be five nested full-width tables, and Qt re-lays out a
+    nested table once per level."""
+    from PySide6.QtCore import QMarginsF, QRectF, QSizeF, Qt, QUrl
     from PySide6.QtGui import (QAbstractTextDocumentLayout, QColor, QFont,
                                QPageLayout, QPageSize, QPainter, QPalette,
-                               QTextDocument)
+                               QPen, QTextDocument)
     from PySide6.QtGui import QPdfWriter
 
     writer = QPdfWriter(str(path))
@@ -935,29 +943,33 @@ def _render_pdf(html: str, images: dict, path: Path,
                           QPageLayout.Unit.Millimeter)
     body_w = float(writer.width())       # paintable body in doc px
     body_h = float(writer.height())
+    # the frame eats FRAME_INSET_PX on every side of every page
+    inner_w = body_w - 2 * FRAME_INSET_PX
+    inner_h = body_h - 2 * FRAME_INSET_PX
 
     def _font(pt: float) -> QFont:
         f = QFont("Arial")
         f.setPointSizeF(pt * font_scale)  # platform-equal pixel size
         return f
 
-    doc = QTextDocument()
-    doc.setDefaultFont(_font(8))
-    for name, img in images.items():
-        doc.addResource(QTextDocument.ResourceType.ImageResource,
-                        QUrl(name), img)
-    doc.setHtml(html)
-    # AUTO-FIT: measure UNCONSTRAINED (no page size yet) so width=100%
-    # tables report their minimum, then shrink until the content fits
+    def _load(pt: float) -> QTextDocument:
+        d = QTextDocument()
+        d.setDefaultFont(_font(pt))
+        for name, img in images.items():
+            d.addResource(QTextDocument.ResourceType.ImageResource,
+                          QUrl(name), img)
+        d.setHtml(html)
+        return d
+
+    # one measurement, one analytic shrink, one paged layout
+    doc = _load(8.0)
     chosen = 8.0
-    pt = 8.0
-    while doc.idealWidth() > body_w - 4 and pt > 6.0:
-        pt = max(6.0, pt - 0.5)
-        doc.setDefaultFont(_font(pt))
-        doc.setHtml(html)
-        chosen = pt
-    # paged layout: the document flows into body-sized pages
-    doc.setPageSize(QSizeF(body_w, body_h))
+    room = inner_w - 4
+    need = doc.idealWidth()
+    if need > room:
+        chosen = max(6.0, min(8.0, round(8.0 * room / need, 1)))
+        doc = _load(chosen)
+    doc.setPageSize(QSizeF(inner_w, inner_h))
     n_pages = max(1, doc.pageCount())
     if on_page is not None:
         on_page(0, n_pages)          # the caller learns the total first
@@ -978,12 +990,24 @@ def _render_pdf(html: str, images: dict, path: Path,
     paper.setColor(QPalette.ColorRole.Window, QColor("#ffffff"))
     ctx.palette = paper
     layout = doc.documentLayout()
+    page_rect = QRectF(0.0, 0.0, body_w, body_h)
     for i in range(n_pages):
         if i:
             writer.newPage()
         painter.save()
-        painter.translate(0.0, -i * body_h)
-        ctx.clip = QRectF(0.0, i * body_h, body_w, body_h)
+        painter.fillRect(page_rect, QColor("#ffffff"))
+        # certificate double ring: navy 5 px / white 2 px / navy 1 px
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for inset, width, colour in FRAME_RINGS:
+            pen = QPen(QColor(colour))
+            pen.setWidthF(width)
+            painter.setPen(pen)
+            painter.drawRect(page_rect.adjusted(inset + width / 2.0,
+                                                inset + width / 2.0,
+                                                -(inset + width / 2.0),
+                                                -(inset + width / 2.0)))
+        painter.translate(FRAME_INSET_PX, FRAME_INSET_PX - i * inner_h)
+        ctx.clip = QRectF(0.0, i * inner_h, inner_w, inner_h)
         layout.draw(painter, ctx)
         painter.restore()
         if on_page is not None:
