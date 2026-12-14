@@ -50,8 +50,18 @@ def test_cluster_stress_3x12_isolated_and_balanced():
     assert counts == [4, 4, 4], counts            # balanced
     assert all(sch.device_state(n).value == "IDLE"
                for n in ("D1", "D2", "D3"))
-    # parallel speedup sanity: 12x10ms on 3 devices must beat 120ms
-    assert elapsed < 0.1, f"soak took {elapsed:.3f}s"
+    # parallel speedup sanity, measured AGAINST a serial baseline taken
+    # in the same test: an absolute bound (the old "must beat 100 ms")
+    # flakes whenever the suite runs on a loaded machine even though the
+    # scheduler is perfectly parallel.  12 x 10 ms serial ~= 120 ms,
+    # three devices ~= 40-60 ms, so 0.75 of serial still catches a
+    # scheduler that stopped parallelizing.
+    serial_start = time.monotonic()
+    for index in range(12):
+        time.sleep(0.01)
+    serial = time.monotonic() - serial_start
+    assert elapsed < serial * 0.75, (
+        f"soak took {elapsed:.3f}s vs serial {serial:.3f}s")
 
 
 def test_cluster_failover_under_load():
