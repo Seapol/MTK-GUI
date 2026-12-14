@@ -6,12 +6,26 @@ from __future__ import annotations
 
 import pytest
 
-from mtkgui import __version__
+from mtkgui import __version__, version_info
 from mtkgui.version_info import (
     VersionInfo,
     get_version_info,
     resolve,
 )
+
+
+@pytest.fixture(autouse=True)
+def no_packaged_marker(tmp_path, monkeypatch):
+    """M240: a packaging marker must not shadow git in this test module.
+
+    ``build_windows.ps1`` writes ``_build_version.txt`` at the checkout
+    root; once present, ``resolve()`` answers from that file on every
+    later run (``source="file"``) and the git-path tests below can never
+    pass.  Point the module's app root at an empty directory and clear
+    the env override so each test starts from the same lane.
+    """
+    monkeypatch.setattr(version_info, "APP_ROOT", tmp_path)
+    monkeypatch.delenv(version_info.ENV_VERSION, raising=False)
 
 
 def fake_runner(replies: dict[str, str], fail: set[str] | None = None):

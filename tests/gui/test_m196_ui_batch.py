@@ -8,6 +8,7 @@ caption, the non-blocking Equipment jump, and the 300 ms Help progress.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import pytest
 
@@ -258,7 +259,7 @@ def test_help_launcher_shows_progress_only_after_300_ms(qapp, tmp_path,
     _wait(qapp, lambda: not launcher.busy, timeout=5.0)
     assert button.isEnabled()
     assert progress.isHidden()
-    assert opened and opened[0].toLocalFile() == str(html)
+    assert opened and Path(opened[0].toLocalFile()) == Path(str(html))
     button.deleteLater()
     progress.deleteLater()
     launcher.deleteLater()

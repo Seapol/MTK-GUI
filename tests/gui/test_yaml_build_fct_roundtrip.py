@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QApplication
 
 import yaml
 
+from mtkgui.gui.yamlbuild import store
 from mtkgui.gui.yamlbuild.model import YamlBuildModel
 from mtkgui.project_config import apply_config
 from mtkgui.test_workflow_page import TestWorkFlowPage
@@ -28,6 +29,20 @@ from mtkgui.yaml_build_page import YamlBuildPage
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT_YAML = (ROOT / "projects" / "FRDM-IMX93" /
                 "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.1_Draft.yaml")
+
+
+@pytest.fixture(autouse=True)
+def isolated_state_store(tmp_path, monkeypatch):
+    """M240: never consult the station's persisted Yaml Build draft.
+
+    ``YamlBuildPage()`` restores ``work_dir()/state/yamlbuild_state.json``
+    on construction.  A machine that already ran the GUI keeps a draft
+    whose ``fct_build`` params differ from the shipped project file, so
+    the derived row count would depend on WHICH station ran the suite
+    (Windows once measured 41 rows, macOS 38).
+    """
+    monkeypatch.setattr(store, "STATE_FILE",
+                        tmp_path / "yamlbuild_state.json")
 
 
 @pytest.fixture(scope="module")

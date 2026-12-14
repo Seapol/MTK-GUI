@@ -6,6 +6,8 @@ the gated control board and the read-only host Bluetooth block.
 """
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 pytest.importorskip("PySide6")
@@ -157,7 +159,12 @@ def test_m80_address_is_editable_combo_with_refresh(qapp):
         dlg.deleteLater()
 
 
-def test_m80_address_scan_falls_back_without_pyvisa(qapp):
+def test_m80_address_scan_falls_back_without_pyvisa(qapp, monkeypatch):
+    # M240: force the ImportError branch even on a station that HAS
+    # pyvisa installed (the deployment machine does).  ``None`` in
+    # sys.modules makes ``import pyvisa`` raise, which is the real
+    # "no VISA runtime" lane.
+    monkeypatch.setitem(sys.modules, "pyvisa", None)
     dlg = _instrument()
     try:
         dlg._scan_addresses()
