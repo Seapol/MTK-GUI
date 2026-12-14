@@ -37,9 +37,12 @@ from .ansi import AnsiDecoder
 DEFAULT_FG = "#e6e6e6"
 DEFAULT_BG = "#000000"
 
-#: measured A4 appendix capacity (see the M80-F directive §0)
+#: measured A4 appendix capacity (M80-F §0, re-measured in M247): the
+#: appendix is emitted one table row per line with no cell padding, so an
+#: 8 px monospace line is ~11.2 px high in a 1046 px body - 90 lines per
+#: page leave room for the section heading and never reach the page edge.
 APPENDIX_MAX_PAGES = 10
-APPENDIX_LINES_PER_PAGE = 80
+APPENDIX_LINES_PER_PAGE = 90
 APPENDIX_MAX_LINES = APPENDIX_MAX_PAGES * APPENDIX_LINES_PER_PAGE
 
 #: verdict words that survive an over-budget excerpt (M247 rule 5)
@@ -333,37 +336,92 @@ def _css(attrs: dict) -> str:
     return "; ".join(rules)
 
 
-def _cells_html(lines: list[list[Cell]], wrap: int) -> str:
+def _spans_html(line: list[Cell]) -> str:
+    """The coloured span runs of ONE display line (no trailing ``<br>``)."""
+    out: list[str] = []
+    run_css: str | None = None
+    run_text: list[str] = []
+
+    def flush():
+        nonlocal run_css, run_text
+        if run_text:
+            out.append(f"<span style=\"{run_css}\">" + "".join(run_text)
+                       + "</span>")
+            run_text = []
+
+    for char, attrs in line:
+        css = _css(attrs)
+        if css != run_css:
+            flush()
+            run_css = css
+        run_text.append("&nbsp;" if char == " " else _html.escape(char))
+    flush()
+    return "".join(out)
+
+
+def _body_html(lines: list[list[Cell]], wrap: int) -> str:
+    """The ``<br>``-separated span runs for *lines* (no table wrapper)."""
     out: list[str] = []
     for line in lines:
-        run_css: str | None = None
-        run_text: list[str] = []
-        column = 0
+        if not line:
+            out.append("<br>")
+            continue
+        for start in range(0, len(line), max(1, wrap)):
+            out.append(_spans_html(line[start:start + wrap]) + "<br>")
+    return "".join(out)
 
-        def flush():
-            nonlocal run_css, run_text
-            if run_text:
-                out.append(f"<span style=\"{run_css}\">"
-                           + "".join(run_text) + "</span>")
-                run_text = []
 
-        for char, attrs in line:
-            css = _css(attrs)
-            if css != run_css:
-                flush()
-                run_css = css
-            if column >= wrap:
-                flush()
-                out.append("<br>")
-                column = 0
-            run_text.append("&nbsp;" if char == " " else _html.escape(char))
-            column += 1
-        flush()
-        out.append("<br>")
+_CELL_STYLE = "font-family:Menlo,Consolas,monospace; font-size:8px"
+
+
+def _row_html(lines: list[list[Cell]], wrap: int) -> str:
+    return (f"<tr><td bgcolor='#000000' style=\"{_CELL_STYLE}\">"
+            + _body_html(lines, wrap) + "</td></tr>")
+
+
+def _table_html(lines: list[list[Cell]], wrap: int) -> str:
+    """One black monospace table cell holding *lines*."""
     return ("<table width='100%' cellspacing='0' cellpadding='4'>"
-            "<tr><td bgcolor='#000000' style=\""
-            "font-family:Menlo,Consolas,monospace; font-size:8px\">"
-            + "".join(out) + "</td></tr></table>")
+            + _row_html(lines, wrap) + "</table>")
+
+
+#: Qt honours CSS page-break-before on a block element (empty paragraph)
+PAGE_BREAK_HTML = "<p style='page-break-before:always'></p>"
+_PAGE_BREAK = PAGE_BREAK_HTML
+
+
+def _line_rows_html(lines: list[list[Cell]], wrap: int) -> str:
+    """One table ROW per display line.
+
+    A table row taller than a page is split by Qt, and the continuation is
+    painted without the cell background (the background is filled once, at
+    the row origin), which put a bare white log line above the black block
+    at the top of every appendix page.  With one row per display line a
+    page break always falls BETWEEN rows: nothing is split, every line
+    keeps its black background, and Qt never leaves a blank page behind.
+    """
+    rows: list[str] = []
+    for line in lines:
+        if not line:
+            rows.append(f"<tr><td bgcolor='#000000' "
+                        f"style=\"{_CELL_STYLE}\">&nbsp;</td></tr>")
+            continue
+        for start in range(0, len(line), max(1, wrap)):
+            piece = _spans_html(line[start:start + wrap])
+            rows.append(f"<tr><td bgcolor='#000000' style=\"{_CELL_STYLE}\">"
+                        + (piece or "&nbsp;") + "</td></tr>")
+    return "".join(rows)
+
+
+def _cells_html(lines: list[list[Cell]], wrap: int,
+                paged: bool = False,
+                break_first: bool = False) -> str:
+    """Appendix body; ``paged`` emits one row per line (print appendix)."""
+    if not paged:
+        return _table_html(lines, wrap)
+    return ((_PAGE_BREAK if break_first else "")
+            + "<table width='100%' cellspacing='0' cellpadding='0'>"
+            + _line_rows_html(lines, wrap) + "</table>")
 
 
 def _cells(text: str, compacted: bool = True) -> list[list[Cell]]:
@@ -371,9 +429,16 @@ def _cells(text: str, compacted: bool = True) -> list[list[Cell]]:
     return _compact(lines) if compacted else lines
 
 
-def render_html(text: str, wrap: int = 110, compacted: bool = True) -> str:
-    """One black monospace table cell replaying the transcript."""
-    return _cells_html(_cells(text, compacted), wrap)
+def render_html(text: str, wrap: int = 110, compacted: bool = True,
+                paged: bool = False, break_first: bool = False) -> str:
+    """The transcript as black monospace table cell(s).
+
+    ``paged`` emits one table row per display line so a page break can
+    never split a row (the PDF appendix); without it the whole transcript
+    is one cell (the console window).  ``break_first`` starts a new page
+    before the table.
+    """
+    return _cells_html(_cells(text, compacted), wrap, paged, break_first)
 
 
 def wrapped_lines(text: str, wrap: int = 110, compacted: bool = True) -> int:
@@ -488,7 +553,8 @@ def build_excerpt(text: str, budget: int = APPENDIX_MAX_LINES,
 
 
 def excerpt_html(text: str, budget: int = APPENDIX_MAX_LINES,
-                 wrap: int = 110, dump_name: str = "") -> str:
+                 wrap: int = 110, dump_name: str = "",
+                 paged: bool = True, break_first: bool = False) -> str:
     """Appendix for an over-budget transcript: verdict context + a note."""
     lines, kept, total = build_excerpt(text, budget)
     raw = len(sanitize(text).splitlines())
@@ -496,7 +562,7 @@ def excerpt_html(text: str, budget: int = APPENDIX_MAX_LINES,
             f"compact lines (verdict context). Full ASCII transcript: "
             f"{_html.escape(dump_name or 'console_log.txt')} "
             f"({int(raw)} raw lines).</small></p>")
-    return _cells_html(lines, wrap) + note
+    return (_cells_html(lines, wrap, paged, break_first) + note)
 
 
 __all__ = [
@@ -507,6 +573,7 @@ __all__ = [
     "DEFAULT_FG",
     "FAIL_KEYWORDS",
     "PASS_KEYWORDS",
+    "PAGE_BREAK_HTML",
     "VERDICT_KEYWORDS",
     "build_excerpt",
     "compact",

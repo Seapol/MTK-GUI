@@ -114,26 +114,32 @@ def _hardwrap(text: str, width: int = CONSOLE_WRAP_CHARS) -> str:
 
 
 def console_log_html(text: str, max_chars: int | None = None,
-                     wrap: int | None = None) -> str:
+                     wrap: int | None = None,
+                     paged: bool = False,
+                     break_first: bool = False) -> str:
     """Full DUT console transcript as a printable section appended after
     the test table.
 
     M80-F: the transcript is a terminal REPLAY (ANSI colours, DEC box
     drawing, CR progress frames) rendered by :mod:`mtkgui.report_console`
-    inside one black monospace cell; the section title stays here.  The
+    inside black monospace cells; the section title stays here.  The
     old default cap is gone (``None`` = every line) - the ASCII dump file
     carries the full transcript and the PDF appendix is page-capped
     instead.  A caller that still passes ``max_chars`` keeps the old
     truncation behaviour.  ``wrap`` overrides the default character count
     (the DUT certificate passes a dpi-derived count — on macOS the
     printable page is only ~595 doc px wide, see dut_pdf.page_body_px).
+    ``paged`` emits one table row per display line (M247: a page break then
+    always falls between rows, so a split row can never lose its black
+    background); ``break_first`` starts the section on a fresh page.
     """
     log = text or ""
     if max_chars is not None and len(log) > max_chars:
         log = log[:max_chars] + "\n... (truncated)"
-    from ..report_console import render_html
-    return ("<h3>Console Log</h3>"
-            + render_html(log, wrap or CONSOLE_WRAP_CHARS))
+    from ..report_console import PAGE_BREAK_HTML, render_html
+    return ((PAGE_BREAK_HTML if break_first else "")
+            + "<h3>Console Log</h3>"
+            + render_html(log, wrap or CONSOLE_WRAP_CHARS, paged=paged))
 
 
 def save_console_dump(report, folder, stem: str) -> Path:

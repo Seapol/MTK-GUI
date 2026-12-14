@@ -32,8 +32,9 @@ clears the field it belongs to. Fill a cell only when you mean to change it.
 ### 4. Console output keeps its colours - also on paper
 
 The DUT console is rendered with its ANSI colours, dim text is lifted so it
-stays readable, and the PDF appendix is capped at 10 pages (800 wrapped
-lines). The full transcript is always written next to the PDF as
+stays readable, and the PDF appendix is compacted (`\r` / `\b` replay, blank
+and repeat folding) and capped at 10 pages (1000 wrapped lines). The full
+transcript is always written next to the PDF as
 `<pdf name>_console_log.txt`.
 
 **More:** chapter 10 (Console), under "Console Log Area".

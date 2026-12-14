@@ -27,7 +27,8 @@ first.
   bottom of the main window (not shown on this page anymore).
 - The embedded `Console` keeps the DUT's ANSI colours, so dim text
   stays readable on screen and in the report. The PDF appendix is
-  capped at 10 pages (800 wrapped lines); the **full transcript** is
+  compacted (`\r` / `\b` replay, blank and repeat folding) and capped at
+  10 pages (1000 wrapped lines); the **full transcript** is
   always written next to the PDF as `<pdf name>_console_log.txt`.
 - When the run pulled a `fat.log` from the DUT, the report appendix
   uses that file as the console record instead of the channel

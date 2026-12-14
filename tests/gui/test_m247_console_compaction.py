@@ -161,3 +161,33 @@ def test_a_compacted_log_inside_the_budget_is_rendered_whole():
     html = render_html(text)
     assert "(x900)" in html
     assert "menlo" in html.lower()
+
+
+# ------------------------------------------------------------- page shape
+def test_paged_appendix_uses_one_table_row_per_line():
+    from mtkgui.report_console import PAGE_BREAK_HTML
+
+    text = "\n".join(f"line {index:03d} " + "y" * 40 for index in range(250))
+    html = render_html(text, wrap=110, paged=True, break_first=True)
+    assert html.startswith(PAGE_BREAK_HTML)
+    assert html.count("<table") == 1          # one table, many rows
+    assert html.count("<tr>") == 250           # one row per display line
+    assert "<br>" not in html                  # a line never shares a row
+
+
+def test_paged_appendix_splits_a_wrapped_line_into_two_rows():
+    text = "\n".join(f"{index:03d}" + "z" * 217 for index in range(10))
+    html = render_html(text, wrap=110, paged=True)
+    assert html.count("<tr>") == 20            # 220 chars -> two rows each
+
+
+def test_paged_appendix_keeps_blank_lines_tall():
+    html = render_html("a\n\nb", paged=True)
+    assert html.count("<tr>") == 3
+    assert "&nbsp;</td></tr>" in html          # the blank line is not 0 px
+
+
+def test_without_paged_the_transcript_stays_one_table():
+    html = render_html("\n".join(f"n{index}" for index in range(200)))
+    assert html.count("<table") == 1
+    assert "page-break" not in html

@@ -133,12 +133,14 @@ while nothing is saved.
   plus `(xN)`, and a block that repeats an earlier block becomes one
   `[+N lines repeated: "..."]` marker. The ASCII dump is unaffected and
   keeps every line.
-- A transcript that still exceeds the 10-page cap (800 wrapped lines)
+- A transcript that still exceeds the 10-page cap (1000 wrapped lines)
   is printed as a verdict-context excerpt - every `PASS` / `FAIL` /
   `ERROR` / `TIMEOUT` line with its surrounding lines, `PASS` in green
   and the rest in red - plus the pointer to the ASCII dump file
   (`<pdf name>_console_log.txt`), which always holds the full
   transcript.
+- The appendix always starts on a fresh page and is laid out as one
+  black table per page, so no table row straddles a page boundary.
 - Older folders are never rewritten; re-running the same DUT appends a
   new timestamped run folder.
 

@@ -757,17 +757,23 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
         from ..report_console import (APPENDIX_MAX_LINES, excerpt_html,
                                       wrapped_lines)
         wrap = console_wrap_chars()
+        # M247: the appendix starts on a fresh page and is emitted with one
+        # table row per display line (``paged``), so a page break always
+        # falls between rows and no line loses its black cell background.
+        # The ``<hr>`` separator is gone: the page break separates them.
         if wrapped_lines(log, wrap) > APPENDIX_MAX_LINES:
-            # M247: the transcript is compacted (terminal replay, blank /
-            # repeat folding) BEFORE this budget is measured - a log that
-            # only looked big no longer loses its appendix.  When even the
+            # The transcript is compacted (terminal replay, blank / repeat
+            # folding) BEFORE this budget is measured - a log that only
+            # looked big no longer loses its appendix.  When even the
             # compacted form is too long, show the verdict context and
             # point at the full ASCII dump instead of dropping everything.
-            html += ("<hr>" + excerpt_html(
+            html += excerpt_html(
                 log, APPENDIX_MAX_LINES, wrap=wrap,
-                dump_name=str(meta.get("console_dump") or "")))
+                dump_name=str(meta.get("console_dump") or ""),
+                paged=True, break_first=True)
         else:
-            html += ("<hr>" + console_log_html(log, wrap=wrap))
+            html += console_log_html(
+                log, wrap=wrap, paged=True, break_first=True)
     # fullPage printing has zero page margins: this white wrapper IS
     # the paper margin (the navy ring would otherwise touch the paper
     # edge and get cut by physical printers)
