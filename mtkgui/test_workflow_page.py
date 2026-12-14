@@ -1431,8 +1431,17 @@ class TestWorkFlowPage(QWidget):
 
     def _judge_verdict(self):
         """PASS/FAIL of the executed steps; None when nothing judged yet
-        (rollup lives in the engine, interface_spec.md §3)."""
-        return self._runner.verdict()
+        (rollup lives in the engine, interface_spec.md §3).
+
+        2026-12-14: a Virtual ICT reading without limits is a PASS - the
+        virtual canvas knows only PASS / FAIL / Ignore, so the engine's
+        Pending ("TBD") rollup may not leave a Virtual run in limbo while
+        every cell reads Virtual PASS.
+        """
+        judged = self._runner.verdict()
+        if self.virtual_mode and judged == "Pending":
+            return "PASS"
+        return judged
 
     def _ict_virtual_seen(self):
         """True when at least one ICT Result cell carries the Virtual
@@ -2587,7 +2596,28 @@ class TestWorkFlowPage(QWidget):
             # M238: the source report flagged something worth a look
             # (fat.py WARN) - amber, no bold, and it is NOT a verdict
             return gui_theme_color("warn"), False
+        if status == "INFO":
+            # M249: INFO is informational, never a failure - it borrows
+            # the console blue of the FAT transcript (2026-12-14)
+            return gui_theme_color("info"), False
         return "", False
+
+    @staticmethod
+    def _virtual_ict_text(text):
+        """Fold one ICT row status into the Virtual vocabulary.
+
+        2026-12-14 user rule: a Virtual ICT report knows only
+        ``Virtual PASS`` / ``Virtual FAIL`` / ``Ignore``.  A completed
+        operation row ("Done") and a reading without limits ("TBD") are
+        PASS, and the rails capture ("Recorded") - recorded but never
+        judged - is Ignore.  Real mode keeps all four words, because a
+        real reading without limits must stay visibly unjudged.
+        """
+        if text in ("Done", "TBD"):
+            return "PASS"
+        if text == "Recorded":
+            return "Ignore"
+        return text
 
     def _set_status(self, table, row, col, status, virtual=False):
         """Write one status cell. Virtual mode prefixes ICT results
@@ -2677,9 +2707,11 @@ class TestWorkFlowPage(QWidget):
                 item = self.ict.item(row, 4)
                 if item is not None:
                     item.setText(str(measured))
-            self._set_status(self.ict, row, 7,
-                             display_text(status,
-                                          "op" if step_kind == "op" else ""),
+            text = display_text(status,
+                                "op" if step_kind == "op" else "")
+            if self.virtual_mode:
+                text = self._virtual_ict_text(text)
+            self._set_status(self.ict, row, 7, text,
                              virtual=self.virtual_mode)
         elif kind == "fct":
             step_kind = (self.fct_kinds[row]

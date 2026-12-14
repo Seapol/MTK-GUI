@@ -88,6 +88,28 @@ engine state; do not try to "fix" data by editing exported CSVs.
 5. Optional: export PDF for archiving; verify the trace hash matches
    the one shown in the report header.
 
+### certificate content: test time and verdict inks
+
+- **TEST TIME** sits in `2 · Test Summary`, next to ITEMS / PASS / FAIL.
+  It is the whole-unit cycle: from the operator pressing **Run** (barcode
+  already scanned) to the Overall Result appearing - the moment the next
+  DUT may be loaded. Under a minute it prints `42.3 s`, longer
+  `4 m 12 s`, past an hour `1 h 04 m 09 s`. A run that never started
+  prints `—`: the value is read from the engine's cycle timer and is
+  never estimated from file timestamps.
+- **Only `ERROR` and `FAIL` / `TIMEOUT` may be red.** `ERROR` is deep
+  red, `FAIL` red, `PASS` green (these three are bold). `WARN` is amber,
+  `INFO` uses the same console blue as the FAT transcript, `TBD` /
+  `Pending` amber, `Done` dark grey, `Ignore` light grey - none of the
+  five is bold, because none of them is a verdict.
+- **Virtual mode has exactly three verdicts**: `Virtual PASS`,
+  `Virtual FAIL`, `Ignore`. A virtual reading without limits is a PASS, a
+  completed operation row (Init Instruments, Power On DUT, ...) is a PASS,
+  and a rails capture - recorded but never judged - is `Ignore`. There is
+  no `Virtual TBD` and no `Virtual Done`. Real mode keeps the richer
+  `Done` / `Recorded` / `TBD` wording, because a real reading without
+  limits must stay visibly unjudged.
+
 ### reports/ directory layout
 
 Every project writes into its own tree under the reports root, and the

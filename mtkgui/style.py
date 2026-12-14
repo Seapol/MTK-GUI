@@ -48,7 +48,7 @@ GUI_THEMES = {
         "tab_sel_text": "#2c5fa8",
         "verdicts": {
             "ok": "#1d7a3c", "bad": "#c0392b", "virtual_ok": "#7aa016", "virtual_bad": "#d35400", "run": "#2f6fb3",
-            "warn": "#b35c00", "neutral": "#5b6b7a",
+            "warn": "#b35c00", "neutral": "#5b6b7a", "info": "#0000ee",
         },
     },
     "Dark": {
@@ -63,7 +63,7 @@ GUI_THEMES = {
         "tab_sel_text": "#7db9f0",
         "verdicts": {
             "ok": "#4ade80", "bad": "#f87171", "virtual_ok": "#a3d139", "virtual_bad": "#ff7043", "run": "#6cb2f5",
-            "warn": "#fbbf24", "neutral": "#a3b0bd",
+            "warn": "#fbbf24", "neutral": "#a3b0bd", "info": "#7fa8ff",
         },
     },
     "Ocean": {
@@ -78,7 +78,7 @@ GUI_THEMES = {
         "tab_sel_text": "#1a5d8f",
         "verdicts": {
             "ok": "#1e7a46", "bad": "#b03a2e", "virtual_ok": "#7aa016", "virtual_bad": "#c9551e", "run": "#1f6fa8",
-            "warn": "#a05a08", "neutral": "#4f6a83",
+            "warn": "#a05a08", "neutral": "#4f6a83", "info": "#0b57c2",
         },
     },
     "Forest": {
@@ -93,7 +93,7 @@ GUI_THEMES = {
         "tab_sel_text": "#276b49",
         "verdicts": {
             "ok": "#2e7d54", "bad": "#a84433", "virtual_ok": "#4e7d1e", "virtual_bad": "#bf4d1e", "run": "#2c6ba8",
-            "warn": "#8a5a12", "neutral": "#5a7362",
+            "warn": "#8a5a12", "neutral": "#5a7362", "info": "#2c6ba8",
         },
     },
     "High Contrast": {
@@ -108,7 +108,7 @@ GUI_THEMES = {
         "tab_sel_text": "#003d7a",
         "verdicts": {
             "ok": "#006400", "bad": "#8f1d1d", "virtual_ok": "#6b7d00", "virtual_bad": "#a03d00", "run": "#003d7a",
-            "warn": "#7a4a00", "neutral": "#3c3c3c",
+            "warn": "#7a4a00", "neutral": "#3c3c3c", "info": "#0000cc",
         },
     },
 }
@@ -638,7 +638,7 @@ def saved_theme():
 
 def gui_theme_color(key):
     """Verdict / status color for the current GUI theme ('ok', 'bad',
-    'run', 'warn', 'neutral')."""
+    'run', 'warn', 'neutral', 'info')."""
     verdicts = GUI_THEMES[saved_theme()]["verdicts"]
     return verdicts.get(key, verdicts["neutral"])
 
@@ -697,6 +697,7 @@ def audit_theme(name):
         ("verdict bad on card", t["verdicts"]["bad"], t["card"], 3.0),
         ("verdict run on card", t["verdicts"]["run"], t["card"], 3.0),
         ("verdict warn on card", t["verdicts"]["warn"], t["card"], 3.0),
+        ("verdict info on card", t["verdicts"]["info"], t["card"], 3.0),
         ("disabled_text on disabled_bg",
          t["disabled_text"], t["disabled_bg"], 3.0),
         # M94: the semantic label tones

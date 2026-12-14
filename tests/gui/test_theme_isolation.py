@@ -111,9 +111,11 @@ def test_light_theme_palette_untouched():
 def test_light_verdicts_untouched():
     # virtual_ok / virtual_bad added 2026-10: the Virtual-mode ICT
     # verdict colours (yellow-green / orange-red) - user-directed
+    # info added 2026-12-14: INFO rows in a verdict cell use the FAT
+    # transcript blue, never red
     assert GUI_THEMES["Light"]["verdicts"] == {
         "ok": "#1d7a3c", "bad": "#c0392b", "run": "#2f6fb3",
-        "warn": "#b35c00", "neutral": "#5b6b7a",
+        "warn": "#b35c00", "neutral": "#5b6b7a", "info": "#0000ee",
         "virtual_ok": "#7aa016", "virtual_bad": "#d35400",
     }
 

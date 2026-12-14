@@ -1912,6 +1912,11 @@ class TestRunner(QObject):
         duration = time.monotonic() - self._stage_start
         kind = "ict" if r == 0 else "fct"
         verdict = stage_verdict(self._results, kind)
+        if verdict == "Pending" and getattr(self.env, "virtual_mode", False):
+            # 2026-12-14: a Virtual ICT reading without limits is a PASS -
+            # the virtual canvas knows only PASS / FAIL / Ignore, so a
+            # simulated stage may not close as FAIL for a yellow row
+            verdict = "PASS"
         status = (StepStatus.PASS if verdict in ("PASS", None)
                   else StepStatus.FAIL)
         self._put("stage", r, status, None, duration)

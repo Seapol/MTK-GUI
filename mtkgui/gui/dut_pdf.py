@@ -31,6 +31,9 @@ RED = "#b02a2a"
 #: a hard error (ERROR) reads darker than a judged FAIL (2026-12-13)
 DEEP_RED = "#7a1010"
 AMBER = "#b07a00"
+#: INFO rows borrow the console blue of the FAT transcript (ANSI 34),
+#: so the same line reads the same in the appendix and in the table
+BLUE = "#0000ee"
 #: bookkeeping rows (DONE / IGNORE) never borrow the verdict inks
 GREY_DARK = "#4a4a4a"
 GREY_LIGHT = "#a3a3a3"
@@ -45,6 +48,51 @@ SCRIPT_FONT = "Snell Roundhand,Brush Script MT,Segoe Script,cursive"
 def esc(v) -> str:
     from html import escape
     return escape("" if v is None else str(v))
+
+
+def status_of(result: str) -> str:
+    """Classify one result cell into the ink it earns.
+
+    The 2026-12-14 rule: ONLY ``ERROR`` (deep red) and ``FAIL`` /
+    ``TIMEOUT`` (red) may be red.  ``WARN`` is amber, ``INFO`` the
+    console blue, ``TBD``/``PENDING`` amber, ``DONE`` dark grey and
+    ``IGNORE`` light grey.  Every verdict first loses its Virtual mode
+    prefix, so "Virtual PASS" is a PASS and "Virtual TBD" never turns
+    the whole cell red.
+    """
+    text = (result or "").upper()
+    for prefix in ("VIRTUAL ", "VIRTUAL_"):
+        if text.startswith(prefix):
+            text = text[len(prefix):]
+    if "IGNORE" in text or "SKIP" in text:
+        return "IGNORE"
+    if "ERROR" in text:
+        return "ERROR"
+    if "FAIL" in text or "TIMEOUT" in text:
+        return "FAIL"
+    if "WARN" in text:
+        return "WARN"
+    if "INFO" in text:
+        return "INFO"
+    if "PENDING" in text or "TBD" in text:
+        return "PENDING"
+    if "DONE" in text or "RECORD" in text:
+        return "DONE"
+    if "PASS" in text:
+        return "PASS"
+    return "OTHER"
+
+
+_STATUS_INK = {
+    "PASS": GREEN,
+    "FAIL": RED,
+    "ERROR": DEEP_RED,
+    "WARN": AMBER,
+    "INFO": BLUE,
+    "PENDING": AMBER,
+    "DONE": GREY_DARK,
+    "IGNORE": GREY_LIGHT,
+}
 
 
 def _verdict(result: str) -> str:
@@ -70,6 +118,28 @@ def _color(result: str) -> str:
     if "ERROR" in (result or "").upper():
         return DEEP_RED
     return RED
+
+
+def format_duration(seconds) -> str:
+    """Whole-unit test time, short enough for the summary strip.
+
+    ``42.3 s`` under a minute, ``4 m 12 s`` above, ``1 h 04 m 09 s`` past
+    an hour.  An unknown length (0 / blank) prints a dash, never 0 s.
+    """
+    try:
+        total = float(seconds or 0.0)
+    except (TypeError, ValueError):
+        total = 0.0
+    if total <= 0:
+        return "—"
+    if total < 60:
+        return f"{total:.1f} s"
+    whole = int(round(total))
+    minutes, secs = divmod(whole, 60)
+    if minutes < 60:
+        return f"{minutes} m {secs:02d} s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} h {minutes:02d} m {secs:02d} s"
 
 
 # ------------------------------------------------------------------ seal
@@ -560,6 +630,23 @@ def firmware_flash_html(report) -> str:
     return html
 
 
+def _result_cell(result: str) -> str:
+    """One verdict cell.  Only ERROR (deep red) and FAIL / TIMEOUT (red)
+    use red ink; WARN is amber, INFO the console blue, TBD / Pending
+    amber, DONE dark grey and IGNORE light grey (2026-12-14 user
+    direction).  Bold is reserved for the judged verdicts."""
+    text = (result or "").strip()
+    if not text:
+        return "<td></td>"
+    kind = status_of(text)
+    colour = _STATUS_INK.get(kind)
+    if colour is None:
+        return f"<td>{esc(text)}</td>"
+    if kind in ("PASS", "FAIL", "ERROR"):
+        return f"<td><b><font color='{colour}'>{esc(text)}</font></b></td>"
+    return f"<td><font color='{colour}'>{esc(text)}</font></td>"
+
+
 def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
     """Style-A certificate markup (QTextDocument-safe tables only).
 
@@ -575,6 +662,7 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
     digest = doc_hash({
         "serial": report.serial_no, "station": report.station_id,
         "user": report.user, "result": report.overall_result,
+        "duration_s": round(float(getattr(report, "duration_s", 0.0)), 1),
         "items": [i.__dict__ for i in report.items],
         "rails": [list(r) for r in (report.rails or [])],
         "rail_window": [report.rail_t_start, report.rail_duration],
@@ -583,27 +671,6 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
     report_no = "-".join(
         p for p in (f"DUT-{verdict}", report.serial_no,
                     f"{when:%Y%m%d-%H%M%S}") if p)
-
-    def _result_cell(result: str) -> str:
-        """One verdict cell.  PASS green / FAIL red / ERROR deep red are
-        the only bold verdict inks; DONE (dark grey) and IGNORE (light
-        grey) are bookkeeping rows and stay quiet (2026-12-13 user
-        direction)."""
-        text = (result or "").strip()
-        if not text:
-            return "<td></td>"
-        upper = text.upper()
-        if "IGNORE" in upper:
-            return f"<td><font color='{GREY_LIGHT}'>{esc(text)}</font></td>"
-        if "DONE" in upper:
-            return f"<td><font color='{GREY_DARK}'>{esc(text)}</font></td>"
-        if "ERROR" in upper:
-            colour = DEEP_RED
-        elif "PASS" in upper:
-            colour = GREEN
-        else:
-            colour = RED
-        return f"<td><b><font color='{colour}'>{esc(text)}</font></b></td>"
 
     def _items_table(items):
         """One judged-rows table (no CATEGORY column: the section
@@ -642,12 +709,13 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
     grp_other = [i for i in report.items if id(i) not in claimed]
 
     # summary strip counts (strict): only real failures (FAIL /
-    # TIMEOUT / ERROR) count as FAIL - 'Done' op rows and INFO rows
-    # are neither (they used to inflate the FAIL count)
-    n_pass = sum(1 for i in report.items if "PASS" in i.result.upper())
+    # TIMEOUT / ERROR) count as FAIL - 'Done' op rows, INFO rows and
+    # the amber WARN / TBD notes are neither (they used to inflate the
+    # FAIL count)
+    n_pass = sum(1 for i in report.items if status_of(i.result) == "PASS")
     n_fail = sum(1 for i in report.items
-                 if any(k in i.result.upper()
-                        for k in ("FAIL", "TIMEOUT", "ERROR")))
+                 if status_of(i.result) in ("FAIL", "ERROR"))
+    test_time = format_duration(getattr(report, "duration_s", 0.0))
     conflict = verdict_conflict(report)
 
     # FAIL items keep their red verdict in the table; the overall row
@@ -711,6 +779,12 @@ def dut_report_html(report, meta=None, when: datetime | None = None) -> str:
         f"<td align='center' bgcolor='#f6f8fa'><b><font color='{RED}'>"
         f"<font style='font-size:24px'>{n_fail}</font></b><br>"
         f"<small><font color='{MUTED}'>FAIL</font></small></td>"
+        # whole-unit test time: Run press -> Overall Result.  This is
+        # the moment the next DUT may be loaded, so it belongs on the
+        # certificate next to the counts (2026-12-14 user direction).
+        f"<td align='center' bgcolor='#f6f8fa'><b><font color='{NAVY}'>"
+        f"<font style='font-size:20px'>{esc(test_time)}</font></b><br>"
+        f"<small><font color='{MUTED}'>TEST TIME</font></small></td>"
         f"<td align='center' bgcolor='#f6f8fa'><b><font color='{vc}'>"
         f"<font style='font-size:24px'>{verdict}</font></b><br>"
         f"<small><font color='{MUTED}'>OVERALL</font></small></td>"

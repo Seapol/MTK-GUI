@@ -107,6 +107,11 @@ class DutReport:
     #: matched_keyword/duration/timestamp.  Node 03 Test logs never land
     #: here (they did not test a DUT).
     firmware_flashes: list = field(default_factory=list)
+    #: whole-unit test time in seconds: from the operator pressing Run
+    #: (barcode already scanned) to the Overall Result appearing - the
+    #: moment the next DUT may be loaded.  The certificate prints it as
+    #: TEST TIME; 0.0 means the run length is unknown (never invented).
+    duration_s: float = 0.0
 
     # ------------------------------------------------------------- build
     @classmethod
@@ -127,6 +132,17 @@ class DutReport:
         report.overall_result = _clean(
             page.result_label.text()) if hasattr(
             page, "result_label") else ""
+        # whole-unit test time: the engine's cycle timer starts when Run
+        # is pressed and stops when the verdict is posted - exactly the
+        # window the operator waits before loading the next DUT.  A test
+        # page that never ran leaves 0.0 and the certificate prints a
+        # dash instead of inventing a number.
+        summary = getattr(page, "last_run_summary", None) or {}
+        try:
+            duration = float(summary.get("cycle_s") or 0.0)
+        except (TypeError, ValueError):
+            duration = 0.0
+        report.duration_s = max(0.0, duration)
 
         def _cell(table, r, c):
             item = table.item(r, c)
