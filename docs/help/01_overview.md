@@ -49,9 +49,8 @@ the rightmost menu).
   `Excel` submenu (export config workbook, import traditional ICT plan,
   import / export the MTK ICT Sheet), `Switch Account…`,
   `Restart GUI`, `Exit`.
-- **View**: `Console Background Color…`, `Reset Background (Black)`,
-  and the `GUI Theme` submenu (Light / Dark / Ocean / Forest /
-  High Contrast, application-wide).
+- **View**: `Console Background Color…` and the `GUI Theme` submenu
+  (Light / Dark / Ocean / Forest / High Contrast, application-wide).
 - **Settings**: `Operator Permissions…` (supervisor only),
   `Auto-SN` (checkable), `Serial Number Format Check...`,
   `Virtual Fault Injection...` (Virtual mode only),

@@ -162,8 +162,8 @@ info lines appear at startup).
   restored on the next start (the login dialog follows the saved
   theme too).
 - `View > Console Background Color…` changes the background of the
-  serial / SSH console channels; `View > Reset Background (Black)`
-  restores the default black console background.
+  serial / SSH console channels; picking pure black there brings the
+  default console background back (the View menu has no reset entry).
 
 **Note:** Theme switches change fonts and metrics; the window
 re-checks its minimum height afterwards so the Event Log and status

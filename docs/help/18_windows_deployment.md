@@ -128,9 +128,10 @@ can leave a partial DAQ CSV.
 
 ## 5. Station rollout
 
-1. Copy `dist\MTK_GUI\` to the station, e.g. `D:\MTK\MTK_GUI\`. Keep
-   `_internal\` beside the exe.
-2. Create `D:\MTK\work\` - project data and reports go there, outside the
+1. Copy `dist\MTK_GUI\` to the station, e.g. `C:\MTK\MTK_GUI\`. Keep
+   `_internal\` beside the exe. The build and station PCs are
+   single-volume (`C:`), so every path in this chapter is on `C:`.
+2. Create `C:\MTK\work\` - project data and reports go there, outside the
    package.
 3. Install the instrument stack: Keysight IO Libraries (GPIB for the DAQ973A),
    the USB serial driver of the DUT console (CP210x / FTDI), and the vendor
