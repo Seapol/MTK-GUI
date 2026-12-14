@@ -272,6 +272,29 @@ Double-click `dist\MTK_GUI\MTK_GUI.exe` — GUI application, no console window.
   double-click table editing are disabled while loading and restored automatically; switching projects closes the
   previous one first.
 
+### 6.1 Running the test suite on Windows
+
+`tests\engine`, `tests\ict`, `tests\instrument`, `tests\docs` and
+`tests\examples` run headless with no extra setup. The GUI suite needs one
+more variable, because the Qt `offscreen` platform finds no fonts at all on
+Windows unless it is told where they live — with zero font families every
+text metric falls back to a wide substitute and layout measurements become
+meaningless:
+
+```powershell
+$env:QT_QPA_PLATFORM = 'offscreen'
+$env:QT_QPA_FONTDIR  = 'C:\Windows\Fonts'
+python -m pytest tests\gui -q --tb=line
+```
+
+With the font dir set the platform reports 103 families and Arial 8 pt
+measures 5 px per average character — the same as macOS. Twenty-four
+engine tests that drive a POSIX shell (`echo`, `printenv`, `sw_vers`,
+`iw`, `bluetoothctl`) skip themselves on Windows with an explicit reason;
+the Windows host CLI contract is covered by `tests/engine/test_host_cli_win.py`.
+
+Known open layout items on Windows are listed in `docs/WINDOWS_UI_DEBT.md`.
+
 ---
 
 ## 7. Station requirements and deployment
