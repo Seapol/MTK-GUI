@@ -62,7 +62,10 @@ def files(tmp_path):
     spf = tmp_path / "spf-92722_revB.spf"
     spf.write_text(SPF_SAMPLE, encoding="utf-8")
     net = tmp_path / "board.net"
-    net.write_text(NET_SAMPLE, encoding="utf-8")
+    # M245: the importer stores the RAW text, so the fixture must carry
+    # the bytes the assertion expects - the default newline translation
+    # turns "\n" into "\r\n" on Windows.
+    net.write_text(NET_SAMPLE, encoding="utf-8", newline="\n")
     return str(spf), str(net)
 
 

@@ -20,9 +20,21 @@ def _parse_iso(text) -> float | None:
     if not text:
         return None
     try:
-        return datetime.fromisoformat(str(text)).timestamp()
+        stamp = datetime.fromisoformat(str(text))
     except (ValueError, TypeError):
         return None
+    try:
+        return stamp.timestamp()
+    except (OSError, OverflowError, ValueError):
+        # M245: Windows mktime rejects a naive datetime before the epoch
+        # ("[Errno 22] Invalid argument").  Attaching the local offset
+        # first turns the call into pure arithmetic, so an old saved_at
+        # still yields a comparable timestamp instead of crashing the
+        # resume strip.
+        try:
+            return stamp.astimezone().timestamp()
+        except (OSError, OverflowError, ValueError):
+            return None
 
 
 def _station_text(document: dict, station) -> str:

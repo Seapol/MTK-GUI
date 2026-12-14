@@ -284,6 +284,10 @@ def test_declining_the_overwrite_keeps_the_old_file(qapp, tmp_path,
         wizard.deleteLater()
 
 
+@pytest.mark.skipif(
+    os.name != "posix",
+    reason="chmod 0o500 does not make a directory read-only on Windows, "
+           "so the write cannot fail there (M245)")
 def test_release_never_leaves_a_partial_file(qapp, tmp_path, isolated):
     read_only = tmp_path / "ro"
     read_only.mkdir()
