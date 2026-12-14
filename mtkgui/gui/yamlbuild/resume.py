@@ -16,25 +16,36 @@ def _flag(value) -> bool:
     return str(value or "").strip().lower() not in ("false", "0", "no")
 
 
-def _parse_iso(text) -> float | None:
+def _parse_iso(text) -> datetime | None:
+    """Parse ``saved_at``; a value without a zone is local wall time."""
     if not text:
         return None
     try:
-        stamp = datetime.fromisoformat(str(text))
+        return datetime.fromisoformat(str(text))
     except (ValueError, TypeError):
         return None
+
+
+def _wall(stamp: datetime | None) -> datetime | None:
+    """The local wall clock of ``stamp``, never through ``mktime``.
+
+    ``datetime.timestamp`` and ``datetime.astimezone`` both bottom out in
+    ``time.mktime``, which on Windows rejects anything before the epoch
+    ("[Errno 22] Invalid argument").  Drafts are compared as wall clocks
+    instead, so the resume strip keeps working on both platforms (M245).
+    """
+    if stamp is None:
+        return None
+    if stamp.tzinfo is not None:
+        return stamp.astimezone().replace(tzinfo=None)
+    return stamp
+
+
+def _mtime_wall(mtime: float) -> datetime | None:
     try:
-        return stamp.timestamp()
+        return datetime.fromtimestamp(mtime)
     except (OSError, OverflowError, ValueError):
-        # M245: Windows mktime rejects a naive datetime before the epoch
-        # ("[Errno 22] Invalid argument").  Attaching the local offset
-        # first turns the call into pure arithmetic, so an old saved_at
-        # still yields a comparable timestamp instead of crashing the
-        # resume strip.
-        try:
-            return stamp.astimezone().timestamp()
-        except (OSError, OverflowError, ValueError):
-            return None
+        return None
 
 
 def _station_text(document: dict, station) -> str:
@@ -99,11 +110,13 @@ def find_newer_draft(model, state: dict | None = None,
         except (OSError, ValueError, yaml.YAMLError, KeyError):
             continue
 
-    saved_ts = _parse_iso((state or {}).get("saved_at"))
+    saved_wall = _wall(_parse_iso((state or {}).get("saved_at")))
     ignored = ((state or {}).get("ui") or {}).get("ignored_draft") or {}
     newer: list[tuple[Path, dict, float]] = []
     for path, document, mtime in matched:
-        if saved_ts is not None and mtime <= saved_ts:
+        draft_wall = _mtime_wall(mtime)
+        if saved_wall is not None and draft_wall is not None and \
+                draft_wall <= saved_wall:
             continue
         if ignored.get("path") == str(path) and \
                 float(ignored.get("mtime", 0.0)) >= mtime:
