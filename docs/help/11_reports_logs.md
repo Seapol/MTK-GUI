@@ -21,6 +21,8 @@ from the metrics engine on demand and never mutates engine state.
 
 ![ReportPage with the charts fed by recorded steps](images/11_reports_page.png)
 
+The `Help` button in the filter bar opens this chapter.
+
 - Data source: the `MetricsEngine` record list — zero metric logic is
   duplicated in the page.
 - Filter bar:

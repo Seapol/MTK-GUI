@@ -7,6 +7,8 @@ Sequence waveform and the multi-channel Console (see chapter
 `10_console.md`). A run executes the enabled stages strictly in order:
 **ICT first, then FCT**.
 
+The page title row carries a `Help` button: it opens this chapter in the browser.
+
 ![Test Work Flow page](images/02_test_workflow.png)
 
 The shot is an ICT-only plan after a Virtual run, so the FCT table below is

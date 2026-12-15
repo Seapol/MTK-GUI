@@ -57,12 +57,18 @@ class CaseEditorPage(QWidget):
             self.dim_boxes[dim] = box
             bar.addWidget(box)
         bar.addStretch(1)
+        # M251: page-level Help for the Case Editor & Config chapter
+        from .help_entry import help_entry
+        (self.btn_help, self.help_progress,
+         self._help_launcher) = help_entry(self, "case_editor_config")
         self.path_label = QLabel(yaml_path, self)
         self.save_btn = QPushButton("Save changes (snapshot + audit)", self)
         self.lock_btn = QPushButton("Lock case", self)
         bar.addWidget(self.path_label)
         bar.addWidget(self.lock_btn)
         bar.addWidget(self.save_btn)
+        bar.addWidget(self.btn_help)
+        bar.addWidget(self.help_progress)
         root.addLayout(bar)
 
         # splitter: case tree | detail form ------------------------------

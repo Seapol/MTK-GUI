@@ -118,6 +118,12 @@ class ReportPage(QWidget):
         lay.addWidget(self.reset_btn)
         lay.addWidget(self.detail_btn)
         lay.addStretch(1)
+        # M251: page-level Help for the Reports & Logs chapter
+        from .help_entry import help_entry
+        (self.btn_help, self.help_progress,
+         self._help_launcher) = help_entry(self, "reports_logs")
+        lay.addWidget(self.btn_help)
+        lay.addWidget(self.help_progress)
         self.refresh_btn.clicked.connect(self.refresh)
         self.reset_btn.clicked.connect(self.reset)
         self.detail_btn.clicked.connect(self.show_detail)

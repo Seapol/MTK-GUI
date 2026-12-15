@@ -368,6 +368,18 @@ class YamlBuildWizard(QWidget):
         self.resume_strip.dismissed.connect(self._ignore_resume)
         root.addWidget(self.resume_strip, 0)
 
+        # M251: page-level Help for the whole Yaml Build chapter; each node
+        # window keeps its own ``?`` for the step page.
+        from mtkgui.gui.help_entry import help_entry
+        page_head = QHBoxLayout()
+        page_head.setContentsMargins(0, 0, 0, 0)
+        page_head.addStretch(1)
+        (self.btn_help, self.help_progress,
+         self._help_launcher) = help_entry(self, "yaml_build")
+        page_head.addWidget(self.btn_help)
+        page_head.addWidget(self.help_progress)
+        root.addLayout(page_head)
+
         # ------------------------------------------------ body: flowchart
         self.flow = flow_view.YamlBuildFlowView()
         self.flow.step_clicked.connect(self._open_step_dialog)

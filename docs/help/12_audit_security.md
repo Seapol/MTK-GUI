@@ -17,6 +17,8 @@ The audit page is the human window onto the `AuditLog` ledger:
 
 ![AuditPage - login box, session badge and the ledger table](images/12_audit_page.png)
 
+The `Help` button in the sign-in bar opens this chapter.
+
 - **Login box** — username/password log in through the access control
   object; after login the session badge shows the role
   (`管理员(全权限)` / `操作员(受限权限)`) or `未登录`.

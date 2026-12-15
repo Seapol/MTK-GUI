@@ -9,6 +9,8 @@ the Config page does.
 
 ![CaseEditorPage - test cases grouped by network with the edit form](images/13_case_editor.png)
 
+The `Help` button in the action bar opens this chapter - one chapter for both pages, because editing a case and editing the config are two halves of one job.
+
 The visual case editor is a two-pane page:
 
 - **Left: case tree** — groups the YAML cases by their dimension
@@ -111,6 +113,8 @@ review Excel:
 The configuration page is a schema-driven visual YAML editor:
 
 ![ConfigPage - schema-driven sections with inline validation](images/13_config_page.png)
+
+The `Help` button sits in the same action bar as the case editor's, and opens the same chapter.
 
 - Sections and fields come from the registered schema; each field
   shows its label, an editor widget and an inline error label.

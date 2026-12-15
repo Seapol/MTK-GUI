@@ -9,6 +9,8 @@ one validated, repeatable test plan. The seven nodes make that assembly
 explicit: each node owns one decision, and the next node can only open
 after the previous decision is locked.
 
+The page carries a `Help` button at its top right (this chapter); each node window has its own `?` button for that node's step page.
+
 The page is for **configuration**, not for running the DUT. It produces the
 project YAML that Test Work Flow later loads and executes.
 

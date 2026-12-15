@@ -60,6 +60,12 @@ class AuditPage(QWidget):
                   self.session_label):
             bar.addWidget(w)
         bar.addStretch(1)
+        # M251: page-level Help for the Audit & Security chapter
+        from .help_entry import help_entry
+        (self.btn_help, self.help_progress,
+         self._help_launcher) = help_entry(self, "audit_security")
+        bar.addWidget(self.btn_help)
+        bar.addWidget(self.help_progress)
         root.addLayout(bar)
 
         # guard demo ----------------------------------------------------

@@ -880,6 +880,13 @@ class TestWorkFlowPage(QWidget):
             "Auto-open the ICT/FCT case viewer at each Run start and "
             "close it when the Run finishes")
         header_row.addWidget(self.chk_case_viewer)
+        # M251: page-level Help - this page had none, so the chapter was
+        # reachable only from the Help menu.
+        from .gui.help_entry import help_entry
+        (self.btn_help, self.help_progress,
+         self._help_launcher) = help_entry(self, "test_workflow")
+        header_row.addWidget(self.btn_help)
+        header_row.addWidget(self.help_progress)
         root.addLayout(header_row)
 
         scroll = QScrollArea()

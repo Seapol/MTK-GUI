@@ -57,6 +57,12 @@ class ConfigPage(QWidget):
             bar.addWidget(w)
         bar.addStretch(1)
         bar.addWidget(self.save_btn)
+        # M251: page-level Help for the Case Editor & Config chapter
+        from .help_entry import help_entry
+        (self.btn_help, self.help_progress,
+         self._help_launcher) = help_entry(self, "case_editor_config")
+        bar.addWidget(self.btn_help)
+        bar.addWidget(self.help_progress)
         root.addLayout(bar)
 
         # validation summary ---------------------------------------------
