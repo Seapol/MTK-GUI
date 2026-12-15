@@ -226,3 +226,45 @@ def test_item_row_never_asks_when_the_suite_failed():
     assert out.verdict == VERDICT_FAIL
     assert out.reason == "FAIL (559.36s)"
     assert calls == []
+
+
+# ------------------------------------------------ run-scoped cache (GUI)
+def test_run_scoped_cache_feeds_a_later_row_with_its_own_context():
+    """The GUI builds a fresh FctContext per row (runner.py).  The parsed
+    Summary therefore lives on the RUN, not on the context: a read-out
+    row that arrives in a later context must still resolve, otherwise
+    every row after the suite reports ERROR 'the fat.py suite has not run
+    in this run' (seen on the FRDM-IMX93 bench, 2026-12-15)."""
+    from mtkgui.engine.fct_exec import FctContext
+
+    shared: dict = {}
+    suite_ctx, channels = make_virtual_context(
+        {"ser1": SUMMARY_TEXT.splitlines()})
+    suite_ctx.fat_cache = shared
+    assert execute_fct_step(_suite_step(), suite_ctx).verdict == VERDICT_PASS
+    assert shared.get("items"), "the suite row did not fill the cache"
+
+    later_ctx = FctContext(channels=channels, station_id="STATION-A",
+                           user="op", log_sink=lambda _m: None)
+    later_ctx.fat_cache = shared
+    out = execute_fct_step(
+        _item_step("FAT: Bluetooth", "Bluetooth"), later_ctx)
+    assert out.verdict == VERDICT_PASS
+    assert out.reason == "PASS (13.25s)"
+
+
+def test_an_unshared_cache_is_the_regression_this_pins():
+    """Same two rows, but the second context carries its own dict: the
+    read-out row must fail loudly, which is what the bench saw."""
+    from mtkgui.engine.fct_exec import FctContext
+
+    suite_ctx, channels = make_virtual_context(
+        {"ser1": SUMMARY_TEXT.splitlines()})
+    assert execute_fct_step(_suite_step(), suite_ctx).verdict == VERDICT_PASS
+
+    later_ctx = FctContext(channels=channels, station_id="STATION-A",
+                           user="op", log_sink=lambda _m: None)
+    out = execute_fct_step(
+        _item_step("FAT: Bluetooth", "Bluetooth"), later_ctx)
+    assert out.verdict == VERDICT_ERROR
+    assert "has not run" in out.reason

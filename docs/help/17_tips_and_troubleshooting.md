@@ -48,8 +48,8 @@ When a run pulls `fat.log` from the DUT, the report appendix renders that file,
 not the console capture. The report states which source it used, so the appendix
 never silently mixes the two.
 
-**More:** [Example FCT](16_example_fct.md), section *One `--only-tests` run per
-FAT row*.
+**More:** [Example FCT](16_example_fct.md), section *The FAT block: one suite
+run, then 25 read-out rows*.
 
 ## 6. The Shopfloor light
 

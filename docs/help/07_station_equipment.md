@@ -55,7 +55,7 @@ Five top-level blocks, in this order:
 | Block | Contents |
 |---|---|
 | `schema_version` | schema version, always `1` |
-| `station` | `id` (e.g. `STN-DLRM9K3`), `host`, `saved_at`, `revision` |
+| `station` | `id` (e.g. `STN-DEMO-01`), `host`, `saved_at`, `revision` |
 | `equipment` | every Equipment-page block: HOST PC, instruments, fixture, control board, host PC network, router |
 | `console` | console channels by name (`SER1`..`SER4`, `SSH1`) with their connection parameters |
 | `capabilities` | human-readable snapshot: instruments, resources, fixture type, console names, peripherals |

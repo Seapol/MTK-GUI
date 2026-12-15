@@ -47,8 +47,16 @@ def main() -> int:
     print(f"[run] yaml loaded: {YAML_PATH}")
     print(f"[run] fct rows: {len(page.fct_rows)}, console channels: "
           f"{[(k, mc.channel_endpoint(k)) for k in keys]}")
-    # auto-answer the operator dialog (headless shortcut, last row only)
-    page._fct_message_dialog = lambda *a, **k: "PASS"
+    # auto-answer the operator dialogs the way an operator would: the
+    # answer token depends on the dialog kind (MessageOK -> "ok",
+    # MessageYesNo -> "yes", MessageGoStop -> "go"); a wrong token is
+    # read as STOP / NO and fails the row.
+    def _auto_answer(kind, text, timeout_s=0.0):
+        k = str(kind or "")
+        return ("ok" if k.startswith("MessageOK")
+                else "yes" if k.startswith("MessageYesNo") else "go")
+
+    page._fct_message_dialog = _auto_answer
 
     started = time.time()
     results: dict = {}

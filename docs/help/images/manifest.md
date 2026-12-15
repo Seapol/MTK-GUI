@@ -32,6 +32,13 @@ PASS`) and the rails chart shows a real captured waveform watermarked
 `ACTUAL DATA (simulated)`. FCT was not run on hardware for these shots: the FCT
 plans appear loaded and `Pending`, which is what a reviewer sees before a run.
 
+The two `16_02` / `16_03` pictures are the exception: they are the **FCT case
+table of a real run** on a physical FRDM-IMX93 (43 rows, rev 1.3.2, 2026-12-15),
+grabbed with `QWidget.grab()` on the table itself after the run finished, so no
+Event-Log header, station id, user name or desktop can enter the picture. They
+show the rows and the verdicts the bench produced - three `FAIL` rows included -
+and nothing was retyped or re-coloured.
+
 Regenerate everything (then run `pytest tests/docs`):
 
 ```bash
@@ -75,6 +82,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 15. Example Build of ICT Test Case | 15_04_parse_result.png | parse result |
 | 15. Example Build of ICT Test Case | 15_05_build_ict.png | node 05 sequence |
 | 16. Example Build of FCT Test Case | 16_01_fct_sequence.png | node 06 sequence |
+| 16. Example Build of FCT Test Case | 16_02_fct_case_list_top.png | case list after a real 43-row bench run, rows 1-31 |
+| 16. Example Build of FCT Test Case | 16_03_fct_case_list_tail.png | the same list scrolled to the FAT tail and the power-off |
 | 16. Example Build of FCT Test Case | 32_example_fct_plan.png | FCT plan on the Test Work Flow page |
 | 19. SharePoint & Bitbucket | 20_sharepoint_upload_dialog.png | SharePoint upload dialog |
 | 19. SharePoint & Bitbucket | 21_sharepoint_signin.png | SharePoint sign-in dialog |

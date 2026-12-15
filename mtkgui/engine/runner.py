@@ -160,6 +160,13 @@ class TestRunner(QObject):
         self.run_start_offsets: dict = {}
         # M80-F: local paths this run pulled from the DUT (fat.log preference)
         self.run_pulled_files: list = []
+        # M238: the parsed fat.py Summary table of THIS run.  The FAT
+        # row that runs the suite fills it; the read-out rows (no
+        # command of their own) pick their verdicts out of it.  It must
+        # live on the runner because every row builds its own
+        # FctContext - a per-context cache is always empty for the
+        # read-out rows.
+        self.fat_cache: dict = {}
         #: firmware flash runs captured in FCT order (DUT report source)
         self.firmware_flash_logs: list = []
         self.run_id = ""
@@ -1251,6 +1258,9 @@ class TestRunner(QObject):
                                         if interactive else None),
                          rf_demo=bool(getattr(env, "rf_demo", False)),
                          run_vars=self._fct_run_vars(env))
+        # M238: share THIS run's parsed fat.py Summary with the read-out
+        # rows (a per-context dict would always be empty there).
+        ctx.fat_cache = self.fat_cache
         ch_key = step.channel
         if str(step.params.get("kind") or "") in ("sftp_put", "sftp_get"):
             # M41: a network setup step that emitted a DIFFERENT DUT IP
@@ -1971,6 +1981,7 @@ class TestRunner(QObject):
         discarded = 0
         self.run_start_offsets = {}
         self.run_pulled_files.clear()
+        self.fat_cache.clear()
         self.firmware_flash_logs.clear()
         if mc is not None:
             for key in list(getattr(mc, "channels", {})):
@@ -2329,6 +2340,7 @@ class TestRunner(QObject):
                          flash_verdict=None,
                          rf_demo=bool(getattr(env, "rf_demo", False)),
                          run_vars=self._fct_run_vars(env))
+        ctx.fat_cache = self.fat_cache
         # bind console channel (if any teardown needs it)
         needs_console = any(
             FctStep.from_dict(
