@@ -1,87 +1,93 @@
 # Equipment Page
 
-The **Equipment** tab shows the complete test rack as a clickable
-block diagram: HOST PC, instruments, fixture hardware and the DUT
-board, wired exactly like the physical station. Every named block
-opens its own configuration window - this is the only place where
-the instrument connection parameters (interface, address,
-parameters) are configured for the whole application.
+> **Where this chapter sits:** the `Equipment` tab, second workspace page - the
+> only place station hardware is configured for the whole application.
+> **Read next:** [Instruments](06_instruments.md) for what each instrument is
+> and why the rack is built this way, [Station Equipment](07_station_equipment.md)
+> for the non-instrument peripherals and the station file.
+
+The page is a clickable block diagram of the rack, wired the way the physical
+station is wired: HOST PC and test peripherals on top, the five instruments
+below them, the ATE fixture control board, then the DUT. Clicking any named
+block opens its own window - instrument windows configure, the rest document.
 
 ![Equipment block diagram](images/03_equipment.png)
 
-## What the Diagram Shows
+The page splits 25 % left (Hardware Configuration list) / 75 % right (diagram);
+the diagram opens at 75 % zoom with a `Fit` button.
 
-The diagram is drawn in four layers (top to bottom):
+## Connect an instrument in seven steps
 
-- **Layer 1 - control**: `HOST PC` (Common Test Platform: ICT / FCT
-  / Flash / Reports) in the center and `Test Peripherals` on the
-  right (Wi-Fi, Bluetooth, router, media converter, display, camera,
-  mic, earphone, speaker). Both connect down to the instruments over
-  the **SCPI control bus** (GPIB / USB / LAN branches).
-- **Layer 2 - instruments** (the final rack):
-  `DAQ973A + 2x DAQM908A + DAQM907A, U2355A, N5747A`.
-  - `DAQ973A Mainframe` (6.5-digit DMM, 3 slots) with `DAQM908A #1`
-    (CH101-CH140, TP_P1 - TP_P40), `DAQM908A #2` (CH201-CH240,
-    TP_P41 - TP_P80) and `DAQM907A` (totalizer for CLK1, 2x analog
-    output, 16-ch open-drain DIO).
-  - `U2355A` USB DAQ, drawn as `Analog Inputs` (12 critical rails,
-    about 20 kSa/s per channel to CSV) and `Counters + DIO`
-    (CTR0/CTR1 for CLK2/CLK3, 24-ch DIO to the DUT control IO
-    through the level shifters).
-  - `N5747A DC Power Supply` (60 V / 12.5 A / 750 W, 4-wire remote
-    sense) with its `Output & Sense` detail block.
-- **Layer 3 - fixture**: the `ATE Fixture Control Board` (driven by
-  DAQM907A Port 1/2 open-drain, external pull-up 42 V / 400 mA, 16
-  channels of which 4 are used) plus the four fixture cells it
-  controls: `Press Cylinder` (digital output, high = press / clamp
-  down), `Cyl In-Position`, `DUT Presence` and `E-Stop` (inputs,
-  active-low).
-- **Layer 4 - DUT**: `DUT Board` with the test object groups
-  `Power Nets TP_P1-P80`, `Clock Nets` (CLK1 32.768 kHz, CLK2 4 MHz,
-  CLK3 6 MHz), `ADC Input`, `Main Power Input` (VIN+ / VIN-),
-  `GND Probes` and `GPIO Nets TP_GPIO0 - TP_GPIO23`.
+1. Open the `Equipment` tab and click the instrument block, e.g.
+   `DAQ973A Mainframe`.
+2. Check `Instrument Information` to be sure you are configuring the resource
+   you think you are.
+3. In `Connection`, pick the **Interface** and verify or edit the **Address**.
+4. Click **Connect** - the round LED turns green and the matching status-bar
+   LED (`DAQM` / `DAQ` / `PSU`) lights up.
+5. Click **Test Connection** and read the `*IDN?` reply in the `Test Log`,
+   e.g. `Keysight Technologies,DAQ973A,MY01000001,A.01.10` followed by
+   `Test Connection -> OK`.
+6. Optionally run one simple test (`Measure DCV`, `Read V/I`, …).
+7. Close the window, then press `Apply Save Station Config` so the interface,
+   address and parameters persist in the station file.
 
-The colored signal trunks show who measures what: blue = DAQM908A
-R-GND/voltage scan, orange = U2355A power-rails up-sequence
-tap-off, purple = clocks (907A totalizer + U2355A counters), green =
-analog output stimulus to the ADC, red = supply power plus the
-dashed remote-sense line, gray = ground drops to the star plane.
+**You usually do not need step 4 by hand.** Pressing Run opens every
+configured instrument itself (one Event Log line per instrument) and hands the
+live session to the Test Work Flow page; a failing instrument refuses the run
+with a dialog naming the check to make (port / address / power). Connecting
+here first is still the fastest way to debug a rack.
 
-## Interacting with the Diagram
+## Diagram layers
 
-- **Click a block** (left mouse button) to open its configuration
-  window. Every named block is clickable; the cursor turns into a
-  hand and each block carries the tooltip `Click to configure`.
-- **Right-click** anywhere on the diagram and choose
-  `Copy Diagram as Image` to render the whole diagram to the system
-  clipboard (2x scale for crisp pasting into documents or tickets).
-  A tooltip `Block diagram copied to clipboard` confirms the copy.
-- **Zoom**: the header row offers `Zoom Out`, `Zoom In`, a live zoom
-  percentage label and `Reset 100%` (back to true 1:1 pixels).
-  Zooming works in steps of 25% / 20% and is limited to the range
-  10% - 1000%. On open and on window resize the diagram auto-fits
-  the whole rack into the view; the auto-fit switches off as soon as
-  you zoom manually.
+- **Layer 1 - control**: `HOST PC` (Common Test Platform: ICT / FCT / Flash /
+  Reports) in the centre, `Test Peripherals` on the right (Wi-Fi, Bluetooth,
+  router, media converter, display, camera, mic, earphone, speaker). Both
+  connect down to the instruments over the SCPI control bus (GPIB / USB / LAN).
+- **Layer 2 - instruments**: `DAQ973A + 2x DAQM908A + DAQM907A`, `U2355A`,
+  `N5747A`.
+  - `DAQ973A Mainframe` - 6.5-digit DMM, 3 slots, holding `DAQM908A #1`
+    (CH101-CH140, TP_P1 - TP_P40), `DAQM908A #2` (CH201-CH240, TP_P41 -
+    TP_P80) and `DAQM907A` (totalizer for CLK1, 2 analog outputs, 16-ch
+    open-drain DIO).
+  - `U2355A` - `Analog Inputs` (12 critical rails, about 20 kSa/s per channel
+    to CSV) and `Counters + DIO` (CTR0/CTR1 for CLK2/CLK3, 24-ch DIO to the
+    DUT control IO through level shifters).
+  - `N5747A` - 60 V / 12.5 A / 750 W with 4-wire remote sense and its
+    `Output & Sense` detail block.
+- **Layer 3 - fixture**: the `ATE Fixture Control Board` (driven by DAQM907A
+  Port 1/2, external pull-up 42 V / 400 mA, 16 channels, 4 used) and the four
+  cells it controls: `Press Cylinder` (output, high = clamp down),
+  `Cyl In-Position`, `DUT Presence`, `E-Stop` (inputs, active-low).
+- **Layer 4 - DUT**: `DUT Board` with `Power Nets TP_P1-P80`, `Clock Nets`
+  (CLK1 32.768 kHz, CLK2 4 MHz, CLK3 6 MHz), `ADC Input`, `Main Power Input`
+  (VIN+ / VIN-), `GND Probes` and `GPIO Nets TP_GPIO0 - TP_GPIO23`.
 
-**Note:** the diagram opens fitted to the window. Use `Reset 100%`
-when you need the true block sizes, for example to take
-documentation screenshots.
+Trunk colours say who measures what: blue = DAQM908A R-GND / voltage scan,
+orange = U2355A rails tap-off, purple = clocks (907A totalizer + U2355A
+counters), green = analog stimulus to the ADC, red = supply power plus the
+dashed remote-sense line, grey = ground drops to the star plane.
 
-## Instrument Configuration Windows
+## Driving the diagram
 
-Clicking an instrument block (`DAQ973A Mainframe`, `DAQM908A #1`,
-`DAQM908A #2`, `DAQM907A`, `U2355A`, `N5747A`) opens a rich
-configuration window with four group boxes plus a `Test Log`.
+- **Click a block** - opens its window; the cursor becomes a hand and every
+  block carries the tooltip `Click to configure`.
+- **Right-click > `Copy Diagram as Image`** - renders the whole diagram to the
+  clipboard at 2x scale, confirmed by `Block diagram copied to clipboard`.
+- **Zoom** - `Zoom Out`, `Zoom In`, a live percentage and `Reset 100 %`;
+  steps of 25 % / 20 %, range 10 % - 1000 %. On open and on resize the diagram
+  auto-fits the whole rack; the auto-fit stops as soon as you zoom manually.
+  Use `Reset 100 %` when you need true block sizes.
 
-### Instrument Information
+## Instrument windows
 
-Read-only identity and specification fields (model, slots, built-in
-DMM accuracy, scan speed, interfaces, status). Use it to verify you
-are configuring the right resource before changing anything.
+Clicking `DAQ973A Mainframe`, `DAQM908A #1`, `DAQM908A #2`, `DAQM907A`,
+`U2355A` or `N5747A` opens four group boxes plus a `Test Log`.
 
-### Parameter Configuration
+**Instrument Information** - read-only identity and specification fields
+(model, slots, DMM accuracy, scan speed, interfaces, status).
 
-Editable instrument parameters, persisted with the station file:
+**Parameter Configuration** - editable, persisted with the station file:
 
 ```
 DAQ973A   Scan speed (ch/s) = 450   Timeout (ms) = 2000   NPLC = 1.0
@@ -92,259 +98,156 @@ N5747A    Voltage set (V) = 12.0    Current limit (A) = 2.0
           OVP (V) = 15.0
 ```
 
-### Connection
+**Connection**:
 
-- **Interface** dropdown and **Address** dropdown. Switching the
-  interface fills the matching default VISA-style address, for
-  example `GPIB0::9::INSTR`, `TCPIP0::192.168.1.10::inst0` or
-  `USB0::0x2A8D::0x0101::MY01000001::INSTR`. The DAQM908A /
-  DAQM907A modules connect `via DAQ973A` (slot 1 / 2 / 3 on
-  `GPIB0::9`) - they have no address of their own.
-- **Refresh** next to the address dropdown re-scans the interface
-  and repopulates the list with what it finds plus the known
-  defaults, so an instrument that was plugged in after the window
+- **Interface** + **Address** dropdowns. Switching the interface fills the
+  matching default VISA-style address, e.g. `GPIB0::9::INSTR`,
+  `TCPIP0::192.168.1.10::inst0`, `USB0::0x2A8D::0x0101::MY01000001::INSTR`.
+  The two DAQM modules connect `via DAQ973A` (slots 1 / 2 / 3 on `GPIB0::9`)
+  and have no address of their own.
+- **Refresh** re-scans the interface and repopulates the list with what it
+  finds plus the known defaults, so an instrument plugged in after the window
   opened can be selected without typing its resource string.
-- **Connect** starts the link; the status label shows
-  `Connecting ...` for a moment, then the result.
-- **Test Connection** (available once connected) sends `*IDN?` and
-  logs the identification string, for example
-  `Keysight Technologies,DAQ973A,MY01000001,A.01.10` followed by
-  `Test Connection -> OK`.
-- **Disconnect** closes the link, resets the status light and
-  disables the action buttons again.
-- A round **LED** plus a status text show the current state:
-  gray `Disconnected`, green `Connected (virtual)`, red
+- **Connect** / **Disconnect**, **Test Connection** (`*IDN?`), and a round LED
+  with status text: grey `Disconnected`, green `Connected (virtual)`, red
   `Error: no hardware (demo)`.
 
-**Note:** the edited connection (interface, address) and parameter
-values are saved with the station file
-(`Station_Equipment_config.yaml`, chapter `07_station_equipment.md`)
-via the page's `Apply Save Station Config` button and restored on the
-next launch. The project YAML keeps only an import snapshot. The
-connect state itself lives on the page: closing and reopening the
-window keeps `Connected`.
+**Control & Simple Tests** - one-click actions that feed the `Test Log` in the
+lower half of the window, using the values from Parameter Configuration:
 
-**Warning:** in the demo build (no VISA layer) every real connect
-fails with `Error: instrument not found (demo build has no VISA
-layer)`. In **Virtual mode** (supervisor login) `Connect` and
-`Test Connection` succeed with a simulated link and the window note
-reads `Virtual mode - connect / test succeed (simulated).`
+| Instrument | Buttons |
+|---|---|
+| DAQ973A | `Measure DCV`, `Measure 2-wire Ω`, `Measure Frequency`, `Self Test` |
+| DAQM908A #1 / #2 | `Scan CH101 - CH140` / `Scan CH201 - CH240`, `Relay Self Test` |
+| DAQM907A | `DIO Write`, `DIO Read`, `Totalizer (CLK1)`, `AO Output` |
+| U2355A | `AI Read (12 rails)`, `Counter CTR0 (CLK2)`, `Counter CTR1 (CLK3)`, `DIO Loopback` (bench check of the 24 DIO lines - a wiring verification, not an ICT test) |
+| N5747A | `Power ON`, `Power OFF`, `Read V/I` (readback about 1 %) |
 
-### Control & Simple Tests
+**Warning:** the whole `Control & Simple Tests` group is disabled in Manual
+Fixture mode - the operator performs every hardware action by hand.
 
-Simulated one-click actions feeding the `Test Log` area, which takes
-the lower half of the window. The buttons enable after a successful
-connect and use the values from `Parameter Configuration`:
+**Warning:** a build without the VISA layer fails every real connect with
+`Error: instrument not found (demo build has no VISA layer)`. In Virtual mode
+`Connect` and `Test Connection` succeed on a simulated link and the window
+shows `Virtual mode - connect / test succeed (simulated).`
 
-- DAQ973A: `Measure DCV`, `Measure 2-wire Ω`, `Measure Frequency`,
-  `Self Test`.
-- DAQM908A #1 / #2: `Scan CH101 - CH140` / `Scan CH201 - CH240`,
-  `Relay Self Test`.
-- DAQM907A: `DIO Write`, `DIO Read`, `Totalizer (CLK1)`,
-  `AO Output`.
-- U2355A: `AI Read (12 rails)`, `Counter CTR0 (CLK2)`,
-  `Counter CTR1 (CLK3)`, `DIO Loopback` (bench check of the 24 DIO
-  lines - a manual wiring verification, not an automated ICT test).
-- N5747A: `Power ON`, `Power OFF`, `Read V/I` (readback about 1%).
+The connect state is page state: closing and reopening the window keeps
+`Connected`. Interface, address and parameters are saved to
+`Station_Equipment_config.yaml` by `Apply Save Station Config`
+([Station Equipment](07_station_equipment.md)); the project YAML keeps only an
+import snapshot.
 
-**Warning:** the whole `Control & Simple Tests` group is disabled in
-**Manual Fixture mode** - the operator performs every hardware
-action by hand.
+## Hardware Configuration list (left column)
 
-The five rack instruments themselves - selection rationale, full
-specifications, hardware photos, fixture wiring and how the ICT
-test methods use them - have their own chapter:
-`06_instruments.md` (Instruments).
+- **Instruments** - `DAQ973A Mainframe`, `U2355A`, `N5747A`, each with a
+  `Config` button and a real VISA `*IDN?` probe. Nothing unimplemented gets a
+  placeholder row.
+- **Fixture** - the `Fixture type:` selector (`ATE` / `Manual`) sits directly
+  above the `ATE Fixture Control Board`, so the station type and the fixture
+  hardware are configured in one place.
+- **Peripherals** - `Console Configuration`, `Host PC RJ45 Wired Network`,
+  `Host PC Wi-Fi Wireless Network`, `Host PC Bluetooth`, `Router`
+  (`RJ45 Ethernet`, `Wi-Fi AP`).
 
-## Read-Only Blocks
+`Console Configuration` edits framing only (baud / data / parity / stop / flow)
+plus the SSH **DUT Host** / port / user. It deliberately has **no COM port
+field**: a COM port is runtime state, chosen in Test Work Flow > Console, and
+never written to the project YAML or the station file. The SSH host is the DUT,
+not the Host PC. The password starts blank, the eye button shows / hides it,
+and it is stored in the OS keyring, never in YAML.
 
-Non-instrument blocks open lighter windows - they document the rack
-instead of configuring it:
+## Host PC and Router network dialogs
 
-- `Flash / Debug Probes` and `Test Peripherals` show a table with
-  the columns `Item` / `Role` / `Interface / Status`.
-- All other blocks (HOST PC, fixture board, fixture cells, DUT
-  groups, instrument detail blocks) show a read-only form of the
-  block's specifications.
+- `Host PC RJ45 Wired Network` - `Host PC wired IP`, `Host PC LAN port`,
+  `Gateway`.
+- `Host PC Wi-Fi Wireless Network` - `Host PC Wi-Fi IP`, `Wi-Fi SSID`,
+  `Wi-Fi password`.
+- `Host PC Bluetooth` - `Host BT Name`, `Host BT Address`, `DUT BT Name`,
+  `DUT BT Address`.
+- `Router` - `RJ45 Ethernet` (`Router IP`, `Gateway`) and `Wi-Fi AP`
+  (`Router AP SSID`, `Router AP password`).
 
-These windows carry the note `Demo mode - no hardware connected.`
-and a `Close` button. What each block is FOR and its integration
-status (including the not-yet-developed placeholders) is covered in
-chapter `07_station_equipment.md` (Station Equipment).
+Host PC dialogs carry `Auto Detect`; Wi-Fi and Bluetooth also carry `Scan`.
+`Auto Detect` is read-only and fills only fields owned by that dialog:
 
-## Host PC and Router Network
-
-The `Peripherals` list edits the Host PC network side and the Router
-side separately. There is no combined mode-card window any more.
-
-- `Host PC RJ45 Wired Network` edits `Host PC wired IP`, `Host PC LAN
-  port` and `Gateway`.
-- `Host PC Wi-Fi Wireless Network` edits `Host PC Wi-Fi IP`, `Wi-Fi SSID`
-  and `Wi-Fi password`.
-- `Host PC Bluetooth` edits `Host BT Name`, `Host BT Address`,
-  `DUT BT Name` and `DUT BT Address`.
-- `Router` carries its own `RJ45 Ethernet` (`Router IP`, `Gateway`)
-  and `Wi-Fi AP` (`Router AP SSID`, `Router AP password`) entries.
-
-The Host PC dialogs carry `Auto Detect`; Wi-Fi and Bluetooth also carry
-`Scan` (with `Refresh` / filter where relevant). `Auto Detect` is read-only
-and never changes the Host PC network. It fills only fields owned by that
-dialog:
-
-- RJ45: wired IPv4, LAN port and default gateway.
+- RJ45: wired IPv4, LAN port, default gateway.
 - Wi-Fi: Wi-Fi IPv4 and the currently associated SSID.
-- Bluetooth: Host BT Name and Host BT Address.  Windows offers the
-  known / paired device list and labels it `known`; it never claims to
-  show nearby devices that the OS cannot enumerate.
-- Router RJ45 Ethernet: `Router IP` and `Gateway` are filled from the
-  Host PC default gateway **only when the Host PC is routed through this
-  Router**; otherwise the fields stay unchanged and the result line says
-  `Host PC is not routed through this Router`.  Router passwords are
-  never auto-filled.  Router Wi-Fi AP takes the SSID the Host PC is
-  currently associated to.
+- Bluetooth: Host BT Name and Host BT Address. Windows offers the known /
+  paired device list and labels it `known`; it never claims to list nearby
+  devices the OS cannot enumerate.
+- Router RJ45: `Router IP` and `Gateway` are filled from the Host PC default
+  gateway **only when the Host PC is routed through this Router**; otherwise
+  the fields stay unchanged and the result line says `Host PC is not routed
+  through this Router`. Router passwords are never auto-filled.
+- Router Wi-Fi AP: takes the SSID the Host PC is currently associated with.
 
 Both platforms probe a real wired adapter: macOS reads
-`networksetup -listallhardwareports` plus `ifconfig`, skips an
-inactive Ethernet port, and takes the Router of the active wired
-service; Windows reads the structured `Get-NetIPConfiguration` table
-and falls back to `ipconfig`. Virtual switches (Hyper-V, VPN, TAP,
-Bluetooth PAN) are ignored. A wired port with no IPv4 stays blank -
-the LAN port name may still be shown, but no address is fabricated.
+`networksetup -listallhardwareports` plus `ifconfig`, skips an inactive
+Ethernet port and takes the router of the active wired service; Windows reads
+`Get-NetIPConfiguration` and falls back to `ipconfig`. Virtual switches
+(Hyper-V, VPN, TAP, Bluetooth PAN) are ignored. A wired port without IPv4 stays
+blank - no address is fabricated.
 
 Wi-Fi has three separate controls: `Auto Detect` reports the current
-association, `Scan` lists the SSIDs the Host PC can currently see, and
-`Connect` joins the selected SSID, waits up to 15 s for DHCP, then fills
-`Host PC Wi-Fi IP`.  The filter box narrows the scanned list but the
-SSID field stays editable, so a hidden network can be typed.  Connect
-uses the `Wi-Fi password` field; it never runs as a side effect of Scan
-or Auto Detect.
+association, `Scan` lists the SSIDs the Host PC can see, `Connect` joins the
+selected SSID, waits up to 15 s for DHCP, then fills `Host PC Wi-Fi IP`. The
+filter narrows the scanned list but the SSID field stays editable, so a hidden
+network can be typed. `Connect` uses the `Wi-Fi password` field and never runs
+as a side effect of `Scan` or `Auto Detect`.
 
-Bluetooth has one DUT target only: `DUT BT Name` + `DUT BT Address`.
-`Scan` fills the candidate list and selecting a row fills both fields;
-the fields remain editable for a device that is not listed.
+Bluetooth has one DUT target: `DUT BT Name` + `DUT BT Address`; `Scan` fills
+the candidate list, selecting a row fills both fields, and the fields stay
+editable for a device that is not listed.
 
-The probes run off the UI thread so the window stays responsive. A
-field that is not detected keeps the operator's text; the result line
-reports exactly which fields changed, or tells the operator to fill
-them by hand. `Auto Detect` / `Scan` / `Connect` only edit the form -
-press `OK` to apply the values to the station / project configuration.
-Values are saved with the station file (`Station_Equipment_config.yaml`)
-via `Apply Save Station Config`. The station-side Wi-Fi values are the
-same values the DUT script reads - see chapter
-`07_station_equipment.md`.
+The probes run off the UI thread, so the window stays responsive. A field that
+is not detected keeps the operator's text, and the result line states exactly
+which fields changed or asks you to fill them by hand. `Auto Detect` / `Scan` /
+`Connect` only edit the form - press `OK`, then `Apply Save Station Config` to
+persist. These station-side Wi-Fi values are the same values the DUT script
+reads.
 
-## Connection Status Indicators
+## Read-only blocks
 
-- **In the configuration window**: the round LED described above.
-- **In the status bar** (bottom of the main window): the
-  `Instruments:` LED row with three permanent lights - `DAQM`
-  (DAQ973A + 2x DAQM908A + DAQM907A), `DAQ` (U2355A) and `PSU`
-  (N5747A). Colors: green = connected, gray = disconnected,
-  red = error; hover a light for the full instrument name and
-  state.
-- The status-bar LEDs follow the Equipment page connect /
-  disconnect live. They are never force-green: even in Virtual mode
-  the operator connects manually and the LEDs follow that state.
+- `Flash / Debug Probes` and `Test Peripherals` open a table with `Item` /
+  `Role` / `Interface / Status`.
+- HOST PC, the fixture board, the fixture cells, the DUT groups and the
+  instrument detail blocks open a read-only form of their specification.
 
-## Instruments at a Glance
+These windows carry `Demo mode - no hardware connected.` and a `Close` button.
+What each block is for, and its integration status, is
+[Station Equipment](07_station_equipment.md).
 
-- **DAQ973A mainframe** - 6.5-digit DMM + 3 module slots -
-  interface GPIB / LAN / USB.
-- **DAQM908A #1 / #2** - 40-ch SE multiplexer each (2-wire ohm then
-  DCV reuse) - inside the DAQ973A.
-- **DAQM907A** - totalizer (clocks), analog outputs, 16-ch DIO -
-  inside the DAQ973A.
-- **U2355A** - 12-ch power-rails capture, counters, DIO - USB.
-- **N5747A** - DC power supply (DUT power) - LAN (also USB / GPIB).
+## Connection status indicators
 
-**Note:** instrument addresses come ONLY from the station file /
-Equipment page - never hard-coded in test steps.
+- The round LED inside each instrument window.
+- The status-bar `Instruments:` row with three lights - `DAQM` (DAQ973A + 2x
+  DAQM908A + DAQM907A), `DAQ` (U2355A), `PSU` (N5747A); green connected, grey
+  disconnected, red error, full name and state on hover. The LEDs follow this
+  page's connect / disconnect live and are never force-green: even in Virtual
+  mode the operator connects and the LEDs follow that state.
 
-## Hardware Configuration List
+## Relation to Yaml Build
 
-The left column of the page (`Hardware Configuration`) lists the
-station hardware in three groups - `Instruments`, `Fixture` and
-`Peripherals`:
+Yaml Build has **no** instrument configuration card any more. All instrument
+parameters live here; the project YAML `instruments` module carries the
+mirrored values and every workflow step reads them read-only. Connection and
+test results mirror to the shared status hub and the status-bar LEDs.
 
-- **Instruments** - `DAQ973A Mainframe`, `U2355A` and `N5747A` each with
-  a `Config` button and a real VISA identify probe (`*IDN?`). A feature
-  that is not implemented never gets a placeholder row.
-- **Fixture** - the `Fixture type:` selector (`ATE` / `Manual`) sits
-  directly above the `ATE Fixture Control Board`, so the station type
-  and the fixture hardware are configured in one place.
-- **Peripherals** - a flat list: `Console Configuration`, `Host PC RJ45
-  Wired Network`, `Host PC Wi-Fi Wireless Network`, `Host PC Bluetooth`,
-  `Router` (`RJ45 Ethernet`, `Wi-Fi AP`). Serial and SSH share ONE
-  `Console Configuration` dialog.
+## Permissions and modes
 
-`Console Configuration` edits only framing (baud / data / parity / stop /
-flow) and the SSH **DUT Host** / port / user. It deliberately has **no
-COM Port field**: a COM port is runtime state, selected in Test Work Flow >
-Console, and never written to the project YAML or the station file.
-The SSH host is the DUT, not the Host PC. The password starts blank;
-the eye button shows/hides it, and it is stored in the OS keyring,
-never in YAML.
+- **Operator accounts** cannot open the configuration windows - an information
+  box asks you to get `equipment_config` from the supervisor.
+- **Manual Fixture mode** blocks the fixture band blocks (control board,
+  press / in-position / presence / E-Stop cells) and disables all IO-control
+  entries in the instrument windows.
 
-The Equipment page uses a 25 % left / 75 % right split and the block
-diagram opens at 75 % zoom with a `Fit` button.
+## Common issues
 
-## Relation to Yaml Build and Tools
-
-- **Yaml Build has NO instrument configuration card any more** (the
-  old `Configure Instruments` block is retired). All instrument
-  parameters live on this page; the project YAML `instruments`
-  module carries the mirrored values and every later workflow step
-  references them read-only. Connection / test results mirror back
-  to the shared status hub and the status-bar LEDs.
-- **The run opens the instrument rack itself.** Pressing Run
-  connects every instrument configured here (one Event Log line per
-  instrument) before step 1 and hands the live session to the Test
-  Work Flow page - no manual pre-connect click is needed. A failing
-  instrument refuses the run with an error dialog naming the check
-  to do (port / address / power). Instruments can also be connected
-  individually on the Instruments panel; that session is reused.
-
-## Permissions and Modes
-
-- **Operator accounts** cannot open the configuration windows: an
-  information box asks you to get the permission from the
-  supervisor.
-- **Manual Fixture mode** blocks the fixture band blocks (fixture
-  board, control board, press / in-position / presence / E-Stop
-  cells) and disables all IO-control entries in the instrument
-  windows.
-
-## Step-by-Step: Connect an Instrument
-
-1. Open the **Equipment** tab and click the instrument block, e.g.
-   `DAQ973A Mainframe`.
-2. Check `Instrument Information` for the expected interface.
-3. In `Connection` pick the **Interface** and verify or edit the
-   **Address**.
-4. Click **Connect** - the LED turns green and the matching
-   status-bar LED lights up.
-5. Click **Test Connection** and confirm the `*IDN?` reply in the
-   `Test Log`.
-6. Optionally run a simple test (e.g. `Measure DCV`).
-7. Close the window, then `Apply Save Station Config` to persist the
-   parameters with the station file.
-
-## Common Issues
-
-- `Error: no hardware (demo)` on Connect - the demo build has no
-  VISA layer; use Virtual mode for a simulated link.
-- `No instruments are configured`: the run found nothing to open -
-  go to the Equipment page first and check the instrument
-  configuration, ports and connection parameters.
-- ICT steps report `Error` and the Event Log says
-  `no instrument gateway connected (Real mode)` - the run had no
-  rack session: check the Equipment page (port / address / power)
-  and start the run again (the run connects every configured
-  instrument itself).
-- Configuration windows refuse to open - your account is an
-  Operator; ask the supervisor to grant the equipment configuration
-  permission.
-- Fixture blocks show a notice instead of a window - Manual Fixture
-  mode is active.
-- The diagram looks too small - use `Zoom In` or `Reset 100%`; the
-  auto-fit only maximizes the whole-rack view.
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Error: no hardware (demo)` on Connect | build has no VISA layer | use Virtual mode for a simulated link |
+| `No instruments are configured` on Run | nothing configured on this page | configure interface / address here, then run again |
+| ICT steps `Error`, log says `no instrument gateway connected (Real mode)` | the run had no rack session | check port / address / power here and start the run again - the run connects everything itself |
+| Configuration windows refuse to open | Operator account | ask the supervisor for `equipment_config` |
+| Fixture blocks show a notice instead of a window | Manual Fixture mode | switch fixture type at login |
+| Diagram too small | auto-fit shows the whole rack | `Zoom In` or `Reset 100 %` |
