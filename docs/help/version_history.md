@@ -37,10 +37,45 @@ Entry format:
 
 ## Latest activity (2026-12)
 
-GUI head: **`4b3ce7d` (M249a) - 2026-12-14**. Everything up to it is on
-`origin/develop`; a bundle built from this commit runs the same test
-logic as the head. This log itself rides one docs-only commit after the
-code head (the commit hash cannot name its own commit).
+GUI head: **`4b2f859` (M252d) - 2026-12-15**. Everything up to it is on
+`origin/develop` after the docs push; a bundle built from the code head
+runs the same test logic. This log itself rides one docs-only commit
+after that head (a commit hash cannot name its own commit).
+
+- `M252d` - the seven node pages were re-entered with the page they
+  describe: the blank line between every hard-wrapped line made each
+  sentence its own paragraph, and a relative `*.md` link rendered as
+  literal text. The renderer now resolves a chapter link to the sibling
+  page (`mtkgui/gui/help_content.py`, guard in
+  `tests/gui/test_help_content.py`), and `{#anchor}` markers that never
+  rendered were removed from the eight reference chapters.
+- `M252c` - chapters 14-19 rewritten: the FAQ gained an index, both
+  worked examples were recounted against the shipped YAML (ICT demo 34
+  rows / 31 enabled; FCT rev 1.3.2 43 rows, FAT block rows 15-40), the
+  tips chapter points at real sections, and the deployment chapter now
+  states the `<station>\app` + `<station>\work` sibling rule.
+- `M252b` - chapters 08-13 rewritten: Yaml Build became a page chapter
+  that links to the node pages instead of copying them, the Case Editor
+  chapter was rewritten against the real English labels
+  (`Save changes (snapshot + audit)`, `Lock case`, `R-GND / Voltage /
+  Power-up timing tests`), and Reports / Audit lost their dead
+  `DUT Report` folder and `Generate Report...` menu name.
+- `M252` - chapters 1-7 rewritten as task-first pages: Where this chapter
+  sits / Read next intro, numbered steps, page-only reference, one error
+  table. Drift fixed with code evidence: Report menu items, `Save Yaml
+  (current file)`, five themes, `event_<PROJECT>_<ts>.log`, and the
+  version label from `mtkgui/gui_version.py`.
+- `M251` - every module page carries a Help button
+  (`mtkgui/gui/help_entry.py`, objectName `pageHelpButton`): Test Work
+  Flow, the Yaml Build wizard, Reports, Audit, Case Editor and Config.
+- `M250d` - the console scrollback budget is documented as the 5000-line
+  per-channel view, not as a lost transcript.
+- `M250c` - opening a project shows work instead of freezing the window.
+- `M250b` - the console scrollback is bounded so a full shift stays
+  responsive.
+- `M250a` / `M250` - documentation drift batch: `Reset Background` and
+  `DUT Report` folder removed everywhere, `Reset` / `Add to list` kept,
+  the release file name and revision rules aligned with node 07.
 
 - `M249a` - the Virtual-mode vocabulary test runs off a tracked plan
   instead of a fixture invented inside the test, so the suite exercises
@@ -77,7 +112,8 @@ code head (the commit hash cannot name its own commit).
 - `M237` - the DUT report separates the verdict inks (PASS / FAIL /
   ERROR) from the body text.
 - `M233` - the FCT-only YAML closes at the hardware-validated state and
-  the 41-row accounting is explicit in the records.
+  the row accounting is explicit in the records (45 rows in rev 1.3.1;
+  rev 1.3.2 settles at 43 after two FAT rows merged into the dmesg scan).
 - `M231` / `M232` - **Pull FAT log** writes `fat.log` into the run
   folder and host-paced ACKs are sent every console chunk.
 - `M229` / `M228` / `M227` / `M226` - iperf3 JSON parsing survives a

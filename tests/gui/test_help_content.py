@@ -209,3 +209,17 @@ def test_relative_chapter_links_become_help_links():
     rendered = path.read_text(encoding="utf-8")
     assert 'href="mtkgui-help://' not in rendered
     assert 'href="file://' in rendered
+
+
+def test_reference_anchors_render_as_ids():
+    """M252e: the reference chapters mark a type heading with
+    ``{#anchor}`` and other chapters deep-link to it.  The marker must not
+    leak into the heading text and the fragment must survive the link."""
+    html = markdown_to_html("### power_on — Power on the DUT "
+                            "{#fct-operation-power_on}")
+    assert '<h4 id="fct-operation-power_on">' in html
+    assert "{#" not in html
+    link = markdown_to_html(
+        "see [power on](ref/22_fct_operation.md#fct-operation-power_on)")
+    assert ('href="mtkgui-help://22_fct_operation.html#fct-operation-power_on"'
+            in link)

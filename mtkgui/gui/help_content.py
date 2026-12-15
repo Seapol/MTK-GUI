@@ -104,8 +104,12 @@ def _inline(text: str) -> str:
     :func:`render_topic` rewrites to the sibling temp page, so a chapter can
     point at another chapter without knowing where the HTML lives.  An
     ``#anchor`` fragment is dropped: the rendered pages carry no ids."""
-    text = re.sub(r"\[([^\]]+)\]\((?:[\w.]+/)?([\w.-]+)\.md(?:#[^)]*)?\)",
-                  r'<a href="mtkgui-help://\2.html">\1</a>', text)
+    def _chapter_link(m):
+        label, stem, frag = m.group(1), m.group(2), m.group(3)
+        tail = f"#{frag}" if frag else ""
+        return f'<a href="mtkgui-help://{stem}.html{tail}">{label}</a>'
+    text = re.sub(r"\[([^\]]+)\]\((?:[\w.]+/)?([\w.-]+)\.md(?:#([^)]*))?\)",
+                  _chapter_link, text)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
                   r'<a href="\2" target="_blank">\1</a>', text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
@@ -188,7 +192,14 @@ def markdown_to_html(text: str) -> str:
         if heading:
             flush_blocks()
             level = min(len(heading.group(1)) + 1, 5)
-            out.append(f"<h{level}>{_inline(heading.group(2))}</h{level}>")
+            title = heading.group(2)
+            # ``### name {#anchor}`` - the id is a real link target
+            anchor = re.search(r"\s*\{#([^}]+)\}\s*$", title)
+            ident = ""
+            if anchor:
+                ident = f' id="{anchor.group(1)}"'
+                title = title[:anchor.start()]
+            out.append(f"<h{level}{ident}>{_inline(title)}</h{level}>")
             continue
         image = re.match(r"^!\[([^\]]*)\]\(([^)\s]+)\)$", stripped)
         if image:
