@@ -154,7 +154,7 @@ Every entry follows the same structure: **Symptom** → possible
   folder.
 - **Fix:**
   1. Log in as Supervisor.
-  2. `Report > Generate Report...` again.
+  2. `Report > DUT Report` (`Ctrl+Shift+D`) again.
   3. Verify the file appears in the project's `DUT Report` folder and
      the publish history shows in `audit_log`.
 

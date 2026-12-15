@@ -169,29 +169,35 @@ Executes strictly top -> bottom. Columns:
 | `Min` / `Max` | numeric limits; R-GND Shorts has only a Min threshold |
 | `Result` | `PASS` / `FAIL` for measurements, `Done` / `Error` for operations |
 
-The factory sequence (16 steps): `Init Instruments`, `Fixture Clamp Down`,
-`Fixture Lock`, `Fixture E-Stop Healthy`, `R-GND Shorts (80 pts)`
-(Min 1.5 Ω), `Power On DUT`, `Power Voltage (80 pts)` (3.201-3.399 V),
-`RTC - 32.768 kHz (907A TOT)`, `CLKOUT1 - 4 MHz (U2355A CTR0)`,
-`CLKOUT2 - 6 MHz (U2355A CTR1)`, `ADC Stimulus AO0/AO1 -> TP_ADC` (±12 V),
-`Fixture DIO (16 ch, 4 used)`, `Power Off DUT`, `Fixture Unlock`,
-`Fixture Release`, `Reset Instruments`.
+The bundled demo plan (`examples/ict_96624/A-96624_ICT_Demo_v1.0.1.yaml`)
+carries 34 rows in this order: `Init Instruments`, `Fixture Ready`,
+11 x `R-GND - <net>`, `DAQ AI Start`, `Power On DUT`, `DAQ AI End`,
+10 x `Power Voltage - <net>`, 3 x `Clock Hz - <net>`, `Power Off DUT`,
+`Reset Instruments`.
 
-Control-IO nets mapped to the U2355A DIO01-24 pool are exercised with the
-`U2355A DIO Read` / `U2355A DIO Write` standard operations, insertable
-anywhere in ICT or FCT.
+Three points about that skeleton:
+
+- The fixture is **one** verdict. `Fixture Ready` covers clamp down, stroke
+  end and the E-Stop chain; the five per-signal fixture operations
+  (`Fixture Clamp Down`, `Fixture Lock`, `Fixture E-Stop Healthy`,
+  `Fixture Unlock`, `Fixture Release`) were retired and are reported as an
+  ERROR if a legacy plan still carries one - there is no silent conversion.
+- The rail capture is a **pair**: `DAQ AI Start` arms the U2355A and returns
+  immediately, `Power On DUT` ramps, `DAQ AI End` closes the window and records
+  the waveform. The old single `DAQ AI` row is gone.
+- Row thresholds live in `threshold_min` / `threshold_max` and may both be
+  `—`; with both empty the row passes as soon as a reading was taken.
 
 ### During the run
 
 - The executing row is highlighted amber and scrolled into view; `Measured`
   updates as each value arrives.
-- Judgement uses the row's `Min` / `Max`. Single-sided limits are supported: a
-  row with only `Min` compares the lower side only, a row with only `Max` the
-  upper side only, and a row with both empty passes as soon as a reading was
-  taken.
-- A reading that cannot be judged because the plan carries no nominal / limit
-  is still a `PASS` once the measurement succeeded - it is not held as `TBD`
-  and does not block the run.
+- Judgement uses the row's `Min` / `Max` (`threshold_min` /
+  `threshold_max`). Single-sided limits are supported: `Min` only compares the
+  lower side, `Max` only the upper side, and with both empty the row passes as
+  soon as a reading was taken.
+- A row whose plan carries no nominal / limit is therefore a `PASS` once the
+  measurement succeeded - never a `TBD`, and it does not block the run.
 
 ### Real mode and instrument availability
 
@@ -266,17 +272,18 @@ Method-by-method detail for all twelve FCT methods lives in
 ![Power rails waveform](images/11_power_rails.png)
 
 The right half of the middle row draws the ramp-up capture: the critical rails
-from the project YAML are recorded by the U2355A analog inputs while the run
-executes the DAQ AI capture step, saved as a CSV log under `logs/`, and drawn
-here as a waveform. The pane is **record-only** - it makes no pass / fail
-judgement.
+from the project YAML are recorded by the U2355A analog inputs between
+`DAQ AI Start` and `DAQ AI End`, saved as a CSV log under `logs/`, and drawn
+here as a waveform. The pane is **record-only** - the plan itself records
+`judgment: record only - no pass/fail`.
 
 - Legend: one coloured entry per rail with its nominal voltage, e.g.
   `VDD_3V3 (3.30 V)`.
 - Y axis voltage, top of scale = 110 % of the highest nominal rail; X axis time
   in seconds, and the capture may start **before** power-on (negative start,
   default -0.5 s) so the t=0 ramp is visible.
-- Default capture 6.0 s at 200 Hz, both configurable per project.
+- Defaults in the demo plan: `duration_s` 6.5 (pre-trigger -0.5 s, post 6.0 s)
+  at 200 Hz - every value is configurable per project.
 - In Virtual mode a `VIRTUAL DATA (simulated)` badge marks the capture as
   simulated.
 - Before any capture the plot reads `No capture yet - run the demo to record

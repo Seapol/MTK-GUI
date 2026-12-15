@@ -1,12 +1,34 @@
 # Console
 
-The **Console** panel is embedded in the bottom-right area of the
-**Test Work Flow** page, next to the FCT Test Cases table (50% / 50%
-split). It provides multi-channel serial / SSH terminals, a Linux
-command helper and pop-out console windows. FCT message tests read
-the channel read buffers to judge the DUT output.
+> **Where this chapter sits:** the console panel embedded bottom-right on
+> [Test Work Flow](04_test_workflow.md), next to the FCT table (50 / 50 split).
+> The panel's own **Help** button opens this chapter.
+> **Read next:** [FCT Console](ref/23_fct_console.md) for the console step
+> family, [FCT Message](ref/24_fct_message.md) for the console message dialogs.
+
+Five fixed serial / SSH terminals, a Linux command helper and pop-out windows.
+FCT console rows read the same channel buffers to judge what the DUT said.
 
 ![Console window: Annotate / Record / Cmd Helper action row, log and Send row](images/12_console.png)
+
+## Open a serial channel in five steps
+
+1. Plug the DUT UART in, open the `SER1` tab and pick the port in its `Port:`
+   dropdown. If the list is empty press `Refresh` next to it - every SER tab
+   shares one enumeration.
+2. Click `Open`. In Real mode an unconfigured endpoint opens the Equipment
+   Console Config instead of connecting; fix it there and reopen.
+3. Wait for `Connected COMx @ 115200` in the log, then type in the send row and
+   press `Enter` (or `Send`). `CR+LF` is on by default - switch to `LF only` for
+   a Linux / Yocto shell.
+4. Read the log: RX is shown exactly as the DUT sent it (ANSI colours
+   restored, `error` lines red, `warn` orange), your TX is echoed in cyan.
+5. `Float` the channel when you want it in its own window - closing that window
+   only hides it and RX keeps arriving.
+
+For an SSH channel the same flow applies to `SSH1`, except that the endpoint
+(`DUT Host`, `Port`, `Username`, `Password`) is configured once in Equipment >
+Host PC and the password lives in the OS keyring.
 
 ## Channels
 
@@ -267,20 +289,14 @@ buffer. The FCT console methods use it as follows:
 `Running` in the FCT table and the verdict lands in `Result` together
 with the elapsed `Duration (s)`.
 
-## Events in the Event Log
+## Where the text goes
 
-- The Test Work Flow page forwards its log lines to the central
-  **Event Log** at the bottom of the main window, stamped
-  `YYYY-MM-DD HH:MM:SS` with PASS / FAIL / Error verdicts highlighted.
-- Console connect / disconnect, FCT verdicts (e.g. `FCT <step>:
-  found 'Pass' -> PASS`) and run-control messages land in the Event
-  Log.
-- Raw RX / TX traffic stays in the per-channel console log; it is not
-  duplicated into the Event Log.
-- The Event Log offers a right-click menu (`Copy` / `Clear` /
-  `Save as`) and is auto-saved to a session log file per GUI run.
-- The status bar shows one LED per console channel, updated live on
-  connect / disconnect.
+Raw RX / TX traffic stays in the per-channel console log and is **never**
+duplicated into the Event Log. Only the events land there: connect /
+disconnect, FCT verdicts such as `FCT <step>: found 'Pass' -> PASS`, and
+run-control messages, all stamped `YYYY-MM-DD HH:MM:SS` ([Getting
+Started](02_getting_started.md#4-event-log)). The status bar carries one LED per
+channel.
 
 ## Permissions
 

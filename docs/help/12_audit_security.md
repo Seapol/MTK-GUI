@@ -1,10 +1,14 @@
 # Audit & Security
 
-This chapter merges the security model into the GUI workflow: who may
-do what, where every operation is recorded, and how credentials are
-stored.  The two roles from the security spec — **Supervisor** (full
-access) and **Operator** (restricted) — are enforced by an RBAC gate;
-every guarded call is written to the append-only audit ledger.
+> **Where this chapter sits:** the `audit` page plus the role model behind every
+> guarded button in the GUI - who may do what, where it is recorded, and how
+> credentials are kept out of the YAML.
+> **Read next:** [Reports & Logs](11_reports_logs.md) for the reports the ledger
+> guards, [Case Editor & Config](13_case_editor_config.md) for the settings it
+> audits.
+
+Two roles, enforced by an RBAC gate; every guarded call is written to the
+append-only audit ledger.
 
 - **Supervisor**: full access; may switch to Virtual; grants Operator
   permissions (Settings > Operator Permissions).
@@ -159,10 +163,10 @@ downgrades to kick in mid-run.
   - **Fix:** re-enter the secret via the credential dialog (step 4
     above) and retry.
 
-## Related pages
+## Related chapters
 
-- `11_reports_logs.md` — how audit-exported CSVs relate to the report
-  exports under `reports/<PROJECT>/DUT Report/`.
-- `13_case_editor_config.md` — the config-edit permission that the
-  guarded demo action mirrors.
-- `14_faq.md` — the keyring and Run blocked quick fixes.
+- [Reports & Logs](11_reports_logs.md) - the report exports under
+  `reports/<PROJECT>/runs/<run-id>/` that the ledger guards.
+- [Case Editor & Config](13_case_editor_config.md) - the config-edit permission
+  that the guarded button mirrors.
+- [FAQ](14_faq.md) - the keyring and Run-blocked quick fixes.

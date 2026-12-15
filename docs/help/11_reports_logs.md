@@ -1,18 +1,23 @@
 # Reports & Logs
 
-- **Event Log** (bottom panel): every step start / verdict / operator
-  answer, each line stamped with Station ID + User; PASS/FAIL/Error
-  colored.
-- **Report > Generate Report...**: certificate-style DUT report
-  (Style A: double-ring frame, big PASS / FAIL seal, "Authorized by
-  MTK" sign-off row) + batch summary (counts, yield %, failed-item
-  ranking); the full console transcript is attached as an appendix.
-  CSV export (MES-importable) and the fixed-name PDF
-  (`DUT_[PASS/FAIL]_[Serial#]_[Core ID]_[Project Part#]_[Batch#]_
-  [Date]_[Time].pdf`) land under `reports/<PROJECT>/runs/<run-id>/`; Supervisor
-  exports, Operator sees a read-only preview of the current session.
-- Automatic trigger: every counted product appends to the session
-  batch; `audit_log` / `archive` keep the publish history.
+> **Where this chapter sits:** results after the run - the Report menu, the
+> `reports` dashboard page, the files a run leaves behind, and the Event Log
+> that recorded it.
+> **Read next:** [Audit & Security](12_audit_security.md) for who may export,
+> [SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md) for publishing.
+
+## The Report menu: what each item produces
+
+| Menu item | Shortcut | Produces |
+|---|---|---|
+| `DUT Report` | `Ctrl+Shift+D` | the certificate PDF + batch summary for the current session |
+| `Event Log Folder…` | `Ctrl+Shift+E` | opens `<station root>/logs/event/` in the file manager |
+| `Statistics` | `Ctrl+Shift+T` | reads `work/statistics/<PROJECT>/YYYY-MM.jsonl` in month order |
+| `SharePoint Upload…` | - | Supervisor only; see [19](19_sharepoint_and_bitbucket.md) |
+
+A Supervisor exports; an Operator sees a read-only preview of the current
+session. Every export is appended to the audit trail
+([12](12_audit_security.md)).
 
 ## ReportPage (route `reports`)
 
@@ -62,7 +67,7 @@ appear; `重置` returns both filters to `全部`.
 
 - Every counted product appends to the **session batch**; the batch
   summary carries counts, yield % and the failed-item ranking.
-- **Report > Generate Report...** produces:
+- **Report > `DUT Report`** (`Ctrl+Shift+D`) produces:
   - the certificate-style DUT report (all judged items + the
     PASS / FAIL seal bound to the data by a sha256 trace hash),
   - the batch summary,
@@ -85,7 +90,7 @@ engine state; do not try to "fix" data by editing exported CSVs.
 ### Step-by-step: export a batch report
 
 1. Finish (or pause) the running session so counts are stable.
-2. Open `Report > Generate Report...` (Supervisor login required).
+2. Open `Report > DUT Report` (`Ctrl+Shift+D`; Supervisor login required).
 3. Review the DUT detail + batch summary preview.
 4. Export CSV — the file lands in the run's folder under `<PROJECT>/runs/`
    (below).
@@ -183,60 +188,13 @@ work/statistics/<PROJECT>/
 `Report > Statistics` reads every shard of the project in month order.
 A failed write is a warning in the Event Log and never stops a run.
 
-## SharePoint Upload (Report menu)
+## Publishing the reports
 
-> **Supervisor only** (2026-11): the menu item is enabled for the
-> Supervisor role and disabled for Operator.  A station is configured
-> once by the supervisor; the operator's run flow is unchanged.
-
-`Report > SharePoint Upload...` moves the local report folder to the
-project SharePoint folder - either as a real-time mirror (new / changed
-files only) or as a timestamped zip once per period (day / week /
-bi-weekly / month / quarter / half-year / year).  Virtual mode uses the
-built-in `FakeSharePoint` transport and never contacts the site.
-
-### One-time setup per station
-
-1. Log in as **Supervisor** and open `Report > SharePoint Upload...`.
-2. Paste the folder share link into **Site link** (a link to a project
-   sub-folder is accepted - it becomes the upload root).
-3. Click **Connect & Sign in...** to open the embedded WebEngine
-   sign-in window (screenshot in chapter 19).
-
-4. Sign in with the station account (MFA included).  MTK GUI stores no
-   password - only the resulting `FedAuth` / `rtFa` session cookies,
-   under `sharepoint_state/webprofile` and `session.json`.
-
-5. The dialog reports
-   `Signed in as <name> - SharePoint test-data upload ready` after a
-   successful **Test Connection**.
-
-### Re-sign in when the session expires
-
-The tenant / MCAS proxy expires the session after a while.  The upload
-dialog reports this honestly: **401/403 means the session expired -
-click Connect & Sign in... and sign in again.**  Until a valid session
-is present the dialog shows `not signed in...` and never uploads with a
-stale session.
-
-### Upload and offline behaviour
-
-- Pick the local folder and the mode, then press **Sync Now** /
-  **Pack & Upload Now** (or let the 30 s driver work while the dialog is
-  open).
-- Good network → files upload one by one as each DUT report is written.
-- Bad network or expired session → files stay in the local outbox and
-  are retried on the next sweep; nothing is lost.  When the network or
-  the session is restored, the pending files are uploaded in one batch.
-
-### Known limitation: tenants behind an MCAS proxy
-
-Some NXP tenants front the SharePoint REST API with an MCAS proxy.  The
-proxy answers `contextinfo` with an HTML `Continue` page that requires a
-browser JavaScript handshake, which the programmatic transport cannot
-run - so real uploads can be blocked on those hosts even after a valid
-sign-in.  This is a tenant-side restriction, not a session problem; the
-sign-in and re-login steps above stay the same.
+`Report > SharePoint Upload…` mirrors or zips the report folder to the project
+SharePoint site (Supervisor only). Setup, sign-in, offline outbox behaviour and
+the MCAS-tenant limitation are covered once, in
+[SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md) - this chapter does not
+repeat them.
 
 ## Event Log (LogPanelWidget)
 
@@ -292,7 +250,7 @@ engine, so there is zero coupling with the core links.
 - **Symptom:** CSV missing in `reports/<PROJECT>/runs/<run-id>/`.
   - **Cause:** export requires Supervisor; Operator preview is
     read-only and writes nothing.
-  - **Fix:** log in as Supervisor and repeat `Generate Report...`;
+  - **Fix:** log in as Supervisor and repeat `Report > DUT Report`;
     the publish history appears in `audit_log`.
 - **Symptom:** CpK chart is empty.
   - **Cause:** `cpk_case` unset or `cpk_usl` not greater than
@@ -303,10 +261,10 @@ engine, so there is zero coupling with the core links.
   - **Cause:** the toggle stays checked; the 5 s timer keeps firing.
   - **Fix:** press `自动刷新: 开` once to switch it to `关`.
 
-## Related pages
+## Related chapters
 
-- `12_audit_security.md` — who may export, and where the audit trail
-  of every export lives.
-- `13_case_editor_config.md` — configuration parameters that feed the
+- [Audit & Security](12_audit_security.md) - who may export, and where the
+  audit trail of every export lives.
+- [Case Editor & Config](13_case_editor_config.md) - the parameters that feed the
   KPI computations (limits, shifts, station id).
-- `14_faq.md` — quick fixes for CSV log and Run blocked problems.
+- [FAQ](14_faq.md) - quick fixes for CSV log and Run-blocked problems.

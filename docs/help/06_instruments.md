@@ -101,8 +101,8 @@ The project YAML carries a mirrored copy for reference only.
   `inpos` feedback and the `estop` chain; AO0 / AO1 land on analog test points
   (the factory plan stimulates `TP_ADC` with ±12 V); the totalizer input takes
   fixture pulse sources (CLK1).
-- **In the tests** - `Fixture Clamp Down` / `Fixture Lock` /
-  `Fixture E-Stop Healthy` and the `ADC Stimulus` row.
+- **In the tests** - the `Fixture Ready` verdict (the signals above) and, when
+  a plan uses them, the AO stimulus channels.
 - **Reference** -
   [Keysight DAQM907A](https://www.keysight.com/us/en/product/DAQM907A/multifunction-module-for-daq970a-daq973a.html)
 
@@ -127,19 +127,12 @@ The project YAML carries a mirrored copy for reference only.
   never offered as a DUT GPIO pool.
 - **DIO capability** - the same 24 channels carry both directions, chosen by
   the standard operation:
-  - `U2355A DIO Write` drives allocated control nets (`Channels` range +
-    `Pattern`, e.g. `DIO01-DIO08` = `0x3C`); allowed anywhere a standard
-    operation is allowed in ICT or FCT, guarded by the isolation preflight.
-  - `U2355A DIO Read` samples the whole bank once and logs the level of every
-    control net already allocated to DIO01-24 as
-    `Control IO <NET>: DIO<n> = HIGH/LOW`. It is engineering reference: it
-    makes no assertion and always reports `Done`.
   - Capacity is 24 channels. Nets beyond capacity stay classified but get no
-    channel (the summary shows e.g. `gpio=24 (+4 over capacity)`), so they can
-    be neither driven nor read until a channel is assigned.
-- **In the tests** - the `DAQ AI` power-rails row (CSV + AI review), Clock Hz
-  rows above 300 kHz, and the `U2355A DIO Read` / `U2355A DIO Write`
-  operations.
+    channel (the summary shows e.g. `gpio=24 (+4 over capacity)`).
+  - The bench buttons on the Equipment page (`DIO Loopback`) exercise the bank
+    as a wiring check; they are not part of a test plan.
+- **In the tests** - the `DAQ AI Start` / `DAQ AI End` pair (CSV + AI review)
+  and Clock Hz rows above 300 kHz.
 
 ## N5747A System Power Supply (PSU)
 
@@ -168,7 +161,7 @@ The project YAML carries a mirrored copy for reference only.
 | Rail capture | U2355A analog inputs | AI01 - AI12 (12 ch) | DAQ AI power-rails capture |
 | Slow-clock frequency | DAQ973A frequency function | 3 Hz - 300 kHz | Clock Hz (RTC crystals) |
 | Fast-clock counters | U2355A counters | CTR0 / CTR1, 0.1 Hz - 6 MHz | Clock Hz above 300 kHz |
-| Fixture DIO | DAQM907A open-drain outputs | DIO01 - DIO16 (42 V / 400 mA) | fixture ops (clamp / lock / E-Stop) |
+| Fixture DIO | DAQM907A open-drain outputs | DIO01 - DIO16 (42 V / 400 mA) | `Fixture Ready` |
 | Analog stimulus | DAQM907A AO0 / AO1 | ±12 V, 15 mA/ch | ADC Stimulus row |
 | Pulse counting | DAQM907A totalizer | CLK1, 0 - 100 kHz | pulse sources |
 | DUT control IO | U2355A TTL DIO | DIO01 - DIO24 | `U2355A DIO Read` / `DIO Write` |
@@ -187,8 +180,9 @@ The project YAML carries a mirrored copy for reference only.
 - **Power rails (DAQ AI)** - the U2355A records AI01 - AI12 while the N5747A
   ramps the DUT; the capture becomes the CSV log and the waveform with its AI
   review ([Test Work Flow](04_test_workflow.md#power-rails-up-sequence)).
-- **Control IO** - `U2355A DIO Write` drives, `U2355A DIO Read` logs. There is
-  no GPIO test row in the 01-07 flow: neither ICT nor FCT generates one.
+- **Control IO** - the 24 TTL DIO lines are wired and can be exercised from the
+  U2355A bench buttons (`DIO Loopback`), but the 01-07 flow generates **no GPIO
+  test row**: neither ICT nor FCT contains one.
 
 ## Wiring rules
 

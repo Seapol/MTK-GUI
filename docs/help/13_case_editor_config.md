@@ -1,199 +1,183 @@
 # Case Editor & Configuration
 
-This chapter merges the use-case editor (用例编辑) with the
-configuration page (系统设置): how a case is structured, how to edit
-and save one, how to import/export case sets, and what every option on
-the Config page does.
+> **Where this chapter sits:** the three "edit the plan by hand" pages -
+> `cases` (case editor), `case_io` (review-Excel round trip) and `config`
+> (schema-driven config editor). The `Help` button in each action bar opens this
+> chapter.
+> **Read next:** [Yaml Build](09_yaml_build.md) for the guided path that writes
+> the same YAML, [Audit & Security](12_audit_security.md) for who may edit.
+
+All three pages read and write the **same project YAML** through a store, take a
+snapshot before every write and append to an audit trail. None of them is read by
+the engine while a run is in progress: a save applies to the next load.
 
 ## CaseEditorPage (route `cases`)
 
 ![CaseEditorPage - test cases grouped by network with the edit form](images/13_case_editor.png)
 
-The `Help` button in the action bar opens this chapter - one chapter for both pages, because editing a case and editing the config are two halves of one job.
+The layout is a top action bar, a horizontal splitter and a read-only
+traceability panel at the bottom (110 px).
 
-The visual case editor is a two-pane page:
+**Top bar, left to right:** one checkbox per dimension - `R-GND tests`,
+`Voltage tests`, `Power-up timing tests` - then the YAML path, then
+`Lock case` (becomes `Unlock case` for a locked case), `Save changes (snapshot +
+audit)` and `Help`.
 
-- **Left: case tree** — groups the YAML cases by their dimension
-  (电源网络 / 时钟网络 / 信号网络 / 操作流程), one row per case with
-  优先级, 维度 and 状态 (`启用` / `停用`, or `🔒已锁定` for
-  version-locked cases).
-- **Right: detail form** — the selected case as a read-only identity
-  block plus editable fields.
-- **Bottom: modification record** — a scrolling audit trail of every
-  save, lock and import applied through this page.
-- **Dimension toggles** — one checkbox per dimension (e.g.
-  `电源网络测试`); toggling enables/disables every case in that group
-  and writes the change immediately.
+**Left pane:** the case tree with the headers `Case`, `Priority`, `Dimension`,
+`State`. `Dimension` shows `R-GND` / `Voltage` / `Power-up timing`; `State` shows
+the case `State` value or `🔒已锁定` for a version-locked case.
 
-### Case fields
+**Right pane:** the detail form plus the `Upstream/Downstream topology` group.
 
-Read-only identity (set by the generator, edited via import):
+| Field | Editable | Notes |
+|---|---|---|
+| `Case name` | no | identity, set by the generator or by an import |
+| `Type` | no | the case kind (`r_gnd`, `voltage`, `clock`, ...) |
+| `Enable` | yes | the row-level enable flag |
+| `Wait (ms)` | yes | `wait_ms` |
+| `Timeout (ms)` | yes | `timeout_ms`; empty means wait indefinitely |
+| `Retries` | yes | integer, default 0 |
+| `Skip condition` | yes | `skip_if` expression, free text |
+| `Unit` | no | Ω / V / kHz, taken from the case kind |
+| `Limit min` / `Limit max` | yes | one-sided is legal; both empty means a successful reading is PASS |
+| `Priority (power-tree level)` | yes | ordering inside the power tree |
+| `Power domain` | yes | which rail the case belongs to |
+| `Instrument` | yes | `DAQM` / `DAQ` / `DMM` / `SCOPE` / `—` |
+| `Notes` | yes | free text, kept in the YAML |
 
-- `用例名称` (name), `类型` (kind).
+### Edit one case, step by step
 
-Editable fields:
+1. Open `cases`. The tree lists every `ict_test_cases` entry grouped by
+   dimension.
+2. Click a case - the form fills, and the topology group shows its `Upstream:`
+   and `Downstream:` links in power-tree order.
+3. Change the fields you need. `Case name`, `Type` and `Unit` stay read-only.
+4. Press `Save changes (snapshot + audit)`. The store snapshots the YAML, writes
+   the change and appends one history entry; the tree re-renders and re-selects
+   the case you edited.
+5. Read the traceability panel at the bottom - it is the read-only history of
+   every save, lock and import applied through this page.
 
-- `测试使能` — enable flag (checkbox).
-- `等待ms` (wait_ms), `超时ms` (timeout_ms), `重试次数` (retry).
-- `跳过条件` — skip-if expression (free text).
-- `阈值下限` / `阈值上限` — threshold_min / threshold_max.
-- `优先级(电源树层级)` — priority; `所属电源域` — power domain.
-- `仪器分配` — instrument choice combo (DMM / SCOPE / DAQ / ...).
-- `备注` — free-text notes.
-- Traceability: `上游:` / `下游:` links show the dependency chain of
-  the case in the power/topology order.
+If no case is selected the page answers `No case selected` and writes nothing.
 
-**Note:** the engine never reads this page — the editor only loads the
-YAML through the case store, applies edits through it, and re-renders
-from the stored result.
+### Lock and unlock
 
-### Step-by-step: edit one case
+- `Lock case` freezes the selected case; the button then reads `Unlock case`.
+- A locked case refuses edits: the page shows a `Locked` dialog with
+  `Case is version-locked; editing is not allowed` and the trace line
+  `Save blocked: <name> is locked`. Nothing is written.
+- A locked case is also skipped by the dimension checkboxes - a group toggle
+  never changes a locked case, so freezing one case does not fight the group
+  switch.
+- Unlock, edit, then lock again: that is the review-freeze cycle.
 
-1. Open the `cases` route; the tree groups all cases by dimension.
-2. Click a case — the form fills with its current values and the
-   上下游拓扑 line shows its upstream/downstream links.
-3. Edit the fields you need (thresholds, timeout, retry, instrument,
-   notes...).
-4. Press `保存修改 (快照+审计)`:
-   - a snapshot of the YAML is taken first,
-   - the change is written through the case store,
-   - the modification record appends
-     `已保存 N 项修改 (用例名)`,
-   - the signal `cases_applied(cfg)` fires (hot effect; the engine
-     does not poll this page).
-5. The tree re-renders and re-selects the edited case so you keep your
-   context.
+### Dimension checkboxes
 
-**Warning:** a version-locked case refuses edits — saving raises the
-lock guard, the record shows `保存被拦截: <name> 已锁定`, and nothing
-is written.  Unlock the case first (see below).
+Toggling `R-GND tests` (or `Voltage tests`, `Power-up timing tests`) enables or
+disables **every unlocked case in that dimension** in one write. The
+traceability panel reports `<dimension> tests enabled|disabled (<n> case
+updates)`. A checkbox shows checked only when the dimension has cases and all of
+them are enabled.
 
-### Lock / unlock a case
+## Case I/O (route `case_io`)
 
-- `锁定用例` freezes the selected case against further edits
-  (review-freeze workflow).
-- `解锁用例` releases it again.
-- Both actions are recorded in the audit history shown in the
-  modification record.
+Two rows, then a summary line and a scrollable log:
 
-## Import / export case sets
+- `Export:` + `Export review Excel (17-col)` - writes the current cases to a
+  17-column review workbook. A blank path means
+  `<yaml folder>/review/ICT_REVIEW_<yyyyMMdd-HHmmss>.xlsx`. With no
+  `ict_test_cases` in the project the export is refused:
+  `Export blocked: no ict_test_cases in this project`.
+- `Import:` + `Import revised Excel` - imports the engineer-edited workbook
+  through snapshot → pre-flight diff → apply → audit history.
 
-The case I/O page (route `case_io`) moves cases between YAML and
-review Excel:
+The import guards, and what the log says:
 
-- **导出** — one-click export of the current cases to a full-field
-  review workbook; the path is filled automatically when left empty.
-- **导入** — one-click import of the engineer-edited workbook; the
-  pipeline is snapshot → pre-flight diff → apply → audit history.
-- The **diff report** lists: added / removed cases, per-field
-  parameter changes (old -> new), instrument re-assignments, priority
-  moves and ignored (dirty) columns.
-- Guards:
-  - empty path or missing file → import blocked with a message, YAML
-    untouched;
-  - a version-locked case touched by the workbook → the whole import
-    is blocked and the locked names are listed;
-  - corrupt workbook / wrong format → import blocked, YAML unchanged.
-- After a successful import an automatic snapshot of the new state is
-  saved and the change history records the import.
+| Situation | Log line | YAML |
+|---|---|---|
+| empty path | `Import blocked: enter the revised Excel path` | untouched |
+| file missing | `Import blocked: file not found <path>` | untouched |
+| empty sheet / dirty data | `Import blocked (dirty data / empty sheet): <reason>` | untouched |
+| corrupt workbook | `Import blocked (corrupt file): <reason>` | untouched |
+| touches a locked case | `Import blocked (lock conflict): [<names>]` | untouched |
 
-### Step-by-step: round-trip a case set
+A successful import prints `Import diff detail:` followed by added / removed
+cases, per-field changes (old → new), instrument re-assignments and ignored
+columns, and the new snapshot note.
 
-1. Press the export button — note the generated `.xlsx` path in the
-   summary line.
-2. Hand the workbook to the case owner; they edit values in place.
-3. Put the edited file path into the import field.
-4. Press import — read the diff summary (added / removed / changed /
-   ignored columns) before accepting the result.
-5. Confirm the modification record shows the import entry and the new
-   snapshot note.
+### Round-trip a case set
+
+1. Press `Export review Excel (17-col)`; note the generated path in the log.
+2. Send the workbook to the case owner; they edit values in place, not the
+   structure.
+3. Paste the returned path into `Import:` and press `Import revised Excel`.
+4. Read the diff block before trusting the result - it names every changed
+   field.
+5. Check the traceability log for the import entry and its snapshot note.
 
 ## ConfigPage (route `config`)
 
-The configuration page is a schema-driven visual YAML editor:
-
 ![ConfigPage - schema-driven sections with inline validation](images/13_config_page.png)
 
-The `Help` button sits in the same action bar as the case editor's, and opens the same chapter.
+A schema-driven visual YAML editor: sections come from `config_spec.SECTIONS`,
+each field renders its label, an editor matching its type and an inline error
+label. Types drive the widget - checkbox for bool, combo for choice, line edit
+for string / number / path, a one-item-per-line box for string lists, password
+edit for secrets.
 
-- Sections and fields come from the registered schema; each field
-  shows its label, an editor widget and an inline error label.
-- Editor types: checkbox (bool), combo (choice), line edit (str /
-  number), one-item-per-line for string lists; secret fields render
-  as password edits.
-- **Real-time validation** — every keystroke / toggle validates the
-  field; invalid input gets a red background plus the reason text.
-- Top bar:
-  - `全量校验` — validates all fields; the summary line lists every
-    issue or shows `校验通过 ✔`.
-  - `差异对比` — shows pending differences against the saved config.
-  - `回滚` + snapshot combo — restore any previous snapshot.
-  - `Save (格式化+快照)` — validate, format, snapshot, write.
-- **Modification record** — one line per applied change plus rollback
-  notes.
+**Top bar:** the YAML path, `Validate all`, `Diff`, the snapshot combo,
+`Rollback`, then `Save (format + snapshot)` and `Help`. The summary line under
+the bar carries the verdict of the last action.
 
-### Config options
+| Section | Fields |
+|---|---|
+| `project` | `Software version`, `Config revision`*, `Product part number`, `Core ID`, `Batch number`*, `Stop on failure`, `Stop on short`, `Retries`, `Global timeout (s)`, `Schedule mode`, `Max parallel` |
+| `firmware` | `FAT image path`, `OOBE image path`, `Flash connect timeout (s)`, `Write timeout (s)`, `Verify timeout (s)`, `Verify after flash`, `Version rule` |
+| `equipment` | `Host OS`, `Test software`, `Comm timeout (s)`, `Device alias`, `Channel config` |
+| `sharepoint` | `Enable cloud archive`, `Project URL`, `Corporate account`, `Corporate password`, `Token`, `Upload retries`, `Resume on disconnect`, `Overwrite policy`, `Cloud archive dir`, `Archive whitelist` |
 
-- **Theme** — appearance selection (light / dark variants provided by
-  the style sheet registry); applies through the theme apply guard so
-  a failed switch never leaves the UI half-styled.
-- **Station settings** — station id, operator-facing labels, log
-  levels for the event log panel, report export directory.
-- **Engine settings** — retry counts, timeouts, instrument profiles —
-  validated against the schema before they can be saved.
-- **Credential references** — `credential_ref` names only; secrets
-  live in the OS keyring (see `12_audit_security.md`).
+`*` = required. A path field with `exists=True` must point at an existing file.
 
-### Step-by-step: change a setting safely
+- `Validate all` validates every field and writes either
+  `Validation failed: <n> issue(s):` with one line per issue
+  (`<dotted path>: <value> - <reason>`) or `Validation passed ✔`.
+- `Diff` lists the pending differences against the saved YAML.
+- `Save (format + snapshot)` validates first. On failure the summary reads
+  `Validation failed; save blocked` and a modal `Validation failed` dialog lists
+  the issues; nothing is written. On success it snapshots, writes the formatted
+  YAML and reports `Saved <n> change(s), ...`.
+- `Rollback` restores the snapshot selected in the combo and reports
+  `Rolled back to <snap_id> ...`; the restore is written immediately.
 
-1. Open the `config` route; the form loads the current YAML.
-2. Edit the field — watch the inline error label clear as the value
-   becomes valid.
-3. Press `差异对比` to review exactly what will change.
-4. Press `Save (格式化+快照)`:
-   - validation failures block the save with a modal warning and the
-     summary line `校验失败，保存被拦截`;
-   - success takes a snapshot (`pre-save` note), writes the formatted
-     YAML, and emits `config_applied(cfg)` — hot effect, no engine
-     restart.
-5. If the result misbehaves, pick an earlier entry in the snapshot
-   combo and press `回滚` — the restore is written to disk
-   immediately and re-applied hot.
+### Change a setting safely
 
-**Note:** unknown YAML keys outside the registered sections are
-preserved but not editable here — edit the file directly for exotic
-options and re-load.
+1. Open `config`; the form loads the current YAML.
+2. Edit a field - the inline error label under it clears as the value becomes
+   valid.
+3. Press `Validate all` for the full picture, then `Diff` to see exactly what
+   will change.
+4. Press `Save (format + snapshot)`.
+5. If a later step misbehaves, pick the previous entry in the snapshot combo and
+   press `Rollback`.
 
-### Symptom → Cause → Fix
+Unknown keys outside the registered sections are preserved on save but are not
+editable here - edit the file directly and reload if you must change them.
 
-- **Symptom:** save blocked with `校验失败，保存被拦截`.
-  - **Cause:** at least one field failed schema validation (bad
-    number, empty required value, out-of-range).
-  - **Fix:** press `全量校验`, fix every listed field (red background
-    marks them), save again.
-- **Symptom:** a case cannot be edited.
-  - **Cause:** the case is version-locked (row shows `🔒已锁定`).
-  - **Fix:** select it and press `解锁用例`, edit, then re-lock.
-- **Symptom:** import blocked with `锁定冲突`.
-  - **Cause:** the workbook would overwrite a locked case.
-  - **Fix:** unlock the listed cases (or remove them from the
-    workbook) and import again.
-- **Symptom:** dimension toggle changed more cases than expected.
-  - **Cause:** the toggle enables/disables the whole dimension group.
-  - **Fix:** re-toggle the group, then re-enable the individual cases
-    in the form.
-- **Symptom:** instrument combo shows the wrong device.
-  - **Cause:** the case's stored instrument is not in the current
-    choice list; the editor falls back to the first entry.
-  - **Fix:** set the instrument explicitly in the form and save.
-- **Symptom:** rollback combo is empty.
-  - **Cause:** no snapshot exists yet (nothing was saved through this
-    page).
-  - **Fix:** make one save first; snapshots are created on every
-    successful save.
+## Troubleshooting these three pages
 
-## Related pages
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Save blocked: <name> is locked` | the case is version-locked | press `Unlock case`, edit, lock again |
+| `No case selected` | nothing is selected in the tree | click the case row first |
+| a dimension toggle changed many cases | the toggle writes the whole group of unlocked cases | re-toggle, then set individual cases with the form |
+| `Validation failed; save blocked` | at least one field failed schema validation | `Validate all`, fix every listed field, save again |
+| rollback combo is empty | no snapshot exists yet | make one successful save first |
+| `Import blocked (lock conflict)` | the workbook would overwrite a locked case | unlock those cases or remove them from the workbook |
+| instrument combo shows a different device than the YAML | the stored value is not in the choice list, so the combo falls back | set the instrument explicitly and save |
 
-- `11_reports_logs.md` — where the results of these cases end up.
-- `12_audit_security.md` — who may edit cases or config (roles).
-- `14_faq.md` — quick fixes for YAML load and validation problems.
+## Related chapters
+
+- [Yaml Build](09_yaml_build.md) - the guided path that writes the same project
+  YAML, and the release gate that decides when it may be run.
+- [Reports & Logs](11_reports_logs.md) - where the results of these cases end up.
+- [Audit & Security](12_audit_security.md) - who may edit cases or config.
