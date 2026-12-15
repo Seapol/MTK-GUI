@@ -126,6 +126,11 @@ area offers:
 - `Clear` - wipe the log view.
 - `Save` - write the log to a `.txt` file; the suggested name is the
   channel default plus a timestamp, e.g. `ser1_log_20260110_120000.txt`.
+- The view keeps the newest **5000 lines** per channel; older lines are
+  dropped in batches so a full production shift stays responsive and
+  memory-flat. The DUT report appendix is unaffected - it is built from
+  the run's own receive buffer, not from this view. Use `Save` when a
+  complete transcript must be kept.
 - Received data is parsed for ANSI color sequences and rendered with
   the original colors restored (Tera Term style); lines containing
   `error` are highlighted red and bold, lines with `warn` /
