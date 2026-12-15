@@ -2472,12 +2472,19 @@ class MainWindow(QMainWindow):
 
     def _yaml_load_next(self) -> None:
         """Run one load stage, then hand control back to the event
-        loop before the next one (the GUI stays alive throughout)."""
+        loop before the next one (the GUI stays alive throughout).
+
+        M250: each stage paints its progress label and shows the busy
+        cursor BEFORE it starts blocking, so a stage that still needs a
+        few hundred ms reads as work in progress instead of a frozen
+        window."""
         if not getattr(self, "_yaml_load_queue", None):
             return
         label, weight, fn = self._yaml_load_queue.pop(0)
         self._yaml_progress(weight, label)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
+            QApplication.processEvents()      # paint the stage label
             fn()
         except Exception as exc:      # noqa: BLE001 - a failed load
             # must never wedge the GUI in the loading state
@@ -2487,6 +2494,8 @@ class MainWindow(QMainWindow):
                 f"[{datetime.now():%H:%M:%S}] Yaml load FAILED: {exc}")
             QMessageBox.critical(self, "Load Failed", str(exc))
             return
+        finally:
+            QApplication.restoreOverrideCursor()
         if self._yaml_load_queue:
             QTimer.singleShot(0, self, qt_safe(self._yaml_load_next))
 
@@ -2544,6 +2553,18 @@ class MainWindow(QMainWindow):
                             self._station_config)
                             if self._station_config else None))))
 
+    def _refresh_yaml_build(self) -> None:
+        """Rebuild the Yaml Build node panels from the model (M250)."""
+        wizard = getattr(self, "_yaml_wizard", None)
+        if wizard is None:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            QApplication.processEvents()      # paint the busy cursor
+            wizard.refresh_from_model()
+        finally:
+            QApplication.restoreOverrideCursor()
+
     def _yaml_finish(self, path: str) -> None:
         self._sync_rails_to_workflow()
         self.yaml_build_page.refresh_all()
@@ -2551,7 +2572,7 @@ class MainWindow(QMainWindow):
         # picks up the file's lock state (yaml_build.locks)
         wizard = getattr(self, "_yaml_wizard", None)
         if wizard is not None:
-            wizard.refresh_from_model()
+            self._refresh_yaml_build()
         # M45b: modules re-validate sequentially 01 -> 04 - passing
         # levels get their star (and unlock the next one), the first
         # failing level stops the chain
@@ -2656,7 +2677,6 @@ class MainWindow(QMainWindow):
             dlg.close_done()
         self._yaml_config = None
         self._yaml_plan_errors = None
-        # M103: the loaded file is the clean baseline
         self.yaml_build_page.model.changed = False
         if getattr(self, "_goto_workflow_after_load", False):
             self._goto_workflow_after_load = False

@@ -337,7 +337,15 @@ def save_config(config, path):
 
 def load_config(path):
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        return yaml.load(f, Loader=_FAST_LOADER)
+
+
+#: YAML loader for project files (M250).  PyYAML's pure-Python scanner
+#: is the whole cost of opening a project (0.47 s for the 168-row 96624
+#: plan, 0.7 s for the 14k-line examples) and it blocks the GUI thread.
+#: libyaml (CSafeLoader) parses the same documents ~8x faster; the
+#: fallback keeps the pure-Python loader where libyaml is unavailable.
+_FAST_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 def _clear_ict_rows(workflow_page) -> None:
