@@ -98,7 +98,14 @@ STEP_TOPICS = {
 
 
 def _inline(text: str) -> str:
-    """Links + bold + inline code within one line."""
+    """Links + bold + inline code within one line.
+
+    A relative ``<chapter>.md`` link becomes a ``mtkgui-help://`` link that
+    :func:`render_topic` rewrites to the sibling temp page, so a chapter can
+    point at another chapter without knowing where the HTML lives.  An
+    ``#anchor`` fragment is dropped: the rendered pages carry no ids."""
+    text = re.sub(r"\[([^\]]+)\]\((?:[\w.]+/)?([\w.-]+)\.md(?:#[^)]*)?\)",
+                  r'<a href="mtkgui-help://\2.html">\1</a>', text)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
                   r'<a href="\2" target="_blank">\1</a>', text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)

@@ -1,5 +1,7 @@
 ## 06 · Build FCT Test Sequence
 
+> Node 06 of the seven-node [Yaml Build](../09_yaml_build.md) wizard. Previous: [05 Build ICT Test Sequence](05_build_ict_sequence.md). Next: [07 Apply & Save](07_apply_save.md).
+
 Node 06 authors the FCT sequence that runs after the FAT firmware flash
 and before the OOBE firmware flash:
 
@@ -8,7 +10,6 @@ ICT → FAT firmware flash → FCT body → OOBE firmware flash
 ```
 
 ![Node 06 panel - sequence table, selected step form, Run variables and keyword tables](images/steps_06_build_fct.png)
-
 The left side is the sequence table. The right side is the complete
 editor for the selected row. A step is authored once and is executed by
 the Test Work Flow FCT tab.
@@ -37,10 +38,8 @@ The main table shows only the information needed to scan a sequence:
 | `Channel` | The console channel (`ser1`, `ser2`, `ssh1`, …). It is blank for rows that do not use a console. |
 | `Stop on fail` | Off by default. On = a FAIL or ERROR in this row stops the run immediately, like the main Stop button; only configured teardown rows still run. |
 | `Not test` | The row is published and shown in Test Work Flow as disabled, then skipped at run time. It follows the Node 05 / FCT Enable rule. |
-
 A sequence whose rows are **all** marked `Not test` is refused: nothing
 would run.
-
 Everything else lives in the right-side editor, not in the table:
 command / pattern / timeout / RF JSON / transfer paths / operator
 message / resource / raw step JSON. The collapsible
@@ -63,7 +62,6 @@ step, including fields that have no dedicated widget.
 3. `Import from Console capture` appends the console-annotation drafts.
 4. `Delete`, `Duplicate`, `Move up` and `Move down` operate on the
    selected row. `Advanced…` opens the detailed editor.
-
 A firmware row's name comes from Node 03. Duplicate firmware names are
 allowed because the firmware item id is the identity. Duplicate
 non-firmware step names are refused.
@@ -80,7 +78,6 @@ non-firmware step names are refused.
 | ExternalGui | Firmware Flash, External Test GUI | Operator prompt; Tool / GUI path with Browse. A blank path means the operator confirms the flash manually (or the row falls back to the Equipment Flash Tool Path). Imported Node 03 GUI items show Tool / Prompt read-only. |
 | Wi-Fi | Scan, Ping, iPerf | RF config JSON, timeout, Capture |
 | Bluetooth | RSSI, Pair, Tone | RF config JSON, timeout, Capture |
-
 The 27 FCT atoms are:
 
 ```text
@@ -95,7 +92,6 @@ ExternalGui (2) Firmware Flash · External Test GUI
 Wi-Fi (3)       Wi-Fi Scan · Wi-Fi Ping · Wi-Fi iPerf
 Bluetooth (3)   Bluetooth RSSI · Bluetooth Pair · Bluetooth Tone
 ```
-
 `DAQ AI Start` and `DAQ AI End` are ICT-only operations and are not
 offered here.
 
@@ -103,7 +99,6 @@ offered here.
 
 A Console serial, Console SSH or Host PC Terminal row can run three
 stages, in order. Each stage has its own enable flag and timeout.
-
 1. **Wait** — wait for a pattern. A timeout is a **FAIL** (the prompt
    never arrived). Timeout `0` means wait forever; the operator uses
    Stop to end it.
@@ -120,13 +115,11 @@ stages, in order. Each stage has its own enable flag and timeout.
    - Neither configured: the row is a setup row (`DONE`), not a test.
    - Capture enabled with no `Expect pass` / `Expect fail` is refused
      by `Lock & Next`; disable Capture for a setup row instead.
-
 `Expect pass` / `Expect fail` accept one keyword per line or a
 comma-separated list. Capture needs at least one of the two before the
 node can lock; Capture-disabled rows remain structure steps. `Regex keywords` applies the same mode to both
 lists. Capture timeout is independent of the other stages. `0` /
 blank means wait forever; the operator Stop button ends the run.
-
 The Console CLI template uses one **idle timeout** instead of a total
 wall time: the timer restarts on every new line of output. A CLI
 firmware flash therefore uses its Node 03 idle timeout (default 60 s).
@@ -135,17 +128,14 @@ firmware flash therefore uses its Node 03 idle timeout (default 60 s).
 
 `Message OK`, `Message Yes / No` and `Message Go / Stop` are operator
 structure rows, not DUT tests:
-
 - a completed positive answer is **DONE**;
 - `Yes / No` with **No** is FAIL; the run continues;
 - `Go / Stop` with **Stop** is FAIL and stops the run;
 - a message row has no timeout; it waits for the operator. `Message
   OK (Console)` first waits for its console pattern, then shows the
   dialog.
-
 `External Test GUI` is also operator-driven and has no timeout. It
 shows the prompt and records the operator's PASS / FAIL decision.
-
 The ExternalGui editor exposes an operator prompt and a Tool / GUI
 path with `Browse`. A blank path does not launch a tool: the row waits
 for the operator's PASS / FAIL confirmation. If the row is not an
@@ -155,7 +145,6 @@ that path is used as the fallback.
 ### Imported firmware rows
 
 `Import Flash` creates one row per Node 03 item, in Node 03 order.
-
 - **CLI item**: the row runs the Node 03 command in its Node 03
   working directory and judges the Node 03 pass / fail keywords. The
   timeout is the Node 03 idle timeout (default 60 s). No separate
@@ -182,16 +171,12 @@ Every step ends in exactly one of four states:
 | `PASS` | A judged test found the expected evidence. | Yes |
 | `FAIL` | A judged test found unwanted evidence, or a required wait / capture timed out. | Yes |
 | `ERROR` | The platform could not execute the step (missing channel, missing hook, invalid configuration). | No |
-
 A row marked `Not test` is published disabled and is **IGNORE** in the
 report.
-
 The DUT report's overall result is derived from the rows:
-
 - any FAIL / ERROR → **FAIL**;
 - otherwise any PASS → **PASS**;
 - no PASS and no FAIL, only DONE / IGNORE → **IGNORE**.
-
 `IGNORE` means the sequence completed structure steps but did not test
 the DUT. It is neither PASS nor FAIL and must not be shipped as a
 passed unit.
@@ -218,7 +203,6 @@ Channel       -
 Stop on fail  off
 Not test      off
 ```
-
 The tool path, command, working directory, pass / fail keywords and
 operator message all come from the Node 03 item. Use `Import Flash`
 rather than typing a copy.
@@ -257,7 +241,6 @@ or a Windows `%VAR%`.
 | `{{ser2_port}}` | SER2 local COM port | Test Work Flow Console SER2 runtime port |
 | `{{ser3_port}}` | SER3 local COM port | Test Work Flow Console SER3 runtime port |
 | `{{ser4_port}}` | SER4 local COM port | Test Work Flow Console SER4 runtime port |
-
 `ser1_port` ... `ser4_port` come from the Port combo on the Test Work Flow
 Console tab (`SER1` ... `SER4`). They are runtime-only: the selected COM
 port is not saved in the station file or project YAML. Select the port on
@@ -299,7 +282,6 @@ Send          ping -c 3 {{host_ip}}
 Expect pass   3 packets received
 Expect fail   Network is unreachable
 ```
-
 Console SSH, joining the Router AP:
 
 ```text
@@ -310,7 +292,6 @@ Send          nmcli dev wifi connect "{{ssid}}" password "{{password}}"
 Expect pass   successfully connected
 Expect fail   No network with SSID
 ```
-
 Console CLI on the Host PC, reaching the DUT over SSH:
 
 ```text
@@ -320,7 +301,6 @@ Command       ssh {{dut_ssh_user}}@{{dut_ssh_ip}} "hcitool dev"
 Expect pass   hci0
 Expect fail   No such device
 ```
-
 CLI flash firmware, using the selected SER1 local port:
 
 ```text
@@ -328,13 +308,11 @@ Name          FAT image over SER1
 Type          Console CLI
 Command       flash_tool.exe --port {{ser1_port}} --image fat.bin
 ```
-
 The Node 03 command can itself carry the port:
 
 ```text
 flash_tool.exe --port {{ser1_port}} --image fat.bin
 ```
-
 Transfer, using the DUT Bluetooth name as a per-board folder:
 
 ```text
@@ -343,7 +321,6 @@ Type          SFTP Push
 Local path    D:\images\{{dut_bt_name}}\fat.bin
 Remote path   /tmp/fat.bin
 ```
-
 ExternalGui, showing the expected DUT identity to the operator:
 
 ```text
@@ -352,7 +329,6 @@ Type          External Test GUI
 Tool / GUI path  C:\Tools\FlashTool\FlashTool.exe
 Prompt        Flash {{dut_bt_name}} ({{dut_bt_addr}}) and click PASS
 ```
-
 Wi-Fi and Bluetooth rows use the same tokens in the RF JSON. Use the
 `Copy {{variable}}` button because `Insert into command` has no target
 in the RF editor:

@@ -1,5 +1,7 @@
 ## 04 · Station Resources
 
+> Node 04 of the seven-node [Yaml Build](../09_yaml_build.md) wizard. Previous: [03 Firmware Config](03_firmware_config.md). Next: [05 Build ICT Test Sequence](05_build_ict_sequence.md).
+
 Node 04 lays the test plan out against one station. It fits on a single
 screen (1408 × 876 at the 1440 × 900 reference): a sticky header, an
 `ATE FIXTURE` / `POWER` row, one full-width `ICT` card with tabs, an
@@ -7,7 +9,6 @@ screen (1408 × 876 at the 1440 × 900 reference): a sticky header, an
 bottom summary.
 
 ![Node 04 panel - the station resource layout](images/steps_04_station_resource.png)
-
 Node 04 answers one question: **which station resource carries this
 project**. It does not decide whether ICT or FCT runs (node 01 owns that),
 it does not own test limits and it does not own `Not test` (node 05 owns
@@ -102,7 +103,6 @@ Nominal:           1.800 V
 AI channel:        U2355A AI01
 Order:             1
 ```
-
 The channel spellings come from the station file. If the station cannot
 provide a requested resource, node 04 draws the red requirements strip;
 the plan is still saved, but Test Work Flow preflight refuses to start

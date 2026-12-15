@@ -1,5 +1,7 @@
 ## 02 · Parse nets for ICT
 
+> Node 02 of the seven-node [Yaml Build](../09_yaml_build.md) wizard. Previous: [01 Design Input](01_design_input.md). Next: [03 Firmware Config](03_firmware_config.md).
+
 This node classifies the ICT nets into **Power**, **SE Clock**, **GND**
 and **Other**. It also records the test point, the nominal voltage or
 frequency, the evidence source and the operator's `POWER IN` declaration.
@@ -24,7 +26,6 @@ Node 05 later imports the result; node 02 does not own limits.
 - `Clock / GND` table: `Net Name`, `Class`, `Test Point`, `Nominal`,
   `Evidence`.
 - `Other` table: `Net Name`, `Category`, `Evidence` (Route A only).
-
 `Test Point` accepts only TP / CP names. `POWER IN` may name a connector,
 jumper, test point or CP. A missing `POWER IN` or `Test Point` produces a
 warning, not a lock failure.
@@ -57,7 +58,6 @@ GND        GND         TP5     -
 Other table
 PCIE_TX0   Other       -
 ```
-
 The example shows the shape of a Route A result. The nominal values are
 voltage in V and clock frequency in kHz. Node 02 records no impedance
 nominal; node 05 owns impedance limits.

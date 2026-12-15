@@ -1,5 +1,7 @@
 ## 03 · Firmware Config
 
+> Node 03 of the seven-node [Yaml Build](../09_yaml_build.md) wizard. Previous: [02 Parse nets for ICT](02_parse_nets.md). Next: [04 Station Resources](04_station_resource.md).
+
 This node builds a list of **firmware flash items**. It only configures;
 node 06 places the items in the FCT sequence and the FCT run executes them.
 
@@ -30,7 +32,6 @@ node 06 places the items in the FCT sequence and the FCT run executes them.
 5. Press `Add to list`; the item appears on the left and the template
    clears for the next entry.
 6. Repeat for every flash operation, then `Lock & Next →`.
-
 The left list order is node 06's default insertion order. Right-click an
 item for `Edit`, `Duplicate`, `Delete`.
 
@@ -60,7 +61,6 @@ Operator message  Connect the DUT, then press Go.
 ### CLI idle timeout
 
 The timeout is an **output-idle** timeout, never a total run time:
-
 - The command starts; every stdout / stderr character resets the clock.
 - Consecutive `CLI idle timeout` seconds with no new character is FAIL,
   and the CLI process is killed.
@@ -68,7 +68,6 @@ The timeout is an **output-idle** timeout, never a total run time:
 - Default 60 s; editable per item (1–86400 s).
 - A pass keyword seen before the idle timeout does not rescue the step:
   the timeout verdict still wins.
-
 The same rule is used by node 03 `Test this step` and by a formal FCT
 run (node 06). The third-party GUI has no timeout at all: MTK waits
 until the operator clicks `PASS` / `FAIL`.

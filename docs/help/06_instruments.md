@@ -162,9 +162,9 @@ The project YAML carries a mirrored copy for reference only.
 | Slow-clock frequency | DAQ973A frequency function | 3 Hz - 300 kHz | Clock Hz (RTC crystals) |
 | Fast-clock counters | U2355A counters | CTR0 / CTR1, 0.1 Hz - 6 MHz | Clock Hz above 300 kHz |
 | Fixture DIO | DAQM907A open-drain outputs | DIO01 - DIO16 (42 V / 400 mA) | `Fixture Ready` |
-| Analog stimulus | DAQM907A AO0 / AO1 | ±12 V, 15 mA/ch | ADC Stimulus row |
+| Analog stimulus | DAQM907A AO0 / AO1 | ±12 V, 15 mA/ch | bench `AO0 / AO1` button only - no test row |
 | Pulse counting | DAQM907A totalizer | CLK1, 0 - 100 kHz | pulse sources |
-| DUT control IO | U2355A TTL DIO | DIO01 - DIO24 | `U2355A DIO Read` / `DIO Write` |
+| DUT control IO | U2355A TTL DIO | DIO01 - DIO24 | bench `DIO Read` / `DIO Write` buttons only - no test row |
 | DUT power | N5747A | 60 V / 12.5 A / 750 W | Power On / Off DUT |
 
 ## How the tests use the instruments

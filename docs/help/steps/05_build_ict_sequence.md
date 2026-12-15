@@ -1,15 +1,15 @@
 ## 05 · Build ICT Test Sequence
 
+> Node 05 of the seven-node [Yaml Build](../09_yaml_build.md) wizard. Previous: [04 Station Resources](04_station_resource.md). Next: [06 Build FCT Test Sequence](06_build_fct_sequence.md).
+
 This node authors the executable ICT sequence. It starts from the resources
 assigned on node 04 and the nominal values supplied by node 02. The table
 uses six fixed blocks: `SETUP`, `OHM`, `POWER`, `DCV`, `CLK` and
 `TEARDOWN`.
-
 Node 05 is available to a Supervisor account only. An Operator never opens
 this page.
 
 ![Node 05 panel - the block skeleton a fresh project starts from](images/steps_05_build_ict.png)
-
 A fresh project opens with the skeleton only: `Init Instruments`,
 `Fixture Ready`, `Power Off DUT` and `Reset Instruments` around two empty
 test slots. `Add test` fills a slot with the next test item.
@@ -67,15 +67,12 @@ test slots. `Add test` fills a slot with the next test item.
 | `Timeout` | Milliseconds; blank means wait indefinitely |
 | `Review` | Nominal/limit conflict flag; not a test verdict |
 | `Not test` | Skip this row only; saved in YAML |
-
 Measurement rows (`R-GND`, `Power Voltage`, `Clock`) come from node 04 and
 cannot be added, deleted or moved to another block. They stay inside
 `OHM`, `DCV` or `CLK`.
-
 Control rows (`Init`, `Fixture`, `DAQ`, `Power`, `Reset`) may be deleted
 and may be moved between blocks. Their default order is a template, not a
 hard rule.
-
 The default template is placed by block: `SETUP` holds `Init Instruments`
 and `Fixture Ready`; `POWER` holds the inlet prompt, `DAQ AI Start`,
 `Power On DUT`, `DAQ AI End` and the booted prompt; `TEARDOWN` holds
@@ -88,12 +85,10 @@ it; if a different order makes the fixture safer, move it.
 
 Use the `Add standard operation` menu for one of the four supported
 operations:
-
 - `Delay` - wait for a fixed time. Edit the wait in milliseconds.
 - `MessageOK` - show an information message with an OK button.
 - `MessageYesNo` - ask a Yes / No question.
 - `MessageGoStop` - show the operator Go / Stop prompt.
-
 The default template uses `MessageGoStop` for adapter power prompts and
 `MessageYesNo` for confirmation prompts; `MessageOK` is added manually
 when needed. A standard operation is inserted inside the currently selected
@@ -161,7 +156,6 @@ block and stays block-local; it does not move to another block.
 11 Power Off DUT         Control           -          -          -                   psu                  -        -       [ ]
 12 Reset Instruments     Control           -          -          -                   -                   -        -       [ ]
 ```
-
 The exact instrument spelling comes from node 04. The example shows a
 small excerpt; the real table has all power, voltage and clock rows, and the
 default template has nine control operations. The `R-GND` row uses a lower

@@ -1,5 +1,7 @@
 ## 07 · Apply & Save
 
+> Node 07 of the seven-node [Yaml Build](../09_yaml_build.md) wizard. Previous: [06 Build FCT Test Sequence](06_build_fct_sequence.md).
+
 The release gate of the whole Yaml Build. Nodes 01-06 are confirmed here,
 never edited: the panel lists every node with its state, derives the plan
 scope from node 01, and writes the formal **release** YAML. A release is
@@ -21,7 +23,6 @@ but it is never runnable.
 - **State** - `EMPTY`, `UNRELEASED` or `RELEASED`.
 
 ![Node 07 panel - release preview, revision, file paths and state](images/steps_07_apply_save.png)
-
 Node 07 is not a seventh lock. It never appears in the YAML lock set, and
 unlocking an upstream node does not lock or unlock 07 itself.
 
@@ -31,7 +32,6 @@ unlocking an upstream node does not lock or unlock 07 itself.
   05 for an ICT plan; 03 and 06 for an FCT plan.
 - The scope in node 01 is the plan you intend to release.
 - The release revision is the version you want in the file name.
-
 Locking a node already ran that node's own checks, so 07 does not repeat
 them. It only checks that the locks exist, that the model validates and
 that the release name can be composed.
@@ -58,13 +58,11 @@ that the release name can be composed.
 ```text
 <Part#>_<CoreID>_<Batch>_HW-<hw>_SW-<sw>_rev-<revision>.yaml
 ```
-
 Example:
 
 ```text
 MTK12345_96317_MP-Production_HW-A_SW-1.2.3_rev-1.0.0.yaml
 ```
-
 - Brackets are dropped from the **file name only**: the batch
   `EVT (Proto-1)` becomes `EVT-Proto-1`. The YAML keeps the original text.
 - Underscores and spaces become dashes, because `_` separates the fields.
@@ -77,7 +75,6 @@ MTK12345_96317_MP-Production_HW-A_SW-1.2.3_rev-1.0.0.yaml
 carries `scope`, `batch`, `hw_version`, `sw_version`, `released_at` and
 `nodes_locked`, plus `locked: true`. The word `Draft` does not appear
 anywhere in a release file.
-
 Test Work Flow decides whether a YAML may run from `plan.kind` inside the
 file, not from its name - a renamed Draft stays a Draft. A file with
 `kind: release` but `locked: false` is treated as damaged and refused.
@@ -95,7 +92,6 @@ new version. Nothing is bumped automatically.
 | `EMPTY` | No required node has any content yet. |
 | `UNRELEASED` | Content exists, but a required node is unlocked, the model does not validate, a Draft is loaded, or the revision changed after the release. |
 | `RELEASED` | Every required node is locked, the model validates, and this revision was written or loaded. |
-
 Unlocking any upstream node drops the state back to `UNRELEASED` at once.
 Re-locking does **not** re-lock the downstream nodes: each one is locked
 again by hand, and that lock is its check. If a node cannot pass its own
@@ -106,7 +102,6 @@ check any more, rebuild from node 01.
 `YAML → MTK Excel` writes the four-sheet workbook (`Info`, `R-GND`,
 `Voltage`, `Clock`) and never writes the YAML. It is a post-release
 action:
-
 - The export is disabled until the plan is `RELEASED`. The tooltip reads
   `Release the plan in 07 before exporting the sheet`.
 - A plan without an ICT block cannot export (`no ICT block in this plan`).
@@ -122,7 +117,6 @@ action:
 ### Example
 
 A plan with all six required nodes locked, revision `1.0.0`:
-
 1. Open 07. The left list shows six rows `VALID · LOCKED`; the status bar
    reads `UNRELEASED`.
 2. `Release` -> the file `MTK12345_96317_MP-Production_HW-A_SW-1.2.3_rev-1.0.0.yaml`
@@ -131,7 +125,6 @@ A plan with all six required nodes locked, revision `1.0.0`:
 3. `YAML -> MTK Excel` -> `MTK_ICT_96317_MP-Production_HW-A_rev-1.0.0.xlsx`
    lands beside it with the four sheets.
 4. `Go to Test Workflow` -> the run page opens with this release loaded.
-
 Change anything upstream afterwards and step 2 must be repeated: the
 status bar drops to `UNRELEASED` as soon as one required node is open.
 

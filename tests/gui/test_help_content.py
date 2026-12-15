@@ -189,3 +189,23 @@ def test_help_menu_mounts_guide_and_opens_browser(qapp, monkeypatch):
 def test_about_html_carries_version_and_branch():
     html = about_html()
     assert "Version:" in html and "Branch:" in html
+
+
+def test_relative_chapter_links_become_help_links():
+    """M252d: a chapter that points at another chapter with a relative
+    ``*.md`` link must render a real anchor - not literal markdown text -
+    and the rendered page must resolve it to a sibling temp file."""
+    html = markdown_to_html(
+        "see [Test Work Flow](04_test_workflow.md) and "
+        "[ref](ref/20_standard_operations.md) and "
+        "[anchor](02_getting_started.md#4-event-log)")
+    assert html.count('href="mtkgui-help://') == 3
+    assert 'href="mtkgui-help://04_test_workflow.html"' in html
+    assert 'href="mtkgui-help://20_standard_operations.html"' in html
+    assert "](04_test_workflow.md)" not in html
+    from mtkgui.gui.help_content import render_topic
+    path = render_topic("console")
+    assert path is not None
+    rendered = path.read_text(encoding="utf-8")
+    assert 'href="mtkgui-help://' not in rendered
+    assert 'href="file://' in rendered
