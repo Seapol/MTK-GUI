@@ -1,5 +1,11 @@
 # Publishing Results: SharePoint Upload and the Bitbucket Mirror
 
+> **Where this chapter sits:** the only two outward channels of a station. Read
+> it once during setup and then only when a sign-in or a mirror job fails.
+> **Read next:** [Reports & Logs](11_reports_logs.md) for what the upload
+> carries, [Windows Deployment](18_windows_deployment.md) for the package it
+> ships with.
+
 Two outward channels, two different jobs:
 
 | Channel | Direction | Carries |
@@ -53,7 +59,8 @@ run, or at least one real report folder, when you validate a station.
 
 ### Daily flow
 
-1. Run the unit; the report lands in the local `DUT Report\` folder.
+1. Run the unit; the report lands in the local run folder
+   `reports\<PROJECT>\runs\<run-id>\`.
 2. Leave the upload dialog open and the 30 s driver picks new files up, or
    press **Sync Now** when you want it now.
 3. On a bad network or an expired session, files stay in the local outbox and
@@ -160,7 +167,7 @@ fresh clone that opens and builds without a GitHub credential.
 Write three lines into the station log and stop:
 
 ```text
-build: <version> OK | ICT example PASS | FCT example 34 PASS / 0 FAIL
+build: <version> OK | ICT example 31 PASS | FCT example 43 rows done
 sharepoint: <n> files uploaded, session <valid | re-signed>
 mirror: develop=<sha> tags=<n> clone=<ok|fail>
 ```

@@ -186,11 +186,13 @@ four-sheet MTK ICT workbook for review.
 
 **Fields**
 
-The `Target file:` path, the padlock, and the `YAML → MTK Excel` button.
+The `Release revision`, the `Target file:` path, and the `YAML → MTK Excel`
+button. The footer button on this node reads `Release` (`Re-release` once a
+release exists) - it is not one of the 01-06 lock buttons.
 
 **Pass / Fail / Error**
 
-The padlock validates, writes atomically and locks on success. A failed
+The `Release` button validates, writes atomically and reloads on success. A failed
 write keeps the node open with the reason (platform ERROR) — nothing is
 half-written.
 

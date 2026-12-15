@@ -1,5 +1,11 @@
 # Windows Build, Deployment and Station Rollout
 
+> **Where this chapter sits:** the operator-free path - build the package on a
+> Windows PC, verify it, put it on a station. Nothing here is needed to *use* the
+> GUI.
+> **Read next:** [SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md) for
+> publishing results and mirroring the code.
+
 This chapter is the short path: build the package on a Windows PC, verify it,
 and put it on a station. The exhaustive version - every driver, port budget and
 locale caveat - is `WINDOWS_DEPLOY_EN.md` in the repository root; when the two
@@ -113,7 +119,7 @@ dist\MTK_GUI\_internal\       every dependency, including QtWebEngineProcess.exe
 |---|---|---|
 | `_internal\config\` | factory defaults (`permissions.json`, `report_paths.json`, `settings.json`, `rules\base.v2.json`) | replaced with the package |
 | `config\` (next to the exe) | the writable copies, seeded on first launch | **NO - replaced** |
-| `..\work\` | per-project data and `DUT Report\` output | yes |
+| `..\work\` | project data, `reports\<PROJECT>\runs\`, `statistics\`, `state\` | yes |
 | `..\logs\event\` | one event log per GUI session | yes |
 
 **An upgrade is a factory reset.** Permissions, theme, timing switches, report
@@ -128,11 +134,14 @@ can leave a partial DAQ CSV.
 
 ## 5. Station rollout
 
-1. Copy `dist\MTK_GUI\` to the station, e.g. `C:\MTK\MTK_GUI\`. Keep
-   `_internal\` beside the exe. The build and station PCs are
-   single-volume (`C:`), so every path in this chapter is on `C:`.
-2. Create `C:\MTK\work\` - project data and reports go there, outside the
-   package.
+1. Copy `dist\MTK_GUI\` into the station root as its `app\` folder, e.g.
+   `C:\MTK_Station\app\`. Keep `_internal\` beside the exe. The folder name is
+   the site's choice (`app\` in the shipped package, `MTK_GUI\` when you copy
+   the build output directly) - what matters is that `work\` is its **sibling**,
+   never its child. The build and station PCs are single-volume (`C:`), so every
+   path in this chapter is on `C:`.
+2. Create `C:\MTK_Station\work\` - project data and reports go there, outside
+   the package. `<station>\logs\event\` appears next to it on first launch.
 3. Install the instrument stack: Keysight IO Libraries (GPIB for the DAQ973A),
    the USB serial driver of the DUT console (CP210x / FTDI), and the vendor
    tools your FCT rows call (`iperf3`, `lswifi`, the flashing tool).

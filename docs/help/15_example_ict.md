@@ -1,5 +1,10 @@
 # Example Build of ICT Test Case
 
+> **Where this chapter sits:** a worked example that walks the seven nodes with
+> ICT enabled and FCT disabled. Read [Yaml Build](09_yaml_build.md) first for the
+> page itself; the node pages carry the field detail.
+> **Read next:** [Example FCT](16_example_fct.md) for the console / flash side.
+
 This chapter is a small, end-to-end ICT walkthrough. It uses the
 `A-96624` identity and a small excerpt of its nets so the mechanics fit on
 one page; the shipped `examples/ict_96624` plan is larger and may show
@@ -41,6 +46,14 @@ SPF import fills the title-block fields; the NET import only loads the
 netlist; the BOM import is optional. Enable ICT and leave FCT disabled for
 this example.
 
+![Node 01 after the identity is typed](images/15_01_design_input.png)
+
+![The SPF title block read into the form](images/15_02_spf_imported.png)
+
+The three import buttons turn green as each file lands:
+
+![All three Route A files imported](images/15_03_three_files.png)
+
 Press `Lock & Next →`. Node 01 validates the fields and, for Route A,
 parses the netlist before node 02 opens.
 
@@ -64,6 +77,8 @@ A missing `POWER IN` or `Test Point` is a warning; it does not block the
 lock. Node 02 records no limits and no impedance values. Those belong to
 node 05.
 
+![Node 02 after the netlist was parsed](images/15_04_parse_result.png)
+
 Press `Lock & Next →` when the rows look right. Node 03 is disabled for
 this ICT-only project, so the flow goes to node 04.
 
@@ -86,6 +101,8 @@ The nominal values are read-only here; they came from node 02. Node 04
 does not store `Not test`; that field belongs to node 05. Rows without a
 channel are incomplete, so allocate every power and clock row before
 locking.
+
+![Node 05 after Import Nets: six blocks and the control template](images/15_05_build_ict.png)
 
 Press `Lock & Next →`. Node 05 and node 06 both unlock, but only node 05 is
 needed for this ICT-only project.
@@ -148,18 +165,27 @@ no executable step. Leave at least one row executable.
 
 Press `Lock & Next →` when the sequence is complete.
 
-## Step 5 - Apply and save
+## Step 5 - Release
 
-Open **07 - Apply & Save**. Read the preview and target file:
+Open **07 - Apply & Save**. The panel is read-only for the nodes 01-06 data; only
+`Release revision`, `Target file:` and the MTK Excel path are editable:
 
 ```text
-Target file: C:\MTK\config\A-96624_EVT-Proto-1.yaml
+6 / 6 required nodes valid + locked
+Target file: C:\MTK\config\A-96624_96624_EVT-Proto-1_HW-B_SW-A_rev-1.0.0.yaml
 Validation: OK
+State: UNRELEASED
 ```
 
-Press the padlock. It validates, writes the YAML atomically, reloads it and
-locks the node. If validation reports a finding, fix the named node and
-press the padlock again. The file is not written on a failed validation.
+The file name is `<Part#>_<CoreID>_<Batch>_HW-<hw>_SW-<sw>_rev-<revision>.yaml`,
+so the five node-01 fields plus the revision decide it; `EVT (Proto-1)` becomes
+`EVT-Proto-1` in the name only.
+
+Press `Release`. It checks the required locks, validates, writes the YAML
+atomically, reloads it and turns the button into `Re-release`. The `Save Draft`
+button is hidden on this node - node 07 only writes releases. If validation
+reports a finding, fix the named node and press `Release` again; nothing is
+written on a failed check.
 
 ## Step 6 - Run it
 

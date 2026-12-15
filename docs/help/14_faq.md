@@ -1,9 +1,22 @@
 # FAQ / Troubleshooting
 
-Every entry follows the same structure: **Symptom** → possible
-**Cause** → **Fix** (step by step).  Quick index of covered keywords:
-`no nets found`, `Address`, `CSV log`, `keyring`, `Run blocked`,
-`Overall IGNORE`, login, ports, reports.
+> **Where this chapter sits:** the symptom-first index. It answers one problem
+> per entry and links out to the chapter that owns the subject.
+> **Read next:** [Tips & Troubleshooting](17_tips_and_troubleshooting.md) for
+> habits that prevent these symptoms.
+
+Every entry follows the same structure: **Symptom** → possible **Cause** →
+**Fix** (step by step).
+
+## What is in here
+
+| Question | Subject |
+|---|---|
+| Q1-Q3 | netlist parsing, project YAML fields, power-rail CSV |
+| Q4-Q8 | console ports, keyring, Run blocked, verdict IGNORE, login |
+| Q9-Q12 | exports, config save, case locking, review-Excel import |
+| Q13-Q14c | cluster queue, missing CSV, Shopfloor light, slow Exit |
+| Q15-Q17 | event log, credentials after reset, firewall rules |
 
 ## Q1: "no nets found" when parsing a netlist
 
@@ -145,18 +158,17 @@ Every entry follows the same structure: **Symptom** → possible
   2. `恢复选中设备` for any device in `ERROR`.
   3. Press `派发下一任务` again.
 
-## Q14: Report CSV is missing in reports/<PROJECT>/DUT Report/
+## Q14: The MES CSV is missing after a run
 
 - **Symptom:** no new CSV after running a batch.
-- **Possible cause:** export requires Supervisor; the Operator
-  preview is read-only and writes nothing. The file also lands in the
-  project tree `reports/<PROJECT>/DUT Report/<run>/`, not in a date
-  folder.
+- **Possible cause:** export requires Supervisor - the Operator preview is
+  read-only and writes nothing. Every artefact also lands in the run's own
+  folder `reports/<PROJECT>/runs/<run-id>/`, never in a `DUT Report` folder.
 - **Fix:**
   1. Log in as Supervisor.
-  2. `Report > DUT Report` (`Ctrl+Shift+D`) again.
-  3. Verify the file appears in the project's `DUT Report` folder and
-     the publish history shows in `audit_log`.
+  2. `Report > DUT Report` (`Ctrl+Shift+D`).
+  3. Check `reports/<PROJECT>/runs/<run-id>/DUT_detail_<...>.csv`; the publish
+     history appears in the audit ledger.
 
 ## Q14b: What does the Shopfloor light mean?
 
