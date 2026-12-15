@@ -82,6 +82,16 @@ class _ConsoleOutput(QTextEdit):
         super().mouseDoubleClickEvent(event)
 
 
+#: Visible scrollback budget per channel (M250).  A production shift
+#: pushes tens of thousands of lines through the Serial / SSH tabs; the
+#: QTextEdit document keeps every one of them, so memory and the cost of
+#: each new layout grow with the shift instead of staying flat.  The
+#: DUT report appendix does NOT read this widget (it is built from the
+#: per-channel RX byte buffer), so trimming the VIEW loses no evidence.
+MAX_SCROLLBACK_BLOCKS = 5000
+_TRIM_CHUNK = 500              # drop in batches, not on every line
+
+
 class ConsoleWidget(QGroupBox):
     # emitted on a double-click inside the receive window (used to open
     # the per-channel connection configuration dialog)
@@ -221,6 +231,9 @@ class ConsoleWidget(QGroupBox):
         self.view = _ConsoleOutput()
         self.view.setObjectName("console")
         self.view.setReadOnly(True)
+        # a log view has no use for undo history; keeping it doubles the
+        # memory of every line and is never reachable from the UI
+        self.view.document().setUndoRedoEnabled(False)
         self.view.setMinimumHeight(50)
         self.view.setContextMenuPolicy(Qt.CustomContextMenu)
         self.view.customContextMenuRequested.connect(
@@ -399,6 +412,7 @@ class ConsoleWidget(QGroupBox):
         self._rx_line_empty = True
         self._rx_pending_cr = False    # a pending CR must not wipe the TX/SYS line
         self._rx_want_timestamp = self.check_timestamp.isChecked()
+        self._trim_scrollback()
 
     def append_rx(self, tag, data):
         """Append received bytes as a STREAM, honoring ANSI SGR colors.
@@ -461,6 +475,7 @@ class ConsoleWidget(QGroupBox):
             first_block = self.view.document().blockCount() - 1
         self._tag_blocks(first_block, "rx")
         self._scroll()
+        self._trim_scrollback()
 
     def _text_allowed(self, text: str) -> bool:
         """Filter gate for a whole chunk (fast reject before parsing)."""
@@ -542,6 +557,38 @@ class ConsoleWidget(QGroupBox):
         for number in range(max(first_block, 0),
                             self.view.document().blockCount()):
             self._block_kinds[number] = kind
+
+    def _trim_scrollback(self):
+        """Keep at most MAX_SCROLLBACK_BLOCKS lines on screen (M250).
+
+        Trimming the top of the document renumbers every remaining
+        block, so the provenance map and the annotation positions are
+        shifted by the same amount; annotations that lived in the
+        dropped text are forgotten (their text is already captured)."""
+        document = self.view.document()
+        excess = document.blockCount() - MAX_SCROLLBACK_BLOCKS
+        if excess < _TRIM_CHUNK:
+            return
+        keep_from = document.findBlockByNumber(excess)
+        if not keep_from.isValid():
+            return
+        cut = keep_from.position()
+        if cut <= 0:
+            return
+        cursor = QTextCursor(document)
+        cursor.setPosition(0)
+        cursor.setPosition(cut, QTextCursor.MoveMode.KeepAnchor)
+        cursor.removeSelectedText()
+        self._block_kinds = {
+            number - excess: kind
+            for number, kind in self._block_kinds.items()
+            if number >= excess}
+        if self._annotations:
+            for note in self._annotations:
+                if note.position >= 0:
+                    note.position -= cut
+            self._annotations = [note for note in self._annotations
+                                 if note.position >= 0]
 
     def _selection(self):
         """``(text, source, position)`` of the current selection.
