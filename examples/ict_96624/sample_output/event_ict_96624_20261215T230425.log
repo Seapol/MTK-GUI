@@ -1,0 +1,61 @@
+=== mtk-gui session started 20261215_230425 ===
+2026-12-15 23:04:25 GUI version: v1.0.0.0
+2026-12-15 23:04:25 Build: v1.0.0.0 (develop @ 4555d9f) (source: git)
+2026-12-15 23:04:26 Station config loaded: STN-DEMO-01 @ DEMO-HOST, 3 instruments
+2026-12-15 23:04:29 Overall Flow ICT disabled
+2026-12-15 23:04:29 Overall Flow FCT disabled
+2026-12-15 23:04:29 Logged in: Supervisor
+2026-12-15 23:04:29 ICT op Init Instruments: daq973a: *RST; *IDN? daq973a -> init OK
+2026-12-15 23:04:29 ICT op Init Instruments: u2355a: *RST; *IDN? u2355a -> init OK
+2026-12-15 23:04:29 ICT op Init Instruments: psu: *RST; *IDN? psu -> init OK
+2026-12-15 23:04:29 ICT op Init Instruments: Done
+2026-12-15 23:04:29 ICT op Fixture Ready: Fixture Ready executed
+2026-12-15 23:04:29 ICT op Fixture Ready: Done
+2026-12-15 23:04:29 ICT R-GND - 12V_DECT_1: DAQM: slot1 CH101: 2-wire OHM = 65.32 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:29 ICT R-GND - 1V2_RGMII_A_AVDDL: DAQM: slot1 CH101: 2-wire OHM = 339.24 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:29 ICT R-GND - 1V2_RGMII_A_DVDDL: DAQM: slot1 CH101: 2-wire OHM = 179.41 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:29 ICT R-GND - 1V8_FT4232_1: DAQM: slot1 CH101: 2-wire OHM = 69.34 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:29 ICT R-GND - 1V8_FT4232_2: DAQM: slot1 CH101: 2-wire OHM = 113.17 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:29 ICT R-GND - 1V8_FT4232_3: DAQM: slot1 CH101: 2-wire OHM = 858.00 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:29 ICT R-GND - 1V8_RGMII_A_DVDDH: DAQM: slot1 CH101: 2-wire OHM = 96.45 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:29 ICT R-GND - SPI3_SENT_SEL_1V8: DAQM: slot1 CH101: 2-wire OHM = 277.29 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:29 ICT R-GND - VBAT_SENSE: DAQM: slot1 CH101: 2-wire OHM = 28.03 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:30 ICT R-GND - VCC_OSC_AUXCLKIN: DAQM: slot1 CH101: 2-wire OHM = 1759.04 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:30 ICT R-GND - VDD1_1V8_DDR: DAQM: slot1 CH101: 2-wire OHM = 27.37 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:30 ICT R-GND - VDD2_LP5X: DAQM: slot1 CH101: 2-wire OHM = 3310.27 OHM (limit >= 1.5 OHM) -> PASS
+2026-12-15 23:04:30 ICT DAQ AI Start: rails capture armed (20000 Hz, 1000 ms window) -> Done
+2026-12-15 23:04:30 ICT op Power On DUT: PSU: SOUR:VOLT 12.00; SOUR:CURR 3.00; OUTP ON
+2026-12-15 23:04:30 ICT op Power On DUT: PSU: MEAS:VOLT? 11.972 V; MEAS:CURR? 0.619 A (4-wire remote sense) -> output ON
+2026-12-15 23:04:30 ICT op Power On DUT: Done
+2026-12-15 23:04:31 ICT DAQ AI End: 12 rails captured (virtual), CSV saved (power_rails_A-96624_96624_EVT-(Proto-1)_DEMO-0001_virtual_20261215_230430.csv), AI review (power_rails_A-96624_96624_EVT-(Proto-1)_DEMO-0001_virtual_20261215_230430_ai_review.txt) -> Recorded
+2026-12-15 23:04:31 ICT Power Voltage - 12V_DECT_1: DAQM: slot1 CH101: DCV = 12.000 V (11.4..12.6 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - 1V2_RGMII_A_AVDDL: DAQM: slot1 CH101: DCV = 1.200 V (1.14..1.26 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - 1V2_RGMII_A_DVDDL: DAQM: slot1 CH101: DCV = 1.200 V (1.14..1.26 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - 1V8_FT4232_1: DAQM: slot1 CH101: DCV = 1.800 V (1.71..1.89 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - 1V8_FT4232_2: DAQM: slot1 CH101: DCV = 1.799 V (1.71..1.89 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - 1V8_FT4232_3: DAQM: slot1 CH101: DCV = 1.799 V (1.71..1.89 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - 1V8_RGMII_A_DVDDH: DAQM: slot1 CH101: DCV = 1.801 V (1.71..1.89 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - SPI3_SENT_SEL_1V8: DAQM: slot1 CH101: DCV = 1.801 V (1.71..1.89 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - VBAT_SENSE -> Ignore (disabled)
+2026-12-15 23:04:31 ICT Power Voltage - VCC_OSC_AUXCLKIN -> Ignore (disabled)
+2026-12-15 23:04:31 ICT Power Voltage - VDD1_1V8_DDR: DAQM: slot1 CH101: DCV = 1.800 V (1.71..1.89 V) -> PASS
+2026-12-15 23:04:31 ICT Power Voltage - VDD2_LP5X -> Ignore (disabled)
+2026-12-15 23:04:31 ICT Clock Hz - EXTAL: DAQM: DAQM907A totalizer Clock Hz - EXTAL: 32,768 Hz (32766.4..32769.6 Hz) -> PASS
+2026-12-15 23:04:31 ICT Clock Hz - SXOSC_EXTAL: DAQM: DAQM907A totalizer Clock Hz - SXOSC_EXTAL: 32,768 Hz (32766.4..32769.6 Hz) -> PASS
+2026-12-15 23:04:31 ICT Clock Hz - SXOSC_XTAL: DAQM: DAQM907A totalizer Clock Hz - SXOSC_XTAL: 32,768 Hz (32766.4..32769.6 Hz) -> PASS
+2026-12-15 23:04:31 ICT op Power Off DUT: PSU: OUTP OFF; MEAS:VOLT? 0.002 V
+2026-12-15 23:04:31 ICT op Power Off DUT: Done
+2026-12-15 23:04:31 ICT op Reset Instruments: daq973a: *RST; *IDN? daq973a -> reset OK
+2026-12-15 23:04:31 ICT op Reset Instruments: u2355a: *RST; *IDN? u2355a -> reset OK
+2026-12-15 23:04:31 ICT op Reset Instruments: psu: *RST; *IDN? psu -> reset OK
+2026-12-15 23:04:31 ICT op Reset Instruments: Done
+2026-12-15 23:04:31 Overall flow: FCT -> Skip (disabled)
+2026-12-15 23:04:31 Overall flow: ICT -> FCT all PASS
+2026-12-15 23:04:31 DUT report generating (34 items, serial DEMO-0001)...
+2026-12-15 23:04:31 Power rails: 12 rails configured from the Yaml Build model.
+2026-12-15 23:04:31 dut.json skipped: no run folder
+2026-12-15 23:04:31 DUT report: rendering DEMO-0001
+2026-12-15 23:04:45 DUT report auto-fit: body font reduced to 7.7 pt (content wider than A4)
+2026-12-15 23:04:45 DUT report generated: DUT_PASS_DEMO-0001_96624_A-96624_EVT-(Proto-1)_2026-12-15_23-04-31.pdf
+2026-12-15 23:04:46 SharePoint: 4 file(s) pending - not configured
+=== session ended 2026-12-15 23:04:46 ===

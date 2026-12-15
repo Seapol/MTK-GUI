@@ -28,10 +28,25 @@ stay traceable. That is the production rule this example is meant to show.
 
 ## Verified result
 
-Run in Virtual mode on 2026-11-25 (`scripts/build_96624_ict_demo_yaml.py`
-reproduces it): `Overall Result: PASS`, *all 31 enabled ICT steps PASS*.
-Impedance rows pass on the 1.5 Ω short floor; voltage rows on the
-auto-filled ±5 % window; the three clock rows on 32.768 kHz ±50 ppm.
+Re-run in Virtual mode on 2026-12-15 (`develop @ 5b25231`):
+
+```text
+ICT rows      34   (31 enabled, 3 disabled)
+Verdicts      30 Virtual PASS, 4 Virtual Ignore
+Overall       Virtual PASS          run time ~1.7 s
+```
+
+The fourth Ignore is the `DAQ AI End` row: it is the capture-window marker and
+carries `12 rails (virtual)` instead of a verdict. The other three are the
+disabled rails above. Impedance rows pass on the 1.5 Ω short floor; voltage rows
+on the auto-filled ±5 % window; the three clock rows on 32,768 Hz ±50 ppm.
+
+Values move a little between runs — the virtual rack adds noise on purpose, so
+the measured column is never identical twice. Compare limits and verdicts, not
+digits.
+
+`sample_output/` holds the certificate PDF, the MES CSV and the event log of
+that run, so you can read the output without running anything.
 
 Known cosmetic point, visible on purpose: the three limit-less rails carry
 `nominal_v: 0.0`, so the rails chart draws them flat until a limit is
@@ -45,6 +60,10 @@ written.
    `A-96624_ICT_Demo_v1.0.1.yaml`.
 3. Open **Test Work Flow** and press **Run**. Expect PASS with the three
    disabled rows showing their comment.
+
+No hardware is touched: no instrument is opened and no serial port is used, so
+this runs on a laptop with nothing plugged in. That is why it is the example to
+try first.
 
 The YAML also carries the parsed netlist under `imported.net.raw`, so the
 Parse Nets tab reopens with the same data without the original `.net` file.

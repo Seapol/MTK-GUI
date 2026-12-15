@@ -101,6 +101,42 @@ if (Test-Path -LiteralPath $exe) {
             Measure-Object).Count
         Write-Host "    assets files     : $af"
     }
+
+    # Examples (2026-12-15): the two tracked plans must reach the station
+    # BESIDE the exe, never inside _internal - a fresh station has to be able
+    # to press Run before it owns a project.  Runtime droppings a dev machine
+    # may have left in the tree are filtered out; sample_output/ is source
+    # (the shipped certificates / MES CSVs / event logs) and stays.
+    $examplesSrc = Join-Path $root "examples"
+    $examplesDst = Join-Path $distAbs "MTK_GUI\examples"
+    if (-not (Test-Path -LiteralPath $examplesSrc)) {
+        Write-Host "==> ERROR: examples folder not found at $examplesSrc"
+        exit 1
+    }
+    if (Test-Path -LiteralPath $examplesDst) {
+        Remove-Item -LiteralPath $examplesDst -Recurse -Force
+    }
+    Copy-Item -LiteralPath $examplesSrc -Destination $examplesDst -Recurse -Force
+    Get-ChildItem -LiteralPath $examplesDst -Recurse -Directory `
+        -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -eq "__pycache__" } |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $examplesDst -Recurse -File `
+        -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -eq "fat_result.json" -or $_.Name -eq "fat.log" } |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+
+    $exIct = Join-Path $examplesDst "ict_96624\A-96624_ICT_Demo_v1.0.1.yaml"
+    $exFct = Join-Path $examplesDst `
+        "fct_frdm_imx93\FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml"
+    $exCount = (Get-ChildItem -LiteralPath $examplesDst -Recurse -File |
+        Measure-Object).Count
+    Write-Host "    examples         : $exCount files beside the exe"
+    if (-not ((Test-Path -LiteralPath $exIct) -and
+              (Test-Path -LiteralPath $exFct))) {
+        Write-Host "==> ERROR: examples\ is missing one of the two shipped plans"
+        exit 1
+    }
 } else {
     Write-Host "==> ERROR: exe not found at $exe"
     exit 1

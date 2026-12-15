@@ -102,6 +102,12 @@ work/
 # runtime project data, never in git
 projects/
 
+# examples/ deliberately carries real run output (sample certificates, MES
+# CSVs, event logs) so a new station can read the output before running
+# anything - the global *.csv / *.log rules must not swallow those.
+!examples/**/*.csv
+!examples/**/*.log
+
 # packaging: build stamp written beside the exe
 _build_version.txt
 

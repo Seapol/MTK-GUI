@@ -6,11 +6,15 @@ FAT firmware already flashed, so this plan carries **no firmware-flash
 stage**: every FCT row is a serial / transfer / RF exchange whose verdict
 comes from the DUT's own reply.
 
+`rev_1.3.1` is the previous save of the same plan (45 rows, before the bench
+round of 2026-11-27 trimmed it to 43). Keep it only to compare two revisions;
+author against `rev_1.3.2`.
+
 ## What is in the file
 
 | Item | Value |
 |---|---|
-| FCT rows | 41 |
+| FCT rows | 43 (all enabled) |
 | Step taxonomy | M160 `category` + `type` |
 | Firmware flash rows | 0 (board ships pre-flashed) |
 | ICT stage | disabled |
@@ -21,11 +25,15 @@ FCT row breakdown:
 
 | Category | Count |
 |---|---|
-| Console.serial | 33 |
+| Console.serial | 35 |
 | Operation (power on / off) | 2 |
 | Transfer (serial put / pull) | 2 |
 | Wifi (scan / ping / iperf) | 3 |
 | Bluetooth.rssi | 1 |
+
+Power is **the DUT's own adapter**, not a PSU: `setup.power_mode = none`, so
+the power rows are GO prompts for the operator, and no N5747A setpoint is
+driven. Wiring the board to a bench supply is a different plan, not this one.
 
 ## How to load it
 
@@ -34,9 +42,32 @@ FCT row breakdown:
    `FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml`.
 3. Open **Yaml Build** and check the 7 nodes: 02 Parse nets and 05 Build ICT
    are `Unused` (ICT disabled), the rest are `Completed`.
-4. Open **Test Work Flow**, confirm ICT is disabled and FCT is enabled, then
+4. **Equipment → Host PC → Serial**: set `ser1` to the DUT's UART. The file
+   carries `COM4` from the authoring bench; on another machine that port is
+   usually absent and row 1 fails immediately.
+5. **Equipment → Peripherals → Wi-Fi**: enter your own AP name and password.
+   The SSID in the file is the authoring bench's; the password must be treated
+   as a placeholder.
+6. Open **Test Work Flow**, confirm ICT is disabled and FCT is enabled, then
    press **Run**.
 
 Slot numbers, IP addresses and serial ports in this file are the ones of the
 bench it was authored on; change them on the **Equipment** page for your own
 station before running.
+
+## Without a board
+
+There is no virtual DUT for FCT: the plan talks to a real Linux prompt, so a
+run with nothing connected stops at `Boot wait for prompt` and fails on the
+timeout. To read what a real run produces instead, open `sample_output/` — it
+holds a certificate, the MES CSV and the console transcript of the
+2026-12-11 Windows bench run of this exact plan.
+
+## assets/
+
+`assets/` is the reference asset set the plan's rows point at: the driver
+bring-up script, the pre-flight check, the Wi-Fi join helper, the BlueZ pairing
+helper, the `wpa_supplicant` template, the audio used by tone rows, and the
+sequence templates. Read `assets/README.md` before copying anything out of it —
+the `AP_PROFILE_*` values are blank on purpose and the marker conventions
+(`STEPNAME_OK` / `STEPNAME_FAIL`) are what the GUI greps for.

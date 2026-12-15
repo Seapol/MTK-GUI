@@ -1,0 +1,35 @@
+serial_no,station_id,user,timestamp,test_name,category,channel,duration,low,high,unit,result
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Init Instruments,ICT,fixture,—,—,—,—,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Fixture Ready,ICT,fixture,—,—,—,—,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - 12V_DECT_1,ICT,fixture,65.32,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - 1V2_RGMII_A_AVDDL,ICT,fixture,339.24,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - 1V2_RGMII_A_DVDDL,ICT,fixture,179.41,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - 1V8_FT4232_1,ICT,fixture,69.34,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - 1V8_FT4232_2,ICT,fixture,113.17,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - 1V8_FT4232_3,ICT,fixture,858.00,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - 1V8_RGMII_A_DVDDH,ICT,fixture,96.45,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - SPI3_SENT_SEL_1V8,ICT,fixture,277.29,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - VBAT_SENSE,ICT,fixture,28.03,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - VCC_OSC_AUXCLKIN,ICT,fixture,1759.04,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - VDD1_1V8_DDR,ICT,fixture,27.37,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,R-GND - VDD2_LP5X,ICT,fixture,3310.27,—,—,Ω,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,DAQ AI Start,ICT,fixture,—,—,—,—,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power On DUT,ICT,fixture,—,—,—,—,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,DAQ AI End,ICT,fixture,12 rails (virtual),—,—,—,Virtual Ignore
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - 12V_DECT_1,ICT,fixture,12.000,11.400,12.600,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - 1V2_RGMII_A_AVDDL,ICT,fixture,1.200,1.140,1.260,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - 1V2_RGMII_A_DVDDL,ICT,fixture,1.200,1.140,1.260,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - 1V8_FT4232_1,ICT,fixture,1.800,1.710,1.890,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - 1V8_FT4232_2,ICT,fixture,1.799,1.710,1.890,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - 1V8_FT4232_3,ICT,fixture,1.799,1.710,1.890,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - 1V8_RGMII_A_DVDDH,ICT,fixture,1.801,1.710,1.890,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - SPI3_SENT_SEL_1V8,ICT,fixture,1.801,1.710,1.890,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - VBAT_SENSE,ICT,fixture,—,—,—,V,Virtual Ignore
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - VCC_OSC_AUXCLKIN,ICT,fixture,—,—,—,V,Virtual Ignore
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - VDD1_1V8_DDR,ICT,fixture,1.800,1.710,1.890,V,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Voltage - VDD2_LP5X,ICT,fixture,—,—,—,V,Virtual Ignore
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Clock Hz - EXTAL,ICT,fixture,"32,768",32766.4,32769.6,Hz,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Clock Hz - SXOSC_EXTAL,ICT,fixture,"32,768",32766.4,32769.6,Hz,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Clock Hz - SXOSC_XTAL,ICT,fixture,"32,768",32766.4,32769.6,Hz,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Power Off DUT,ICT,fixture,—,—,—,—,Virtual PASS
+DEMO-0001,STN-DEMO-01,operator,2026-12-15T23:04:31,Reset Instruments,ICT,fixture,—,—,—,—,Virtual PASS
