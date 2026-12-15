@@ -31,6 +31,7 @@ headless-testable.
 from __future__ import annotations
 
 import base64
+import binascii
 import os
 
 from .serial_transport import read_until
@@ -45,8 +46,15 @@ DEFAULT_CONSOLE_BAUD = 115200
 #: canonical line limit of the DUT tty (M236).  Larger chunks cut the
 #: per-line shell overhead that dominated the 1.2 MB asset deploy.
 CHUNK_B64 = 4000
-#: staging file on the DUT
+#: staged file on the DUT
 STAGING = "/root/.mtk_xfer.b64"
+#: M246: base64 chars per PULL chunk.  The pull is host-paced (one chunk
+#: per request), so a short line only costs one retry - 1000 chars keep
+#: the whole ``PULL_CHUNK <seq> <b64>`` line far below any console limit.
+PULL_CHUNK_B64 = 1000
+#: folded base64 mirror of the pulled file, kept on the DUT between
+#: chunk requests and removed at the end of the transfer
+FOLDED = "/root/.mtk_pull.b64"
 #: per-chunk ACK timeout (s) and overall transfer timeout (s)
 _CHUNK_TIMEOUT_S = 10.0
 _TRANSFER_TIMEOUT_S = 600.0
@@ -296,77 +304,129 @@ def pull_file(channel, remote_path: str, local_path: str, *,
     try:
         if log is not None:
             log(f"serial pull {remote} -> {local}")
+        # M246: host-paced, one chunk per REQUEST.  The old
+        # stream-and-ACK pull let the DUT push chunk after chunk; a single
+        # console overrun then silently cost a few dozen base64 chars and
+        # the rebuild failed with "Incorrect padding" / "size mismatch"
+        # (86 KB fat.log, Windows bench).  Now the host asks for chunk n,
+        # checks its length and asks again when the line came short.
         script = (
-            f"S=$(wc -c < {remote}); echo \"PULL_START $S\"; i=0; "
-            f"base64 {remote} | fold -w {CHUNK_B64} | while read -r l; do "
-            f"i=$((i+1)); echo \"PULL_CHUNK $i $l\"; "
-            f"read -r _ack </dev/ttyLP0; done; "
+            f"S=$(wc -c < {remote}); "
+            f"base64 {remote} | tr -d '\\n' | fold -w {PULL_CHUNK_B64} "
+            f"> {FOLDED}; "
+            # ``wc -l`` undercounts by one when fold leaves the last line
+            # without a newline, so derive the chunk count arithmetically
+            # (4 base64 chars per 3 bytes, rounded up)
+            f"N=$(( (4 * (S + 2) / 3 + {PULL_CHUNK_B64 - 1}) "
+            f"/ {PULL_CHUNK_B64} )); "
+            f"echo \"PULL_START $S $N\"; "
+            f"while read -r c; do case \"$c\" in "
+            # the console may deliver the request with a trailing CR, so
+            # take the digits instead of stripping a literal "G " prefix
+            f"G\\ *) n=$(echo \"$c\" | tr -dc '0-9'); echo \"PULL_CHUNK $n "
+            f"$(sed -n ${{n}}p {FOLDED})\";; "
+            f"Q) rm -f {FOLDED}; break;; esac; done; "
             f"echo \"PULL_OK $S\"")
         # M116: a stale prompt must not break the PULL_START framing
         _drain(channel, sleep, now, 0.4)
         channel.write(script + "\n")
+
+        def _collect(buf: str) -> str:
+            got = channel.read_lines(max_lines=400, timeout_s=0.05)
+            if not got:
+                return buf
+            joined = "\n".join(str(x) for x in got)
+            return buf + "\n" + joined if buf else joined
+
         collected: list = []
-        total = -1
-        last_seq = 0
+        total, count = -1, -1
         deadline = now() + _TRANSFER_TIMEOUT_S
         buf = ""
-        while True:
-            got = channel.read_lines(max_lines=200, timeout_s=0.05)
-            if got:
-                joined = "\n".join(str(x) for x in got)
-                buf = (buf + "\n" + joined) if buf else joined
-            progressed = True
-            while progressed:
-                progressed = False
-                m_start = re.search(r"PULL_START (\d+)", buf)
-                if m_start and total < 0:
-                    total = int(m_start.group(1))
-                    buf = buf[m_start.end():]
-                    progressed = True
-                m_chunk = re.search(r"PULL_CHUNK (\d+) ([A-Za-z0-9+/=]+)", buf)
-                if m_chunk:
-                    seq = int(m_chunk.group(1))
-                    buf = buf[m_chunk.end():]
-                    # M116: no host ACK - only a strictly increasing seq
-                    # reassembles; duplicates and shell noise are ignored
-                    # M232: pull is host-paced - the DUT blocks on the
-                    # tty after every chunk, so the console RX buffer can
-                    # never overflow (a 216 KB fat.log used to lose
-                    # chunks and fail with "Incorrect padding").
-                    if seq > last_seq:
-                        last_seq = seq
-                        collected.append(m_chunk.group(2))
-                        channel.write(f"ACK {seq}\n")
-                        if progress is not None and total > 0:
-                            done = min(total,
-                                       len("".join(collected)) * 6 // 8)
-                            progress(done, total, os.path.basename(remote))
-                    progressed = True
-                    # never let a later PULL_OK overtake an earlier chunk
-                    continue
-                m_ok = re.search(r"PULL_OK (\d+)", buf)
-                if m_ok:
-                    got_total = int(m_ok.group(1))
-                    if total < 0:
-                        total = got_total
-                    data = base64.b64decode("".join(collected) or "")
-                    parent = os.path.dirname(os.path.abspath(local))
-                    os.makedirs(parent, exist_ok=True)
-                    with open(local, "wb") as fh:
-                        fh.write(data)
-                    if len(data) != total:
-                        raise SerialTransferError(
-                            f"pull size mismatch: DUT {total} bytes, "
-                            f"received {len(data)}")
-                    if log is not None:
-                        log(f"serial pull OK ({len(data)} bytes -> {local})")
-                    return {"remote": remote, "local": local,
-                            "bytes": len(data)}
+        while total < 0:
+            buf = _collect(buf)
+            m_start = re.search(r"PULL_START (\d+) (\d+)", buf)
+            if m_start:
+                total = int(m_start.group(1))
+                count = int(m_start.group(2))
+                buf = buf[m_start.end():]
+                break
             if now() >= deadline:
                 raise SerialTransferError(
-                    f"pull timeout: {remote} (received {len(collected)} "
-                    "chunk(s))")
+                    f"pull {remote}: no PULL_START from the DUT")
             sleep(0.02)
+        # base64 length of the whole file: 4 chars per 3 bytes, padded
+        want_total = 4 * ((total + 2) // 3)
+        try:
+            for seq in range(1, count + 1):
+                want = max(0, min(PULL_CHUNK_B64,
+                                  want_total - PULL_CHUNK_B64 * (seq - 1)))
+                # A console adapter re-emits the trailing PARTIAL line on
+                # every read, so the first match for this seq can be the
+                # head of the line with an empty payload.  Demand at least
+                # ``want`` base64 chars before the line counts as arrived.
+                pattern = re.compile(
+                    rf"PULL_CHUNK {seq} ([A-Za-z0-9+/=]{{{want},}})"
+                    if want > 0 else
+                    rf"PULL_CHUNK {seq} ([A-Za-z0-9+/=]*)")
+                got = ""
+                for attempt in range(1, _CHUNK_ATTEMPTS + 1):
+                    channel.write(f"G {seq}\n")
+                    stop = now() + _CHUNK_TIMEOUT_S
+                    got = ""
+                    while now() < stop:
+                        buf = _collect(buf)
+                        if len(buf) > 400_000:
+                            buf = buf[-200_000:]
+                        m_chunk = pattern.search(buf)
+                        if m_chunk:
+                            got = m_chunk.group(1)
+                            buf = buf[m_chunk.end():]
+                            break
+                        sleep(0.02)
+                    if len(got) >= want:
+                        break
+                    if log is not None:
+                        log(f"serial pull chunk {seq}: retry {attempt} "
+                            f"({len(got)}/{want} chars)")
+                if len(got) < want:
+                    raise SerialTransferError(
+                        f"pull chunk {seq}: {len(got)} of {want} base64 "
+                        f"chars after {_CHUNK_ATTEMPTS} attempts")
+                collected.append(got)
+                if progress is not None and total > 0:
+                    done = min(total, len("".join(collected)) * 3 // 4)
+                    progress(done, total, os.path.basename(remote))
+        except SerialTransferError:
+            # never leave the DUT parked in the request loop
+            channel.write("Q\n")
+            raise
+        channel.write("Q\n")
+        stop = now() + _CHUNK_TIMEOUT_S
+        ok = False
+        while now() < stop:
+            buf = _collect(buf)
+            if re.search(r"PULL_OK (\d+)", buf):
+                ok = True
+                break
+            sleep(0.02)
+        if not ok:
+            raise SerialTransferError(f"pull {remote}: no PULL_OK from the DUT")
+        try:
+            data = base64.b64decode("".join(collected) or "")
+        except (ValueError, binascii.Error) as exc:
+            raise SerialTransferError(
+                f"pull {remote}: base64 rebuild failed ({exc})") from exc
+        if len(data) != total:
+            raise SerialTransferError(
+                f"pull size mismatch: DUT {total} bytes, "
+                f"received {len(data)}")
+        parent = os.path.dirname(os.path.abspath(local))
+        os.makedirs(parent, exist_ok=True)
+        with open(local, "wb") as fh:
+            fh.write(data)
+        if log is not None:
+            log(f"serial pull OK ({len(data)} bytes -> {local})")
+        return {"remote": remote, "local": local, "bytes": len(data)}
     finally:
         if raised:
             _switch_back(channel, console_baud, log, sleep, now)

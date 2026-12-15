@@ -12,7 +12,17 @@ The only headless shortcut: the final "FCT done." operator dialog is
 auto-answered (env._fct_message_dialog monkeypatched) - every other
 step runs for real.
 
-Usage: python scripts/run_frdm_fct.py [yaml_path]
+Usage: python scripts/run_frdm_fct.py [yaml_path] [--reboot]
+
+The console port is runtime-only (the YAML / station file only describe
+it), so the script picks it the way the SER tab does: `MTK_FCT_PORT`
+environment variable first, then the station file's `console[].params.port`,
+then the first enumerated serial port.  `--reboot` power-cycles the DUT so
+the Boot-wait row sees a real boot log.
+
+The whole 43-row plan takes ~8 minutes on a FRDM-IMX93 (5 of them are the
+1.2 MB asset deploy), so the watchdog defaults to one hour; override it
+with `MTK_FCT_WATCHDOG_S`.
 """
 from __future__ import annotations
 
@@ -23,16 +33,69 @@ import time
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
-YAML_PATH = sys.argv[1] if len(sys.argv) > 1 else \
-    "projects/FRDM-IMX93/FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev1.1.yaml"
+DEFAULT_YAML = ("projects/FRDM-IMX93/"
+                "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml")
+
+
+def _default_yaml() -> str:
+    """The release the project folder holds, newest first, Draft last."""
+    if (ROOT / DEFAULT_YAML).is_file():
+        return DEFAULT_YAML
+    folder = ROOT / "projects" / "FRDM-IMX93"
+    plans = sorted(folder.glob("*.yaml"), key=lambda p: p.stat().st_mtime,
+                   reverse=True) if folder.is_dir() else []
+    released = [p for p in plans if "Draft" not in p.name]
+    pick = (released or plans or [None])[0]
+    return str(pick.relative_to(ROOT)) if pick else DEFAULT_YAML
+
+
+_args = [a for a in sys.argv[1:] if not a.startswith("--")]
+YAML_PATH = _args[0] if _args else _default_yaml()
+STATION_FILE = ROOT / "config" / "Station_Equipment_config.yaml"
+WATCHDOG_S = float(os.environ.get("MTK_FCT_WATCHDOG_S") or 3600)
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from mtkgui import project_config
 from mtkgui.main_window import MainWindow
+
+
+def _wanted_port() -> str:
+    """The port named by the environment, else by the station file."""
+    env = str(os.environ.get("MTK_FCT_PORT") or "").strip()
+    if env:
+        return env
+    try:
+        import yaml
+        data = yaml.safe_load(STATION_FILE.read_text(encoding="utf-8"))
+        for entry in (data or {}).get("console") or []:
+            port = str((entry.get("params") or {}).get("port") or "").strip()
+            if port:
+                return port
+    except Exception:                     # noqa: BLE001 - optional file
+        pass
+    return ""
+
+
+def _pick_port(mc, key: str) -> str:
+    """Select the console port the way the SER tab does (runtime-only)."""
+    mc.refresh_ports()
+    combo = (mc.channels.get(key) or {}).get("port_combo")
+    if combo is None:
+        return ""
+    wanted = _wanted_port()
+    idx = combo.findData(wanted) if wanted else -1
+    if idx < 0 and combo.count():
+        idx = 0
+    if idx < 0:
+        return ""
+    combo.setCurrentIndex(idx)
+    mc._on_port_selected(key)
+    return str(combo.currentData() or "")
 
 
 def main() -> int:
@@ -57,23 +120,49 @@ def main() -> int:
                 else "yes" if k.startswith("MessageYesNo") else "go")
 
     page._fct_message_dialog = _auto_answer
+    # a full-plan report needs every row, so a failing row must not abort
+    # the sequence (same switch an operator unticks: Overall Flow ▸ Stop
+    # if failure)
+    page.stop_if_fail_cb.setChecked(False)
 
     started = time.time()
     results: dict = {}
     # host-side iperf3 server for the DUT bandwidth step (auto start/
-    # stop; one-shot server exits after the first test)
+    # stop; one-shot server exits after the first test).  ``iperf3`` is
+    # not on PATH on a stock Windows box - prefer the copy shipped in
+    # tools/iperf3, then MTK_IPERF3, then PATH.
+    iperf_bin = os.environ.get("MTK_IPERF3") or ""
+    if not iperf_bin:
+        bundled = (Path(__file__).resolve().parents[1]
+                   / "tools" / "iperf3" / "iperf3.exe")
+        iperf_bin = str(bundled) if bundled.exists() else "iperf3"
     iperf_srv = None
     try:
         iperf_srv = subprocess.Popen(
-            ["iperf3", "-s", "-1"], stdout=subprocess.DEVNULL,
+            [iperf_bin, "-s", "-1"], stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL)
-        print("[run] iperf3 server started (one-shot)")
+        print(f"[run] iperf3 server started ({iperf_bin})")
     except FileNotFoundError:
         print("[run] WARNING: iperf3 not found - bandwidth step will "
               "fail")
 
     def on_step_finished(idx, res):
-        name = page.fct_rows[idx] if idx < len(page.fct_rows) else "?"
+        # ``idx`` indexes the runner's flattened step list, which also
+        # holds the non-FCT steps (ICT skip, report), so it is NOT the row
+        # number - resolve the row through the step tuple instead of
+        # naming the row by ``fct_rows[idx]`` (off by one after the first
+        # non-FCT step).
+        name = "?"
+        try:
+            kind, *args = page._runner._run_steps[idx]
+            if kind == "fct" and args:
+                row = int(args[0])
+                name = page.fct_rows[row] if row < len(page.fct_rows) \
+                    else f"fct[{row}]"
+            else:
+                name = f"<{kind}>"
+        except Exception:
+            pass
         print(f"[step {idx}] {res.status.name:<8} {name}")
 
     # full EventLog mirror to stdout (identity + every command)
@@ -85,6 +174,12 @@ def main() -> int:
             print("[run] FAIL: no console channel")
             app.quit()
             return
+        port = _pick_port(mc, key)
+        if not port:
+            print("[run] FAIL: no serial port found (set MTK_FCT_PORT)")
+            app.quit()
+            return
+        print(f"[run] console port {port}")
         mc.open_channel(key)
         t0 = time.time()
         while not mc.channel_connected(key) and time.time() - t0 < 15:
@@ -97,25 +192,28 @@ def main() -> int:
             return
         print(f"[run] console {key} connected "
               f"({mc.channel_endpoint(key)})")
-        # reboot the DUT for a FRESH login sequence (--reboot flag);
-        # default: NO reboot - the login chain is tolerant of an
-        # already-open root session (final-prompt alternative match)
+        # --reboot: log in, send `reboot` and START THE RUN IMMEDIATELY.
+        # Row 2 (Boot wait) waits for `imx93frdm login:` in ITS OWN capture
+        # window, and the run clears the console at start - so waiting for
+        # the prompt here would consume the very line the row is looking
+        # for and the row would time out 60 s later.
         if "--reboot" in sys.argv:
-            mc.write_to_channel(key, b"reboot\n")
-            print("[run] reboot sent, waiting for 'login:' ...")
+            mc.write_to_channel(key, b"root\n")
             buf, t0 = b"", time.time()
-            while time.time() - t0 < 90:
-                buf += mc.get_read_buffer(key)
-                if b"login:" in buf:
-                    print(f"[run] login prompt after "
-                          f"{time.time()-t0:.0f}s")
-                    break
+            while time.time() - t0 < 20:
                 app.processEvents()
+                buf = mc.get_read_buffer(key)
+                if b"root@imx93frdm" in buf:
+                    break
                 time.sleep(0.2)
-            if b"login:" not in buf:
-                print("[run] FAIL: no 'login:' within 90s after reboot")
-                app.quit()
-                return
+            if b"root@imx93frdm" not in buf:
+                print("[run] WARN: no root prompt, rebooting anyway")
+            mc.write_to_channel(key, b"reboot\n")
+            print("[run] reboot sent; starting the run so row 2 sees the "
+                  "boot log")
+            time.sleep(1.0)
+            for _ in range(3):
+                app.processEvents()
         page._runner.step_finished.connect(on_step_finished)
 
         def on_finished(summary):
@@ -129,9 +227,10 @@ def main() -> int:
         page._runner.start(1)
 
     QTimer.singleShot(300, connect_and_run)
-    # watchdog: never run longer than 5 minutes
-    QTimer.singleShot(300_000, lambda: (print("[run] WATCHDOG timeout"),
-                                        app.exit(2)))
+    # watchdog: the 43-row plan needs ~8 minutes, so never cut it at 5
+    QTimer.singleShot(int(WATCHDOG_S * 1000),
+                      lambda: (print("[run] WATCHDOG timeout"),
+                               app.exit(2)))
     app.exec()
     elapsed = time.time() - started
     print(f"[run] elapsed {elapsed:.1f}s")

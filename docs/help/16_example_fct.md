@@ -275,7 +275,7 @@ With the factory stop policy on, the first FAIL aborts the run. Pressing
 | What you see | What it means | What to do |
 |---|---|---|
 | *DUT Report Still Rendering* — "The previous DUT report is still being generated" | the PDF/log render of the aborted run is still writing | wait for the report to finish, then press Run again |
-| *No Test Project* — "No YAML file is loaded" | the project was dropped after the report finished | **File ▸ Load Yaml…** the same plan, then press Run to continue from the breakpoint |
+| *No Test Project* — "No YAML file is loaded" | the workflow page has no loaded plan (`project_path` empty) — *Close Yaml* and a project switch both clear it | **File ▸ Load Yaml…** the same plan, then press Run to continue from the breakpoint |
 | the run just stops at the failing row with `Overall Result: FAIL` | *Stop if failure* is on and the row reported FAIL | untick **Stop if failure** in *Overall Flow* when you want the remaining rows to run and report |
 
 ## Bench evidence — the shipped plan on a real rack (2026-12-15)
@@ -287,45 +287,54 @@ rows drive the DUT's own interfaces through the console).
 | What the run reported | Value |
 |---|---|
 | Rows executed | 43 of 43 (ICT stage `EN` off, so it shows `Skip`) |
-| Verdicts | 32 `PASS` · 5 `Done` · 3 `FAIL` · 2 `Ignore` · 1 `WARN` |
-| FCT stage duration | 446.8 s (`Cycle Time 446.9 s`) |
-| Failing rows | `FAT: Ethernet ports`, `FAT: Wi-Fi`, `FAT: Bluetooth` |
+| Verdicts | 35 `PASS` · 3 `Done` · 2 `FAIL` · 2 `Ignore` · 1 `WARN` |
+| FCT stage duration | 415.7 s (`Cycle Time 415.9 s`) |
+| Failing rows | `FAT: Ethernet ports` (0.03 s), `FAT: Bluetooth` (1.20 s) |
 
-Those three failures are **rig gaps, not plan errors**: no Ethernet peer
-is cabled to the board, and the FAT suite's own Wi-Fi / Bluetooth checks
-run the module's internal self-test, which needs a known AP and a BT peer
-that this bench does not have — the FCT rows above them only proved the
-console scripts. With *Stop if failure* unticked the three failures
-report and the remaining 20 FAT items still run.
+Both failures are missing bench equipment, and the pulled `fat.log` says
+exactly why:
 
-The two pictures below are the case list of that run, scrolled to the top
-and to the bottom. Read the `Result` column against the row names — the
-durations are the row's own, so a read-out row shows the *suite item's*
-duration (`0.00 s` for a sysfs probe, `36.09 s` for the FAT suite).
+| Row | What the suite found |
+|---|---|
+| `FAT: Ethernet ports` | `eth0` present but `[LINK] eth0: N/A, duplex=None, link=no` — nothing cabled to it; `ethtool eth1` exits 75, so `eth1` is not there at all |
+| `FAT: Bluetooth` | `hci0` is up (`UP RUNNING PSCAN ISCAN`, name `FRDM-IMX93-DUT`) but the scan step cannot start discovery (`btmgmt find` → `Unable to start discovery. status 0x0d`) and counts 0 devices — no BT peer in range |
 
-![The FCT case list after a real run — rows 1–31](images/16_02_fct_case_list_top.png)
+Everything that touches the same silicon without a second device passes
+(`FAT: Ethernet throughput` 15.7 s, `FAT: Wi-Fi` 7.0 s), because those
+items only need the interface the run itself already brought up. With
+*Stop if failure* unticked the two failures report and the remaining FAT
+items still run — that is why the run ends with a full 43-row table
+instead of stopping at row 22.
 
-![The same list scrolled to the end — the FAT tail, the pull and the power-off](images/16_03_fct_case_list_tail.png)
+![The window right after the run finished — Overall Result, the stage table and the event log. (This capture loads the plan through the config API, so *Project File* reads `(none)`; a normal **File ▸ Load Yaml…** run shows the YAML path there.)](images/16_02_fct_run_finished.png)
+
+![The same run, case list scrolled back to the top — rows 4–15 with their verdicts](images/16_03_fct_case_list_top.png)
 
 What the numbers say:
 
 - Rows 1–7 are the bring-up chain and they cost most of the wall clock:
-  `Power On DUT` 1.9 s, `Boot wait for prompt` 23.5 s (a real reboot),
-  `Acquire root shell` 3.8 s, `Deploy test assets to DUT` **113.0 s** for
+  `Power On DUT` 1.9 s, `Boot wait for prompt` 23.1 s (a real reboot),
+  `Acquire root shell` 4.0 s, `Deploy test assets to DUT` **113.0 s** for
   four files including the 1.2 MB test zip, then `Load RF drivers`
   60.7 s (the row holds the capture window open to catch a late error).
-- The RF rows read real measurements: Wi-Fi RSSI **−34.0 dBm** against a
-  −70 dBm limit, ping loss **0.0 %**, iperf3 **246.9 Mbps** against a
-  100 Mbps limit, Bluetooth RSSI **−44 dBm** on `FRDM-IMX93-DUT`.
-- Row 15 (`FAT: Root privilege`) spent **36.1 s** running the whole
-  `fat.py` suite once; the 25 read-out rows under it then resolved in
-  hundredths of a second each, which is exactly the *one suite run, then
-  read-out* design described in Step 4.
+- The RF rows read real measurements, not echoes: Wi-Fi RSSI
+  **−34.0 dBm** against a −70 dBm limit, ping loss **0.0 %**, iperf3
+  **225.3 Mbps** against a 100 Mbps limit, Bluetooth RSSI **−52 dBm** on
+  `FRDM-IMX93-DUT`.
+- `FAT: Root privilege` spent **36.5 s** running the whole `fat.py` suite
+  once; the 25 read-out rows under it then resolved in hundredths of a
+  second each (`FAT: I2C bus` 0.00 s, `FAT: CAN` 0.00 s) — that is the
+  *one suite run, then read-out* design from Step 4, and it only works
+  because the Summary is cached for the whole run.
 - `FAT: diagnostics` shows `Ignore` with eleven `INFO` sub-items — a
   read-out row whose summary is informational, not a pass/fail test.
-- `Pull FAT log` took **49.5 s** (86 KB over the serial link) and
-  `Cleanup assets` 0.6 s; `Power Off DUT` is the operator gate, so it
-  waits for you rather than for the board.
+  `FAT: PDM capture` is `Ignore` too (no PDM microphone on this SKU), and
+  `FAT: dmesg warning scan` is `WARN` on 9 suspicious dmesg lines — a
+  WARN never fails the run.
+- `Pull FAT log` moved **86 341 B** of `/root/fat.log` over the console in
+  **17 s** (~5 KB/s — the console link, not the network, is the
+  bottleneck) and `Cleanup assets` 0.6 s; `Power Off DUT` is the operator
+  gate, so it waits for you rather than for the board.
 
 ## Summary — the FCT build loop
 

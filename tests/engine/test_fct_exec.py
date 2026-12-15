@@ -1005,21 +1005,27 @@ def test_explicit_dialog_step_pops_exactly_once():
 
 # ------------------------------------------------------ W3-1 serial pull
 class _PullChannel:
-    """Console stub that answers the PULL protocol with one chunk."""
+    """Console stub that answers the M246 PULL protocol chunk by chunk:
+    ``PULL_START <bytes> <chunks>``, then one ``PULL_CHUNK <seq> <b64>``
+    per ``G <seq>`` request, then ``PULL_OK <bytes>`` on ``Q``."""
 
     def __init__(self, payload: bytes = b"") -> None:
         self.payload = payload
         self.written: list = []
         self._lines: list = []
+        b64 = base64.b64encode(payload).decode()
+        self._chunks = [b64[i:i + 1000] for i in range(0, len(b64), 1000)]
 
     def write(self, text: str) -> None:
         self.written.append(text)
         if "PULL_START" in text and "$(" in text:      # the pull script
-            size = len(self.payload)
-            chunk = base64.b64encode(self.payload).decode()
-            self._lines.extend([f"PULL_START {size}",
-                                f"PULL_CHUNK 1 {chunk}",
-                                f"PULL_OK {size}"])
+            self._lines.append(f"PULL_START {len(self.payload)} "
+                               f"{len(self._chunks)}")
+        elif text.startswith("G "):
+            seq = int(text.split()[1])
+            self._lines.append(f"PULL_CHUNK {seq} {self._chunks[seq - 1]}")
+        elif text.startswith("Q"):
+            self._lines.append(f"PULL_OK {len(self.payload)}")
 
     def read_lines(self, max_lines: int = 200, timeout_s: float = 0.0) -> list:
         out = self._lines[:max_lines]

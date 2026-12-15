@@ -296,7 +296,28 @@ class SerialFctChannel:
 
     # ---------------------------------------------------------- internal
     def _open(self) -> None:
-        self._ser = self._serial_module.Serial(**self._cfg)
+        cfg = dict(self._cfg)
+        # M245: a DUT that stops draining its tty (a shell left in a
+        # heredoc, a full input queue) used to block ``write`` forever -
+        # the deploy row then hung with no log line at all.  A write
+        # timeout turns that into an explicit row error.
+        cfg.setdefault("write_timeout", 20.0)
+        try:
+            self._ser = self._serial_module.Serial(**cfg)
+        except (TypeError, ValueError):
+            cfg.pop("write_timeout", None)
+            self._ser = self._serial_module.Serial(**cfg)
+        # M245: the default 4 KB driver RX buffer overruns on a 4000-char
+        # PULL_CHUNK line that arrives at full line rate - the head of the
+        # line is dropped ("LL_CHUNK ..."), the reassembled base64 keeps a
+        # bad length and the pull dies with "Incorrect padding" (seen on
+        # the Windows bench with an 86 KB fat.log).  A bigger RX buffer
+        # keeps a 4 KB burst safe.  Windows-only API, hence the guard.
+        try:
+            self._ser.set_buffer_size(rx_size=131072)
+        except (AttributeError, NotImplementedError, ValueError,
+                OSError):
+            pass
 
     def _ensure_open(self) -> None:
         if self._ser is not None and self._ser.is_open:

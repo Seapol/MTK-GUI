@@ -249,38 +249,96 @@ def test_push_size_mismatch_is_an_explicit_failure(tmp_path):
     assert "size mismatch" in str(exc.value)
 
 
-def test_pull_is_host_paced_by_chunk_acks(tmp_path):
-    """M232: a 216 KB fat.log lost chunks on the line console.
+def test_pull_is_host_paced_by_chunk_requests(tmp_path):
+    """M246: an 86 KB fat.log lost its tail on the line console.
 
-    Pull now ACKs every chunk and the DUT blocks on its own tty
-    (`read -r _ack </dev/ttyLP0`) before emitting the next one, so the
-    console RX buffer cannot overflow.
+    The pull is now request driven: the host asks for chunk ``n``, checks
+    the length of the answer and asks again when the line came short, so
+    a console overrun costs one retry instead of a corrupt file.
     """
     clock = Clock()
     data = b"hello world " * 3800          # ~50 KB -> many chunks
     b64 = base64.b64encode(data).decode()
-    chunks = [b64[i:i + st.CHUNK_B64]
-              for i in range(0, len(b64), st.CHUNK_B64)]
+    chunks = [b64[i:i + st.PULL_CHUNK_B64]
+              for i in range(0, len(b64), st.PULL_CHUNK_B64)]
     assert len(chunks) >= 2
     ch = FakeChannel(clock)
 
     def script(m):
         assert "PULL_CHUNK" in m.string
-        assert "read -r _ack </dev/ttyLP0" in m.string
-        lines = [f"PULL_START {len(data)}"]
-        for i, chunk in enumerate(chunks, 1):
-            lines.append(f"PULL_CHUNK {i} {chunk}")
-        lines.append(f"PULL_OK {len(data)}")
-        return lines
+        assert "read -r c" in m.string          # waits for G <n> / Q
+        return [f"PULL_START {len(data)} {len(chunks)}"]
 
-    ch.responders = [(r"S=.*PULL_START", script)]
+    def chunk(m):
+        seq = int(m.group(1))
+        return [f"PULL_CHUNK {seq} {chunks[seq - 1]}"]
+
+    ch.responders = [
+        (r"S=.*PULL_START", script),
+        (r"^G (\d+)$", chunk),
+        (r"^Q$", lambda m: [f"PULL_OK {len(data)}"]),
+    ]
     dest = tmp_path / "out" / "hello.txt"
     result = st.pull_file(ch, "/root/hello.txt", str(dest),
                           sleep=clock.sleep, now=clock.now)
     assert dest.read_bytes() == data
     assert result["bytes"] == len(data)
-    acks = [w.strip() for w in ch.written if w.startswith("ACK ")]
-    assert acks == [f"ACK {i}" for i in range(1, len(chunks) + 1)]
+    asked = [w.strip() for w in ch.written if w.strip().startswith("G ")]
+    assert asked == [f"G {i}" for i in range(1, len(chunks) + 1)]
+
+
+def test_pull_asks_again_when_a_chunk_line_comes_short(tmp_path):
+    """M246: a truncated line (console overrun) is re-requested, not
+    accepted - the old stream protocol kept the short chunk and died in
+    ``base64.b64decode`` with "Incorrect padding"."""
+    clock = Clock()
+    data = b"x" * 3000
+    b64 = base64.b64encode(data).decode()
+    chunks = [b64[i:i + st.PULL_CHUNK_B64]
+              for i in range(0, len(b64), st.PULL_CHUNK_B64)]
+    ch = FakeChannel(clock)
+    seen = {"n": 0}
+
+    def script(m):
+        return [f"PULL_START {len(data)} {len(chunks)}"]
+
+    def chunk(m):
+        seq = int(m.group(1))
+        seen["n"] += 1
+        line = f"PULL_CHUNK {seq} {chunks[seq - 1]}"
+        if seq == 2 and seen["n"] < 4:      # first asks come back cut
+            return [line[:-24]]
+        return [line]
+
+    ch.responders = [
+        (r"S=.*PULL_START", script),
+        (r"^G (\d+)$", chunk),
+        (r"^Q$", lambda m: [f"PULL_OK {len(data)}"]),
+    ]
+    dest = tmp_path / "short" / "x.bin"
+    st.pull_file(ch, "/root/x.bin", str(dest),
+                 sleep=clock.sleep, now=clock.now, log=lambda s: None)
+    assert dest.read_bytes() == data
+
+
+def test_pull_gives_up_on_a_permanently_short_chunk(tmp_path):
+    """M246: a chunk that never arrives complete is an explicit error."""
+    clock = Clock()
+    ch = FakeChannel(clock)
+
+    def script(m):
+        return ["PULL_START 40 1"]
+
+    def chunk(m):
+        return ["PULL_CHUNK 1 abc"]         # 3 of 56 chars, forever
+
+    ch.responders = [
+        (r"S=.*PULL_START", script),
+        (r"^G (\d+)$", chunk),
+    ]
+    with pytest.raises(st.SerialTransferError):
+        st.pull_file(ch, "/root/y.bin", str(tmp_path / "y.bin"),
+                     sleep=clock.sleep, now=clock.now)
 
 
 # ---------------------------------------------------------------------------

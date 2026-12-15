@@ -25,6 +25,26 @@ from mtkgui.drivers.base import MeasurementResult, Status
 from mtkgui.drivers.errors import InstrumentIOError, InstrumentTimeoutError
 
 
+def _decode(raw: bytes | None) -> str:
+    """Decode a host tool's output without ever raising.
+
+    ``subprocess`` in text mode decodes with the locale encoding, which on
+    a Chinese Windows install is GBK while Python may be in UTF-8 mode -
+    the reader thread then dies with ``UnicodeDecodeError`` and the row
+    loses the tool's message (seen on the bench with ``netsh``).  Decode
+    as UTF-8 first, fall back to the ANSI code page, then to a lossy
+    UTF-8 decode so the message always reaches the Event Log.
+    """
+    if not raw:
+        return ""
+    for encoding in ("utf-8", "mbcs", "gbk"):
+        try:
+            return raw.decode(encoding)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
 @dataclass
 class CommandOutcome:
     """Result of one executed command line tool invocation.
@@ -91,7 +111,7 @@ class SubprocessExecutor(CommandExecutor):
         """
         try:
             proc = subprocess.run(
-                command, capture_output=True, text=True,
+                command, capture_output=True, text=False,
                 timeout=max(0.1, float(timeout_s)), check=False)
         except subprocess.TimeoutExpired as exc:
             raise InstrumentTimeoutError(
@@ -102,7 +122,7 @@ class SubprocessExecutor(CommandExecutor):
                 f"cannot execute {command[0]!r}: {exc}") from exc
         return CommandOutcome(
             command=list(command), returncode=proc.returncode,
-            stdout=proc.stdout or "", stderr=proc.stderr or "")
+            stdout=_decode(proc.stdout), stderr=_decode(proc.stderr))
 
 
 class ScriptedExecutor(CommandExecutor):

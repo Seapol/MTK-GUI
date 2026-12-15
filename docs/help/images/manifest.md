@@ -82,8 +82,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 15. Example Build of ICT Test Case | 15_04_parse_result.png | parse result |
 | 15. Example Build of ICT Test Case | 15_05_build_ict.png | node 05 sequence |
 | 16. Example Build of FCT Test Case | 16_01_fct_sequence.png | node 06 sequence |
-| 16. Example Build of FCT Test Case | 16_02_fct_case_list_top.png | case list after a real 43-row bench run, rows 1-31 |
-| 16. Example Build of FCT Test Case | 16_03_fct_case_list_tail.png | the same list scrolled to the FAT tail and the power-off |
+| 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | window right after a real 43-row bench run — Overall Result, stage table, event log |
+| 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | the same run, case list scrolled to the top, rows 4-15 with verdicts |
 | 16. Example Build of FCT Test Case | 32_example_fct_plan.png | FCT plan on the Test Work Flow page |
 | 19. SharePoint & Bitbucket | 20_sharepoint_upload_dialog.png | SharePoint upload dialog |
 | 19. SharePoint & Bitbucket | 21_sharepoint_signin.png | SharePoint sign-in dialog |

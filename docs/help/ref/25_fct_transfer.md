@@ -103,6 +103,21 @@ A completed copy is a PASS. A copy that fails because the DUT side did
 not send it is a FAIL. A serial channel that is not bound is an ERROR —
 it never falls back to another medium.
 
+**How it moves the bytes**
+
+The payload is not streamed: the DUT folds the file into fixed-width
+base64 lines under `/root/.mtk_pull.b64`, and the host asks for one chunk
+at a time (`G <n>` on the console, `Q` to drop the fold again). Each
+answer has to carry the expected character count or it is re-requested,
+three times, before the row gives up. Two consequences you can see on a
+bench:
+
+- Throughput is bounded by the console link, not by the network — an
+  86 KB `fat.log` takes about 17 s at 115200 baud.
+- A pull that suddenly reports a size mismatch is almost always line
+  noise on the console (a dropped character), which is why the chunk is
+  retried instead of the whole file.
+
 **Failure you will actually see**
 
 The row is an ERROR when no serial console is bound, a FAIL when the
