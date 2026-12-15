@@ -267,22 +267,43 @@ iperf3.exe -s -D
 serial channel, then deletes the remote copy. Without the DUT serial
 console bound, the row is an ERROR — it never falls back to Wi-Fi.
 
-### 5. Two gates between "failed row" and "Continue Run"
+### 5. The gates in front of Run (and Continue Run)
 
-With the factory stop policy on, the first FAIL aborts the run. Pressing
-**Run** again (= Continue Run) right away is refused:
+`Run` is a gated button, and every gate has its own dialog. They fire in
+this order, so the first one you see is the one that is actually blocking:
 
-| What you see | What it means | What to do |
-|---|---|---|
-| *DUT Report Still Rendering* — "The previous DUT report is still being generated" | the PDF/log render of the aborted run is still writing | wait for the report to finish, then press Run again |
-| *No Test Project* — "No YAML file is loaded" | the workflow page has no loaded plan (`project_path` empty) — *Close Yaml* and a project switch both clear it | **File ▸ Load Yaml…** the same plan, then press Run to continue from the breakpoint |
-| the run just stops at the failing row with `Overall Result: FAIL` | *Stop if failure* is on and the row reported FAIL | untick **Stop if failure** in *Overall Flow* when you want the remaining rows to run and report |
+| Order | What you see | What it means | What to do |
+|---|---|---|---|
+| 1 | *Station Requirements* | a plan row needs a station resource (channel, port, instrument) that the station does not declare | fix the station file or the row's channel in the step editor |
+| 2 | *DUT Report Still Rendering* | the previous run's PDF/log render is still writing | wait for it to finish, then press Run |
+| 3 | *No Test Project* — "No YAML file is loaded" | the workflow page holds no plan (`project_path` empty) | **File ▸ Load Yaml…** the same plan |
+| 4 | *Plan Not Released* | the YAML is a Draft (`plan.kind` is not `release`), or it says `release` with `locked: false` | **Yaml Build · 07** → required nodes VALID · LOCKED → **Release** |
+| 5 | *No Available Tests* | both stages are disabled in *Overall Flow* | enable the stage you want to run |
+
+Gate 3 is the one people hit after an interruption, and only four actions
+empty `project_path` — an aborted run, *Stop* and the report render never
+do:
+
+- **File ▸ Close Yaml** (the confirm dialog);
+- loading another plan, which auto-closes the previous one first;
+- switching the account from Supervisor to Operator, which closes the
+  project and logs *"Account switched to Operator — current project
+  closed"*;
+- **Import ICT Workbook**, which also resets to the factory state.
+
+If none of those happened and you still get gate 3, the plan file failed
+to load — check the *Event Log* for the load error before re-loading.
 
 ## Bench evidence — the shipped plan on a real rack (2026-12-15)
 
-The plan was run unchanged on a Windows 11 bench: FRDM-IMX93 on `COM4`
-@ 115200, iperf3 server on the host, no extra Wi-Fi/BT dongles (the RF
-rows drive the DUT's own interfaces through the console).
+The plan was run on a Windows 11 bench: FRDM-IMX93 on `COM4` @ 115200,
+iperf3 server on the host, no extra Wi-Fi/BT dongles (the RF rows drive
+the DUT's own interfaces through the console). The figures below come from
+the same `MainWindow` and `TestRunner` the operator uses, captured by a
+bench harness that loads the plan through the config API — which is why
+*Project File* reads `(none)` while 43 rows ran. Run through **File ▸ Load
+Yaml…** and the field shows the file name; the plan also has to be a
+release before gate 4 lets the button through.
 
 | What the run reported | Value |
 |---|---|
@@ -310,7 +331,7 @@ items only need the interface the run itself already brought up. With
 items still run — that is why the run ends with a full 43-row table
 instead of stopping at row 22.
 
-![The window right after the run finished — Overall Result, the stage table and the event log. (This capture loads the plan through the config API, so *Project File* reads `(none)`; a normal **File ▸ Load Yaml…** run shows the YAML path there.)](images/16_02_fct_run_finished.png)
+![The window right after the run finished — Overall Result, the stage table and the event log](images/16_02_fct_run_finished.png)
 
 ![The same run, case list scrolled back to the top — rows 4–15 with their verdicts](images/16_03_fct_case_list_top.png)
 

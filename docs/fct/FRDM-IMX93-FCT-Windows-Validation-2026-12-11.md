@@ -1,7 +1,7 @@
 # FRDM-IMX93 FCT-only — Windows Real-Machine Validation
 
 Date: 2026-12-11 (Asia/Shanghai)
-Host: `DLRM9K3` (Windows 11, source tree `C:\Github Repos\MTK-GUI`, `pythonw.exe` from `.venv`)
+Host: `DEMO-PC` (Windows 11, source tree `C:\Github Repos\MTK-GUI`, `pythonw.exe` from `.venv`)
 DUT: FRDM-IMX93, `FRDM-IMX93-1104`, console `COM4` (CH342 channel A, 115200 8N1)
 YAML under test: `C:\Users\Admin\mtk-m138\examples\fct_frdm_imx93\FRDM-IMX93_96411_EVT-(Proto-1)_rev_1.4.0.yaml` (legacy Draft, no `plan` header)
 Driver used for GUI automation: `C:\Users\Admin\AppData\Local\Temp\mtk_fct_drive.py`
@@ -23,7 +23,7 @@ The Windows host, Station config, COM4 console, root shell, kernel check, RF-dri
 - GUI Event Log on startup:
 
 ```
-Station config loaded: STN-DLRM9K3 @ DLRM9K3, 3 instruments
+Station config loaded: STN-DEMO-01 @ DEMO-PC, 3 instruments
 ```
 
 - COM4 opened successfully; DUT login prompt `imx93frdm login:` and root shell `root@imx93frdm:~#` were both observed.
@@ -191,7 +191,7 @@ The existing walkthrough `docs/walkthrough/FCT-only-FRDM-IMX93.md` describes a *
 4. Replace hard-coded `192.168.71.8` with the runtime host IP / Station Resource value.
 5. Remove the 99,999 ms clamp and fix the `Load RF drivers` capture boundary.
 6. Decide the FAT HDMI interaction (enable prompt or parse the FAT JSON), then re-run FAT.
-7. Re-run the full FCT-only sequence on `DLRM9K3` and attach the PASS PDF.
+7. Re-run the full FCT-only sequence on `DEMO-PC` and attach the PASS PDF.
 
 ## 6. Evidence index
 

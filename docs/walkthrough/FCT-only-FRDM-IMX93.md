@@ -156,7 +156,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_fct_only_plan.py
 
 ## 9. 接上真机后的收口（2026-12-11）
 
-41 条在 Windows 真机 `DLRM9K3` + FRDM-IMX93-1104 上跑到末行。这一轮只改了两处 YAML；其余问题都在引擎侧，YAML 不动。
+41 条在 Windows 真机 `DEMO-PC` + FRDM-IMX93-1104 上跑到末行。这一轮只改了两处 YAML；其余问题都在引擎侧，YAML 不动。
 
 ### 9.1 YAML 改了两处
 

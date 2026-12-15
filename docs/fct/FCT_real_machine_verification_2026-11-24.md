@@ -9,7 +9,7 @@ DUT console: COM4 (USB-Enhanced-SERIAL-A CH342), root shell `root@imx93frdm`
 
 | Item | Value |
 |---|---|
-| Host | Windows 11, `DLRM9K3`, wired + WLAN (Intel AX201, connected to `ChinaNet-4zEc-5G`, `192.168.71.8/24`) |
+| Host | Windows 11, `DEMO-PC`, wired + WLAN (Intel AX201, connected to `ChinaNet-4zEc-5G`, `192.168.71.8/24`) |
 | AP | `192.168.71.1` (ChinaNet-4zEc-5G) |
 | DUT | FRDM-IMX93 i.MX93 EVT (Proto-1), Wi-Fi `mlan0` → `192.168.71.12/24`, RSSI −27 dBm |
 | iPerf3 server | host, `iperf3.exe -s -B 0.0.0.0 -p 5201` (listening, PID seen 3428) |
