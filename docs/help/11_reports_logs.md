@@ -150,9 +150,9 @@ while nothing is saved.
 - `dut.json` records the run identity and the `PASS` / `FAIL` /
   `ERROR` verdict; `console.log` is the full UTF-8 transcript of the
   run.
-- There is no `DUT Report` folder any more: every artefact of a run
-  lands in its `runs/<run-id>` folder. A saved `DUT Report` setting is
-  read as `runs`.
+- Every artefact of a run lands in its own `<reports root>/<PROJECT>/runs/<run-id>`
+  folder. `Report > DUT Report` opens that `runs` root, and a saved setting that
+  still says `DUT Report` is read as `runs` (`report_paths.py`).
 - The Event Log is not part of the report tree: it lives under
   `<station root>/logs/event/event_<PROJECT>_<ts>.log` so a package
   upgrade never touches it.

@@ -53,7 +53,7 @@ Every entry follows the same structure: **Symptom** → possible **Cause** →
   2. If it repeats: check the rails capture window against the
      sequence delays and widen the capture window.
   3. Re-run and verify the CSV appears under
-     `reports/<PROJECT>/DUT Report/`.
+     `reports/<PROJECT>/runs/`.
 
 ## Q4: "Connect failed" on a console port
 
@@ -254,5 +254,5 @@ shell once during bench setup.
 - Check `11_reports_logs.md` for the exact log/CSV locations.
 - Check `12_audit_security.md` for role and credential questions.
 - Collect the event log lines around the failure (filter by `ERROR`)
-  and attach them — with the CSV from the project's `DUT Report`
-  folder — to your support request.
+  and attach them - with the CSV from the run folder
+  `reports/<PROJECT>/runs/<run-id>/` - to your support request.

@@ -67,7 +67,7 @@ progress.
 | **Auto-SN (virtual serial, +1 per run)** | per key `run_policy_auto_sn` | checkable; disables the four Product Information fields and fills them virtually on every Run (defaults + an auto-incrementing serial) |
 | **Serial Number Format Check...** | per key `sn_format_check` | serial rule editor (`prefix` + digit count, either part may stay empty = that part is not checked), applied by the pre-test check before every run |
 | **Virtual Fault Injection...** | Supervisor + Virtual mode | fault-injection configuration (Virtual Test Fail Ratio 0-100 %, Virtual Equipment Error 0-100 %); disabled everywhere else |
-| **Report Folders…** | Supervisor only | reports root + the two sub-folder names, default the station `work` folder plus `DUT Report` / `Event Report`; saved to `work/report_paths.json`, which survives a package upgrade; `MTKGUI_REPORT_HOME` supplies the root only while nothing is saved; resolved paths preview live |
+| **Report Folders…** | Supervisor only | the reports root plus the run-folder and event-folder names (default `runs` / `event`); saved to `work/report_paths.json`, which survives a package upgrade; `MTKGUI_REPORT_HOME` supplies the root only while nothing is saved; resolved paths preview live |
 | **Event Log** ▸ | Operators get `Simplified` only | `Simplified` hides the chatty DEBUG lines, `Detailed` shows every event with its timestamp; applies immediately and is remembered for the next login; the session auto-save file always records every line regardless of the level |
 
 Reports live under `<root>/<PROJECT>/`, one tree per project; the project
@@ -109,7 +109,7 @@ are in [Test Work Flow](04_test_workflow.md#run-control).
 
 | Entry | Shortcut | What it does |
 |---|---|---|
-| **DUT Report** | Ctrl+Shift+D | opens the folder where the automatic DUT reports (PDF + MES CSV) land - `<reports root>/DUT Report`; the PDF itself is written by the run, see [Reports & Logs](11_reports_logs.md) |
+| **DUT Report** | Ctrl+Shift+D | opens the folder where the automatic DUT reports (PDF + MES CSV) land - `<reports root>/<PROJECT>/runs`; a saved `DUT Report` value is read as `runs`. The PDF is written by the run, see [Reports & Logs](11_reports_logs.md) |
 | **Event Log Folder…** | Ctrl+Shift+E | opens the folder holding the session `event_*.log` files |
 | **Statistics** | Ctrl+Shift+T | the quality statistics dashboard (Yield, cycle time, UPH/UPD, CpK, error ranking) over day / week / month / year / batch |
 | **SharePoint Upload…** | - | Supervisor only: site link, local folder, real-time sync vs timestamped packaged upload, **Connect & Sign in...** for the real tenant session (embedded login, MFA included, no password stored), Test Connection probing reachability and write permission; Virtual mode uses the fake transport. The upload also runs by itself at three moments - at the end of a run, when the dialog opens, and once at startup for whatever the previous session left pending ([Publishing Results](19_sharepoint_and_bitbucket.md)) |

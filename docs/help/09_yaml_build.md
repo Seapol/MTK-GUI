@@ -79,6 +79,10 @@ lives in `state/yamlbuild_state.json`, not in `config/`.
 
 - **The read-only YAML preview** - the model as it will be written, updated as
   nodes lock. Use it to see the effect of a change before releasing.
+- **The Channel Allocation card** - the console / SSH channel and rail budget
+  the plan will claim, drawn from the station file:
+
+![Channel Allocation card](images/05_channel_allocation.png)
 - **The save buttons on node 07** - the only place a release is produced.
 - **The Review findings** - validation output listed under the preview on node
   07, each naming the node that has to fix it.
