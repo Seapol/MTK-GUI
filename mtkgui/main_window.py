@@ -2204,9 +2204,11 @@ class MainWindow(QMainWindow):
     def _show_virtual_notice(self):
         """One-shot Virtual-mode notice (fixed wording, closable)."""
         import os
-        if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
-            # headless runs (smoke / CI) have no user to acknowledge a
-            # modal dialog - the Event-Log entry carries the notice
+        if (os.environ.get("QT_QPA_PLATFORM") == "offscreen"
+                or os.environ.get("MTKGUI_NO_MODAL_NOTICE") == "1"):
+            # headless runs (smoke / CI) and the screenshot run have no
+            # user to acknowledge a modal dialog - the Event-Log entry
+            # carries the notice
             self._append_event_log(
                 "[Virtual] only ICT instrument measurements are "
                 "simulated; FCT always runs on real hardware")

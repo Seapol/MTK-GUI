@@ -223,3 +223,26 @@ def test_reference_anchors_render_as_ids():
         "see [power on](ref/22_fct_operation.md#fct-operation-power_on)")
     assert ('href="mtkgui-help://22_fct_operation.html#fct-operation-power_on"'
             in link)
+
+
+def test_virtual_notice_skips_modal_for_the_screenshot_run(monkeypatch):
+    """M253: the screenshot run needs a real platform (``windows``) for
+    correct CJK glyphs, which skipped the offscreen guard and blocked on
+    the one-shot Virtual notice.  ``MTKGUI_NO_MODAL_NOTICE=1`` must take
+    the Event-Log path instead of opening a modal dialog."""
+    from PySide6.QtWidgets import QMessageBox
+
+    import mtkgui.main_window as mw
+
+    calls: list = []
+    monkeypatch.setenv("QT_QPA_PLATFORM", "windows")
+    monkeypatch.setenv("MTKGUI_NO_MODAL_NOTICE", "1")
+    monkeypatch.setattr(QMessageBox, "information",
+                        lambda *a, **k: calls.append(a))
+
+    class Fake:
+        _append_event_log = lambda self, msg: calls.append(msg)
+
+    mw.MainWindow._show_virtual_notice(Fake())
+    assert calls and isinstance(calls[0], str)
+    assert "[Virtual]" in calls[0]

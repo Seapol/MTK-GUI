@@ -131,3 +131,32 @@ def test_one_help_button_per_page():
              if w.objectName() == HELP_BUTTON_NAME]
     assert len(found) == 1
     page.deleteLater()
+
+
+def test_every_help_entry_call_site_uses_a_registered_topic():
+    """M253: the button mapping is only as good as the topic strings at the
+    call sites, so read them out of the source and check every one."""
+    import re
+    from pathlib import Path
+
+    import mtkgui
+
+    root = Path(mtkgui.__file__).parent
+    pattern = re.compile(r'help_entry\(\s*self\s*,\s*"([^"]+)"')
+    found: dict[str, list[str]] = {}
+    for path in root.rglob("*.py"):
+        for topic in pattern.findall(path.read_text(encoding="utf-8")):
+            found.setdefault(topic, []).append(path.name)
+    assert found, "no help_entry call site found - did the API change?"
+    for topic, files in found.items():
+        assert topic in hc.HELP_TOPICS, f"{topic} ({files}) is not a chapter key"
+    # the six module pages this milestone added, plus the two extras
+    assert {"test_workflow", "yaml_build", "reports_logs", "audit_security",
+            "case_editor_config"} <= set(found)
+
+
+def test_every_wizard_node_topic_exists():
+    """Each node panel key must resolve to its own steps/ page."""
+    for key, name in hc.STEP_TOPICS.items():
+        assert (HELP_ROOT / name).exists(), key
+    assert len(hc.STEP_TOPICS) == 7

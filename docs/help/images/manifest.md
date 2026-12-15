@@ -3,25 +3,44 @@
 Every image under `docs/help/images` appears here exactly once, and every
 row resolves to a file (enforced by `tests/docs/test_help_images.py`).
 
-How the shots are produced: **`QWidget.grab()` only** — never a desktop
-capture, so the desktop, the task bar, other windows and the mouse cursor
-can never enter a picture. `scripts/capture_screens.py` builds the real
-window offscreen, loads the bundled example plans
-(`examples/ict_96624`, `examples/fct_frdm_imx93`), and grabs:
+How the shots are produced: **`QWidget.grab()` only** - never a desktop
+capture, so the desktop, the task bar, other windows and the mouse cursor can
+never enter a picture. `scripts/capture_screens.py` builds the real window,
+loads the bundled example plans (`examples/ict_96624`,
+`examples/fct_frdm_imx93`) and grabs:
 
 - page shots from a 2640 × 1800 window, saved at 2400 × 950, Ocean theme,
   100 % scaling;
 - dialog and panel shots at the widget's own size hint (980 × 860 for an
   instrument dialog, 1200 × 1000 for a node panel).
 
-There is no hand-editing, no mock-up and no blurring. A shot that would
-need retouching is regenerated instead. Because the window is built
-offscreen, no real station ID, serial number, path or user name can
-appear; the values shown come from the example plans.
+There is no hand-editing, no mock-up and no blurring. A shot that would need
+retouching is regenerated instead. Every value in a picture comes from the
+example plans or from the station file; nothing is typed in for the camera.
+
+The current set was taken on the **Windows bench PC** with
+`QT_QPA_PLATFORM=windows`, from a station root `C:\MTK\app` with its sibling
+`C:\MTK\work`, so the rendering, the fonts and the paths are the ones a
+customer sees - the earlier offscreen set rendered every CJK glyph as a box on
+Windows. The station identity is desensitised before the run
+(`station.id: STN-DEMO-01`, `host: demo-station`); no serial number, user name or
+personal path is in any picture.
+
+The station on that bench was in **Virtual** mode, so the ICT table in
+`02_test_workflow.png` shows real simulated measurements (`59.63 Ω`, `Virtual
+PASS`) and the rails chart shows a real captured waveform watermarked
+`ACTUAL DATA (simulated)`. FCT was not run on hardware for these shots: the FCT
+plans appear loaded and `Pending`, which is what a reviewer sees before a run.
 
 Regenerate everything (then run `pytest tests/docs`):
 
 ```bash
+# Windows bench set (fonts, paths and DPI as the customer sees them)
+set MTKGUI_NO_MODAL_NOTICE=1
+set QT_QPA_PLATFORM=windows
+.venv\Scripts\python.exe -u scripts\capture_screens.py --examples --panels
+
+# or headless (CI, macOS): every CJK glyph may render as a box on Windows
 QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples --panels
 ```
 

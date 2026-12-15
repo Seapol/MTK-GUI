@@ -42,6 +42,14 @@ GUI head: **`4b2f859` (M252d) - 2026-12-15**. Everything up to it is on
 runs the same test logic. This log itself rides one docs-only commit
 after that head (a commit hash cannot name its own commit).
 
+- `M253` - the whole picture set was retaken on the **Windows bench PC**
+  with `QT_QPA_PLATFORM=windows`: the offscreen set rendered every CJK
+  glyph as a box on Windows, and a Virtual run now fills the ICT table
+  with real simulated measurements and a real rails waveform. The capture
+  run needs a real platform, so the Virtual notice skips its modal under
+  `MTKGUI_NO_MODAL_NOTICE=1` (`mtkgui/main_window.py`, guard in
+  `tests/gui/test_help_content.py`), and the station identity is
+  desensitised to `STN-DEMO-01`.
 - `M252d` - the seven node pages were re-entered with the page they
   describe: the blank line between every hard-wrapped line made each
   sentence its own paragraph, and a relative `*.md` link rendered as
