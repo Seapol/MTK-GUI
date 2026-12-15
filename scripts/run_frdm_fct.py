@@ -159,6 +159,9 @@ def main() -> int:
                 row = int(args[0])
                 name = page.fct_rows[row] if row < len(page.fct_rows) \
                     else f"fct[{row}]"
+            elif kind == "stage":
+                # the stage gate row: ("stage", 0/1) = ICT / FCT
+                name = "stage " + ("ICT" if int(args[0]) == 0 else "FCT")
             else:
                 name = f"<{kind}>"
         except Exception:

@@ -291,6 +291,10 @@ rows drive the DUT's own interfaces through the console).
 | FCT stage duration | 415.7 s (`Cycle Time 415.9 s`) |
 | Failing rows | `FAT: Ethernet ports` (0.03 s), `FAT: Bluetooth` (1.20 s) |
 
+Row times move a few percent between runs (a second run of the same plan
+finished in 407.6 s): the boot log, the Wi-Fi association and the iperf3
+sample all vary. Read them as typical values, not as a contract.
+
 Both failures are missing bench equipment, and the pulled `fat.log` says
 exactly why:
 
