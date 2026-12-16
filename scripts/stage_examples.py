@@ -15,6 +15,10 @@ import sys
 from pathlib import Path
 
 ICT_RELEASE = "S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml"
+ICT_96317_RELEASE = (
+    "FRDM-IMXRT700_96317_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml")
+ICT_97122_RELEASE = (
+    "X-RING-OPTIC-ETH_97122_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml")
 FCT_RELEASE = "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml"
 
 #: runtime junk that must never be shipped
@@ -26,6 +30,16 @@ JUNK_FILES = ("fat_result.json", "fat.log", ".DS_Store")
 ICT_DESIGN = (
     "NET-96624_A.net", "BoM-750-96624.xlsx", "SPF-96624_A.pdf",
     "94936_X-S32N79-RDB_SPREADSHEET_RevB2.xlsx", "MTK_ICT_96624_revA.xlsx",
+)
+ICT_96317_DESIGN = (
+    "NET-96317_A.net", "BOM-750-96317.xlsx", "SPF-96317_a.pdf",
+    "96317_FRDM-IMXRT700_SPREADSHEET_revA_for production(1).xlsx",
+    "MTK_ICT_96317_revC.xlsx",
+)
+ICT_97122_DESIGN = (
+    "NET-97122_A.net", "BOM-750-97122.xlsx", "spf-97122_A.pdf",
+    "97122_X-RING-OPTIC-ETH_SPREADSHEET_revA2.xlsx",
+    "MTK_ICT_97122_revA.xlsx",
 )
 DESIGN_FILES = {
     "29420": ("BOM-750-29420.xlsx", "NET-29420_H.net", "SPF-29420_H1.pdf"),
@@ -43,12 +57,18 @@ DESIGN_FILES = {
 REQUIRED = (
     f"ict_96624/{ICT_RELEASE}",
     "ict_96624/sample_output",
+    f"ict_96317/{ICT_96317_RELEASE}",
+    "ict_96317/README.md",
+    f"ict_97122/{ICT_97122_RELEASE}",
+    "ict_97122/README.md",
     f"fct_frdm_imx93/{FCT_RELEASE}",
     "fct_frdm_imx93/assets",
     "fct_frdm_imx93/README.md",
     "README.md",
     "design_files/README.md",
 ) + tuple(f"ict_96624/{name}" for name in ICT_DESIGN) + tuple(
+    f"ict_96317/{name}" for name in ICT_96317_DESIGN) + tuple(
+    f"ict_97122/{name}" for name in ICT_97122_DESIGN) + tuple(
     f"design_files/{key}/{name}"
     for key, names in DESIGN_FILES.items() for name in names)
 

@@ -49,6 +49,18 @@ from mtkgui.gui.yamlbuild.mtk_sheet_writer import (  # noqa: E402
 from mtkgui.gui.yamlbuild.parse_nets_v2 import (  # noqa: E402
     collapse_route_a,
 )
+from mtkgui.gui.yamlbuild.ict_sequence_v2 import (  # noqa: E402
+    generate_sequence as generate_ict_v2,
+    to_engine_cases,
+)
+from mtkgui.gui.yamlbuild.station_resource import (  # noqa: E402
+    ClockRow,
+    PowerRow,
+    RailRow,
+    RailsConfig,
+    StationResource,
+    parse_station_resource,
+)
 from mtkgui.gui.yamlbuild.wizard_shell import (  # noqa: E402
     _parsed_nets_dict,
 )
@@ -56,6 +68,8 @@ from mtkgui.ict.netparse import parse_testable_nets  # noqa: E402
 from mtkgui.ict.netparse.parser import parse_nets_file  # noqa: E402
 
 ICT_DIR = ROOT / "examples" / "ict_96624"
+ICT_96317_DIR = ROOT / "examples" / "ict_96317"
+ICT_97122_DIR = ROOT / "examples" / "ict_97122"
 FCT_DIR = ROOT / "examples" / "fct_frdm_imx93"
 DESIGN_DIR = ROOT / "examples" / "design_files"
 
@@ -75,6 +89,20 @@ FCT_IDENTITY = {
     "hw_version": "Rev A",
     "sw_version": "Rev A",
 }
+ICT_96317_IDENTITY = {
+    "part_number": "FRDM-IMXRT700",
+    "product_id": "96317",
+    "batch": "EVT (Proto-1)",
+    "hw_version": "Rev A",
+    "sw_version": "Rev A",
+}
+ICT_97122_IDENTITY = {
+    "part_number": "X-RING-OPTIC-ETH",
+    "product_id": "97122",
+    "batch": "EVT (Proto-1)",
+    "hw_version": "A",
+    "sw_version": "A",
+}
 PLAN_VERSION = "1.0.0"
 
 #: the design files shipped flat beside the ICT release
@@ -82,6 +110,14 @@ ICT_DESIGN_FILES = ("NET-96624_A.net", "BoM-750-96624.xlsx",
                     "SPF-96624_A.pdf",
                     "94936_X-S32N79-RDB_SPREADSHEET_RevB2.xlsx",
                     "MTK_ICT_96624_revA.xlsx")
+ICT_96317_DESIGN_FILES = (
+    "NET-96317_A.net", "BOM-750-96317.xlsx", "SPF-96317_a.pdf",
+    "96317_FRDM-IMXRT700_SPREADSHEET_revA_for production(1).xlsx",
+    "MTK_ICT_96317_revC.xlsx")
+ICT_97122_DESIGN_FILES = (
+    "NET-97122_A.net", "BOM-750-97122.xlsx", "spf-97122_A.pdf",
+    "97122_X-RING-OPTIC-ETH_SPREADSHEET_revA2.xlsx",
+    "MTK_ICT_97122_revA.xlsx")
 
 #: item 5: the other projects' design files (copied verbatim)
 DESIGN_FILES = {
@@ -335,6 +371,268 @@ def build_ict_example() -> Path:
     return publish.publish(model, "release", ICT_DIR)
 
 
+
+# ------------------------------------------------- newer ICT examples (96317 / 97122)
+def _copy_example_design_files(key: str, dest_dir: Path,
+                               names: tuple[str, ...]) -> list[Path]:
+    """Copy the four source design files flat beside the release."""
+    source = _source_dir(key)
+    return [_copy_file(source / name, dest_dir) for name in names[:4]]
+
+
+def _design_input_params(identity: dict, files: tuple[str, ...]) -> dict:
+    return {
+        **identity,
+        "ict_block_enabled": "true",
+        "fct_block_enabled": "false",
+        "ict_route": "files",
+        "net_file": files[0],
+        "bom_file": files[1],
+        "spf_file": files[2],
+        "ict_excel_file": files[3],
+        "ict_mtk_sheet_file": files[4],
+    }
+
+
+def _parsed_payload(model: YamlBuildModel, net_path: Path) -> dict:
+    result = parse_nets_file(str(net_path))
+    parsed = _parsed_nets_dict(collapse_route_a(result))
+    model.set_parsed_nets(parsed)
+    model.imported["net"] = {
+        "file": net_path.name,
+        "raw": net_path.read_text(encoding="utf-8", errors="replace")}
+    model.imported["testable_nets"] = _testable(result)
+    return parsed
+
+
+def _station_power_channel(raw: str) -> str:
+    """Node-02 allocation spelling -> node-04 ``daqm908a_N:ch``."""
+    import re
+    match = re.search(r"#(\d+)\s+CH(\d+)", str(raw or ""))
+    if not match:
+        return str(raw or "").strip()
+    module = int(match.group(1))
+    channel = int(match.group(2)) % 100
+    return f"daqm908a_{module}:{channel}"
+
+
+def _nominal_from_name(name: str, rails_nominal: dict) -> float:
+    import re
+    known = rails_nominal.get(name)
+    if known and float(known) > 0:
+        return float(known)
+    match = re.search(r"(\d+)V(\d+)", name or "")
+    if match:
+        return float(f"{match.group(1)}.{match.group(2)}")
+    match = re.search(r"(\d+)V(?![0-9])", name or "")
+    return float(match.group(1)) if match else 0.0
+
+
+def _fill_station_channels(cfg: StationResource, alloc: dict,
+                           rails_doc: dict) -> None:
+    rails_nominal = {
+        str(r.get("name") or ""): float(r.get("nominal_v") or 0.0)
+        for r in (rails_doc.get("rails") or [])
+    }
+    cfg.power_rows = []
+    ai_by_net = {}
+    for row in (alloc or {}).get("power") or []:
+        net = str(row.get("net") or "").strip()
+        if not net:
+            continue
+        tp = str(row.get("test_point") or "").strip()
+        if tp == UNSET:
+            tp = ""
+        cfg.power_rows.append(PowerRow(
+            net=net, tp=tp,
+            nominal_v=_nominal_from_name(net, rails_nominal),
+            channel=_station_power_channel(row.get("impedance") or ""),
+            not_tested=False))
+        ai = str(row.get("power_rails") or "").strip()
+        if ai.startswith("U2355A AI"):
+            ai_by_net[net] = ai
+    cfg.rails = RailsConfig(
+        rate_hz=20000,
+        window_ms=1000,
+        arm_lead_ms=100,
+        record_only=True,
+        rows=[])
+    for index, rail in enumerate(rails_doc.get("rails") or [], start=1):
+        name = str(rail.get("name") or "").strip()
+        if not name:
+            continue
+        ai = ai_by_net.get(name) or (
+            f"U2355A AI{index:02d}" if index <= 12 else "")
+        cfg.rails.rows.append(RailRow(
+            rail=name,
+            nominal_v=float(rail.get("nominal_v") or 0.0),
+            ai_channel=ai,
+            order=index,
+            not_tested=False))
+
+
+def _normalize_case(raw: dict, *, enabled: bool | None = None,
+                    comment: str = "") -> dict:
+    """Engine/generator case -> the release-case shape (kind 'test')."""
+    kind = str(raw.get("kind") or "")
+    row = {
+        "name": str(raw.get("name") or ""),
+        "kind": "op" if kind == "op" else "test",
+        "enable": bool(raw.get("enable", True)) if enabled is None else enabled,
+        "wait_ms": int(raw.get("wait_ms") or 100),
+        "timeout_ms": int(raw.get("timeout_ms") or 5000),
+        "unit": str(raw.get("unit") or "—"),
+        "threshold_min": str(raw.get("threshold_min") or "—"),
+        "threshold_max": str(raw.get("threshold_max") or "—"),
+    }
+    if raw.get("op_params"):
+        row["op_params"] = dict(raw["op_params"])
+    if comment:
+        row["comment"] = comment
+    return row
+
+
+def build_ict_96317_example() -> Path:
+    """Simple ICT release: FRDM-IMXRT700 / 96317, 7 power rails + 1 clock."""
+    old = _legacy_doc(
+        "projects/96317/FRDM-IMXRT700_96317_ICT_virtual_v1.yaml")
+    state = old.get("yaml_build_state") or {}
+    model = YamlBuildModel()
+    model.enable_all()
+    model.apply_state(state)
+    model.set_plan_version(PLAN_VERSION)
+    model.set_params("design_input",
+                     _design_input_params(ICT_96317_IDENTITY,
+                                          ICT_96317_DESIGN_FILES))
+    model.set_enabled("fct_build", False)
+
+    copied = _copy_example_design_files(
+        "96317", ICT_96317_DIR, ICT_96317_DESIGN_FILES)
+    net_path = copied[0]
+    parsed = _parsed_payload(model, net_path)
+    print("[OK] 96317 parsed nets: "
+          f"{len(parsed['power_nets'])} power / "
+          f"{len(parsed['clock_nets'])} clock / "
+          f"{len(parsed['gnd_nets'])} GND / "
+          f"{len(parsed['other_nets'])} other")
+
+    alloc = dict(state.get("channel_allocation") or {})
+    for row in alloc.get("clock") or []:
+        if str(row.get("net") or "") == "DMIC_CLK":
+            row["test_point"] = "TP_C2"
+            row["se_clock_hz"] = "U2355A CTR0"
+            row["band"] = CLOCK_BANDS.get("U2355A CTR0", UNSET)
+    model.set_channel_allocation(alloc)
+
+    rails_doc = (old.get("test_workflow") or {}).get(
+        "power_rails_up_sequence") or {}
+    if rails_doc:
+        model.set_power_rails(dict(rails_doc))
+
+    cfg = StationResource(psu_voltage=5.0, psu_current_limit=3.0)
+    _fill_station_channels(cfg, alloc, rails_doc)
+    cfg.clock_rows = [ClockRow(
+        net="DMIC_CLK", tp="TP_C2", nominal_hz=3_072_000.0,
+        resource="u2355a:counter", not_tested=False)]
+    model.set_station_resource(cfg)
+
+    power_nets = [r.net for r in cfg.power_rows]
+    nominals = {r.rail: r.nominal_v for r in cfg.rails.rows
+                if r.nominal_v > 0}
+    instruments = [k for k, on in cfg.instruments.items() if on]
+    steps = generate_ict_v2(
+        power_nets, ["DMIC_CLK"], rails_enabled=True,
+        fixture_type="ate", instruments=instruments,
+        power={"psu": True, "on": [], "off": [],
+               "psu_voltage": 5.0, "psu_current_limit": 3.0,
+               "nominals": nominals})
+    for step in steps:
+        if step.kind == "Clock Hz" and step.net == "DMIC_CLK":
+            step.expected = "3072.000"
+            step.min_val = "3071.846"
+            step.max_val = "3072.154"
+            step.ppm = "50"
+    cases = [_normalize_case(c) for c in
+             to_engine_cases(steps, cfg)]
+    model.set_ict_test_cases(cases)
+
+    sheet = ICT_96317_DIR / ICT_96317_DESIGN_FILES[4]
+    rows = export_mtk_sheet(model, str(sheet))
+    print(f"[OK] 96317 MTK ICT sheet: {sheet.name} ({rows} data rows), "
+          f"{len(cases)} ICT rows")
+    errors = model.validate_all()
+    if errors:
+        raise SystemExit("[FAIL] 96317 model invalid: "
+                         + "; ".join(errors[:5]))
+    _lock_release(model)
+    return publish.publish(model, "release", ICT_96317_DIR)
+
+
+def build_ict_97122_example() -> Path:
+    """Medium ICT release: X-RING-OPTIC-ETH / 97122, 64 power nets."""
+    old = _legacy_doc(
+        "projects/97122/X-RING-OPTIC-ETH_97122_A_rev-1.0.0.yaml")
+    state = old.get("yaml_build_state") or {}
+    model = YamlBuildModel()
+    model.enable_all()
+    model.apply_state(state)
+    model.set_plan_version(PLAN_VERSION)
+    model.set_params("design_input",
+                     _design_input_params(ICT_97122_IDENTITY,
+                                          ICT_97122_DESIGN_FILES))
+    model.set_enabled("fct_build", False)
+
+    copied = _copy_example_design_files(
+        "97122", ICT_97122_DIR, ICT_97122_DESIGN_FILES)
+    net_path = copied[0]
+    parsed = _parsed_payload(model, net_path)
+    print("[OK] 97122 parsed nets: "
+          f"{len(parsed['power_nets'])} power / "
+          f"{len(parsed['clock_nets'])} clock / "
+          f"{len(parsed['gnd_nets'])} GND / "
+          f"{len(parsed['other_nets'])} other")
+
+    alloc = dict(state.get("channel_allocation") or {})
+    model.set_channel_allocation(alloc)
+    rails_doc = (old.get("test_workflow") or {}).get(
+        "power_rails_up_sequence") or {}
+    if rails_doc:
+        model.set_power_rails(dict(rails_doc))
+
+    cfg = parse_station_resource(state.get("station_resource") or {})
+    cfg.psu_voltage = 12.0
+    cfg.psu_current_limit = 3.0
+    _fill_station_channels(cfg, alloc, rails_doc)
+    cfg.clock_rows = []
+    model.set_station_resource(cfg)
+
+    old_rows = (old.get("test_workflow") or {}).get(
+        "ict_test_cases") or []
+    cases = []
+    for raw in old_rows:
+        row = _normalize_case(raw)
+        if row["kind"] == "test" and row["unit"] == "V" \
+                and (row["threshold_min"] in ("", "—")
+                     or row["threshold_max"] in ("", "—")):
+            row["enable"] = False
+            row["comment"] = (
+                "No limit sourced for this net (the SPF and the engineer "
+                "sheet gave none) - disabled until a limit is authored")
+        cases.append(row)
+    model.set_ict_test_cases(cases)
+
+    sheet = ICT_97122_DIR / ICT_97122_DESIGN_FILES[4]
+    rows = export_mtk_sheet(model, str(sheet))
+    enabled = sum(1 for c in cases if c.get("enable", True))
+    print(f"[OK] 97122 MTK ICT sheet: {sheet.name} ({rows} data rows), "
+          f"{len(cases)} ICT rows ({enabled} enabled)")
+    errors = model.validate_all()
+    if errors:
+        raise SystemExit("[FAIL] 97122 model invalid: "
+                         + "; ".join(errors[:5]))
+    _lock_release(model)
+    return publish.publish(model, "release", ICT_97122_DIR)
+
 def build_fct_example() -> Path:
     old = _legacy_doc(
         "examples/fct_frdm_imx93/FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml")
@@ -430,6 +728,10 @@ def main() -> int:
     args = parser.parse_args()
     ict = build_ict_example()
     print(f"[OK] ICT release: {ict.relative_to(ROOT)}")
+    ict96317 = build_ict_96317_example()
+    print(f"[OK] ICT 96317 release: {ict96317.relative_to(ROOT)}")
+    ict97122 = build_ict_97122_example()
+    print(f"[OK] ICT 97122 release: {ict97122.relative_to(ROOT)}")
     fct = build_fct_example()
     print(f"[OK] FCT release: {fct.relative_to(ROOT)}")
     # item 4: the payload is part of the deliverable - always refreshed

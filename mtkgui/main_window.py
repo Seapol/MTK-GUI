@@ -2732,10 +2732,27 @@ class MainWindow(QMainWindow):
                 "Released plan loaded - Test Work Flow ready: "
                 f"{Path(self._project_path or '').name}")
 
+    def _apply_plan_station_to_equipment(self) -> None:
+        """M254h-fix: a release plan's station_resource owns the PSU
+        setpoints the Run page drives; project them onto the Equipment
+        page so a freshly opened example powers the DUT without any
+        manual entry."""
+        plan_station = self.yaml_build_page.model.get_station_resource()
+        configs = self.equipment_page.configs
+        psu = configs.get("psu")
+        if not isinstance(psu, dict):
+            return
+        params = dict(psu.get("params") or {})
+        params["Voltage set (V)"] = f"{float(plan_station.psu_voltage):.1f}"
+        params["Current limit (A)"] = (
+            f"{float(plan_station.psu_current_limit):.1f}")
+        psu["params"] = params
+
     def _project_plan_to_workflow(self) -> None:
         """M254h: push a loaded plan's sequences onto the run page."""
         model = self.yaml_build_page.model
         page = self.workflow_page
+        self._apply_plan_station_to_equipment()
         design = model.get_params("design_input") or {}
 
         def _on(name):
