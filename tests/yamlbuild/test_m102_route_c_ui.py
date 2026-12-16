@@ -137,8 +137,7 @@ def test_node02_is_skipped_and_opens_read_only(
         monkeypatch.setattr(QDialog, "exec", fake_exec)
         wizard._open_step_dialog("parse_ict")
         assert any(text.startswith("Skipped —") for text in texts)
-        assert not any(text.startswith("Prerequisites not finished")
-                       for text in texts)
+        assert not any(text.startswith("Lock 「") for text in texts)
         assert wizard._panels["parse_ict"].isEnabled() is False
     finally:
         wizard.deleteLater()

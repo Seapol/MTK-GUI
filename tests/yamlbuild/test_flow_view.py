@@ -86,6 +86,14 @@ def test_lock_message_names_each_prerequisite():
     assert sv.step_label("firmware") in message
 
 
+def test_lock_message_is_one_short_line():
+    """M254a: the banner is a one-line state indicator, not a paragraph."""
+    message = lock_message("equipment")
+    assert "\n" not in message
+    assert len(message) < 80
+    assert message.startswith("Lock 「")
+
+
 def test_shared_copy_tables_have_all_seven_entries():
     for key in sv.STEP_KEYS:
         assert key in PREREQS

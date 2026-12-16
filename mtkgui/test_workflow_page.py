@@ -1088,16 +1088,36 @@ class TestWorkFlowPage(QWidget):
             self.overall.item(r, 2).setCheckState(
                 Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
         self._overall_edit_guard = False
+        self._apply_overall_en_flags()
 
     def _apply_overall_en_flags(self):
         """Overall Flow EN is read-only for every role: the value comes
         from the YAML (test_workflow.overall_flow) only. The checkbox
-        stays visible as a state indicator but is never clickable."""
-        for r in range(self.overall.rowCount()):
-            item = self.overall.item(r, 2)
-            flags = item.flags() | Qt.ItemFlag.ItemIsUserCheckable
-            flags &= ~Qt.ItemFlag.ItemIsEnabled
-            item.setFlags(flags)
+        stays visible as a state indicator but is never clickable.
+
+        M254a: the guard is set here (saved / restored) so a programmatic
+        refresh never fires ``_overall_item_changed`` and never logs an
+        "Overall Flow … enabled/disabled" line.  The disabled indicator
+        also gets a high-contrast glyph: a disabled QCheckBox paints both
+        states nearly identically, so EN carries "✓" + bold when on."""
+        prev_guard = self._overall_edit_guard
+        self._overall_edit_guard = True
+        try:
+            for r in range(self.overall.rowCount()):
+                item = self.overall.item(r, 2)
+                if item is None:
+                    continue
+                flags = item.flags() | Qt.ItemFlag.ItemIsUserCheckable
+                flags &= ~Qt.ItemFlag.ItemIsEnabled
+                item.setFlags(flags)
+                on = bool(self._overall_en[r]) \
+                    if r < len(self._overall_en) else False
+                item.setText("✓" if on else "")
+                font = item.font()
+                font.setBold(on)
+                item.setFont(font)
+        finally:
+            self._overall_edit_guard = prev_guard
 
     def _deny_edit(self, what):
         """Info box for a blocked double-click edit (operator role)."""

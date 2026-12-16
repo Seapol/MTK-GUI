@@ -107,12 +107,13 @@ STEP_NEXT = {
 
 
 def lock_message(key: str) -> str:
-    """The read-only note naming the pending prerequisite(s)."""
+    """The read-only note naming the pending prerequisite(s).
+
+    M254a: one short line instead of a paragraph - the banner is a state
+    indicator, and the long text pushed the actual panel below the fold.
+    """
     prereq_labels = ", ".join(sv.step_label(p) for p in PREREQS[key])
-    return (
-        f"Prerequisites not finished: complete 「{prereq_labels}」 first, "
-        "then this step becomes editable. Read-only preview for now."
-    )
+    return f"Lock 「{prereq_labels}」 first to edit this step."
 
 
 def skip_message(_key: str) -> str:

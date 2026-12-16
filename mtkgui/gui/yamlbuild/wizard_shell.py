@@ -22,7 +22,7 @@ import copy
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QFontMetrics, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -50,6 +51,37 @@ LOCK_BUTTON_NAME = "nodeLockButton"
 #: M156: footer helpers - one node backwards, and this node's own step page.
 BACK_BUTTON_NAME = "nodeBackButton"
 HELP_BUTTON_NAME = "nodeHelpButton"
+
+
+class LockHintLabel(QLabel):
+    """M254a: the one-line "lock the prerequisite first" banner.
+
+    It replaces the long paragraph that used to push the node panel below
+    the fold: a single bold line, elided instead of wrapped, tinted by the
+    ``tone="warning"`` + ``role="lockHint"`` QSS rules.
+    """
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(parent)
+        self._full_text = text
+        self.setWordWrap(False)
+        self.setToolTip(text)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored,
+                           QSizePolicy.Policy.Fixed)
+        self.setProperty("tone", "warning")
+        self.setProperty("role", "lockHint")
+        self.setText(text)
+
+    def full_text(self) -> str:
+        return self._full_text
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt naming
+        super().resizeEvent(event)
+        width = max(0, self.contentsRect().width())
+        elided = QFontMetrics(self.font()).elidedText(
+            self._full_text, Qt.TextElideMode.ElideRight, width)
+        if elided != self.text():
+            self.setText(elided)
 
 
 def lock_icon(locked: bool, color: str = "#ffffff", size: int = 20) -> QIcon:
@@ -1500,9 +1532,7 @@ class YamlBuildWizard(QWidget):
             note.setProperty("tone", "warning")
             lay.addWidget(note)
         else:
-            lock = QLabel(flow_view.lock_message(key))
-            lock.setWordWrap(True)
-            lock.setProperty("tone", "warning")
+            lock = LockHintLabel(flow_view.lock_message(key))
             lay.addWidget(lock)
         # m106b: the panel is tall on small screens - keep it scrollable so the
         # OK / Cancel row always stays reachable.

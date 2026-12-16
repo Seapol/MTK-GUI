@@ -358,6 +358,19 @@ QLabel[tone="warn"] { color: @warn; }
 QLabel[tone="error"] { color: @text_bad; }
 QLabel[tone="ok"] { color: @text_ok; }
 QLabel[tone="error"][emphasis="true"] { font-weight: bold; }
+/* M254a: the wizard shell already used tone="info" / tone="warning" -
+   without a rule both fell back to the plain text colour, so a lock
+   banner looked like ordinary body copy. */
+QLabel[tone="info"] { color: @link; }
+QLabel[tone="warning"] { color: @warn; font-weight: bold; }
+/* one-line "complete the prerequisite first" banner: the left bar is
+   what makes it read as a state, not as a paragraph */
+QLabel[role="lockHint"] {
+    border-left: 3px solid @warn;
+    padding: 3px 8px;
+    color: @warn;
+    font-weight: bold;
+}
 QGraphicsView[tone="bordered"] { border: 1px solid @border; }
 
 /* M67: date / calendar / message-box families were not themed and
@@ -447,6 +460,23 @@ QTableWidget {
 }
 QTableWidget::item { padding: 3px 6px; }
 QTableWidget::item:selected { background-color: @sel_bg; color: @sel_text; }
+/* M254b: node 02's three net tables keep their frame in every theme.
+   The default 1px @border frame disappears against the card on the
+   light themes, so an empty table read as "no panel at all"; the muted
+   frame + header strip make the schema visible even with zero rows. */
+QTableWidget#netsTable {
+    border: 2px solid @muted;
+    border-radius: 4px;
+    background-color: @card;
+}
+QTableWidget#netsTable QHeaderView::section {
+    background-color: @alt;
+    color: @text;
+    border: none;
+    border-bottom: 2px solid @muted;
+    border-right: 1px solid @border;
+    padding: 5px 8px;
+}
 
 /* ------------------------------------------------------- list widgets
    Without this rule an unstyled QListWidget falls back to the macOS
