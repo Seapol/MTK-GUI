@@ -131,26 +131,34 @@ def _pass_run_gates(page, monkeypatch):
     monkeypatch.setattr(page, "_ensure_rack_for_run", lambda: True)
 
 
-def test_start_run_blocks_empty_serial(qapp, monkeypatch):
+def test_start_run_fills_a_dummy_serial_for_a_supervisor(
+        qapp, monkeypatch, report_home):
+    """M254f: a supervisor run never blocks on an empty serial - it
+    continues with a DUMMY-… serial (operators get the scan prompt,
+    covered by tests/gui/test_m254f_serial_gate.py)."""
     from PySide6.QtWidgets import QMessageBox
 
     page = TestWorkFlowPage()
     warnings, logs = [], []
+    started = {}
     monkeypatch.setattr(
         QMessageBox, "warning",
         lambda *args, **kwargs: warnings.append(args))
     page._log = lambda text: logs.append(text)
     try:
+        assert page._supervisor is True
         _pass_run_gates(page, monkeypatch)
-        page._next_serial = lambda: None
+        monkeypatch.setattr(page, "_pretest", lambda: True)
+        monkeypatch.setattr(
+            page._runner, "start",
+            lambda *args, **kwargs: started.setdefault("run_dir", page.run_dir))
+        page.serial_edit.setText("")
         page.start_run()
-        assert warnings and warnings[0][1] == "Serial Number Required"
-        assert warnings[0][2] == (
-            "Serial Number is empty.\n\n"
-            "Scan or type the DUT serial before starting a run.")
-        assert "Run blocked: Serial Number is empty" in logs
-        assert page.run_state != "running"
-        assert page.run_dir is None
+        assert warnings == [], "an empty supervisor serial must not warn"
+        assert page.serial_edit.text().startswith("DUMMY-")
+        assert any("dummy serial DUMMY-" in line for line in logs)
+        assert started, "the engine must start with the dummy serial"
+        assert Path(page.run_dir).is_dir()
     finally:
         page.deleteLater()
 

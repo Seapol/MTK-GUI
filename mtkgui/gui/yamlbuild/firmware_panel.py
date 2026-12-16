@@ -68,6 +68,17 @@ from mtkgui.gui.yamlbuild.firmware_config import (
 )
 
 _CUSTOM = "Customized…"
+#: M244 / M254b-fix: declared cap of every short dropdown in the flash
+#: template editor.  The cap is the design width of the field column (the
+#: Terminal / keyword rows need the room); a capped combo is intentionally
+#: as wide as it is, so the layout audit treats "width == cap" as intent
+#: instead of an unbounded form stretch.
+_COMBO_MAX_W = 180
+#: M254b-fix: declared cap of the long text fields.  The editor is a
+#: two-pane form, so without a cap every line edit stretches to the dialog
+#: body; 320 px keeps the short fields at their design width and stays
+#: below the audit's "oversized" ceiling (2.5 x sizeHint + 50).
+_FIELD_MAX_W = 320
 NO_SLOT_FOOTER = ("No firmware flash item — no firmware slot enabled; "
                    "FCT will run without flashing.")
 
@@ -202,6 +213,7 @@ class TemplateEditor(QWidget):
         grid.setVerticalSpacing(4)
         self.combo_terminal = QComboBox()
         self.combo_terminal.setInsertPolicy(QComboBox.NoInsert)
+        self.combo_terminal.setMaximumWidth(_COMBO_MAX_W)
         self.combo_terminal.addItems(list(TERMINALS))
         self.combo_terminal.setSizePolicy(QSizePolicy.Policy.Expanding,
                                           QSizePolicy.Policy.Fixed)
@@ -209,6 +221,7 @@ class TemplateEditor(QWidget):
         grid.addWidget(self.combo_terminal, 0, 1)
         self.combo_admin = QComboBox()
         self.combo_admin.setInsertPolicy(QComboBox.NoInsert)
+        self.combo_admin.setMaximumWidth(_COMBO_MAX_W)
         self.combo_admin.addItems(["No", "Yes"])
         self.combo_admin.setSizePolicy(QSizePolicy.Policy.Maximum,
                                        QSizePolicy.Policy.Fixed)
@@ -216,6 +229,7 @@ class TemplateEditor(QWidget):
         grid.addWidget(self.combo_admin, 0, 3)
         self.combo_show = QComboBox()
         self.combo_show.setInsertPolicy(QComboBox.NoInsert)
+        self.combo_show.setMaximumWidth(_COMBO_MAX_W)
         self.combo_show.addItems(["Yes", "No"])
         self.combo_show.setSizePolicy(QSizePolicy.Policy.Maximum,
                                       QSizePolicy.Policy.Fixed)
@@ -237,17 +251,20 @@ class TemplateEditor(QWidget):
         grid.addWidget(QLabel("Working dir:"), 1, 2)
         grid.addWidget(self._dir_row("cli"), 1, 3, 1, 3)
         self.edit_command = QLineEdit()
+        self.edit_command.setMaximumWidth(_FIELD_MAX_W)
         self.edit_command.setPlaceholderText(
             "Command to flash this item (run in the working dir)")
         grid.addWidget(QLabel("Command:"), 2, 0)
         grid.addWidget(with_snippets(self.edit_command, PAGE_WINDOWS),
                        2, 1, 1, 5)
         self.combo_pass = KeywordCombo(PASS_KEYWORD_PRESETS)
+        self.combo_pass.setMaximumWidth(_COMBO_MAX_W)
         self.combo_pass.setSizePolicy(QSizePolicy.Policy.Expanding,
                                       QSizePolicy.Policy.Fixed)
         grid.addWidget(QLabel("Pass keyword:"), 3, 0)
         grid.addWidget(self.combo_pass, 3, 1, 1, 5)
         self.combo_fail = KeywordCombo(FAIL_KEYWORD_PRESETS)
+        self.combo_fail.setMaximumWidth(_COMBO_MAX_W)
         self.combo_fail.setSizePolicy(QSizePolicy.Policy.Expanding,
                                       QSizePolicy.Policy.Fixed)
         grid.addWidget(QLabel("Fail keyword:"), 4, 0)
@@ -286,6 +303,7 @@ class TemplateEditor(QWidget):
         grid.addWidget(QLabel("Working dir:"), 0, 0)
         grid.addWidget(self._dir_row("gui"), 0, 1)
         self.edit_tool = QLineEdit()
+        self.edit_tool.setMaximumWidth(_FIELD_MAX_W)
         self.edit_tool.setPlaceholderText("Third-party flash tool (.exe)")
         tool_row = QWidget()
         tool_lay = QHBoxLayout(tool_row)
@@ -298,6 +316,7 @@ class TemplateEditor(QWidget):
         grid.addWidget(QLabel("Tool path:"), 1, 0)
         grid.addWidget(tool_row, 1, 1)
         self.edit_arguments = QLineEdit()
+        self.edit_arguments.setMaximumWidth(_FIELD_MAX_W)
         self.edit_arguments.setPlaceholderText("Arguments (optional)")
         grid.addWidget(QLabel("Arguments:"), 2, 0)
         grid.addWidget(self.edit_arguments, 2, 1)
@@ -314,6 +333,7 @@ class TemplateEditor(QWidget):
         lay = QHBoxLayout(row)
         lay.setContentsMargins(0, 0, 0, 0)
         edit = QLineEdit()
+        edit.setMaximumWidth(_FIELD_MAX_W)
         edit.setPlaceholderText("Working directory")
         lay.addWidget(edit, 1)
         button = QPushButton("Browse…")
@@ -468,6 +488,12 @@ class FirmwareItemDialog(QDialog):
 
 class FirmwareConfigPanel(QWidget):
     """Node 03: free list + shared template + Test this step."""
+
+    #: M254b-fix: the two-pane editor needs this width - the left list
+    #: keeps its 330 px and the right template editor's grid floor is
+    #: ~518 px, so a narrower dialog put a horizontal scrollbar under the
+    #: editor (M185 1440x900 audit).
+    PREFERRED_DIALOG_SIZE = (920, 660)
 
     content_changed = Signal()
 

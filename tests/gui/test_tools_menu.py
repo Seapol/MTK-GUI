@@ -31,6 +31,10 @@ def test_fixed_menu_order(window):
     from PySide6.QtWidgets import QApplication
     assert [a.text() for a in window.menuBar().actions()] == \
         ["File", "View", "Settings", "Tools", "Run", "Report", "Help"]
+    # M254g: the secondary pages are built lazily (showEvent schedules
+    # them); this headless window never shows, so build them through the
+    # explicit on-demand hook before switching to the Yaml Build tab.
+    window._ensure_secondary_ui()
     window.tabs.setCurrentWidget(window._yaml_build_host)
     QApplication.processEvents()
     assert [a.text() for a in window.menuBar().actions()] == \
