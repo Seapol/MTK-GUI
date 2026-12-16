@@ -12,9 +12,11 @@ engine (precheck / retry / dedup / outbox / ledger stay in the engine):
                    2. Packaged upload - zip the folder with a timestamp
     and upload once per period (day / week / bi-weekly / month /
     quarter / half-year / year)
-  * config persisted to config/sharepoint_upload.json (hot reload on
-    the next open); a 30 s timer drives the selected mode while the
-    dialog is open
+  * config persisted to the STATION config (``sharepoint:`` section of
+    ``Station_Equipment_config.yaml`` - one site / sign-in per station,
+    M254c); the upload FOLDER belongs to the project and lives in the
+    project YAML as the root key ``local_folder:``.  A 30 s timer drives
+    the selected mode while the dialog is open
 
 Virtual mode uses the FakeSharePoint transport (demo), Real mode talks
 HTTP to the configured site - mirroring the station-wide virtual/
@@ -31,7 +33,7 @@ again, so a stale session cannot lose data.
 """
 from __future__ import annotations
 
-import json
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -65,7 +67,8 @@ from mtkgui.engine.sharepoint_site import (
     parse_sharepoint_link,
     session_cookies,
 )
-from mtkgui import report_paths, sharepoint_store
+from mtkgui import project_sharepoint, report_paths, sharepoint_store, \
+    station_config
 from mtkgui.gui.dialog_sizing import apply_scroll_to_dialog, fit_dialog
 from mtkgui.engine.uploader import (
     MANIFEST_PATTERNS,
@@ -95,18 +98,18 @@ VIRTUAL_SITE = "https://virtual.sharepoint.local/ict-reports"
 
 
 def candidate_config_paths():
-    """M86: the per-project config location (store-owned)."""
+    """M86: the LEGACY per-project config location (read-only)."""
     yield sharepoint_store.config_path()
 
 
 def load_upload_config() -> dict:
-    """The stored ``sharepoint`` section of the current project."""
+    """The station's ``sharepoint`` section (M254c)."""
     return sharepoint_store.load_config()
 
 
-def save_upload_config(section: dict) -> Path:
-    """Persist the ``sharepoint`` section of the current project."""
-    return sharepoint_store.save_config(section)
+def save_upload_config(section: dict, path=None) -> Path:
+    """Persist the ``sharepoint`` section into the station config."""
+    return sharepoint_store.save_config(section, path=path)
 
 
 #: period key -> the label shown in the combo (order follows PERIODS)
@@ -231,60 +234,127 @@ class SharePointSignInDialog(QDialog):
         return True
 
 
+#: M254d: characters a pasted session-cookie VALUE may contain
+COOKIE_VALUE_RE = re.compile(r"^[A-Za-z0-9+/=_\-~.%]+$")
+#: the two session cookies, in the order the dialog shows them
+COOKIE_NAMES = ("FedAuth", "rtFa")
+
+
+def _strip_wrapping(text: str) -> str:
+    """Drop surrounding whitespace and one layer of quotes."""
+    return str(text or "").strip().strip('"').strip("'").strip()
+
+
+def clean_cookie_value(text: str) -> str:
+    """The bare cookie value of one pasted line.
+
+    Tolerates a full ``FedAuth=…`` / ``rtFa=…`` line, surrounding quotes,
+    stray whitespace and the trailing ``;`` browsers copy with the value:
+    the operator pastes what F12 shows, the dialog strips the packaging.
+    """
+    value = _strip_wrapping(" ".join(str(text or "").split()))
+    lowered = value.lower()
+    for name in COOKIE_NAMES:
+        if lowered.startswith(f"{name.lower()}="):
+            value = value[len(name) + 1:]
+            break
+    return _strip_wrapping(value.rstrip(";"))
+
+
 class ImportBrowserSessionDialog(QDialog):
     """Paste a browser-exported session (FedAuth / rtFa) to SKIP the
     embedded login window (2026-10-26 user direction: the embedded
     sign-in fails with MSIS3173 at the AD FS level, so the operator
     signs in in their OWN browser first and imports the session here).
 
-    The GUI only accepts the two session cookies - no password, no
-    token, no web engine involved.
+    M254d (ISSUE-10): one labelled row per cookie - a fixed ``FedAuth=``
+    prefix, a value field and the row's own **Import** button.  The old
+    single free-text box made the operator paste both cookies into one
+    paragraph and produced "no usable session" for a missing ``=``.
+    Only the two session cookies are accepted - no password, no token,
+    no web engine involved.
     """
 
     def __init__(self, parent=None, *, site_url: str = "") -> None:
         super().__init__(parent)
         self.setWindowTitle("Import Browser Session")
         self.setModal(True)
-        fit_dialog(self, 640, 480)
+        fit_dialog(self, 660, 340)
         self.site_url = str(site_url or "")
         root = QVBoxLayout(self)
         body = QWidget()
         body_lay = QVBoxLayout(body)
         body_lay.setContentsMargins(0, 0, 0, 0)
+        body_lay.setSpacing(4)
         hint = QLabel(
             "Sign in with your NXP account in your OWN browser first "
-            "(Edge/Chrome, MFA included), then import the session here.\n\n"
-            "How to get the cookies (no add-on needed):\n"
-            "1. Open the site link in Edge and sign in - you must be "
-            "able to browse the document library.\n"
-            "2. Press F12 -> Application -> Cookies -> select the site "
-            "domain (e.g. nxp1.sharepoint.com).\n"
-            "3. Copy the FedAuth and rtFa rows (name and value).\n"
-            "4. Paste them below - either one name=value line per row, "
-            "or a Cookie-Editor 'Export' JSON array.\n\n"
-            "Both FedAuth and rtFa are required. The session expires "
-            "after a while - when uploads start failing, sign in again "
-            "in the browser and re-import here.")
+            "(Edge / Chrome, MFA included).  F12 → Application → Cookies → "
+            "the site domain, then paste ONLY the value of each cookie - a "
+            "full \"FedAuth=…\" line, quotes and a trailing \";\" are "
+            "accepted.  Both are required and no password is stored.")
         hint.setWordWrap(True)
         hint.setObjectName("muted")
         body_lay.addWidget(hint)
-        self.edit = QPlainTextEdit()
-        self.edit.setPlaceholderText(
-            "FedAuth=xxxxx\nrtFa=yyyyy\n\nor paste the Cookie-Editor "
-            "JSON array here")
-        body_lay.addWidget(self.edit, 1)
-        # M34: body scrolls, OK / Cancel stays outside (always visible)
+        self.fed_edit = QLineEdit()
+        self.rtfa_edit = QLineEdit()
+        self.fed_edit.setPlaceholderText("paste the FedAuth value here")
+        self.rtfa_edit.setPlaceholderText("paste the rtFa value here")
+        self.fed_error = QLabel("")
+        self.rtfa_error = QLabel("")
+        for prefix, edit, error, attr in (
+                ("FedAuth=", self.fed_edit, self.fed_error, "fed"),
+                ("rtFa=", self.rtfa_edit, self.rtfa_error, "rtfa")):
+            row = QHBoxLayout()
+            tag = QLabel(prefix)
+            tag.setObjectName("strong")
+            row.addWidget(tag)
+            row.addWidget(edit, 1)
+            button = QPushButton("Import")
+            button.setObjectName(f"btn_import_{attr}")
+            button.clicked.connect(self._try_import)
+            row.addWidget(button)
+            body_lay.addLayout(row)
+            error.setProperty("tone", "error")
+            error.setWordWrap(True)
+            error.hide()
+            body_lay.addWidget(error)
+        body_lay.addStretch(1)
+        # M34: the body becomes one scroll area (inserted at the same
+        # layout index) - never added again as a sibling
         apply_scroll_to_dialog(self, body)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok
-            | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        root.addWidget(buttons)
+
+    # --------------------------------------------------------- validation
+    def _set_invalid(self, edit: QLineEdit, error: QLabel,
+                     problem: str) -> None:
+        """Mark one value field red and explain what is missing."""
+        edit.setProperty("invalid", bool(problem))
+        edit.style().unpolish(edit)
+        edit.style().polish(edit)
+        error.setText(problem)
+        error.setVisible(bool(problem))
+
+    def _try_import(self) -> None:
+        """Both values must be complete before the dialog accepts."""
+        ok = True
+        for name, edit, error in (
+                ("FedAuth", self.fed_edit, self.fed_error),
+                ("rtFa", self.rtfa_edit, self.rtfa_error)):
+            value = clean_cookie_value(edit.text())
+            problem = ""
+            if not value:
+                problem = f"Missing {name}"
+            elif not COOKIE_VALUE_RE.match(value):
+                problem = f"Invalid characters in {name}"
+            self._set_invalid(edit, error, problem)
+            ok = ok and not problem
+        if not ok:
+            return
+        self.accept()
 
     def pasted_text(self) -> str:
-        """The pasted cookie text (or an empty string)."""
-        return self.edit.toPlainText().strip()
+        """The session text ``parse_browser_cookies`` accepts."""
+        return (f"FedAuth={clean_cookie_value(self.fed_edit.text())}\n"
+                f"rtFa={clean_cookie_value(self.rtfa_edit.text())}")
 
 
 class SharePointUploadDialog(QDialog):
@@ -304,12 +374,17 @@ class SharePointUploadDialog(QDialog):
 
     def __init__(self, parent=None, *, virtual: bool = False,
                  config_path=None, uploader: SharePointUploader | None = None,
-                 state_dir=None, session: SharePointSession | None = None):
+                 state_dir=None, session: SharePointSession | None = None,
+                 project_yaml_path=None):
         super().__init__(parent)
         self.setWindowTitle("SharePoint Upload")
         self.setModal(True)
         self.virtual = bool(virtual)
         self._config_path = (Path(config_path) if config_path else None)
+        #: M254c: the loaded project YAML owns the local folder; None =
+        #: no project open (the folder row is then read-only + hinted)
+        self._project_yaml_path = (Path(project_yaml_path)
+                                   if project_yaml_path else None)
         self._state_dir = (Path(state_dir) if state_dir else None)
         self._state_root = (self._state_dir or
                             Path(__file__).resolve().parents[1] / "config"
@@ -322,6 +397,10 @@ class SharePointUploadDialog(QDialog):
         self._uploader_sig = None
         # last successful pack (epoch), restored from the config file
         self._last_pack_ts = 0.0
+        #: M254d: FedAuth / rtFa of the last successful browser-session
+        #: import, persisted with the section so a station keeps working
+        #: after a restart (ISSUE-10)
+        self._section_cookies: dict[str, str] = {"fedauth": "", "rtfa": ""}
         # F3: until this epoch an auto pack is suppressed after a failure
         self._auto_pack_backoff_until = 0.0
         # M123: one synchronous probe at a time (no queued button clicks)
@@ -349,20 +428,43 @@ class SharePointUploadDialog(QDialog):
         self.status_label = QLabel("")
         self.status_label.setWordWrap(True)
         a_lay.addWidget(self.status_label)
-        a_row = QHBoxLayout()
+        # M254d (ISSUE-12): four bare buttons in one row were a row of
+        # guesses - each action is now a guide row: the button on the
+        # left, a muted one-line explanation beside it.
+        guide = QGroupBox()
+        guide.setObjectName("spGuide")
+        guide_lay = QVBoxLayout(guide)
+        guide_lay.setSpacing(8)
         self.btn_a_test = QPushButton("Test connection")
         self.btn_a_test.clicked.connect(self.test_connection)
-        a_row.addWidget(self.btn_a_test)
         self.btn_a_upload = QPushButton("Upload pending now")
         self.btn_a_upload.clicked.connect(self.upload_pending_now)
-        a_row.addWidget(self.btn_a_upload)
         self.btn_a_advanced = QPushButton("Advanced…")
         self.btn_a_advanced.clicked.connect(self._show_advanced)
-        a_row.addWidget(self.btn_a_advanced)
         self.btn_a_close = QPushButton("Close")
         self.btn_a_close.clicked.connect(self.reject)
-        a_row.addWidget(self.btn_a_close)
-        a_lay.addLayout(a_row)
+        self.guide_labels: list[QLabel] = []
+        for button, explanation in (
+                (self.btn_a_test,
+                 "Checks the site is reachable and your sign-in can write "
+                 "to the folder."),
+                (self.btn_a_upload,
+                 "Uploads every queued report immediately instead of "
+                 "waiting for the schedule."),
+                (self.btn_a_advanced,
+                 "Connection, local folder and upload mode settings."),
+                (self.btn_a_close,
+                 "Hides this window; the upload service keeps running.")):
+            row = QHBoxLayout()
+            button.setFixedWidth(200)
+            row.addWidget(button)
+            label = QLabel(explanation)
+            label.setObjectName("muted")
+            label.setWordWrap(False)
+            row.addWidget(label, 1)
+            guide_lay.addLayout(row)
+            self.guide_labels.append(label)
+        a_lay.addWidget(guide)
         a_lay.addStretch(1)
         self._stack.addWidget(page_a)
 
@@ -379,7 +481,18 @@ class SharePointUploadDialog(QDialog):
         self.site_edit = QLineEdit()
         self.site_edit.setPlaceholderText(
             "https://corp.sharepoint.com/sites/ict-reports")
-        form.addRow("Site link:", self.site_edit)
+        # M254d (ISSUE-10): one click saves the whole section (site,
+        # token, mode, period, saved session) into the station config
+        site_row = QHBoxLayout()
+        site_row.addWidget(self.site_edit, 1)
+        self.btn_save_station = QPushButton("Save to station config")
+        self.btn_save_station.setObjectName("btn_save_station")
+        self.btn_save_station.setToolTip(
+            "Validate the site link, then write the whole sharepoint "
+            "section into the station config file.")
+        self.btn_save_station.clicked.connect(self._save_to_station_config)
+        site_row.addWidget(self.btn_save_station)
+        form.addRow("Site link:", site_row)
         self.token_edit = QLineEdit()
         self.token_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.token_edit.setPlaceholderText("bearer token (optional, legacy)")
@@ -456,6 +569,19 @@ class SharePointUploadDialog(QDialog):
         self.btn_browse.clicked.connect(self._browse)
         folder_row.addWidget(self.btn_browse)
         sform.addRow(folder_row)
+        # M254c: the folder is a PROJECT setting (root key ``local_folder``
+        # of the loaded YAML), so it is only editable with a project open
+        self.folder_hint = QLabel("")
+        self.folder_hint.setObjectName("muted")
+        self.folder_hint.setWordWrap(True)
+        sform.addRow(self.folder_hint)
+        if self._project_yaml_path is None:
+            self.folder_edit.setEnabled(False)
+            self.btn_browse.setEnabled(False)
+            self.folder_hint.setText(
+                "Open a project YAML to set its local folder.")
+        else:
+            self.folder_hint.hide()
         body_lay.addWidget(src)
 
         # ------------------------------------------------------- mode box
@@ -479,8 +605,7 @@ class SharePointUploadDialog(QDialog):
 
         # ------------------------------------------------- where things live
         info = QFormLayout()
-        self.config_label = QLabel(
-            f"Config: {self._config_path or sharepoint_store.config_path()}")
+        self.config_label = QLabel(f"Config: {self._config_target()}")
         self.config_label.setObjectName("muted")
         self.config_label.setWordWrap(True)
         self.config_label.setTextInteractionFlags(
@@ -533,22 +658,15 @@ class SharePointUploadDialog(QDialog):
         # ----------------------------------------------------- timer
         self._timer = self._make_timer()
 
-        # saved config -> fields (defaults: sync mode). An explicitly
-        # injected config_path (tests / embedders) wins over the module
-        # config so a local sharepoint_upload.json can never leak into
-        # an isolated dialog; the real GUI passes config_path=None and
-        # keeps restoring the persisted upload mode.
+        # saved config -> fields (defaults: sync mode).  M254c: the
+        # connection section is STATION scoped - an injected config_path
+        # (tests / embedders) reads that plain YAML file instead, so a
+        # local station file can never leak into an isolated dialog.
         if self._config_path is not None:
-            try:
-                data = json.loads(
-                    self._config_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                data = None
-            saved = (data or {}).get("sharepoint", {}) \
-                if isinstance(data, dict) else {}
+            saved = sharepoint_store.load_config(self._config_path)
         else:
-            # M86: one-time move of the pre-M86 module config into the
-            # project, then read the project's own section
+            # one-time move of the legacy per-project JSON into the
+            # station file, then read the station's own section
             sharepoint_store.migrate_legacy_config()
             saved = load_upload_config()
         self._apply_section(saved)
@@ -556,6 +674,10 @@ class SharePointUploadDialog(QDialog):
         self._refresh_status()
 
     # ---------------------------------------------------------- plumbing
+    def _config_target(self) -> Path:
+        """Where the ``sharepoint`` section lives (station config)."""
+        return self._config_path or station_config.station_path()
+
     def _make_timer(self):
         from PySide6.QtCore import QTimer
         timer = QTimer(self)
@@ -573,7 +695,12 @@ class SharePointUploadDialog(QDialog):
     def _apply_section(self, section: dict) -> None:
         self.site_edit.setText(str(section.get("site_url") or ""))
         self.token_edit.setText(str(section.get("token") or ""))
-        self.folder_edit.setText(str(section.get("local_folder") or ""))
+        # M254c: the folder comes from the project YAML when one is open
+        if self._project_yaml_path is not None:
+            self.folder_edit.setText(
+                project_sharepoint.read_local_folder(self._project_yaml_path))
+        else:
+            self.folder_edit.setText(str(section.get("local_folder") or ""))
         self._last_pack_ts = float(section.get("last_pack_ts") or 0.0)
         mode = str(section.get("upload_mode") or MODE_SYNC)
         idx = self.period_combo.findData(
@@ -584,6 +711,36 @@ class SharePointUploadDialog(QDialog):
         else:
             self.rb_sync.setChecked(True)
         self._sync_mode_widgets()
+        # M254d: the saved browser session comes back with the section
+        self._section_cookies = {
+            "fedauth": str(section.get("fedauth") or "").strip(),
+            "rtfa": str(section.get("rtfa") or "").strip(),
+        }
+        self._seed_session_from_section(section)
+
+    def _seed_session_from_section(self, section: dict) -> None:
+        """Rebuild the signed-in session from the station section.
+
+        M254d: a station that saved its FedAuth / rtFa keeps working after
+        a restart even when ``session.json`` is gone.  Nothing is written
+        here - ``adopt_sign_in`` stays the only persistence path.
+        """
+        if self.virtual or (self._session and self._session.cookies):
+            return
+        fed = self._section_cookies.get("fedauth", "")
+        rtfa = self._section_cookies.get("rtfa", "")
+        link = str(section.get("site_url") or "").strip()
+        if not (fed and rtfa and link):
+            return
+        try:
+            parsed = parse_sharepoint_link(link)
+        except ValueError:
+            return
+        self._session = SharePointSession(
+            site=parsed.site, folder_path=parsed.folder_path,
+            user="saved session", link=link,
+            cookies=[{"name": "FedAuth", "value": fed},
+                     {"name": "rtFa", "value": rtfa}])
 
     def _apply_session(self) -> None:
         """Show the persisted session (if any) as the sign-in status."""
@@ -607,6 +764,10 @@ class SharePointUploadDialog(QDialog):
             # M13-FIX F1: part of the ``sharepoint.*`` section so it
             # round-trips through UploadConfig.to_config()
             "last_pack_ts": float(self._last_pack_ts),
+            # M254d: the imported browser session travels with the
+            # section (station scoped); the folder above does not
+            "fedauth": self._section_cookies.get("fedauth", ""),
+            "rtfa": self._section_cookies.get("rtfa", ""),
         }
 
     def _browse(self):
@@ -615,6 +776,21 @@ class SharePointUploadDialog(QDialog):
             self, "Select the local upload folder", start)
         if chosen:
             self.folder_edit.setText(chosen)
+            self._persist_local_folder()
+
+    def _persist_local_folder(self) -> None:
+        """Write the folder into the project YAML (root ``local_folder``).
+
+        M254c: the folder is a project setting, so it is written next to
+        ``plan:`` / ``yaml_build:`` - never into the station file.
+        """
+        if self._project_yaml_path is None:
+            return
+        try:
+            project_sharepoint.write_local_folder(
+                self._project_yaml_path, self.folder_edit.text().strip())
+        except (OSError, ValueError) as exc:
+            self._warn(f"Local folder not saved to the project YAML: {exc}")
 
     def _build_uploader(self) -> SharePointUploader:
         """The dialog's ONE uploader, wired to the CURRENT fields (the
@@ -774,12 +950,21 @@ class SharePointUploadDialog(QDialog):
             QMessageBox.warning(
                 self, "Import Browser Session",
                 "Session imported, but check:\n\n" + "\n".join(errors))
+        # M254d: keep the two values for the station section (ISSUE-10)
+        for name in COOKIE_NAMES:
+            value = next((str(cookie.get("value") or "")
+                          for cookie in cookies
+                          if str(cookie.get("name") or "").lower()
+                          == name.lower()), "")
+            self._section_cookies[name.lower()] = value
         session = self.adopt_sign_in(
             SharePointSite(site=site, folder_path=folder, raw=link),
             cookies)
         if session is not None:
             self._log(f"sharepoint: imported browser session for "
                       f"{site} ({session.user or 'signed-in user'})")
+            self._log("sharepoint session import: OK "
+                      "(FedAuth + rtFa saved)")
         return session
 
     # --------------------------------------------------------- sign-in
@@ -949,21 +1134,52 @@ class SharePointUploadDialog(QDialog):
         return result, zpath
 
     def _persist_pack_state(self, ts: float) -> None:
-        """Write ``sharepoint.last_pack_ts`` to the dialog's config file
+        """Write ``sharepoint.last_pack_ts`` to the station config
         (round-trips through UploadConfig.from_config / to_config)."""
         self._last_pack_ts = float(ts or 0.0)
         if not self._last_pack_ts:
             return
         section = self.current_section()
-        if self._config_path is None:
-            save_upload_config(section)
-        else:
-            _save_to(section, self._config_path)
+        save_upload_config(section, path=self._config_path)
+
+    def _save_to_station_config(self) -> None:
+        """ISSUE-10: one click writes the whole section to the station file.
+
+        The site link is validated first (an invalid link is never
+        written); the saved browser session travels with the section, so
+        the next open on this station starts signed in.
+        """
+        link = self.site_edit.text().strip()
+        if not link:
+            self._warn("Enter the SharePoint site link first.")
+            return
+        try:
+            parse_sharepoint_link(link)
+        except ValueError as exc:
+            self._warn(f"Invalid SharePoint link: {exc}")
+            return
+        section = self.current_section()
+        try:
+            path = save_upload_config(section, path=self._config_path)
+        except (OSError, ValueError) as exc:
+            self._warn(f"SharePoint config NOT saved: {exc}")
+            return
+        self._persist_local_folder()
+        self._log("sharepoint config saved to station config")
+        if str(path) not in self.config_label.text():
+            self.config_label.setText(f"Config: {path}")
+        self.config_saved.emit(section)
 
     def save_config(self) -> Path:
+        """Save the connection to the station config + the folder to the
+        project YAML (M254c)."""
         section = self.current_section()
-        path = (save_upload_config(section) if self._config_path is None
-                else _save_to(section, self._config_path))
+        try:
+            path = save_upload_config(section, path=self._config_path)
+        except (OSError, ValueError) as exc:
+            self._warn(f"SharePoint config NOT saved: {exc}")
+            return self._config_target()
+        self._persist_local_folder()
         self._log(f"sharepoint config saved: {path}")
         self.config_saved.emit(section)
         self._refresh_status()
@@ -1085,9 +1301,10 @@ class SharePointUploadDialog(QDialog):
 
 
 def _save_to(section: dict, path: Path) -> Path:
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"sharepoint": section},
-                               ensure_ascii=False, indent=2) + "\n",
-                    encoding="utf-8")
-    return path
+    """Write the ``sharepoint`` section to a plain station-shaped YAML.
+
+    Kept for embedders / tests that inject ``config_path=``; production
+    goes through :func:`sharepoint_store.save_config` (station file,
+    other sections preserved).
+    """
+    return sharepoint_store.save_config(section, path=path)

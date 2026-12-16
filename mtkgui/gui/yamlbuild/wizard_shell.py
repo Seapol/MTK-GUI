@@ -473,6 +473,21 @@ class YamlBuildWizard(QWidget):
                     loaded, error = panel.load_route_c(mtk)
                     if not loaded:
                         panel.lbl_summary.setText(f"Parse failed: {error}")
+            else:
+                # M254b: Route A has no file to re-import - its netlist is
+                # the one node 01 parsed and the model already holds.  The
+                # panel is rebuilt empty on every open, so without this
+                # restore the three tables came up empty AND the write-back
+                # below then wiped the loaded ``parsed_nets``.  Restore
+                # happens before ``content_changed`` is connected: a
+                # restore is display-only and must not re-dirty the model.
+                parsed = self.model.get_parsed_nets() or {}
+                if any(parsed.get(field) for field in
+                       ("power_nets", "clock_nets", "gnd_nets",
+                        "other_nets")):
+                    from mtkgui.gui.yamlbuild.parse_nets_v2 import \
+                        parse_state_from_parsed_nets
+                    panel.set_state(parse_state_from_parsed_nets(parsed))
             # M163-D1: the Parse button follows the route node 01 records
             # (files / excel / mtk_sheet) instead of always running Route A
             panel.parse_requested.connect(

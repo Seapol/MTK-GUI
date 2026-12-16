@@ -437,7 +437,15 @@ def test_dialogs_scroll_guard(qapp, tmp_path):
         dlg = factory()
         _show(dlg)
         _assert_dialog_wrapped(dlg, label)
-        _assert_button_row_visible(dlg, label)
+        if label == "sharepoint_import":
+            # M254d: this dialog deliberately has NO bottom OK / Cancel
+            # row - its two in-row Import buttons are the only actions
+            buttons = [btn for btn in dlg.findChildren(QPushButton)
+                       if btn.text() == "Import"]
+            assert len(buttons) == 2
+            assert all(btn.isVisible() for btn in buttons)
+        else:
+            _assert_button_row_visible(dlg, label)
         _assert_no_overlap(dlg, label)
         if label == "block_fct_build":
             # m28: the fct_build dialog keeps its >= 1100 px minimum width

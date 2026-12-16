@@ -35,8 +35,10 @@ Zero changes to the test flow, reports, metrics engine or archive.
 from __future__ import annotations
 
 import fnmatch
+import http.client
 import http.cookiejar
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -51,6 +53,19 @@ from mtkgui.engine.sharepoint_site import join_folder  # M10 link roots
 
 # executable / dangerous payloads never leave the station
 BLACKLIST_SUFFIXES = {".exe", ".bat", ".cmd", ".sh", ".dll", ".msi"}
+
+#: M254d: how much of a failed response body the precheck quotes
+_BODY_SNIPPET_CHARS = 120
+
+
+def _response_snippet(exc) -> str:
+    """First ``_BODY_SNIPPET_CHARS`` of an HTTPError response, one line."""
+    try:
+        raw = exc.read() or b""
+    except Exception:                     # noqa: BLE001 - diagnostic only
+        return ""
+    text = raw[:400].decode("utf-8", "replace")
+    return " ".join(text.split())[:_BODY_SNIPPET_CHARS]
 
 #: M86: the only files a run uploads (the certificate manifest)
 MANIFEST_PATTERNS = ("DUT_*.pdf", "DUT_detail_*.csv", "power_rails_*.csv",
@@ -73,6 +88,10 @@ MODE_PACKAGED = "packaged"
 
 class TransportError(Exception):
     """Permission / server-side rejection (no retry)."""
+
+    #: M254d: the (clipped) response body of the failed request, when the
+    #: transport could read it - the precheck quotes it in its report.
+    body: str = ""
 
 
 @dataclass
@@ -208,7 +227,9 @@ class HttpSharePoint:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 return r.status
         except urllib.error.HTTPError as exc:
-            raise TransportError(f"http {exc.code}: {url}") from exc
+            error = TransportError(f"http {exc.code}: {url}")
+            error.body = _response_snippet(exc)
+            raise error from exc
         except urllib.error.URLError as exc:
             raise ConnectionError(f"unreachable: {url} ({exc.reason})") \
                 from exc
@@ -366,7 +387,9 @@ class SharePointRestTransport:
             code = int(getattr(exc, "code", 0) or 0)
             if code in allow:
                 return code, b""
-            raise self._status_error(code, url) from exc
+            error = self._status_error(code, url)
+            error.body = _response_snippet(exc)
+            raise error from exc
         except urllib.error.URLError as exc:
             raise ConnectionError(
                 f"sharepoint unreachable: {url} "
@@ -548,7 +571,13 @@ class SharePointUploader:
 
     # -------------------------------------------------------- precheck
     def precheck(self) -> list[str]:
-        """Connectivity + permission + directory-writable probes."""
+        """Connectivity + permission + directory-writable probes.
+
+        M254d: a failure names the failing STAGE (read = reachability,
+        write = folder creation), the HTTP method + URL, the status code
+        and a short response-body snippet - "connectivity: site
+        unreachable" could not tell a 401 read from a 403 write.
+        """
         problems: list[str] = []
         cfg = self.config
         if not cfg.enabled:
@@ -559,19 +588,39 @@ class SharePointUploader:
             problems.append("no transport configured")
             self._log("precheck", "; ".join(problems) or "OK")
             return problems
+        read_url = cfg.site_url or "/"
         try:
-            self.transport.head(cfg.site_url or "/")
-        except ConnectionError as exc:
-            problems.append(f"connectivity: {exc}")
+            self.transport.head(read_url)
+        except (ConnectionError, TransportError) as exc:
+            problems.append(self._probe_problem("read", "HEAD", read_url, exc))
         dest = self._dest_dir()
+        write_url = (f"{cfg.site_url.rstrip('/')}/{dest}"
+                     if cfg.site_url and dest else dest)
         try:
             self.transport.mkdirs(dest)
-        except TransportError as exc:
-            problems.append(f"permission/writable: {exc}")
-        except ConnectionError as exc:
-            problems.append(f"connectivity: {exc}")
+        except (TransportError, ConnectionError) as exc:
+            problems.append(
+                self._probe_problem("write", "MKCOL", write_url, exc))
         self._log("precheck", "; ".join(problems) or "OK")
         return problems
+
+    @staticmethod
+    def _probe_problem(stage: str, method: str, url: str,
+                       exc: Exception) -> str:
+        """One probe failure: stage + request + status + body snippet."""
+        text = str(exc or "").strip()
+        match = re.search(r"http\s*(\d{3})", text, re.IGNORECASE)
+        line = f"{stage} failed: {method} {url}"
+        if match:
+            code = int(match.group(1))
+            reason = http.client.responses.get(code, "")
+            line += f" -> HTTP {code}" + (f" {reason}" if reason else "")
+        else:
+            line += f" -> {text or 'unknown error'}"
+        body = " ".join(str(getattr(exc, "body", "") or "").split())
+        if body:
+            line += f': "{body[:_BODY_SNIPPET_CHARS]}"'
+        return line
 
     def _dest_dir(self) -> str:
         """``<upload root>/<project_dir>/<dest_segments...>``."""

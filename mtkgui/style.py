@@ -257,6 +257,23 @@ QDateTimeEdit:disabled, QDateEdit:disabled, QTimeEdit:disabled {
     background-color: @disabled_bg;
     color: @disabled_text;
 }
+/* M254d: an inline field-level validation error (SharePoint cookie
+   import).  The widget carries invalid="true" instead of a stylesheet,
+   so the theme repaints it on every switch. */
+QLineEdit[invalid="true"] {
+    border: 2px solid @text_bad;
+}
+QLineEdit[invalid="true"]:focus {
+    border: 2px solid @text_bad;
+}
+/* M254d: the SharePoint guide card on page A (one action per row) */
+QGroupBox#spGuide {
+    border: 1px solid @border;
+    border-radius: 6px;
+    background-color: @card;
+    padding: 10px;
+    margin-top: 0px;
+}
 /* M67: placeholder text follows the GUI theme (Fusion's palette color
    does not); Qt 6 exposes the same property on the text editors. */
 QLineEdit, QPlainTextEdit, QTextEdit {

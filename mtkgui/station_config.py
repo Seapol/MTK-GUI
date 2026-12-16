@@ -90,6 +90,27 @@ def migrate_legacy_station() -> Path | None:
 
 
 # ---------------------------------------------------------------------------
+# optional sections
+# ---------------------------------------------------------------------------
+def station_sharepoint(data: dict) -> dict:
+    """The optional ``sharepoint:`` section ({} when absent or malformed).
+
+    M254c: the station file owns the SharePoint CONNECTION (site, token,
+    mode, period, browser-session cookies); the folder to upload belongs
+    to the project YAML (see :mod:`mtkgui.project_sharepoint`).  A station
+    file without the section stays legal.
+    """
+    section = (data or {}).get("sharepoint")
+    return dict(section) if isinstance(section, dict) else {}
+
+
+def set_station_sharepoint(data: dict, section: dict) -> dict:
+    """Replace the station's ``sharepoint:`` section in place."""
+    data["sharepoint"] = dict(section or {})
+    return data
+
+
+# ---------------------------------------------------------------------------
 # default / derive
 # ---------------------------------------------------------------------------
 def default_station(equipment: dict, console_channels: list[dict],

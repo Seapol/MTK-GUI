@@ -1,12 +1,16 @@
 # -*- coding: utf-8 -*-
 """Report > SharePoint Upload dialog (user direction 2026-10-14):
 site link + connectivity test, local folder picker, real-time sync vs
-packaged upload with a period, persisted config."""
+packaged upload with a period, persisted config.
+
+M254c: the connection section is stored in the STATION config (the
+injected ``config_path`` is a plain YAML file in these tests) and the
+local folder in the loaded project YAML.
+"""
 from __future__ import annotations
 
-import json
-
 import pytest
+import yaml
 
 pytest.importorskip("PySide6")
 
@@ -43,16 +47,24 @@ def no_modals(monkeypatch):
     yield calls
 
 
-def make_dialog(qapp, tmp_path, **kwargs):
+def _project_yaml(tmp_path):
+    """A minimal release-shaped project YAML (root keys only)."""
+    path = tmp_path / "project.yaml"
+    path.write_text("plan:\n  kind: release\n", encoding="utf-8")
+    return path
+
+
+def make_dialog(qapp, tmp_path, project_yaml=None, **kwargs):
     """A dialog with an injected fake-transport uploader (no network,
-    dedicated state dir, tmp config path)."""
+    dedicated state dir, tmp station-config YAML)."""
     outbox = tmp_path / "outbox"
     outbox.mkdir(exist_ok=True)
     uploader = SharePointUploader(
         outbox, state_dir=tmp_path / "state", transport=FakeSharePoint())
     dlg = SharePointUploadDialog(
-        None, virtual=True, config_path=tmp_path / "sp_cfg.json",
-        state_dir=tmp_path / "state", uploader=uploader, **kwargs)
+        None, virtual=True, config_path=tmp_path / "sp_cfg.yaml",
+        state_dir=tmp_path / "state", uploader=uploader,
+        project_yaml_path=project_yaml, **kwargs)
     return dlg
 
 
@@ -79,7 +91,8 @@ def test_dialog_defaults_and_field_collection(qapp, tmp_path):
 
 
 def test_save_config_round_trip(qapp, tmp_path):
-    dlg = make_dialog(qapp, tmp_path)
+    project = _project_yaml(tmp_path)
+    dlg = make_dialog(qapp, tmp_path, project_yaml=project)
     try:
         dlg.site_edit.setText("https://corp.sharepoint.com/ict")
         dlg.folder_edit.setText(str(tmp_path))
@@ -87,23 +100,85 @@ def test_save_config_round_trip(qapp, tmp_path):
         saved = {}
         dlg.config_saved.connect(saved.update)
         path = dlg.save_config()
-        assert path == tmp_path / "sp_cfg.json"
+        assert path == tmp_path / "sp_cfg.yaml"
         assert path.exists()
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert data["sharepoint"]["site_url"] == \
             "https://corp.sharepoint.com/ict"
+        # the folder belongs to the project YAML, never to the station file
+        assert "local_folder" not in data["sharepoint"]
+        project_doc = yaml.safe_load(project.read_text(encoding="utf-8"))
+        assert project_doc["local_folder"] == str(tmp_path)
+        assert project_doc["plan"] == {"kind": "release"}
         assert saved["site_url"] == data["sharepoint"]["site_url"]
         # a fresh dialog restores the fields from the same section
-        dlg2 = make_dialog(qapp, tmp_path)
+        dlg2 = make_dialog(qapp, tmp_path, project_yaml=project)
         try:
             dlg2._apply_section(data["sharepoint"])
             assert dlg2.site_edit.text() == \
                 "https://corp.sharepoint.com/ict"
             assert dlg2.folder_edit.text() == str(tmp_path)
             assert dlg2.rb_packaged.isChecked()
-            assert dlg2.period_combo.currentData() == "weekly" or True
         finally:
             dlg2.deleteLater()
+    finally:
+        dlg.deleteLater()
+
+
+def test_save_keeps_the_other_station_keys(qapp, tmp_path):
+    """M254c: the section goes into the station file - the station's own
+    ``station`` / ``equipment`` / ``console`` keys must survive."""
+    cfg = tmp_path / "sp_cfg.yaml"
+    cfg.write_text(yaml.safe_dump({
+        "schema_version": 1,
+        "station": {"id": "STN-DEMO-01", "host": "bench", "saved_at": "",
+                    "revision": 3},
+        "equipment": {"host_pc": {"label": "Host PC"}},
+        "sections": {},
+        "console": [{"name": "SER1", "kind": "serial", "params": {}}],
+        "capabilities": {},
+    }, sort_keys=False), encoding="utf-8")
+    outbox = tmp_path / "outbox"
+    outbox.mkdir(exist_ok=True)
+    dlg = SharePointUploadDialog(
+        None, virtual=True, config_path=cfg,
+        state_dir=tmp_path / "state",
+        uploader=SharePointUploader(outbox, state_dir=tmp_path / "state",
+                                    transport=FakeSharePoint()))
+    try:
+        dlg.site_edit.setText("https://corp.sharepoint.com/ict")
+        dlg.save_config()
+        data = yaml.safe_load(cfg.read_text(encoding="utf-8"))
+        assert data["station"]["id"] == "STN-DEMO-01"
+        assert data["equipment"] == {"host_pc": {"label": "Host PC"}}
+        assert data["console"][0]["name"] == "SER1"
+        assert data["sharepoint"]["site_url"] == \
+            "https://corp.sharepoint.com/ict"
+    finally:
+        dlg.deleteLater()
+
+
+def test_folder_row_is_disabled_without_a_project(qapp, tmp_path):
+    dlg = make_dialog(qapp, tmp_path)
+    try:
+        assert dlg.folder_edit.isEnabled() is False
+        assert dlg.btn_browse.isEnabled() is False
+        assert dlg.folder_hint.text() == \
+            "Open a project YAML to set its local folder."
+    finally:
+        dlg.deleteLater()
+
+
+def test_folder_row_is_editable_with_a_project(qapp, tmp_path):
+    project = _project_yaml(tmp_path)
+    project.write_text(project.read_text(encoding="utf-8")
+                       + 'local_folder: "/tmp/reports"\n', encoding="utf-8")
+    dlg = make_dialog(qapp, tmp_path, project_yaml=project)
+    try:
+        assert dlg.folder_edit.isEnabled() is True
+        assert dlg.btn_browse.isEnabled() is True
+        assert dlg.folder_edit.text() == "/tmp/reports"
+        assert dlg.folder_hint.isVisible() is False
     finally:
         dlg.deleteLater()
 
@@ -122,7 +197,7 @@ def test_test_connection_reports_ok(qapp, tmp_path):
         dlg.deleteLater()
 
 
-def test_test_connection_reports_failure(qapp, tmp_path):
+def test_test_connection_failure(qapp, tmp_path):
     """An offline / denied site reports the honest problem list."""
     outbox = tmp_path / "outbox"
     outbox.mkdir(exist_ok=True)
@@ -131,12 +206,13 @@ def test_test_connection_reports_failure(qapp, tmp_path):
     uploader = SharePointUploader(outbox, state_dir=tmp_path / "state",
                                   transport=fake)
     dlg = SharePointUploadDialog(
-        None, virtual=True, config_path=tmp_path / "sp_cfg.json",
+        None, virtual=True, config_path=tmp_path / "sp_cfg.yaml",
         state_dir=tmp_path / "state", uploader=uploader)
     try:
         dlg.site_edit.setText("https://corp.sharepoint.com/ict")
         problems = dlg.test_connection()
-        assert problems and "connectivity" in problems[0]
+        # M254d: the stage is named (read = reachability, write = folder)
+        assert problems and problems[0].startswith("read failed: HEAD ")
         assert dlg.conn_status.text().startswith("FAIL")
     finally:
         dlg.deleteLater()
@@ -208,7 +284,7 @@ def test_virtual_pack_with_empty_site_succeeds(qapp, tmp_path):
         assert any("UPLOADED" in line for line in logs)
         # the saved config still stores the EMPTY field (no fake leak)
         path = dlg.save_config()
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert data["sharepoint"]["site_url"] == ""
     finally:
         dlg.deleteLater()
@@ -224,7 +300,7 @@ def test_pack_failure_surfaces_reason(qapp, tmp_path):
     uploader = SharePointUploader(outbox, state_dir=tmp_path / "state",
                                   transport=fake)
     dlg = SharePointUploadDialog(
-        None, virtual=True, config_path=tmp_path / "sp_cfg.json",
+        None, virtual=True, config_path=tmp_path / "sp_cfg.yaml",
         state_dir=tmp_path / "state", uploader=uploader)
     try:
         src = tmp_path / "reports"
@@ -311,3 +387,130 @@ def test_test_connection_ignores_a_second_press_while_probing(qapp, tmp_path):
     dlg.test_connection()
     assert len(calls) == 1
     assert dlg.btn_test.isEnabled()      # restored after the probe
+
+
+# ------------------------------------------------- M254d station save
+def _station_with_sections(path):
+    path.write_text(yaml.safe_dump({
+        "schema_version": 1,
+        "station": {"id": "STN-DEMO-01", "host": "bench", "saved_at": "",
+                    "revision": 2},
+        "equipment": {"host_pc": {"label": "Host PC"}},
+        "sections": {},
+        "console": [{"name": "SER1", "kind": "serial", "params": {}}],
+        "capabilities": {},
+    }, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def _dialog_on(qapp, tmp_path, cfg, project=None):
+    outbox = tmp_path / "outbox"
+    outbox.mkdir(exist_ok=True)
+    return SharePointUploadDialog(
+        None, virtual=True, config_path=cfg, state_dir=tmp_path / "state",
+        uploader=SharePointUploader(outbox, state_dir=tmp_path / "state",
+                                    transport=FakeSharePoint()),
+        project_yaml_path=project)
+
+
+def test_save_to_station_config_writes_the_section(qapp, tmp_path):
+    cfg = _station_with_sections(tmp_path / "sp_cfg.yaml")
+    project = _project_yaml(tmp_path)
+    dlg = _dialog_on(qapp, tmp_path, cfg, project)
+    try:
+        dlg.site_edit.setText("https://corp.sharepoint.com/ict")
+        dlg.folder_edit.setText("/tmp/reports")
+        dlg._section_cookies = {"fedauth": "F1", "rtfa": "R1"}
+        logs = []
+        dlg.action_logged.connect(logs.append)
+        dlg.btn_save_station.click()
+        data = yaml.safe_load(cfg.read_text(encoding="utf-8"))
+        section = data["sharepoint"]
+        assert section["site_url"] == "https://corp.sharepoint.com/ict"
+        assert section["fedauth"] == "F1"
+        assert section["rtfa"] == "R1"
+        assert section["upload_mode"] in ("sync", "packaged")
+        assert "local_folder" not in section
+        # the station's own sections survive
+        assert data["station"]["id"] == "STN-DEMO-01"
+        assert data["equipment"]
+        assert data["console"][0]["name"] == "SER1"
+        assert any("saved to station config" in line for line in logs)
+        # the folder went to the project YAML instead
+        assert yaml.safe_load(project.read_text(encoding="utf-8"))[
+            "local_folder"] == "/tmp/reports"
+    finally:
+        dlg.deleteLater()
+
+
+def test_save_to_station_config_refuses_an_invalid_link(qapp, tmp_path,
+                                                        no_modals):
+    cfg = tmp_path / "sp_cfg.yaml"
+    dlg = _dialog_on(qapp, tmp_path, cfg)
+    try:
+        dlg.site_edit.setText("not-a-link")
+        dlg.btn_save_station.click()
+        assert not cfg.exists()
+        assert any("Invalid SharePoint link" in str(c) for c in no_modals)
+    finally:
+        dlg.deleteLater()
+
+
+def test_guide_page_explains_each_action(qapp, tmp_path):
+    dlg = make_dialog(qapp, tmp_path)
+    try:
+        texts = [label.text() for label in dlg.guide_labels]
+        assert len(texts) == 4
+        assert "reachable" in texts[0] and "write" in texts[0]
+        assert "immediately" in texts[1]
+        assert "upload mode" in texts[2]
+        assert "keeps running" in texts[3]
+        assert dlg.btn_a_test.text() == "Test connection"
+        assert dlg.btn_a_upload.text() == "Upload pending now"
+        assert dlg.btn_a_advanced.text() == "Advanced…"
+        assert dlg.btn_a_close.text() == "Close"
+        assert dlg.status_label.text()
+    finally:
+        dlg.deleteLater()
+
+
+def test_test_connection_failure_names_stage_and_code(qapp, tmp_path):
+    """ISSUE-11 diagnostics: the FAIL line names the stage, the request and
+    the HTTP status (a read 200 + write 403 is the SharePoint permission
+    case the field report is about)."""
+    from mtkgui.engine.uploader import TransportError
+
+    class FakeTransport:
+        def head(self, path="", *args, **kwargs):
+            return None                     # read: 200
+
+        def mkdirs(self, path="", *args, **kwargs):
+            raise TransportError("http 403: https://corp.sharepoint.com/ict")
+
+        def exists(self, path=""):
+            return False
+
+    outbox = tmp_path / "outbox"
+    outbox.mkdir(exist_ok=True)
+    uploader = SharePointUploader(outbox, state_dir=tmp_path / "state",
+                                  transport=FakeTransport())
+    dlg = SharePointUploadDialog(
+        None, virtual=True, config_path=tmp_path / "sp_cfg.yaml",
+        state_dir=tmp_path / "state", uploader=uploader)
+    try:
+        dlg.site_edit.setText("https://corp.sharepoint.com/ict")
+        logs = []
+        dlg.action_logged.connect(logs.append)
+        problems = dlg.test_connection()
+        assert problems
+        assert "write failed" in problems[0]
+        assert "MKCOL" in problems[0]
+        assert "403" in problems[0]
+        assert "write failed" in dlg.conn_status.text()
+        assert "403" in dlg.conn_status.text()
+        fail_lines = [line for line in logs
+                      if "test connection: FAIL" in line]
+        assert fail_lines and "write failed" in fail_lines[0]
+        assert "403" in fail_lines[0]
+    finally:
+        dlg.deleteLater()

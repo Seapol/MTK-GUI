@@ -46,9 +46,10 @@ def test_precheck_probes(up):
     mgr, _ = up
     assert mgr.precheck() == [], "healthy site"
     mgr.transport.deny_write = True
-    assert any("permission" in p for p in mgr.precheck()), "writable"
+    # M254d: the failure names the stage instead of a vague "permission"
+    assert any("write failed" in p for p in mgr.precheck()), "writable"
     mgr.transport.online = False
-    assert any("connectivity" in p for p in mgr.precheck()), "network"
+    assert any("read failed" in p for p in mgr.precheck()), "network"
     # not configured at all
     bare = SharePointUploader(mgr.outbox)
     assert any("disabled" in p for p in bare.precheck()), "disabled"

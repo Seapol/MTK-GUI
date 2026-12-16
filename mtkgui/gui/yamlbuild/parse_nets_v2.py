@@ -418,13 +418,91 @@ def auto_sort_power(state: V2ParseState) -> bool:
     return True
 
 
+def parse_state_from_parsed_nets(parsed: dict | None) -> V2ParseState:
+    """Rebuild the panel state from the model's persisted ``parsed_nets``.
+
+    M254b: this is the inverse of the shell's ``_parsed_nets_dict``.  It
+    exists because node 02 is rebuilt from scratch every time its dialog
+    opens: without it a loaded project showed three empty tables and the
+    shell then wrote the empty state back over ``parsed_nets``.
+
+    The persisted dict only carries what nodes 04/05 consume, so every
+    field it does not name falls back to the ``V2NetRow`` defaults.  An
+    unknown or absent key must never raise - old YAML files stay loadable.
+    """
+    data = dict(parsed or {})
+    state = V2ParseState(
+        route=str(data.get("route") or ROUTE_A),
+        gate_ok=bool(data.get("gate_ok", True)),
+        gate_error=str(data.get("gate_error") or ""))
+    details = data.get("net_details") or {}
+    if not isinstance(details, dict):
+        details = {}
+    primary_by_name: dict[str, int] = {}
+    for slot, name in (data.get("primary_inputs") or {}).items():
+        try:
+            primary_by_name[str(name)] = int(slot)
+        except (TypeError, ValueError):
+            continue
+
+    def _text(*values) -> str:
+        for value in values:
+            text = str(value or "").strip()
+            if text and text != NA:
+                return text
+        return NA
+
+    def _seeded(entries) -> dict:
+        found: dict[str, dict] = {}
+        for entry in entries or []:
+            if isinstance(entry, dict) and entry.get("net"):
+                found[str(entry["net"])] = entry
+        return found
+
+    power = _seeded(data.get("power"))
+    clock = _seeded(data.get("clock"))
+    for names, category, seed in (
+            (data.get("power_nets"), CATEGORY_POWER, power),
+            (data.get("clock_nets"), CATEGORY_SE_CLOCK, clock),
+            (data.get("gnd_nets"), CATEGORY_GND, {}),
+            (data.get("other_nets"), CATEGORY_OTHER, {})):
+        for raw in names or []:
+            name = str(raw or "").strip()
+            if not name:
+                continue
+            detail = details.get(name) or {}
+            if not isinstance(detail, dict):
+                detail = {}
+            entry = seed.get(name) or {}
+            try:
+                slot = primary_by_name.get(
+                    name, int(detail.get("primary_input") or 0))
+            except (TypeError, ValueError):
+                slot = 0
+            warnings = detail.get("warnings") or []
+            state.rows.append(V2NetRow(
+                name=name,
+                category=category,
+                test_point=_text(entry.get("test_point"),
+                                 detail.get("test_point")),
+                nominal=_text(entry.get("nominal"), detail.get("nominal")),
+                route=state.route,
+                primary_input=slot,
+                power_in=_text(entry.get("power_in"),
+                               detail.get("power_in")),
+                evidence=str(detail.get("evidence") or ""),
+                status=str(detail.get("status") or "AUTO"),
+                warnings=[str(w) for w in warnings
+                          if str(w or "").strip()]))
+    return state
+
+
 def _other_sub_type(rec) -> str:
     if rec.net_type == NET_TYPE_DIFF_PAIR:
         return NET_TYPE_DIFF_PAIR
     if rec.net_type == NET_TYPE_SIGNAL:
         return rec.sub_class or "signal"
     return rec.net_type or "signal"
-
 
 def _ohms_value(text) -> float:
     match = re.search(r"(\d+(?:\.\d+)?)", str(text or ""))

@@ -132,10 +132,13 @@ def test_empty_other_table_shows_an_explanation_line(qapp):
         V2NetRow(name="VDD_1V8", category="Power", sub_type="power")])
     panel = _panel(state)
     try:
-        assert panel.stack_right.currentWidget() is panel.empty_right
-        assert "other" in panel.empty_right.text().lower()
-        assert panel.empty_right.isVisible()
-        assert panel.stack_left.currentWidget() is panel.table
+        # M254b: the empty table (frame + column headers) stays in place -
+        # the explanation is one line under it instead of replacing it.
+        assert panel.table_other.isVisibleTo(panel)
+        assert panel.empty_other.isVisibleTo(panel)
+        assert "other" in panel.empty_other.text().lower()
+        assert panel.table.isVisibleTo(panel)
+        assert not panel.empty_power.isVisibleTo(panel)
     finally:
         panel.deleteLater()
 

@@ -4,10 +4,10 @@ the 30 s auto tick, survive a restart, and never turn a failure into a
 30 s retry storm."""
 from __future__ import annotations
 
-import json
 import time
 
 import pytest
+import yaml
 
 pytest.importorskip("PySide6")
 
@@ -48,11 +48,11 @@ def _uploader(tmp_path, fake):
 
 
 def make_dialog(tmp_path, *, virtual=True, fake=None):
-    """Dialog on a temp config path + injected FakeSharePoint uploader."""
+    """Dialog on a temp station-config YAML + injected FakeSharePoint."""
     fake = fake or FakeSharePoint()
     uploader = _uploader(tmp_path, fake)
     dlg = SharePointUploadDialog(
-        None, virtual=virtual, config_path=tmp_path / "sp_cfg.json",
+        None, virtual=virtual, config_path=tmp_path / "sp_cfg.yaml",
         state_dir=tmp_path / "state", uploader=uploader)
     return dlg, fake
 
@@ -95,8 +95,8 @@ def test_successful_pack_persists_last_pack_ts(qapp, tmp_path):
         result, _zpath = dlg.pack_now()
         assert result is not None and result.status == "UPLOADED"
         assert fake.uploaded
-        data = json.loads(
-            (tmp_path / "sp_cfg.json").read_text(encoding="utf-8"))
+        data = yaml.safe_load(
+            (tmp_path / "sp_cfg.yaml").read_text(encoding="utf-8"))
         section = data["sharepoint"]
         ts = float(section["last_pack_ts"])
         assert ts > 0
@@ -120,7 +120,7 @@ def test_failed_pack_does_not_persist_last_pack_ts(qapp, tmp_path):
     try:
         _packed(dlg_first, _folder_with_file(tmp_path))
         path = dlg_first.save_config()
-        assert json.loads(path.read_text(encoding="utf-8"))[
+        assert yaml.safe_load(path.read_text(encoding="utf-8"))[
             "sharepoint"]["last_pack_ts"] == 0.0
     finally:
         dlg_first.deleteLater()
@@ -132,8 +132,8 @@ def test_failed_pack_does_not_persist_last_pack_ts(qapp, tmp_path):
         _packed(dlg, tmp_path / "reports")
         result, _zpath = dlg.pack_now()
         assert result is not None and result.status == "FAILED"
-        data = json.loads(
-            (tmp_path / "sp_cfg.json").read_text(encoding="utf-8"))
+        data = yaml.safe_load(
+            (tmp_path / "sp_cfg.yaml").read_text(encoding="utf-8"))
         assert float(data["sharepoint"]["last_pack_ts"]) == 0.0
         assert dlg._last_pack_ts == 0.0
         # still due for a retry, but the failure armed the backoff

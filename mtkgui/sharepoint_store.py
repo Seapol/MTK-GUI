@@ -1,13 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Per-project SharePoint config / state (M86).
+"""SharePoint config / state store (M86, station-scoped since M254c).
 
-SharePoint settings belong to the PROJECT, not to the application: two
-projects on one station must not share a site link, an outbox or a "last
-upload" light.  Everything lives under ``work/sharepoint/<PROJECT>/``:
+The SharePoint **connection** is station scoped: one site link, one
+sign-in, one upload mode per station - it lives in the station file
+(``Station_Equipment_config.yaml``) as the optional top-level section
+``sharepoint:`` (see :mod:`mtkgui.station_config`).  The folder to upload
+is PROJECT scoped and lives in the project YAML
+(:mod:`mtkgui.project_sharepoint`).
 
-* ``sharepoint_upload.json`` - the ``sharepoint`` config section;
+What stays per project under ``work/sharepoint/<PROJECT>/``:
+
 * ``state.json`` - shopfloor light + last result + pending files;
 * ``upload_ledger.json`` - the sha256 dedup ledger (written by the uploader).
+
+``sharepoint_upload.json`` (``config_path()``) is the LEGACY per-project
+config: it is still read once when the station has no section, but it is
+never written again.
 
 Qt-free, atomic writes, never raises into the GUI.
 """
@@ -17,6 +25,9 @@ import json
 import os
 from pathlib import Path
 
+import yaml
+
+from . import station_config
 from .gui import identity
 from .report_paths import clean_name, project_key, work_dir
 
@@ -27,7 +38,7 @@ LEDGER_NAME = "upload_ledger.json"
 #: the shopfloor light states (mapped onto the status-bar LED palette)
 LIGHTS = ("off", "ok", "busy", "fail")
 
-#: pre-M86 location (module config dir) - migrated once, never deleted
+#: legacy per-module config (pre-M86) - read once, never deleted
 LEGACY_CONFIG = Path(__file__).resolve().parent / "config" / CONFIG_NAME
 
 _STATE_DEFAULTS = {"light": "off", "last_result": "", "last_url": "",
@@ -49,7 +60,7 @@ def project_dir() -> Path:
 
 
 def config_path() -> Path:
-    """``<project dir>/sharepoint_upload.json``."""
+    """LEGACY ``<project dir>/sharepoint_upload.json`` (read-only now)."""
     return project_dir() / CONFIG_NAME
 
 
@@ -72,43 +83,114 @@ def _read_json(path: Path, default: dict) -> dict:
     return data if isinstance(data, dict) else dict(default)
 
 
-def load_config() -> dict:
-    """The stored ``sharepoint`` section ({} when missing)."""
-    data = _read_json(config_path(), {})
-    section = data.get("sharepoint")
+def _station_section() -> dict:
+    """The station file's ``sharepoint:`` section ({} when absent)."""
+    try:
+        data = station_config.load_station()
+    except (FileNotFoundError, station_config.StationConfigError):
+        return {}
+    return station_config.station_sharepoint(data)
+
+
+def _read_section_yaml(path: Path) -> dict:
+    """``sharepoint:`` of a plain YAML file (injected test / embedder path)."""
+    try:
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    section = (data or {}).get("sharepoint") if isinstance(data, dict) else None
     return dict(section) if isinstance(section, dict) else {}
 
 
-def save_config(section: dict) -> Path:
-    """Write the ``sharepoint`` section (same key names as UploadConfig)."""
-    path = config_path()
-    payload = json.dumps({"sharepoint": dict(section or {})},
-                         ensure_ascii=False, indent=2) + "\n"
+def _write_section_yaml(path: Path, section: dict) -> Path:
+    """Replace ``sharepoint:`` in a plain YAML file, atomically."""
+    path = Path(path)
     try:
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(payload, encoding="utf-8")
-        os.replace(tmp, path)
-    except OSError:
-        pass                              # never block the GUI
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        data = None
+    if not isinstance(data, dict):
+        data = {}
+    data["sharepoint"] = dict(section or {})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+                   encoding="utf-8")
+    os.replace(tmp, path)
     return path
 
 
-def migrate_legacy_config() -> bool:
-    """Copy the pre-M86 module config into this project, once.
+def _legacy_section() -> dict:
+    """The pre-M254c per-project JSON section (read-only, never written)."""
+    for candidate in (config_path(), LEGACY_CONFIG):
+        section = _read_json(candidate, {}).get("sharepoint")
+        if isinstance(section, dict) and section:
+            return dict(section)
+    return {}
 
-    The old file is left untouched; nothing happens when the project already
-    has its own config.
+
+def load_config(path: str | Path | None = None) -> dict:
+    """The station's ``sharepoint`` section ({} when missing).
+
+    M254c: the SharePoint connection is STATION scoped - one site, one
+    sign-in, one upload mode for the station, not per project.  An
+    injected ``path`` (tests / embedders) reads that YAML file instead.
+    The legacy per-project JSON is still READ once when the station has
+    no section, but it is never written again.
+    """
+    if path is not None:
+        return _read_section_yaml(Path(path))
+    section = _station_section()
+    return section if section else _legacy_section()
+
+
+def save_config(section: dict, path: str | Path | None = None) -> Path:
+    """Write the ``sharepoint`` section into the station config.
+
+    ``local_folder`` is project scoped (see
+    :mod:`mtkgui.project_sharepoint`) and is dropped here, so it can never
+    end up in the station file.  Every other station key (``station``,
+    ``equipment``, ``console``, ``capabilities``) is preserved: the file is
+    loaded through :func:`station_config.load_station` and written back with
+    :func:`station_config.save_station` (atomic, revision bump).
+
+    An injected ``path`` (tests / embedders) writes that plain YAML file
+    instead, still station-shaped so the dialog can round-trip it.
+    """
+    payload = {key: value for key, value in dict(section or {}).items()
+               if key != "local_folder"}
+    if path is not None:
+        return _write_section_yaml(Path(path), payload)
+    try:
+        data = station_config.load_station()
+    except FileNotFoundError:
+        # the app creates a template at startup; a direct API call before
+        # that must not lose the setting
+        data = station_config.default_station(
+            {"host_pc": {"label": "Host PC"}}, [], "")
+    station_config.set_station_sharepoint(data, payload)
+    return station_config.save_station(data)
+
+
+def migrate_legacy_config() -> bool:
+    """Move the pre-M254c per-project JSON into the station config, once.
+
+    The old files are left untouched (read-only legacy).  Nothing happens
+    when the station already carries a ``sharepoint:`` section.
     """
     global _migration_logged
-    if config_path().is_file():
+    if _station_section():
         return False
-    data = _read_json(LEGACY_CONFIG, {})
-    section = data.get("sharepoint")
-    if not isinstance(section, dict) or not section:
+    section = _legacy_section()
+    if not section:
         return False
-    save_config(section)
+    try:
+        save_config(section)
+    except (OSError, ValueError, yaml.YAMLError):
+        return False
     if not _migration_logged:
-        print(f"[SHAREPOINT] migrated {LEGACY_CONFIG} -> {config_path()}")
+        print(f"[SHAREPOINT] migrated legacy section -> "
+              f"{station_config.station_path()}")
         _migration_logged = True
     return True
 

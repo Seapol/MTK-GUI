@@ -29,7 +29,7 @@ def _dialog(tmp_path) -> SharePointUploadDialog:
     uploader = SharePointUploader(
         outbox, state_dir=tmp_path / "state", transport=FakeSharePoint())
     return SharePointUploadDialog(
-        None, virtual=True, config_path=tmp_path / "sp_cfg.json",
+        None, virtual=True, config_path=tmp_path / "sp_cfg.yaml",
         state_dir=tmp_path / "state", uploader=uploader)
 
 
@@ -78,7 +78,7 @@ def test_level_b_shows_project_config_and_destination_paths(
     dlg = _dialog(tmp_path)
     try:
         dlg.btn_a_advanced.click()
-        assert str(tmp_path / "sp_cfg.json") in dlg.config_label.text()
+        assert str(tmp_path / "sp_cfg.yaml") in dlg.config_label.text()
         assert dlg.dest_label.text().startswith("Uploads to: ")
         assert "/M86-DLG/" in dlg.dest_label.text()
         assert sharepoint_store.identity_folder() in dlg.dest_label.text()
@@ -97,7 +97,7 @@ def test_test_connection_tries_plan_a_first(qapp, tmp_path, monkeypatch):
     uploader = SharePointUploader(
         outbox, state_dir=tmp_path / "state", transport=FakeSharePoint())
     dlg = SharePointUploadDialog(
-        None, virtual=False, config_path=tmp_path / "sp_cfg.json",
+        None, virtual=False, config_path=tmp_path / "sp_cfg.yaml",
         state_dir=tmp_path / "state", uploader=uploader)
     try:
         dlg.site_edit.setText("https://corp.sharepoint.com/ict")

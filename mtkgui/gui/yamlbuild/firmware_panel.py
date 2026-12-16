@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
-    QFormLayout,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QInputDialog,
@@ -68,12 +68,6 @@ from mtkgui.gui.yamlbuild.firmware_config import (
 )
 
 _CUSTOM = "Customized…"
-#: M244: declared cap of every short dropdown in the flash template
-#: editor.  The cap is the design width of the field column (the
-#: Terminal / keyword rows need the room); a capped combo is intentionally
-#: as wide as it is, so the layout audit treats "width == cap" as intent
-#: instead of a QFormLayout stretch.
-_COMBO_MAX_W = 180
 NO_SLOT_FOOTER = ("No firmware flash item — no firmware slot enabled; "
                    "FCT will run without flashing.")
 
@@ -147,7 +141,9 @@ class TemplateEditor(QWidget):
         self._id = ""
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(8)
+        # M254b: compact spacing so the whole editor fits the node dialog
+        # without a vertical scrollbar.
+        lay.setSpacing(4)
 
         name_row = QHBoxLayout()
         name_row.addWidget(QLabel("Name:"))
@@ -188,29 +184,43 @@ class TemplateEditor(QWidget):
     def _build_cli_box(self) -> QGroupBox:
         box = QGroupBox("CLI command")
         lay = QVBoxLayout(box)
+        lay.setContentsMargins(8, 6, 8, 6)
+        lay.setSpacing(4)
         self.radio_cli = QRadioButton("Use CLI command")
         self.radio_cli.setChecked(True)
         self._method_group.addButton(self.radio_cli)
         lay.addWidget(self.radio_cli)
 
         self._cli_body = QWidget()
-        form = QFormLayout(self._cli_body)
-        form.setContentsMargins(0, 0, 0, 0)
+        # M254b: eight stacked form rows became a five-row grid - three
+        # controls share row 0, timeout + working dir share row 1, and the
+        # three long fields own one row each.  Object names, attribute
+        # names and label texts are unchanged.
+        grid = self._cli_grid = QGridLayout(self._cli_body)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(4)
         self.combo_terminal = QComboBox()
         self.combo_terminal.setInsertPolicy(QComboBox.NoInsert)
-        self.combo_terminal.setMaximumWidth(_COMBO_MAX_W)
         self.combo_terminal.addItems(list(TERMINALS))
-        form.addRow("Terminal:", self.combo_terminal)
+        self.combo_terminal.setSizePolicy(QSizePolicy.Policy.Expanding,
+                                          QSizePolicy.Policy.Fixed)
+        grid.addWidget(QLabel("Terminal:"), 0, 0)
+        grid.addWidget(self.combo_terminal, 0, 1)
         self.combo_admin = QComboBox()
         self.combo_admin.setInsertPolicy(QComboBox.NoInsert)
-        self.combo_admin.setMaximumWidth(_COMBO_MAX_W)
         self.combo_admin.addItems(["No", "Yes"])
-        form.addRow("Run as admin:", self.combo_admin)
+        self.combo_admin.setSizePolicy(QSizePolicy.Policy.Maximum,
+                                       QSizePolicy.Policy.Fixed)
+        grid.addWidget(QLabel("Run as admin:"), 0, 2)
+        grid.addWidget(self.combo_admin, 0, 3)
         self.combo_show = QComboBox()
         self.combo_show.setInsertPolicy(QComboBox.NoInsert)
-        self.combo_show.setMaximumWidth(_COMBO_MAX_W)
         self.combo_show.addItems(["Yes", "No"])
-        form.addRow("Show terminal:", self.combo_show)
+        self.combo_show.setSizePolicy(QSizePolicy.Policy.Maximum,
+                                      QSizePolicy.Policy.Fixed)
+        grid.addWidget(QLabel("Show terminal:"), 0, 4)
+        grid.addWidget(self.combo_show, 0, 5)
         self.spin_timeout = QDoubleSpinBox()
         self.spin_timeout.setRange(1.0, 86400.0)
         self.spin_timeout.setDecimals(0)
@@ -221,18 +231,30 @@ class TemplateEditor(QWidget):
         self.spin_timeout.setToolTip(
             "FAIL when the CLI window prints no new character for this "
             "long.  Continuous output resets the timer.")
-        form.addRow("CLI idle timeout:", self.spin_timeout)
-        form.addRow("Working dir:", self._dir_row("cli"))
+        grid.addWidget(QLabel("CLI idle timeout:"), 1, 0)
+        grid.addWidget(self.spin_timeout, 1, 1,
+                       Qt.AlignmentFlag.AlignLeft)
+        grid.addWidget(QLabel("Working dir:"), 1, 2)
+        grid.addWidget(self._dir_row("cli"), 1, 3, 1, 3)
         self.edit_command = QLineEdit()
         self.edit_command.setPlaceholderText(
             "Command to flash this item (run in the working dir)")
-        form.addRow("Command:", with_snippets(self.edit_command, PAGE_WINDOWS))
+        grid.addWidget(QLabel("Command:"), 2, 0)
+        grid.addWidget(with_snippets(self.edit_command, PAGE_WINDOWS),
+                       2, 1, 1, 5)
         self.combo_pass = KeywordCombo(PASS_KEYWORD_PRESETS)
-        self.combo_pass.setMaximumWidth(_COMBO_MAX_W)
-        form.addRow("Pass keyword:", self.combo_pass)
+        self.combo_pass.setSizePolicy(QSizePolicy.Policy.Expanding,
+                                      QSizePolicy.Policy.Fixed)
+        grid.addWidget(QLabel("Pass keyword:"), 3, 0)
+        grid.addWidget(self.combo_pass, 3, 1, 1, 5)
         self.combo_fail = KeywordCombo(FAIL_KEYWORD_PRESETS)
-        self.combo_fail.setMaximumWidth(_COMBO_MAX_W)
-        form.addRow("Fail keyword:", self.combo_fail)
+        self.combo_fail.setSizePolicy(QSizePolicy.Policy.Expanding,
+                                      QSizePolicy.Policy.Fixed)
+        grid.addWidget(QLabel("Fail keyword:"), 4, 0)
+        grid.addWidget(self.combo_fail, 4, 1, 1, 5)
+        # the Terminal combo absorbs the spare width; the rest share it
+        grid.setColumnStretch(1, 3)
+        grid.setColumnStretch(3, 1)
         lay.addWidget(self._cli_body)
 
         self.combo_terminal.currentTextChanged.connect(self._changed)
@@ -248,25 +270,38 @@ class TemplateEditor(QWidget):
     def _build_gui_box(self) -> QGroupBox:
         box = QGroupBox("Flash GUI")
         lay = QVBoxLayout(box)
+        lay.setContentsMargins(8, 6, 8, 6)
+        lay.setSpacing(4)
         self.radio_gui = QRadioButton("Use 3rd-party GUI")
         self._method_group.addButton(self.radio_gui)
         lay.addWidget(self.radio_gui)
 
         self._gui_body = QWidget()
-        form = QFormLayout(self._gui_body)
-        form.setContentsMargins(0, 0, 0, 0)
-        form.addRow("Working dir:", self._dir_row("gui"))
+        # M254b: same compact grid as the CLI box (three rows, the field
+        # column stretches) instead of a stacked form.
+        grid = self._gui_grid = QGridLayout(self._gui_body)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(4)
+        grid.addWidget(QLabel("Working dir:"), 0, 0)
+        grid.addWidget(self._dir_row("gui"), 0, 1)
         self.edit_tool = QLineEdit()
         self.edit_tool.setPlaceholderText("Third-party flash tool (.exe)")
-        tool_row = QHBoxLayout()
-        tool_row.addWidget(self.edit_tool, 1)
+        tool_row = QWidget()
+        tool_lay = QHBoxLayout(tool_row)
+        tool_lay.setContentsMargins(0, 0, 0, 0)
+        tool_lay.setSpacing(4)
+        tool_lay.addWidget(self.edit_tool, 1)
         btn_tool = QPushButton("Browse…")
         btn_tool.clicked.connect(self._browse_tool)
-        tool_row.addWidget(btn_tool)
-        form.addRow("Tool path:", tool_row)
+        tool_lay.addWidget(btn_tool)
+        grid.addWidget(QLabel("Tool path:"), 1, 0)
+        grid.addWidget(tool_row, 1, 1)
         self.edit_arguments = QLineEdit()
         self.edit_arguments.setPlaceholderText("Arguments (optional)")
-        form.addRow("Arguments:", self.edit_arguments)
+        grid.addWidget(QLabel("Arguments:"), 2, 0)
+        grid.addWidget(self.edit_arguments, 2, 1)
+        grid.setColumnStretch(1, 1)
         lay.addWidget(self._gui_body)
 
         self.edit_dir_gui.textChanged.connect(self._changed)
@@ -410,7 +445,9 @@ class FirmwareItemDialog(QDialog):
     def __init__(self, item: dict, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Edit Firmware Flash item")
-        self.resize(920, 720)
+        # M254b: the compact editor needs ~700 px; the old 720 px default
+        # forced a scroll to reach the bottom control of the GUI variant.
+        self.resize(920, 780)
         lay = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)

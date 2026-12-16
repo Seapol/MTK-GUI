@@ -54,6 +54,10 @@ from mtkgui.gui.yamlbuild.parse_nets_v2 import (
 
 ROUTE_B_OTHER_NOTE = ("Route B has no NET file, so no net can be enume"
                     "rated as Other")
+#: M254b: the summary line's resting tooltip (a table selection replaces
+#: it temporarily - see ``_update_selection_state``).
+SUMMARY_TIP = ("Tip: totals of the current parse; 'no parse yet' means this "
+               "route has not imported anything.")
 
 _ARROW_COLOR = "#33455a"
 _ARROW_DISABLED_COLOR = "#9aa7b4"
@@ -178,14 +182,13 @@ class ParseNetsV2Panel(QWidget):
         self.btn_parse = QPushButton("Parse nets")
         self.btn_parse.setObjectName("parseNetsButton")
         self.btn_parse.setToolTip(
-            "Read the NET file recorded in 01 Design Input and fill the "
-            "tables.  Route A only.")
+            "Tip: re-read the NET file recorded in node 01 and refill the "
+            "tables (Route A only).")
         self.btn_parse.clicked.connect(self.parse_requested.emit)
         self.btn_auto_sort = QPushButton("Auto sort power nets")
         self.btn_auto_sort.setToolTip(
-            "Sort the POWER block by the schematic power tree: input → "
-            "DCDC/LDO/PMIC → chip rails → peripherals.  Manual moves stay "
-            "possible afterwards.")
+            "Tip: sort the POWER block by the schematic power tree "
+            "(input → DCDC/LDO → chip rails); manual moves still work.")
         self.btn_auto_sort.clicked.connect(self._auto_sort)
         top.addWidget(self.btn_parse)
         top.addWidget(self.btn_auto_sort)
@@ -194,6 +197,8 @@ class ParseNetsV2Panel(QWidget):
         self.lbl_source = QLabel(self._route_label)
         self.lbl_source.setObjectName("muted")
         lay.addWidget(self.lbl_source)
+        self.lbl_source.setToolTip(
+            "Tip: which node-01 import route produced these tables.")
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setChildrenCollapsible(False)
@@ -203,10 +208,10 @@ class ParseNetsV2Panel(QWidget):
         self.table = self._make_table(POWER_COLUMNS, self.POWER_MINIMUMS)
         self.table_clock = self._make_table(
             CLOCK_GND_COLUMNS, self.CLOCK_MINIMUMS)
-        (self._pane_power, self.stack_power, self.empty_power,
+        (self._pane_power, self.empty_power,
          self.lbl_power) = self._make_pane(
             self.table, "Power · 0 nets", "No power nets")
-        (self._pane_clock, self.stack_clock, self.empty_clock,
+        (self._pane_clock, self.empty_clock,
          self.lbl_clock) = self._make_pane(
             self.table_clock, "Clock & GND · 0 nets", "No clock / GND nets")
         left.addWidget(self._pane_power)
@@ -216,7 +221,7 @@ class ParseNetsV2Panel(QWidget):
 
         self.table_other = self._make_table(OTHER_COLUMNS,
                                             self.OTHER_MINIMUMS)
-        (self._pane_other, self.stack_other, self.empty_other,
+        (self._pane_other, self.empty_other,
          self.lbl_other) = self._make_pane(
             self.table_other, "Other · 0 nets", "No other nets")
         self.lbl_other_note = QLabel("")
@@ -227,10 +232,22 @@ class ParseNetsV2Panel(QWidget):
 
         self._pane_left = left
         self._pane_right = self._pane_other
-        self.stack_left = self.stack_power
-        self.stack_right = self.stack_other
-        self.empty_right = self.empty_other
         self.SPLITTER_STRETCH = (1, 0, 1)
+        self.lbl_power.setToolTip(
+            "Tip: power rails - node 05 builds one R-GND test per row.")
+        self.lbl_clock.setToolTip(
+            "Tip: single-ended clocks and GND nets.")
+        self.lbl_other.setToolTip(
+            "Tip: nets the parser could not classify.")
+        self.table.setToolTip(
+            "Tip: pick the test point and POWER IN from the dropdowns in "
+            "each row.")
+        self.table_clock.setToolTip(
+            "Tip: the nominal clock value seeds the frequency limits in "
+            "node 05.")
+        self.table_other.setToolTip(
+            "Tip: move a row into Power / Clock with the arrows on the "
+            "right; nothing here is tested automatically.")
 
         self.rail = self._make_rail()
         self.splitter.addWidget(left)
@@ -247,13 +264,13 @@ class ParseNetsV2Panel(QWidget):
         self.lbl_summary = QLabel("no parse yet")
         self.lbl_summary.setObjectName("muted")
         self.lbl_summary.setWordWrap(True)
+        self.lbl_summary.setToolTip(SUMMARY_TIP)
         lay.addWidget(self.lbl_summary)
         self.chk_spf_override = QCheckBox(
             "Keep auto-generated nets testable")
         self.chk_spf_override.setToolTip(
-            "Nets the NET export carries but the SPF drawing does not are "
-            "Allegro auto-generated and locked Do Not Test.  Tick to keep "
-            "them testable (spf_check_override in the YAML).")
+            "Tip: keep Allegro auto-generated nets testable instead of "
+            "locking them Do Not Test (spf_check_override in the YAML).")
         self.chk_spf_override.toggled.connect(self.spf_override_changed.emit)
         lay.addWidget(self.chk_spf_override)
 
@@ -297,15 +314,17 @@ class ParseNetsV2Panel(QWidget):
         label = QLabel(title, pane)
         label.setObjectName("strong")
         box.addWidget(label)
-        stack = QStackedWidget(pane)
-        stack.addWidget(table)
-        empty = QLabel(empty_text, stack)
+        # M254b: the table (frame + column header) is ALWAYS the visible
+        # widget.  The former QStackedWidget swapped the whole table for
+        # a centred grey line, so an empty category looked like a broken
+        # panel instead of an empty table.  The hint is now one line
+        # under the still-visible empty table.
+        box.addWidget(table, 1)
+        empty = QLabel(empty_text, pane)
         empty.setObjectName("muted")
-        empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty.setWordWrap(True)
-        stack.addWidget(empty)
-        box.addWidget(stack)
-        return pane, stack, empty, label
+        box.addWidget(empty)
+        return pane, empty, label
 
     def _make_rail(self) -> QWidget:
         rail = QFrame(self)
@@ -348,6 +367,9 @@ class ParseNetsV2Panel(QWidget):
 
     def _make_table(self, columns, minimums) -> QTableWidget:
         table = QTableWidget(0, len(columns))
+        # M254b: QSS hook - the frame stays visible in every theme, also
+        # for a category with zero rows.
+        table.setObjectName("netsTable")
         table.setHorizontalHeaderLabels(list(columns))
         header = table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
@@ -495,12 +517,10 @@ class ParseNetsV2Panel(QWidget):
             self.lbl_clock.setText(
                 f"Clock & GND · {len(clock)} nets")
             self.lbl_other.setText(f"Other · {len(other)} nets")
-            self.stack_power.setCurrentWidget(
-                self.table if power else self.empty_power)
-            self.stack_clock.setCurrentWidget(
-                self.table_clock if clock else self.empty_clock)
-            self.stack_other.setCurrentWidget(
-                self.table_other if other else self.empty_other)
+            # M254b: the empty hint is a line, the table never goes away
+            self.empty_power.setVisible(not power)
+            self.empty_clock.setVisible(not clock)
+            self.empty_other.setVisible(not other)
             read_only = self._state.route in (ROUTE_B, ROUTE_C)
             self.table_other.setEnabled(self._state.route == ROUTE_A)
             self.btn_parse.setVisible(self._state.route == ROUTE_A)
@@ -812,10 +832,10 @@ class ParseNetsV2Panel(QWidget):
         self.btn_down.setEnabled(enabled)
         if 0 <= index < len(rows):
             self.lbl_summary.setToolTip(
-                f"Selected: {rows[index].name} "
-                f"({self._visible_category(rows[index])})")
+                f"Tip: selected {rows[index].name} "
+                f"({self._visible_category(rows[index])}).")
         else:
-            self.lbl_summary.setToolTip("")
+            self.lbl_summary.setToolTip(SUMMARY_TIP)
 
     def _move(self, delta: int) -> None:
         rows, table = self._current_rows()

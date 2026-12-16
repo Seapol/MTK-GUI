@@ -2055,7 +2055,10 @@ class MainWindow(QMainWindow):
         The 30 s auto-drive runs while the dialog is open."""
         from .gui.sharepoint_upload_dialog import SharePointUploadDialog
         dlg = SharePointUploadDialog(
-            self, virtual=self.workflow_page.virtual_mode)
+            self, virtual=self.workflow_page.virtual_mode,
+            # M254c: the upload folder is a project setting - the dialog
+            # reads / writes the loaded YAML's root ``local_folder``
+            project_yaml_path=self._project_path)
         # M11: the dialog stamps its own lines - the level marks the
         # upload result as an important event (shown in Simplified too)
         dlg.action_logged.connect(

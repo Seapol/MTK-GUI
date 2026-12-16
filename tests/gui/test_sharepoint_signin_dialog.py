@@ -81,7 +81,7 @@ def fake_rest(monkeypatch):
 
 def make_dialog(tmp_path, **kwargs):
     return SharePointUploadDialog(
-        None, config_path=tmp_path / "sp_cfg.json",
+        None, config_path=tmp_path / "sp_cfg.yaml",
         state_dir=tmp_path / "state", **kwargs)
 
 
@@ -206,5 +206,70 @@ def test_virtual_mode_sign_in_stays_disabled(qapp, tmp_path):
         dlg.site_edit.setText("https://corp.sharepoint.com/ict")
         assert dlg.test_connection() == []
         assert "virtual" in dlg.conn_status.text()
+    finally:
+        dlg.deleteLater()
+
+
+# ------------------------------------------------- M254d cookie import
+def _import_dialog(qapp):
+    from mtkgui.gui.sharepoint_upload_dialog import (
+        ImportBrowserSessionDialog,
+    )
+    return ImportBrowserSessionDialog(site_url="https://nxp1.sharepoint.com")
+
+
+def test_import_dialog_has_one_labelled_row_per_cookie(qapp):
+    from PySide6.QtWidgets import QLabel, QPushButton
+    dlg = _import_dialog(qapp)
+    try:
+        texts = [label.text() for label in dlg.findChildren(QLabel)]
+        assert "FedAuth=" in texts
+        assert "rtFa=" in texts
+        buttons = [button.text() for button in dlg.findChildren(QPushButton)]
+        assert buttons.count("Import") == 2
+        # no third OK / Cancel pair: the two Import buttons are the actions
+        assert "OK" not in buttons and "Cancel" not in buttons
+        assert dlg.fed_edit.placeholderText()
+        assert dlg.rtfa_edit.placeholderText()
+    finally:
+        dlg.deleteLater()
+
+
+def test_import_rejects_missing_or_bad_values(qapp):
+    dlg = _import_dialog(qapp)
+    try:
+        dlg._try_import()
+        assert dlg.result() != dlg.DialogCode.Accepted
+        assert dlg.fed_edit.property("invalid") is True
+        assert dlg.rtfa_edit.property("invalid") is True
+        assert dlg.fed_error.text() == "Missing FedAuth"
+        assert dlg.rtfa_error.text() == "Missing rtFa"
+        assert dlg.fed_error.isVisibleTo(dlg)
+        # a whitespace / illegal character is rejected, not silently cut
+        dlg.fed_edit.setText("abc def")
+        dlg.rtfa_edit.setText("ok-value")
+        dlg._try_import()
+        assert dlg.result() != dlg.DialogCode.Accepted
+        assert dlg.fed_error.text() == "Invalid characters in FedAuth"
+        assert dlg.fed_edit.property("invalid") is True
+        assert dlg.rtfa_edit.property("invalid") is False
+    finally:
+        dlg.deleteLater()
+
+
+def test_import_accepts_pasted_full_lines(qapp):
+    from mtkgui.engine.sharepoint_site import parse_browser_cookies
+    dlg = _import_dialog(qapp)
+    try:
+        dlg.fed_edit.setText('FedAuth=abc+/=def;')
+        dlg.rtfa_edit.setText('"rtFa=zzz-1"')
+        dlg._try_import()
+        assert dlg.result() == dlg.DialogCode.Accepted
+        text = dlg.pasted_text()
+        assert text == "FedAuth=abc+/=def\nrtFa=zzz-1"
+        cookies, errors = parse_browser_cookies(
+            text, "https://nxp1.sharepoint.com")
+        assert {cookie["name"] for cookie in cookies} == {"FedAuth", "rtFa"}
+        assert errors == []
     finally:
         dlg.deleteLater()
