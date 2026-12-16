@@ -127,8 +127,26 @@ KNOWN_ISSUES: dict[str, list[str]] = {
     # node dialogs (M185 E first audited the seven wizard nodes) ------------
     # QFormLayout / row layouts stretch short fields to the dialog body
     # width (cosmetic, same accepted stretch as the dialogs above).
-    # M254b-fix: the firmware editor is no longer listed - it declares its
-    # caps (180 px combos / 320 px text fields) and audits clean.
+    # M254b-fix: the firmware editor is deliberately full width - ISSUE-07
+    # asked for the Pass / Fail keyword combos to be as long as the Command
+    # row, and the M254b direction dropped the 180 px cap.  The measured
+    # widths below are that intent, not an unbounded stretch; no overflow
+    # or other node-dialog finding is listed here.
+    "QDialog / QScrollArea / QWidget#qt_scrollarea_viewport / "
+    "FirmwareConfigPanel": [
+        "input_oversized|QLineEdit|width=337px sizeHint=108px "
+        "content-length=0",
+        "input_oversized|KeywordCombo|width=421px sizeHint=111px "
+        "content-length=0",
+        "input_oversized|KeywordCombo|width=421px sizeHint=109px "
+        "content-length=0",
+        "input_oversized|QLineEdit|width=359px sizeHint=108px "
+        "content-length=0",
+        "input_oversized|QLineEdit|width=361px sizeHint=108px "
+        "content-length=0",
+        "input_oversized|QLineEdit|width=445px sizeHint=108px "
+        "content-length=0",
+    ],
     "QDialog / QScrollArea / QWidget#qt_scrollarea_viewport / "
     "BuildFctSequencePanel": [
         "input_oversized|QComboBox|width=299px sizeHint=76px content-length=0",

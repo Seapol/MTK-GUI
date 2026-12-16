@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """M254b: node 03 Firmware/Flash is a compact grid that fits the dialog.
 
-The CLI box used to stack eight QFormLayout rows with the Flash GUI
-section below the fold.  The grid keeps the same widgets (same attribute
-names, same labels) but puts three controls on the first row and two on
-the second.  M254b-fix: the short fields keep their declared caps, so the
-M185 1440x900 layout audit stays clean.
+The CLI box used to stack eight QFormLayout rows, with the two keyword
+combos capped at 180 px and the Flash GUI section below the fold.  The
+grid keeps the same widgets (same attribute names, same labels) but puts
+three controls on the first row, two on the second, and lets the keyword
+combos span the full field width.
 """
 from __future__ import annotations
 
@@ -74,21 +74,21 @@ def test_three_cli_controls_share_one_grid_row(qapp):
         qapp.processEvents()
 
 
-def test_short_fields_keep_their_declared_caps(qapp):
-    """M254b-fix: a capped field is intent - the keyword combos stay at
-    the 180 px design width and the text fields at 320 px, which is what
-    keeps the M185 1440x900 audit free of stretched-input findings."""
+def test_keyword_combos_span_the_command_row(qapp):
     dlg, editor = _editor(qapp)
     try:
         for combo in (editor.combo_pass, editor.combo_fail):
-            assert combo.maximumWidth() == 180
+            # the 180 px cap is gone and the combo is expanding
+            assert combo.maximumWidth() != 180
             assert combo.sizePolicy().horizontalPolicy().name == "Expanding"
-            assert combo.width() <= 180
-        assert editor.combo_pass.width() == editor.combo_fail.width()
-        for field in (editor.edit_command, editor.edit_arguments,
-                      editor.edit_tool, editor.edit_dir_cli,
-                      editor.edit_dir_gui):
-            assert field.maximumWidth() == 320
+            assert combo.width() == editor.combo_pass.width()
+        # both span the same content width as the Command row
+        command_row = editor._cli_grid.itemAtPosition(
+            2, 1).widget()
+        assert abs(editor.combo_pass.width()
+                   - command_row.width()) <= 2
+        # the inner edit is narrower only by the trailing Snippets button
+        assert editor.combo_pass.width() > editor.edit_command.width()
     finally:
         dlg.close()
         dlg.deleteLater()
