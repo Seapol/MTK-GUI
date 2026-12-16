@@ -256,6 +256,10 @@ class ParseNetsV2Panel(QWidget):
         self.splitter.setStretchFactor(0, 1)
         self.splitter.setStretchFactor(1, 0)
         self.splitter.setStretchFactor(2, 1)
+        # M254b-fix: the Other column carries the long evidence text, so
+        # the starting split leans 45/55 towards it; the stretch factors
+        # stay symmetric (the operator can still trade width either way).
+        self.splitter.setSizes([660, 46, 800])
         for index in range(3):
             self.splitter.setCollapsible(index, False)
         self.splitter.splitterMoved.connect(lambda *_: self._fit_columns())
