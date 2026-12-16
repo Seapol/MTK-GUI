@@ -2745,7 +2745,18 @@ class MainWindow(QMainWindow):
         ict_on, fct_on = _on("ict_block_enabled"), _on("fct_block_enabled")
         page.set_overall_en([ict_on, fct_on])
         self._sync_rails_to_workflow()
-        if ict_on and model.allocated_testable():
+        saved = model.get_ict_test_cases()
+        if ict_on and saved:
+            # M254h-fix: the release carries the authored sequence - run
+            # exactly those rows (enable / wait / timeout preserved)
+            from mtkgui.project_config import _ict_step_from_yaml
+            steps = [_ict_step_from_yaml(case) for case in saved]
+            enables = [bool(case.get("enable", True)) for case in saved]
+            waits = [int(case.get("wait_ms") or 100) for case in saved]
+            timeouts = [int(case.get("timeout_ms") or 5000)
+                        for case in saved]
+            self._fill_ict_sequence(steps, enables, waits, timeouts)
+        elif ict_on and model.allocated_testable():
             try:
                 rows = self._ict_rows_from_model(model, list(page.ict_steps))
             except Exception:             # noqa: BLE001 - never block a load

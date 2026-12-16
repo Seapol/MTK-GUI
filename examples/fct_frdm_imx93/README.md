@@ -1,4 +1,4 @@
-# FCT example — FRDM-IMX93, i.MX93 EVT (Proto-1), rev 1.3.2
+# FCT example — FRDM-IMX93, i.MX93 EVT (Proto-1), release 1.0.0
 
 The FCT plan for the FRDM-IMX93 board in the M160 step-type taxonomy
 (`category` + `type`, 8 categories). ICT is disabled and the DUT ships with
@@ -6,9 +6,8 @@ FAT firmware already flashed, so this plan carries **no firmware-flash
 stage**: every FCT row is a serial / transfer / RF exchange whose verdict
 comes from the DUT's own reply.
 
-`rev_1.3.1` is the previous save of the same plan (45 rows, before the bench
-round of 2026-11-27 trimmed it to 43). Keep it only to compare two revisions;
-author against `rev_1.3.2`.
+This release carries the same 43-row sequence, rebuilt and locked through
+the Yaml Build pipeline.
 
 ## What is in the file
 

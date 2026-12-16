@@ -60,6 +60,30 @@ def test_stage_reports_every_missing_required_entry(tmp_path):
     assert ICT_RELEASE in str(excinfo.value)
 
 
+def test_stage_reports_a_missing_ict_design_file(tmp_path):
+    """The five design files beside the ICT release are required."""
+    module = _stage_module()
+    src = _copy_examples(tmp_path)
+    (src / "ict_96624" / "SPF-96624_A.pdf").unlink()
+    with pytest.raises(FileNotFoundError) as excinfo:
+        module.stage_examples(src, tmp_path / "dst")
+    assert "ict_96624/SPF-96624_A.pdf" in str(excinfo.value)
+
+
+def test_design_files_validation_is_unconditional(tmp_path):
+    """A missing examples/design_files/ fails the build - it is not
+    checked only when the folder happens to exist."""
+    module = _stage_module()
+    src = _copy_examples(tmp_path)
+    shutil.rmtree(src / "design_files")
+    with pytest.raises(FileNotFoundError) as excinfo:
+        module.stage_examples(src, tmp_path / "dst")
+    message = str(excinfo.value)
+    assert "design_files/README.md" in message
+    assert "design_files/29420/BOM-750-29420.xlsx" in message
+    assert "design_files/97122/spf-97122_A.pdf" in message
+
+
 def test_spec_stages_examples_beside_the_exe():
     """The PyInstaller spec itself must stage examples/ (DISTPATH)."""
     spec = (REPO / "MTK_GUI_windows.spec").read_text(encoding="utf-8")

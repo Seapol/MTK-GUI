@@ -12,7 +12,7 @@ plan against it.
 | ICT rows | 34 (31 enabled, 3 disabled with a reason) |
 | Power rails captured by DAQ AI | 12 |
 | Route A buckets | 82 power / 20 clock / 24 control IO / 4 GND / 1 432 filtered |
-| Raw nets in the netlist | 2 231 |
+| Raw nets in the netlist | 2 230 |
 
 The three disabled rows are the nets for which neither the SPF nor any
 engineer sheet gave a limit:
@@ -65,16 +65,21 @@ No hardware is touched: no instrument is opened and no serial port is used, so
 this runs on a laptop with nothing plugged in. That is why it is the example to
 try first.
 
-The YAML also carries the parsed netlist under `imported.net.raw`, so the
-Parse Nets tab reopens with the same data without the original `.net` file.
+The YAML also carries the Parse Nets result under `yaml_build.parsed_nets`,
+and the five design files it was built from ship flat beside it:
+`NET-96624_A.net`, `BoM-750-96624.xlsx`, `SPF-96624_A.pdf`,
+`94936_X-S32N79-RDB_SPREADSHEET_RevB2.xlsx` and the exported
+`MTK_ICT_96624_revA.xlsx`. The Parse Nets tab therefore reopens filled
+without re-importing anything.
 
 ## Rebuilding it
 
-The netlist itself is not in this repository (customer data, and `projects/`
-is ignored). With `projects/96624/NET-96624_A.net` present, rebuild with:
+The five files above are byte copies of `projects/96624/` (customer data,
+and `projects/` is ignored). With that folder present, rebuild both
+examples with:
 
 ```bash
-QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_96624_ict_demo_yaml.py
+QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/build_release_examples.py
 ```
 
 Pins, classification and limits come from `parse_testable_nets` +

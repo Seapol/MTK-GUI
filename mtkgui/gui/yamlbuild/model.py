@@ -727,6 +727,11 @@ class YamlBuildModel:
         # M5 ICT Test Plan snapshot (the evidence behind the workbook)
         if self.ict_test_plan:
             section["ict_test_plan"] = self.ict_test_plan
+        # M254h-fix: the authored ICT sequence travels with the release, so
+        # a loaded plan runs exactly the rows the plan was released with
+        # (the run page used to re-derive them from the allocation)
+        if self.ict_test_cases:
+            section["ict_test_cases"] = copy.deepcopy(self.ict_test_cases)
         return {"yaml_build": section}
 
     def to_effective_yaml(self) -> str:
@@ -864,6 +869,11 @@ class YamlBuildModel:
         parsed = section.get("parsed_nets")
         if isinstance(parsed, dict):
             self.parsed_nets = parsed
+        # M254h-fix: the released ICT sequence (absent = derive on load)
+        ict_cases = section.get("ict_test_cases")
+        if isinstance(ict_cases, list):
+            self.ict_test_cases = [dict(case) for case in ict_cases
+                                   if isinstance(case, dict)]
         # Test Work Flow power-rails capture config restore
         pr = section.get("power_rails_up_sequence")
         if isinstance(pr, dict):

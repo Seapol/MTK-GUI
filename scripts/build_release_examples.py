@@ -43,7 +43,17 @@ from mtkgui.gui.yamlbuild.channel_allocation import (  # noqa: E402
     rows_from_testable,
 )
 from mtkgui.gui.yamlbuild.model import YamlBuildModel  # noqa: E402
+from mtkgui.gui.yamlbuild.mtk_sheet_writer import (  # noqa: E402
+    export_mtk_sheet,
+)
+from mtkgui.gui.yamlbuild.parse_nets_v2 import (  # noqa: E402
+    collapse_route_a,
+)
+from mtkgui.gui.yamlbuild.wizard_shell import (  # noqa: E402
+    _parsed_nets_dict,
+)
 from mtkgui.ict.netparse import parse_testable_nets  # noqa: E402
+from mtkgui.ict.netparse.parser import parse_nets_file  # noqa: E402
 
 ICT_DIR = ROOT / "examples" / "ict_96624"
 FCT_DIR = ROOT / "examples" / "fct_frdm_imx93"
@@ -87,6 +97,43 @@ DESIGN_FILES = {
     "97122": ("97122_X-RING-OPTIC-ETH_SPREADSHEET_revA2.xlsx",
               "BOM-750-97122.xlsx", "NET-97122_A.net", "spf-97122_A.pdf"),
 }
+
+
+def _source_dir(key: str) -> Path:
+    """The real project folder for one key (``projects/``, or the nested
+    copy a bench tree may carry)."""
+    for candidate in (ROOT / "projects" / key,
+                      ROOT / "projects" / "projects" / key):
+        if candidate.is_dir():
+            return candidate
+    raise SystemExit(f"[FAIL] project source folder missing for {key}")
+
+
+def _copy_file(src: Path, dst_dir: Path) -> Path:
+    """Byte-for-byte copy; a missing source is fatal (never a warning).
+
+    The copy is normalized to 0644: the originals under ``projects/`` are
+    routinely read-only (or 0700), and a preserved mode would make the
+    shipped payload read-only in git and break the next regeneration.
+    """
+    if not src.is_file():
+        raise SystemExit(f"[FAIL] design file missing: {src}")
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    target = dst_dir / src.name
+    target.unlink(missing_ok=True)
+    shutil.copyfile(src, target)
+    target.chmod(0o644)
+    return target
+
+
+def copy_ict_design_files() -> list[Path]:
+    """Item 1: the four design files beside the ICT release (flat)."""
+    source = _source_dir("96624")
+    copied = []
+    for name in ICT_DESIGN_FILES[:4]:
+        copied.append(_copy_file(source / name, ICT_DIR))
+    return copied
+
 
 _CLOCK_HZ = 32768.0
 _CLOCK_TOL_PPM = 50.0
@@ -249,7 +296,35 @@ def build_ict_example() -> Path:
     cases = (old.get("test_workflow") or {}).get("ict_test_cases") or []
     if cases:
         model.set_ict_test_cases(cases)
+    # the rails capture the README quotes (12 rails, 9 with a nominal)
+    rails = (old.get("test_workflow") or {}).get(
+        "power_rails_up_sequence") or {}
+    if rails:
+        model.set_power_rails(dict(rails))
     model.set_enabled("fct_build", False)
+
+    # item 2: the REAL parse of the shipped netlist (the legacy state had
+    # an empty parsed_nets, so a loaded release showed three empty tables)
+    net_path = copy_ict_design_files()[0]
+    result = parse_nets_file(str(net_path))
+    parsed = _parsed_nets_dict(collapse_route_a(result))
+    model.set_parsed_nets(parsed)
+    model.imported["net"] = {
+        "file": net_path.name,
+        "raw": net_path.read_text(encoding="utf-8", errors="replace")}
+    model.imported["testable_nets"] = _testable(result)
+    print("[OK] parsed nets: "
+          f"{len(parsed['power_nets'])} power / "
+          f"{len(parsed['clock_nets'])} clock / "
+          f"{len(parsed['gnd_nets'])} GND / "
+          f"{len(parsed['other_nets'])} other "
+          f"({len(result.control_io)} control IO, "
+          f"{len(result.filtered_records)} filtered)")
+
+    # item 1: the MTK spreadsheet Node 01 exports (same writer)
+    sheet = ICT_DIR / ICT_DESIGN_FILES[4]
+    rows = export_mtk_sheet(model, str(sheet))
+    print(f"[OK] MTK ICT sheet: {sheet.name} ({rows} data rows)")
     print(f"[INFO] ICT state restored: "
           f"{len(model.allocated_testable())} allocated nets, "
           f"{len(model.get_ict_test_cases())} ICT rows")
@@ -266,6 +341,12 @@ def build_fct_example() -> Path:
     test_workflow = old.get("test_workflow") or {}
     cases = test_workflow.get("fct_test_cases") or []
     fct_config = old.get("fct_test_config") or {}
+    # the stage spine (ICT disabled / FCT enabled) travels with the plan
+    flow_steps = "\n".join(
+        f"{stage.get('stage')}: "
+        f"{'enabled' if stage.get('enable', True) else 'disabled'}"
+        for stage in (test_workflow.get("overall_flow") or [])
+        if isinstance(stage, dict) and stage.get("stage"))
 
     model = YamlBuildModel()
     model.enable_all()
@@ -285,6 +366,7 @@ def build_fct_example() -> Path:
         if fct_config else "",
         "fct_sequence_cases_yaml": yaml.safe_dump(
             cases, sort_keys=False, allow_unicode=True) if cases else "",
+        "flow_steps": flow_steps,
     })
     model.set_fct_test_cases(cases)
     # an FCT-only plan has no ICT data at all
@@ -300,18 +382,23 @@ def build_fct_example() -> Path:
 
 # ----------------------------------------------------------- design files
 def copy_design_files() -> int:
-    """Item 5: verbatim copies of every other project's design files."""
+    """Item 4: verbatim copies of every other project's design files.
+
+    Always runs (the flag stays accepted for compatibility).  A missing
+    source is fatal and names every file, so the shipped payload can
+    never be silently incomplete.
+    """
+    missing = [f"{key}/{name}" for key, names in DESIGN_FILES.items()
+               for name in names
+               if not (_source_dir(key) / name).is_file()]
+    if missing:
+        raise SystemExit("[FAIL] design files missing: " + ", ".join(missing))
     copied = 0
     for key, names in DESIGN_FILES.items():
-        source = ROOT / "projects" / key
+        source = _source_dir(key)
         target = DESIGN_DIR / key
-        target.mkdir(parents=True, exist_ok=True)
         for name in names:
-            src = source / name
-            if not src.is_file():
-                print(f"[WARN] missing design file: {src}")
-                continue
-            shutil.copy2(src, target / name)
+            _copy_file(source / name, target)
             copied += 1
     _write_design_readme()
     return copied
@@ -345,9 +432,9 @@ def main() -> int:
     print(f"[OK] ICT release: {ict.relative_to(ROOT)}")
     fct = build_fct_example()
     print(f"[OK] FCT release: {fct.relative_to(ROOT)}")
-    if args.copy_design_files:
-        count = copy_design_files()
-        print(f"[OK] design files copied: {count}")
+    # item 4: the payload is part of the deliverable - always refreshed
+    count = copy_design_files()
+    print(f"[OK] design files copied: {count}")
     return 0
 
 

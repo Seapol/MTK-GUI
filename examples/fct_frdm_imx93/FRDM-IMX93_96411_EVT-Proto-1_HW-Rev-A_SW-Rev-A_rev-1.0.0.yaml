@@ -31,7 +31,9 @@ yaml_build:
       channel_alloc: []
       self_test: true
     fct_build:
-      flow_steps: []
+      flow_steps:
+      - 'ICT: disabled'
+      - 'FCT: enabled'
       yield_threshold_pct: 98.0
       exception_branch: stop
       case_link: ''
@@ -3519,12 +3521,12 @@ plan:
   plan_version: 1.0.0
   core_id: '96411'
   part_number: FRDM-IMX93
-  created_at: '2026-12-16T16:17:44'
-  built_with: v1.0.0.0-m254-ui-revamp-fb047f6-dirty
+  created_at: '2026-12-16T17:07:42'
+  built_with: v1.0.0.0-m254-ui-revamp-bc0be30-dirty
   locked: true
   scope: fct
   batch: EVT (Proto-1)
   hw_version: Rev A
   sw_version: Rev A
-  released_at: '2026-12-16T16:17:44'
+  released_at: '2026-12-16T17:07:42'
   nodes_locked: 4

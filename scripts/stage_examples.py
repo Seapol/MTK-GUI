@@ -21,7 +21,25 @@ FCT_RELEASE = "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml"
 JUNK_DIRS = ("__pycache__", "_run_work", "reports", "state")
 JUNK_FILES = ("fat_result.json", "fat.log", ".DS_Store")
 
-#: entries the shipped payload MUST carry
+#: entries the shipped payload MUST carry (unconditional - a missing
+#: entry fails the build instead of shipping an incomplete folder)
+ICT_DESIGN = (
+    "NET-96624_A.net", "BoM-750-96624.xlsx", "SPF-96624_A.pdf",
+    "94936_X-S32N79-RDB_SPREADSHEET_RevB2.xlsx", "MTK_ICT_96624_revA.xlsx",
+)
+DESIGN_FILES = {
+    "29420": ("BOM-750-29420.xlsx", "NET-29420_H.net", "SPF-29420_H1.pdf"),
+    "94923": ("BOM-750-94923.xlsx", "NET-94923_A.net", "spf-94923_A.pdf"),
+    "95308": ("NET-95308_D.net", "SPF-95308_D1.pdf"),
+    "95987": ("NET-95987_B.net", "SPF-95987_a.pdf"),
+    "95995": ("NET-95995_A.net", "SPF-95995_a.pdf"),
+    "96317": ("96317_FRDM-IMXRT700_SPREADSHEET_revA_for production(1).xlsx",
+              "BOM-750-96317.xlsx", "MTK_ICT_96317_revC.xlsx",
+              "MTK_ICT_96317_v1.xlsx", "NET-96317_A.net",
+              "SPF-96317_a.pdf"),
+    "97122": ("97122_X-RING-OPTIC-ETH_SPREADSHEET_revA2.xlsx",
+              "BOM-750-97122.xlsx", "NET-97122_A.net", "spf-97122_A.pdf"),
+}
 REQUIRED = (
     f"ict_96624/{ICT_RELEASE}",
     "ict_96624/sample_output",
@@ -29,7 +47,10 @@ REQUIRED = (
     "fct_frdm_imx93/assets",
     "fct_frdm_imx93/README.md",
     "README.md",
-)
+    "design_files/README.md",
+) + tuple(f"ict_96624/{name}" for name in ICT_DESIGN) + tuple(
+    f"design_files/{key}/{name}"
+    for key, names in DESIGN_FILES.items() for name in names)
 
 
 def _ignore(_dir, names):
@@ -52,9 +73,6 @@ def stage_examples(src_dir, dst_dir) -> int:
         shutil.rmtree(dst)
     shutil.copytree(src, dst, ignore=_ignore)
     missing = [rel for rel in REQUIRED if not (dst / rel).exists()]
-    missing += [rel for rel in ("design_files/96317", "design_files/97122")
-                if (src / "design_files").is_dir()
-                and not (dst / rel).exists()]
     if missing:
         raise FileNotFoundError(
             "staged examples are incomplete: " + ", ".join(missing))

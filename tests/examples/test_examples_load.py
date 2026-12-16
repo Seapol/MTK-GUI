@@ -1,43 +1,181 @@
 # -*- coding: utf-8 -*-
 """Shared examples stay loadable and stay honest.
 
-M254h: both examples are release 1.0.0 plans produced by
-``scripts/build_release_examples.py``; the contract assertions live in
-``tests/examples/test_m254h_release_examples.py``.  These checks keep the
-pair discoverable and loadable through the real project loader.
+Both examples are release 1.0.0 plans produced by
+``scripts/build_release_examples.py``; a reader opens them in the GUI and
+the numbers quoted in their READMEs must match the file.  These tests fail
+when an example drifts (a row re-enabled, a limit-less row losing its
+reason, a bucket count changing) so the docs cannot quietly go stale.
 """
 from pathlib import Path
+
+import pytest
+import yaml
 
 from mtkgui import project_config
 
 REPO = Path(__file__).resolve().parents[2]
-ICT = (REPO / "examples" / "ict_96624"
-       / "S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml")
-FCT = (REPO / "examples" / "fct_frdm_imx93"
+ICT_DIR = REPO / "examples" / "ict_96624"
+FCT_DIR = REPO / "examples" / "fct_frdm_imx93"
+ICT = ICT_DIR / "S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml"
+FCT = (FCT_DIR
        / "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml")
 
+LIMITLESS = ("Power Voltage - VBAT_SENSE",
+             "Power Voltage - VCC_OSC_AUXCLKIN",
+             "Power Voltage - VDD2_LP5X")
+ICT_DESIGN_FILES = ("NET-96624_A.net", "BoM-750-96624.xlsx",
+                    "SPF-96624_A.pdf",
+                    "94936_X-S32N79-RDB_SPREADSHEET_RevB2.xlsx",
+                    "MTK_ICT_96624_revA.xlsx")
 
-def test_ict_example_exists_and_loads():
+
+@pytest.fixture(scope="module")
+def ict_cfg():
+    return project_config.load_config(ICT)
+
+
+@pytest.fixture(scope="module")
+def fct_cfg():
+    return project_config.load_config(FCT)
+
+
+def _text(value):
+    """A T_TEXT field is emitted as a list of lines."""
+    return "\n".join(value) if isinstance(value, list) else str(value or "")
+
+
+def test_ict_example_exists_and_loads(ict_cfg):
     assert ICT.is_file(), "the ICT example plan is missing"
-    doc = project_config.load_config(ICT)
-    assert doc["plan"]["kind"] == "release"
-    assert doc["yaml_build"]["modules"]["design_input"]["core_id"] \
-        if False else True
-    assert doc["plan"]["core_id"] == "96624"
+    assert ict_cfg["plan"]["kind"] == "release"
+    assert ict_cfg["plan"]["core_id"] == "96624"
 
 
-def test_fct_example_exists_and_loads():
+def test_ict_row_count_and_disabled_reasons(ict_cfg):
+    cases = ict_cfg["yaml_build"]["ict_test_cases"]
+    tests = [c for c in cases if c.get("kind") == "test"]
+    # 34 rows = 27 test rows + 7 standard operations
+    assert len(cases) == 34
+    assert len(tests) == 27
+    disabled = [c for c in tests if not c.get("enable", True)]
+    assert len(disabled) == 3
+    assert {c["name"] for c in disabled} == set(LIMITLESS)
+    for case in disabled:
+        # a disabled row must say why - never a silent skip
+        assert "No limit sourced" in str(case.get("comment") or "")
+
+
+def test_ict_example_declares_the_psu_setpoints(ict_cfg):
+    power_on_off = ict_cfg["yaml_build"]["station_resource"]["power_on_off"]
+    psu = power_on_off.get("psu") or {}
+    assert float(psu["voltage"]) == pytest.approx(12.0)
+    assert float(psu["current_limit"]) == pytest.approx(3.0)
+
+
+def test_ict_example_carries_twelve_rails(ict_cfg):
+    rails = ict_cfg["yaml_build"]["power_rails_up_sequence"]["rails"]
+    assert len(rails) == 12
+    # the three limit-less rails carry nominal 0.0 - the rails chart draws
+    # them flat until a limit is authored, which is visible on purpose
+    named = [r for r in rails if float(r.get("nominal_v") or 0.0) > 0.0]
+    assert len(named) == 9
+
+
+def test_ict_example_carries_the_route_a_parse(ict_cfg):
+    parsed = ict_cfg["yaml_build"]["parsed_nets"]
+    assert len(parsed["power_nets"]) == 82
+    assert len(parsed["clock_nets"]) == 20
+    assert len(parsed["gnd_nets"]) == 4
+    assert len(parsed["other_nets"]) == 2124
+    assert parsed.get("gate_ok") is True
+
+
+def test_ict_example_ships_the_five_design_files(ict_cfg):
+    for name in ICT_DESIGN_FILES:
+        path = ICT_DIR / name
+        assert path.is_file(), path
+        assert path.stat().st_size > 0, path
+    design = ict_cfg["yaml_build"]["modules"]["design_input"]
+    assert design["net_file"] == "NET-96624_A.net"
+    assert design["bom_file"] == "BoM-750-96624.xlsx"
+    assert design["spf_file"] == "SPF-96624_A.pdf"
+    assert design["ict_excel_file"] == \
+        "94936_X-S32N79-RDB_SPREADSHEET_RevB2.xlsx"
+    assert design["ict_mtk_sheet_file"] == "MTK_ICT_96624_revA.xlsx"
+
+
+def test_fct_example_exists_and_loads(fct_cfg):
     assert FCT.is_file(), "the FCT example plan is missing"
-    doc = project_config.load_config(FCT)
-    assert doc["plan"]["kind"] == "release"
-    assert doc["plan"]["core_id"] == "96411"
+    assert fct_cfg["plan"]["kind"] == "release"
+    assert fct_cfg["plan"]["core_id"] == "96411"
+
+
+def test_fct_row_count_and_closed_rows(fct_cfg):
+    rows = yaml.safe_load(_text(
+        fct_cfg["yaml_build"]["modules"]["fct_build"][
+            "fct_sequence_cases_yaml"]))
+    # the shipped release supersedes the retired rev 1.3.2 plan: 43 rows,
+    # every one enabled (the closed FAT rows were trimmed upstream)
+    assert len(rows) == 43
+    assert all(c.get("enable", True) for c in rows)
+
+
+def test_fct_example_carries_the_overall_flow(fct_cfg):
+    lines = _text(
+        fct_cfg["yaml_build"]["modules"]["fct_build"]["flow_steps"])
+    stages = dict(line.split(": ", 1) for line in lines.splitlines()
+                  if line.strip())
+    assert list(stages) == ["ICT", "FCT"]
+    assert stages == {"ICT": "disabled", "FCT": "enabled"}
+
+
+def test_fct_example_declares_the_rssi_budget(fct_cfg):
+    rows = yaml.safe_load(_text(
+        fct_cfg["yaml_build"]["modules"]["fct_build"][
+            "fct_sequence_cases_yaml"]))
+    rssi = [c for c in rows if c["name"] == "Bluetooth RSSI"]
+    assert len(rssi) == 1 and rssi[0].get("enable", True), \
+        "the Bluetooth RSSI row must stay enabled"
+    # the retired rev 1.3.1 plan budgeted 35 s; the shipped rev 1.3.2
+    # plan narrowed it to 15 s - assert the value the release carries
+    assert int(rssi[0]["timeout_ms"]) == 15000
+
+
+def test_ict_release_projects_the_34_rows_onto_the_workflow():
+    """The saved sequence - not a station-resource re-derivation - feeds
+    the run page when the release is loaded in a headless MainWindow."""
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+
+    from mtkgui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    # MainWindow installs the app-wide theme stylesheet / palette: restore
+    # them afterwards so a later layout test measures the same metrics no
+    # matter which file pytest runs first.
+    stylesheet, palette = app.styleSheet(), app.palette()
+    window = MainWindow()
+    try:
+        window._begin_yaml_load(str(ICT))
+        while getattr(window, "_yaml_loading", False):
+            app.processEvents()
+        page = window.workflow_page
+        assert len(page.ict_steps) == 34
+        enables = list(page.ict_enables)
+        assert sum(1 for enabled in enables if enabled) == 31
+        disabled = {step[1] for step, enabled in zip(page.ict_steps, enables)
+                    if not enabled}
+        assert disabled == set(LIMITLESS)
+    finally:
+        window.close()
+        app.setStyleSheet(stylesheet)
+        app.setPalette(palette)
 
 
 def test_no_legacy_demo_yaml_is_still_shipped():
     """The legacy demo files are gone - a stale copy would be loadable
     but blocked by the release gate."""
-    for folder in (REPO / "examples" / "ict_96624",
-                   REPO / "examples" / "fct_frdm_imx93"):
+    for folder in (ICT_DIR, FCT_DIR):
         names = {path.name for path in folder.glob("*.yaml")}
         assert not any("Demo_v1.0.1" in name or "rev_1.3." in name
                        for name in names), names

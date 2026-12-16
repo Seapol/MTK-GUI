@@ -561,11 +561,17 @@ class YamlBuildWizard(QWidget):
             # v2-11b B: node 05 writes the engine-shape sequence back to
             # the model, and seeds it once so a save before any edit
             # already carries the generated sequence.
+            saved = self.model.get_ict_test_cases()
             panel.content_changed.connect(
                 lambda: self.model.set_ict_test_cases(
                     panel.engine_cases(self.model.get_station_resource())))
-            self.model.set_ict_test_cases(
-                panel.engine_cases(self.model.get_station_resource()))
+            # M254h-fix: a loaded release carries its authored sequence -
+            # rebuilding the panels must not replace those rows with the
+            # sequence re-derived from station resources (an edit inside
+            # node 05 still regenerates, through content_changed above)
+            if not saved:
+                self.model.set_ict_test_cases(
+                    panel.engine_cases(self.model.get_station_resource()))
             return panel
         if key == "build_fct":
             from mtkgui.gui.yamlbuild.fct_build import (
