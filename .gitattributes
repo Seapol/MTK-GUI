@@ -1,0 +1,2 @@
+# FCT example deploy payload: keep LF / bytes exactly as staged for the DUT.
+examples/fct_frdm_imx93/assets_FRDM-IMX93/** -text

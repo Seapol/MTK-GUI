@@ -70,6 +70,7 @@ release/
 *.exe
 *.zip
 *.tar.gz
+!examples/fct_frdm_imx93/assets_FRDM-IMX93/frdm_imx93_board_test.zip
 
 # log files (logs/ and event/ handled above)
 *.csv

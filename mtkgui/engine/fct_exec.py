@@ -252,6 +252,10 @@ class FctContext:
     #: "FRDM-IMX93") - serial-push local files resolve relative to it.
     #: Empty = local paths must be absolute.
     project_base: str = ""
+    #: folder holding the loaded project / release plan.  Relative deploy
+    #: paths are resolved next to the plan first so a shipped example
+    #: works without a projects/ tree (e.g. examples/fct_frdm_imx93).
+    plan_dir: str = ""
     #: optional callable(title) -> context manager yielding a
     #: stage(value, label) callback (the GUI binds busy_progress); used
     #: to show a foreground bar for the long serial asset deploy. None
@@ -1985,16 +1989,25 @@ def _execute_once(step: FctStep, ctx: FctContext) -> FctOutcome:
 
 
 def _resolve_deploy_local(ctx: FctContext, local: str) -> str:
-    """Resolve a deploy local path: absolute as-is; otherwise relative
-    to the project folder under the projects workspace (``project_base``)
-    or the CWD when no project base is bound."""
+    """Resolve a deploy local path: absolute as-is; otherwise next to
+    the loaded plan (``plan_dir``), then the project folder under the
+    projects workspace (``project_base``), then the CWD."""
     if os.path.isabs(local):
         return os.path.normpath(local)
+    candidates = []
+    if ctx.plan_dir:
+        candidates.append(os.path.normpath(
+            os.path.join(ctx.plan_dir, local)))
     if ctx.project_base:
         from ..gui.shell import resolve_tenant_base
-        return os.path.normpath(os.path.join(
-            resolve_tenant_base(), ctx.project_base, local))
-    return os.path.normpath(local)
+        candidates.append(os.path.normpath(os.path.join(
+            resolve_tenant_base(), ctx.project_base, local)))
+    if not candidates:
+        return os.path.normpath(local)
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return candidate
+    return candidates[0]
 
 
 def _run_serial_push(step: FctStep, ctx: FctContext, channel) -> FctOutcome:

@@ -70,3 +70,7 @@ helper, the `wpa_supplicant` template, the audio used by tone rows, and the
 sequence templates. Read `assets/README.md` before copying anything out of it —
 the `AP_PROFILE_*` values are blank on purpose and the marker conventions
 (`STEPNAME_OK` / `STEPNAME_FAIL`) are what the GUI greps for.
+
+`assets_FRDM-IMX93/` is the deploy payload carried beside this YAML: the
+`Deploy test assets to DUT` row resolves its four local paths relative to the
+plan folder, so the example is self-contained without a `projects/` tree.

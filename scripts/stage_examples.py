@@ -20,6 +20,12 @@ ICT_96317_RELEASE = (
 ICT_97122_RELEASE = (
     "X-RING-OPTIC-ETH_97122_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml")
 FCT_RELEASE = "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml"
+FCT_DEPLOY_ASSETS = (
+    "assets_FRDM-IMX93/drivers/load_rf_drivers.sh",
+    "assets_FRDM-IMX93/scripts/connect_wifi.sh",
+    "assets_FRDM-IMX93/scripts/bt_adv.py",
+    "assets_FRDM-IMX93/frdm_imx93_board_test.zip",
+)
 
 #: runtime junk that must never be shipped
 JUNK_DIRS = ("__pycache__", "_run_work", "reports", "state")
@@ -66,7 +72,8 @@ REQUIRED = (
     "fct_frdm_imx93/README.md",
     "README.md",
     "design_files/README.md",
-) + tuple(f"ict_96624/{name}" for name in ICT_DESIGN) + tuple(
+) + tuple(f"fct_frdm_imx93/{name}" for name in FCT_DEPLOY_ASSETS) + tuple(
+    f"ict_96624/{name}" for name in ICT_DESIGN) + tuple(
     f"ict_96317/{name}" for name in ICT_96317_DESIGN) + tuple(
     f"ict_97122/{name}" for name in ICT_97122_DESIGN) + tuple(
     f"design_files/{key}/{name}"

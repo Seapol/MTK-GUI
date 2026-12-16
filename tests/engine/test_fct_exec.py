@@ -1146,3 +1146,15 @@ def test_capture_both_late_fail_turns_pass_into_fail():
     out = execute_fct_step(step, ctx)
     assert out.verdict == VERDICT_FAIL
     assert "ERROR" in out.reason
+
+
+def test_deploy_local_resolves_next_to_loaded_plan(tmp_path):
+    from mtkgui.engine.fct_exec import _resolve_deploy_local
+
+    plan_dir = tmp_path / "fct_example"
+    asset = plan_dir / "assets_FRDM-IMX93" / "scripts" / "a.sh"
+    asset.parent.mkdir(parents=True)
+    asset.write_text("#!/bin/sh\n", encoding="utf-8")
+    ctx = FctContext(project_base="FRDM-IMX93", plan_dir=str(plan_dir))
+    assert _resolve_deploy_local(
+        ctx, "assets_FRDM-IMX93/scripts/a.sh") == str(asset)

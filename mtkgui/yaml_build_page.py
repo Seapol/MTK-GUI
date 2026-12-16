@@ -477,6 +477,26 @@ class YamlBuildPage(QWidget):
                 continue
             kept.append(case)
 
+        # A release plan can already carry authored power rows (e.g. the
+        # FCT example's manual "Power On DUT" / "Power Off DUT" prompts).
+        # Do not wrap those rows with a second Station Resource PSU pair:
+        # authored rows win on each end they already cover.
+        def _has_authored(step_type: str) -> bool:
+            for case in kept:
+                marker = ((case.get("op_params") or {}).get("fct_step")
+                          or {}) if isinstance(case, dict) else {}
+                if (str(marker.get("category") or "") == "Operation"
+                        and str(marker.get("type") or "") == step_type):
+                    return True
+            return False
+
+        if _has_authored("power_on"):
+            head = []
+        if _has_authored("power_off"):
+            tail = []
+        if not head and not tail:
+            return kept
+
         def _rows(steps: list) -> list:
             if not steps:
                 return []

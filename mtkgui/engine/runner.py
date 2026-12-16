@@ -25,6 +25,7 @@ verdicts are kept (no behavior change).
 """
 from __future__ import annotations
 
+import os
 import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -46,6 +47,11 @@ from .steps import (
     op_instrument_abbr,
     parse_console_step,
 )
+
+def _env_plan_dir(env) -> str:
+    path = str(getattr(env, "project_path", "") or "").strip()
+    return os.path.dirname(os.path.abspath(path)) if path else ""
+
 
 # display text -> StepStatus (inverse of steps.display_text)
 _STATUS_TO_ENUM = {
@@ -1247,6 +1253,7 @@ class TestRunner(QObject):
                          dut_report=str(getattr(env, "run_dir", None)
                                         or dut_folder()),
                          project_base=_project_base(),
+                         plan_dir=_env_plan_dir(env),
                          progress_factory=_progress_factory,
                          pulled_files=self.run_pulled_files,
                          watchdog_s=self._watchdog_s,
@@ -2330,6 +2337,7 @@ class TestRunner(QObject):
                              env, "fct_keyword_fail", ()) or ()),
                          dut_report=str(getattr(env, "run_dir", None)
                                         or dut_folder()),
+                         plan_dir=_env_plan_dir(env),
                          pulled_files=self.run_pulled_files,
                          watchdog_s=self._watchdog_s,
                          firmware=dict(getattr(env, "firmware_config",

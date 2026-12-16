@@ -103,6 +103,22 @@ def test_adapter_source_keeps_prompt_rows_only(qapp):
     assert any(str(n).startswith("MessageGoStop:") for n in names)
 
 
+def test_release_fct_plan_keeps_single_power_on_and_off(page):
+    release = (Path(__file__).resolve().parents[2]
+               / "examples" / "fct_frdm_imx93"
+               / "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml")
+    doc = yaml.safe_load(release.read_text(encoding="utf-8"))
+    params = doc["yaml_build"]["modules"]["fct_build"]
+    cases, errors = page._emit_fct_sequence(params)
+    assert errors == []
+    names = _names(cases)
+    assert len(cases) == 43
+    assert names[0] == "Power On DUT"
+    assert names[-1] == "Power Off DUT"
+    assert names.count("Power On DUT") == 1
+    assert names.count("Power Off DUT") == 1
+
+
 def test_ict_only_model_stays_empty(qapp):
     page = YamlBuildPage()
     station = StationResource()
