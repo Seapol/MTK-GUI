@@ -273,6 +273,30 @@ def wifi_link_probe_cmds() -> dict:
         "table; configure a 'linux' backend in the product YAML.")
 
 
+def _decode_console_output(data: bytes) -> str:
+    """Decode Windows console bytes without reader-thread tracebacks.
+
+    Python's UTF-8 mode makes ``text=True`` assume UTF-8, while Windows
+    tools such as ipconfig/netsh emit the active console code page
+    (CP936 on a Chinese host).  Try UTF-8 first for PowerShell output,
+    then the locale code page / GB18030, and finally replace leftovers.
+    """
+    raw = data or b""
+    if not raw:
+        return ""
+    for encoding in ("utf-8", "gb18030"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    try:
+        import locale
+        return raw.decode(locale.getencoding() or "utf-8",
+                          errors="replace")
+    except Exception:                     # noqa: BLE001 - best effort
+        return raw.decode("utf-8", errors="replace")
+
+
 def run_link_cmd(cmd_line: str, timeout_s: int = 15) -> str:
     """Run a host-side shell command and return its stdout+stderr text.
 
@@ -282,10 +306,12 @@ def run_link_cmd(cmd_line: str, timeout_s: int = 15) -> str:
     import subprocess
     try:
         proc = subprocess.run(cmd_line, shell=True, capture_output=True,
-                              text=True, timeout=timeout_s)
+                              timeout=timeout_s)
     except Exception as exc:              # noqa: BLE001 - the text is the
         return f"ERROR: {exc}"            # probe's real error message
-    return (proc.stdout or "") + "\n" + (proc.stderr or "")
+    stdout = _decode_console_output(proc.stdout or b"")
+    stderr = _decode_console_output(proc.stderr or b"")
+    return stdout + "\n" + stderr
 
 
 def _ping_has_reply(out: str) -> bool:
@@ -396,6 +422,51 @@ _VIRTUAL_ADAPTER_RE = re.compile(
     r"vEthernet|hyper-v|virtual|vmware|virtualbox|docker|tailscale|zerotier|"
     r"vpn|tap[- ]|wintun|npcap|loopback|bluetooth|wan miniport|"
     r"wi-fi direct|hosted network|teredo|isatap", re.I)
+
+
+def parse_wifi_profile_password(text: str) -> str:
+    """Extract ``Key Content`` / ``关键内容`` from ``netsh wlan show profile``.
+
+    Localised Windows builds use different labels for surrounding fields,
+    but the key value line is consistently ``Key Content`` (or 关键内容 on
+    Chinese Windows).  Missing / empty key stays ``""``.
+    """
+    import re
+    match = re.search(
+        r"^\s*(?:Key\s+Content|关键内容|Schlüsselinhalt)\s*:\s*(.*?)\s*$",
+        str(text or ""), re.I | re.M)
+    return match.group(1).strip() if match else ""
+
+
+def read_wifi_password(ssid: str) -> str:
+    """Best-effort read of the stored password for *ssid* on this host.
+
+    Windows: ``netsh wlan show profile name="<ssid>" key=clear`` (works
+    when the profile belongs to the current user / elevated session).
+    macOS: keychain lookup via ``security find-generic-password``.
+    Returns ``""`` when unavailable - callers never invent a password.
+    """
+    import shlex
+    ssid = str(ssid or "").strip()
+    if not ssid:
+        return ""
+    key = platform_key()
+    if key == "windows":
+        safe = ssid.replace('"', '\\"')
+        out = run_link_cmd(
+            f'netsh wlan show profile name="{safe}" key=clear')
+        return parse_wifi_profile_password(out)
+    if key == "mac":
+        out = run_link_cmd(
+            "security find-generic-password -wa " + shlex.quote(ssid))
+        lines = [line.strip() for line in str(out or "").splitlines()
+                 if line.strip()]
+        if not lines or lines[0].startswith("ERROR:"):
+            return ""
+        # security prints the password on stdout; stderr is appended after
+        # a blank separator.  Prefer the first line.
+        return lines[0]
+    return ""
 
 
 def parse_current_wifi(key: str, assoc_text: str, ip_text: str,

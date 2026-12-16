@@ -164,6 +164,12 @@ def build_static_variables(equipment: Any = None, wifi: Any = None,
     router = _groups(root.get("router") or
                      _sub_dict(root.get("peripherals"), "router"))
     ap = _groups(router.get("ap") or {})
+    if ap:
+        try:
+            from ..wifi_ap_profiles import normalize_profiles
+            ap = normalize_profiles(ap)
+        except Exception:                 # noqa: BLE001 - legacy payload
+            pass
     ethernet = _groups(router.get("ethernet") or {})
 
     dut = _groups(root.get("dut") or {})

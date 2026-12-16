@@ -34,6 +34,7 @@ from PySide6.QtGui import (
 from .functions import TOKENS as FUNCTION_TOKENS
 
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -2484,6 +2485,347 @@ def _split_bt_target(text: str) -> tuple:
     return split_bt_target(text)
 
 
+class _RouterApProfilesDialog(QDialog):
+    """Router Wi-Fi AP profile manager.
+
+    Stores multiple AP profiles (label + SSID + password) and lets the
+    operator pick exactly one active profile.  The active profile is
+    mirrored into ``router.ap.ssid`` / ``router.ap.password`` so all
+    existing Equipment / FCT references keep working, and the FCT run
+    uses that active profile for Wi-Fi connect / RSSI / ping.
+    """
+
+    def __init__(self, parent, values: dict):
+        super().__init__(parent)
+        self.setWindowTitle("Router Wi-Fi AP - Profiles")
+        fit_dialog(self, 760, 580)
+        root = QVBoxLayout(self)
+        from .wifi_ap_profiles import normalize_profiles
+
+        self._normalize = normalize_profiles
+        self._ap = normalize_profiles(values)
+        self._detect_result: dict = {}
+        self._auto_worker = None
+        self._editing_row = -1
+
+        note = QLabel(
+            "Store multiple Wi-Fi AP profiles (profile name, SSID, password). "
+            "One profile is active at a time and is what the FCT Wi-Fi steps "
+            "use; select another profile and click 'Use Selected' to switch.")
+        note.setObjectName("muted")
+        note.setWordWrap(True)
+        root.addWidget(note)
+
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(
+            ["Active", "Profile name", "SSID", "Password"])
+        self.table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setColumnWidth(0, 62)
+        self.table.setColumnWidth(1, 170)
+        self.table.setColumnWidth(2, 250)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.itemSelectionChanged.connect(self._on_selection)
+        root.addWidget(self.table, 1)
+
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        self.edit_name = QLineEdit()
+        self.edit_name.setPlaceholderText(
+            "Optional label, e.g. Home-5G or Backup router")
+        form.addRow("Profile name:", self.edit_name)
+        self.edit_ssid = QLineEdit()
+        self.edit_ssid.setPlaceholderText("Wi-Fi AP SSID")
+        form.addRow("SSID:", self.edit_ssid)
+        self.edit_password = QLineEdit()
+        self.edit_password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.edit_password.setPlaceholderText("Wi-Fi AP password")
+        form.addRow("Password:", self.edit_password)
+        self.chk_show = QCheckBox("Show password")
+        self.chk_show.toggled.connect(
+            lambda on: self.edit_password.setEchoMode(
+                QLineEdit.EchoMode.Normal if on
+                else QLineEdit.EchoMode.Password))
+        form.addRow("", self.chk_show)
+        self.chk_make_active = QCheckBox(
+            "Set as active after saving (the active AP is used by FCT)")
+        self.chk_make_active.setChecked(True)
+        form.addRow("", self.chk_make_active)
+        root.addLayout(form)
+
+        actions = QHBoxLayout()
+        self.btn_new = QPushButton("New")
+        self.btn_new.clicked.connect(self._new_profile)
+        self.btn_save = QPushButton("Save Profile")
+        self.btn_save.clicked.connect(self._save_profile)
+        self.btn_delete = QPushButton("Delete")
+        self.btn_delete.clicked.connect(self._delete_profile)
+        self.btn_use = QPushButton("Use Selected")
+        self.btn_use.clicked.connect(self._use_selected)
+        self.btn_auto = QPushButton("Auto Detect Current AP")
+        self.btn_auto.setToolTip(
+            "Read the Wi-Fi AP the Host PC is currently associated to and "
+            "store its SSID/password as a profile")
+        self.btn_auto.clicked.connect(self._start_autodetect)
+        for button in (self.btn_new, self.btn_save, self.btn_delete,
+                       self.btn_use, self.btn_auto):
+            actions.addWidget(button)
+        actions.addStretch(1)
+        root.addLayout(actions)
+
+        self.status = QLabel("")
+        self.status.setObjectName("muted")
+        self.status.setWordWrap(True)
+        root.addWidget(self.status)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        root.addWidget(buttons)
+
+        self._reload_table(select_name=self._ap.get("active_profile") or "")
+
+    # ------------------------------------------------------------- helpers
+    def _set_status(self, text: str, ok: bool | None = None) -> None:
+        self.status.setText(str(text or ""))
+        if ok is True:
+            self.status.setStyleSheet(f"color: {gui_theme_color('ok')};")
+        elif ok is False:
+            self.status.setStyleSheet(f"color: {gui_theme_color('bad')};")
+        else:
+            self.status.setStyleSheet("")
+
+    def _selected_row(self) -> int:
+        rows = self.table.selectionModel().selectedRows() \
+            if self.table.selectionModel() else []
+        if rows:
+            return rows[0].row()
+        row = self.table.currentRow()
+        return row if 0 <= row < len(self._ap.get("profiles") or []) else -1
+
+    def _reload_table(self, select_name: str = "") -> None:
+        profiles = list(self._ap.get("profiles") or [])
+        active = str(self._ap.get("active_profile") or "")
+        self.table.blockSignals(True)
+        self.table.setRowCount(0)
+        select_row = -1
+        for row, profile in enumerate(profiles):
+            self.table.insertRow(row)
+            is_active = profile.get("name") == active
+            cells = [
+                "●" if is_active else "",
+                str(profile.get("name") or ""),
+                str(profile.get("ssid") or ""),
+                "••••••••" if profile.get("password") else "(not set)",
+            ]
+            for col, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                if col in (0, 3):
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if is_active:
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
+                self.table.setItem(row, col, item)
+            if profile.get("name") == select_name:
+                select_row = row
+        self.table.blockSignals(False)
+        if select_row >= 0:
+            self.table.selectRow(select_row)
+            self._load_row(select_row)
+        elif profiles and not select_name:
+            self.table.selectRow(0)
+            self._load_row(0)
+
+    def _load_row(self, row: int) -> None:
+        profiles = self._ap.get("profiles") or []
+        if not (0 <= row < len(profiles)):
+            return
+        profile = profiles[row]
+        self._editing_row = row
+        self.edit_name.setText(str(profile.get("name") or ""))
+        self.edit_ssid.setText(str(profile.get("ssid") or ""))
+        self.edit_password.setText(str(profile.get("password") or ""))
+        self.chk_make_active.setChecked(
+            profile.get("name") == self._ap.get("active_profile"))
+
+    def _on_selection(self) -> None:
+        self._load_row(self._selected_row())
+
+    def _new_profile(self) -> None:
+        self.table.blockSignals(True)
+        self.table.clearSelection()
+        self.table.setCurrentCell(-1, -1)
+        self.table.blockSignals(False)
+        self._editing_row = -1
+        self.edit_name.clear()
+        self.edit_ssid.clear()
+        self.edit_password.clear()
+        self.chk_make_active.setChecked(True)
+        self._set_status("Enter the new AP profile details and click "
+                         "Save Profile.")
+        self.edit_name.setFocus()
+
+    def _save_profile(self) -> None:
+        name = self.edit_name.text().strip()
+        ssid = self.edit_ssid.text().strip()
+        password = self.edit_password.text()
+        if not ssid:
+            self._set_status("SSID is required.", False)
+            return
+        if not name:
+            name = ssid
+        row = self._editing_row
+        profiles = [dict(p) for p in self._ap.get("profiles") or []]
+        if row >= 0 and row < len(profiles):
+            old_name = profiles[row].get("name") or ""
+            if any(i != row and p.get("name") == name
+                   for i, p in enumerate(profiles)):
+                self._set_status(
+                    f"Another profile is already named '{name}'.", False)
+                return
+            profiles[row] = {"name": name, "ssid": ssid,
+                             "password": password}
+            if self._ap.get("active_profile") == old_name:
+                self._ap["active_profile"] = name
+        else:
+            existing = next((i for i, p in enumerate(profiles)
+                             if p.get("name") == name), None)
+            if existing is not None:
+                profiles[existing] = {"name": name, "ssid": ssid,
+                                      "password": password}
+            else:
+                profiles.append({"name": name, "ssid": ssid,
+                                 "password": password})
+        self._ap["profiles"] = profiles
+        if self.chk_make_active.isChecked() or \
+                not self._ap.get("active_profile"):
+            self._ap["active_profile"] = name
+        self._ap = self._normalize(self._ap)
+        self._reload_table(select_name=name)
+        self._set_status(
+            f"Saved profile '{name}'"
+            + (" (active)." if self._ap.get("active_profile") == name
+               else "."), True)
+
+    def _delete_profile(self) -> None:
+        row = self._selected_row()
+        profiles = list(self._ap.get("profiles") or [])
+        if not (0 <= row < len(profiles)):
+            self._set_status("Select a profile to delete.", False)
+            return
+        name = profiles[row].get("name") or ""
+        self._ap["profiles"] = [
+            p for i, p in enumerate(profiles) if i != row]
+        if self._ap.get("active_profile") == name:
+            remaining = self._ap["profiles"]
+            self._ap["active_profile"] = (
+                remaining[0].get("name") if remaining else "")
+        self._ap = self._normalize(self._ap)
+        self._reload_table(select_name=self._ap.get("active_profile") or "")
+        self._set_status(f"Deleted profile '{name}'.", True)
+
+    def _use_selected(self) -> None:
+        row = self._selected_row()
+        profiles = list(self._ap.get("profiles") or [])
+        if not (0 <= row < len(profiles)):
+            self._set_status("Select a profile first.", False)
+            return
+        name = profiles[row].get("name") or ""
+        self._ap["active_profile"] = name
+        self._ap = self._normalize(self._ap)
+        self._reload_table(select_name=name)
+        self._set_status(f"Active AP profile: {name}.", True)
+
+    # ------------------------------------------------------------- workers
+    def _set_busy(self, busy: bool) -> None:
+        for button in (self.btn_new, self.btn_save, self.btn_delete,
+                       self.btn_use, self.btn_auto):
+            button.setEnabled(not busy)
+
+    def _start_autodetect(self) -> None:
+        if self._auto_worker is not None and self._auto_worker.isRunning():
+            return
+        self._detect_result = {}
+
+        def work():
+            from .engine import host_platform
+            info = host_platform.detect_host_network() or {}
+            ssid = str(info.get("wifi_ssid") or "").strip()
+            password = host_platform.read_wifi_password(ssid) if ssid else ""
+            self._detect_result = {
+                "ssid": ssid,
+                "password": password,
+                "ip": str(info.get("wifi_ip") or ""),
+                "gateway": str(info.get("gateway") or ""),
+            }
+            return bool(ssid), ""
+
+        self._set_status("Auto Detect current Host PC Wi-Fi AP ...")
+        self._set_busy(True)
+        worker = _PeripheralTestWorker(work, self)
+
+        def _finished():
+            self._set_busy(False)
+            self._auto_worker = None
+            info = dict(self._detect_result or {})
+            ssid = str(info.get("ssid") or "").strip()
+            if not ssid:
+                self._set_status(
+                    "Auto Detect found no current Host PC Wi-Fi association.",
+                    False)
+                return
+            password = str(info.get("password") or "")
+            row = next((i for i, p in enumerate(
+                self._ap.get("profiles") or [])
+                if p.get("ssid") == ssid), None)
+            profiles = [dict(p) for p in self._ap.get("profiles") or []]
+            if row is None:
+                self._ap["profiles"] = profiles + [{
+                    "name": ssid, "ssid": ssid,
+                    "password": password,
+                }]
+                row = len(profiles)
+            elif password and not str(profiles[row].get("password") or ""):
+                profiles[row]["password"] = password
+                self._ap["profiles"] = profiles
+            name = str(self._ap["profiles"][row].get("name") or ssid)
+            self._ap["active_profile"] = name
+            self._ap = self._normalize(self._ap)
+            self._reload_table(select_name=name)
+            if password:
+                self._set_status(
+                    f"Auto Detect stored current AP '{ssid}' and set it "
+                    "active.", True)
+            else:
+                self._set_status(
+                    f"Auto Detect stored current AP '{ssid}', but Windows "
+                    "did not expose its password; type the password and "
+                    "click Save Profile.", False)
+
+        worker.done.connect(lambda _ok, _msg: None)
+        worker.finished.connect(_finished)
+        worker.finished.connect(worker.deleteLater)
+        self._auto_worker = worker
+        worker.start()
+
+    def values(self) -> dict:
+        self._ap = self._normalize(self._ap)
+        return {
+            "ssid": str(self._ap.get("ssid") or ""),
+            "password": str(self._ap.get("password") or ""),
+            "active_profile": str(self._ap.get("active_profile") or ""),
+            "profiles": [dict(p) for p in self._ap.get("profiles") or []],
+        }
+
+
 class _HostWifiDialog(QDialog):
     """M196: Host PC Wi-Fi - scan nearby SSIDs, Connect, then read the IP.
 
@@ -2506,6 +2848,10 @@ class _HostWifiDialog(QDialog):
         self.edit_ip = QLineEdit(str(saved.get("host_ip") or ""))
         self.edit_ip.setPlaceholderText("Auto Detect / Connect fills this")
         form.addRow("Host PC Wi-Fi IP:", self.edit_ip)
+        self.edit_adapter = QLineEdit(str(saved.get("adapter") or ""))
+        self.edit_adapter.setPlaceholderText(
+            "Wi-Fi adapter name (Auto Detect fills this)")
+        form.addRow("Wi-Fi adapter:", self.edit_adapter)
         self.combo_ssid = QComboBox()
         self.combo_ssid.setEditable(True)
         self.combo_ssid.setInsertPolicy(QComboBox.NoInsert)
@@ -2729,6 +3075,7 @@ class _HostWifiDialog(QDialog):
 
     def values(self) -> dict:
         return {"host_ip": self.edit_ip.text().strip(),
+                "adapter": self.edit_adapter.text().strip(),
                 "hotspot_ssid": self.combo_ssid.currentText().strip(),
                 "hotspot_password": self.edit_password.text().strip()}
 
@@ -3586,6 +3933,11 @@ class EquipmentPage(QWidget):
         self._dirty = False
         self._idn_query = None
         self._instrument_identities: dict = {}
+        # Background Host PC auto-detect (network + Wi-Fi password + BT).
+        # Filled into blank Equipment fields on first open and persisted.
+        self._host_detect_worker: QThread | None = None
+        self._host_detect_result: dict = {}
+        self._host_detect_once = False
         self._build()
 
     def set_manual_fixture(self, manual):
@@ -3611,6 +3963,9 @@ class EquipmentPage(QWidget):
         btn = getattr(self, "btn_apply_save", None)
         if btn is not None:
             btn.setEnabled(bool(allowed))
+        detect_btn = getattr(self, "btn_host_detect", None)
+        if detect_btn is not None:
+            detect_btn.setEnabled(bool(allowed))
 
     def mark_dirty(self):
         """M186 B: a config dialog was accepted -> the station file is
@@ -3760,6 +4115,13 @@ class EquipmentPage(QWidget):
         self._status_label.setObjectName("muted")
         bar.addWidget(self._status_label)
         bar.addStretch(1)
+        self.btn_host_detect = QPushButton("Auto Detect Host")
+        self.btn_host_detect.setToolTip(
+            "Detect this Host PC's network/Wi-Fi/Bluetooth details and fill "
+            "the Equipment fields (current Wi-Fi AP is stored as a profile)")
+        self.btn_host_detect.clicked.connect(
+            lambda *_: self._start_host_autodetect(manual=True))
+        bar.addWidget(self.btn_host_detect)
         self.btn_apply_save = QPushButton("Apply Save Station Config")
         self.btn_apply_save.setToolTip(
             "Persist the station hardware into "
@@ -3797,6 +4159,95 @@ class EquipmentPage(QWidget):
         """
         super().showEvent(event)
         QTimer.singleShot(0, self, qt_safe(self._apply_quarter_split))
+        if not self._host_detect_once:
+            self._host_detect_once = True
+            QTimer.singleShot(
+                50, self,
+                qt_safe(lambda: self._start_host_autodetect(manual=False)))
+
+    def _start_host_autodetect(self, manual=False) -> None:
+        """Detect Host PC network/Wi-Fi/BT and fill the Equipment fields.
+
+        Automatic (first open) fills only blank fields; the explicit
+        "Auto Detect Host" button also refreshes the detected addresses and
+        current SSID.  Saved AP passwords and the active AP choice are kept.
+        A change marks the page dirty, persists the station config through
+        the existing Apply Save signal, and emits an Event Log line.
+        """
+        if not self._config_allowed:
+            if manual:
+                self.set_status(
+                    "Auto Detect Host is disabled: station config is "
+                    "read-only.")
+            return
+        if self._host_detect_worker is not None and \
+                self._host_detect_worker.isRunning():
+            return
+        self._host_detect_result = {}
+        btn = getattr(self, "btn_host_detect", None)
+        if btn is not None:
+            btn.setEnabled(False)
+        self.set_status("Auto Detect Host PC information ...")
+
+        def work():
+            try:
+                from .engine import host_platform
+                info = dict(host_platform.detect_host_network() or {})
+                ssid = str(info.get("wifi_ssid") or "").strip()
+                try:
+                    info["wifi_password"] = (
+                        host_platform.read_wifi_password(ssid) if ssid else "")
+                except Exception:             # noqa: BLE001 - best effort
+                    info["wifi_password"] = ""
+                try:
+                    bt_name, bt_addr = host_platform.host_bt_identity()
+                except Exception:             # noqa: BLE001 - optional
+                    bt_name, bt_addr = "", ""
+                info["bt_name"] = bt_name or ""
+                info["bt_address"] = bt_addr or ""
+                self._host_detect_result = info
+                return True, ""
+            except Exception as exc:          # noqa: BLE001 - never crash UI
+                self._host_detect_result = {"error": str(exc)}
+                return False, str(exc)
+
+        worker = _PeripheralTestWorker(work, self)
+
+        def _finished():
+            self._host_detect_worker = None
+            if btn is not None:
+                btn.setEnabled(bool(self._config_allowed))
+            info = dict(self._host_detect_result or {})
+            if info.get("error"):
+                self.set_status(
+                    "Auto Detect Host failed: " + str(info["error"]))
+                return
+            from .wifi_ap_profiles import fill_equipment_from_host
+            changed = fill_equipment_from_host(
+                self.configs, info, overwrite=bool(manual))
+            if changed:
+                self.mark_dirty()
+                shown = ", ".join(changed[:5])
+                more = (f" (+{len(changed) - 5} more)"
+                        if len(changed) > 5 else "")
+                self.set_status(
+                    "Auto Detect Host updated: " + shown + more)
+                self.log_line.emit(
+                    "Auto Detect Host updated Equipment: "
+                    + ", ".join(changed))
+                self.station_save_requested.emit()
+            elif manual:
+                self.set_status(
+                    "Auto Detect Host: no changes (Equipment values "
+                    "already match this Host PC).")
+            else:
+                self.set_status(
+                    "Auto Detect Host: Equipment already populated.")
+
+        worker.finished.connect(_finished)
+        worker.finished.connect(worker.deleteLater)
+        self._host_detect_worker = worker
+        worker.start()
 
     def _apply_quarter_split(self):
         total = self.splitter.width()
@@ -4559,6 +5010,13 @@ class EquipmentPage(QWidget):
         if (owner, group) == ("host_pc", "bluetooth"):
             values = groups.setdefault(group, _default_group(owner, group))
             dlg = _HostBluetoothDialog(self, values)
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                groups[group] = dlg.values()
+                self.mark_dirty()
+            return
+        if (owner, group) == ("router", "ap"):
+            values = groups.setdefault(group, _default_group(owner, group))
+            dlg = _RouterApProfilesDialog(self, values)
             if dlg.exec() == QDialog.DialogCode.Accepted:
                 groups[group] = dlg.values()
                 self.mark_dirty()

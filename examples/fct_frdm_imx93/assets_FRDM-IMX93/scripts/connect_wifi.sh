@@ -11,16 +11,17 @@
 #   bash <path>/connect_wifi.sh hotspot   no router: the Windows host PC itself
 #                                         is the AP (Host PC hotspot)
 #
-# Both profiles are configured in advance on the Equipment page
-# (Wired & Wireless Network); the four values below are the DUT-side copy,
-# filled in by hand from that page. There is no in-app editor or sync panel:
-# credentials are project data and the application never writes this file.
+# Both profiles are configured on the Equipment page. For `router`, the GUI
+# uses the ACTIVE Router Wi-Fi AP profile (Equipment > Router > Wi-Fi AP) and
+# rewrites the two ROUTER lines in a temporary deployment copy; the file on
+# disk stays unchanged. This lets an operator store several AP profiles
+# (name + SSID + password) and switch between them without editing this file.
 #
-# SECURITY: credentials are hard-coded per profile and are NEVER passed on the
-# command line. The console echoes the command, so a credential on the row would
-# end up in the Console Log and in the DUT PDF report. There is no
-# WIFI_SSID / WIFI_PASSWORD intake and no silent fallback: a missing or
-# unknown profile fails loudly before anything is touched.
+# SECURITY: credentials are never passed on the command line. The console
+# echoes the command, so a credential on the row would end up in the Console
+# Log and in the DUT PDF report. There is no WIFI_SSID / WIFI_PASSWORD intake
+# and no silent fallback: a missing or unknown profile fails loudly before
+# anything is touched.
 #
 # Success/fail markers (the FCT console step matches these):
 #   WIFI_CONNECTED_OK <ip/prefix> profile=<profile> ssid=<ssid>
@@ -28,11 +29,11 @@
 
 PROFILE="${1:-}"
 
-# Machine-readable profile declaration. The GUI reads ONLY these four lines to
-# cross-check the Equipment page (Wired & Wireless Network) against this
-# script, and warns when the two disagree. Keep the assignment form exactly as
+# Machine-readable profile declaration. Keep the assignment form exactly as
 # "<NAME>='<value>'" on one line: one name, one equals sign, one quoted value.
-# The values themselves are assigned from here, so they exist exactly once.
+# The tracked values act as a fallback; the GUI's serial deployment rewrites
+# the two ROUTER lines from the ACTIVE Equipment AP profile when one is set.
+# HOTSPOT stays the in-file copy (Equipment > Host PC > Wi-Fi).
 # An empty value is deliberate: the script then fails with
 # "profile '<x>' is not configured yet" instead of joining the wrong AP.
 AP_PROFILE_ROUTER_SSID='ChinaNet-4zEc-5G'

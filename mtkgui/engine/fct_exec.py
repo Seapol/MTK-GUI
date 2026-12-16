@@ -1052,6 +1052,37 @@ def _bt_rssi_host(step: FctStep, cfg: dict, ctx: FctContext) -> FctOutcome:
                       [detail])
 
 
+def _apply_active_ap_wifi_cfg(cfg: dict, run_vars: dict | None) -> dict:
+    """Overlay the Equipment ACTIVE AP profile onto a Wi-Fi RF step.
+
+    The published release YAML may carry an older embedded SSID/password
+    (or placeholders); the station's active Router AP profile is what the
+    operator switched to on the Equipment page, so Wi-Fi RSSI/ping must
+    follow it together with the connect_wifi.sh deployment.  Non-AP
+    targets and every other RF key are left untouched.
+    """
+    values = dict(run_vars or {})
+    ssid = str(values.get("router_ap_ssid") or "").strip()
+    password = str(values.get("router_ap_password") or "")
+    router_ip = str(values.get("router_ip") or "").strip()
+    if ssid:
+        cfg["ssid"] = ssid
+        cfg["expected_ssid"] = ssid
+        targets = cfg.get("targets")
+        if isinstance(targets, list):
+            for target in targets:
+                if isinstance(target, dict) and \
+                        str(target.get("role") or "").upper() == "AP":
+                    target["ssid"] = ssid
+        if "password" in cfg or "ssid_password" in cfg or \
+                str(cfg.get("mode") or "") == "full_stack":
+            cfg["password"] = password
+            cfg["ssid_password"] = password
+    if router_ip and str(cfg.get("mode") or "") in ("full_stack", "rssi_only"):
+        cfg["ap_ip"] = router_ip
+    return cfg
+
+
 def _run_rf_tool(step: FctStep, family: str, ctx: FctContext) -> FctOutcome:
     """B5 RF tool execution (spec 3.2 / 3.3): build the B4 adapter
     from the embedded config (params.fct_rf) with the platform's
@@ -1072,7 +1103,13 @@ def _run_rf_tool(step: FctStep, family: str, ctx: FctContext) -> FctOutcome:
     from .host_platform import (platform_key, wifi_backend_cmds,
                                 bt_backend_cmds)
     from .rf_adapters import BluetoothAdapter, WifiAdapter, PlatformBackendMissing
-    cfg = dict(step.params.get("fct_rf") or {})
+    cfg = copy.deepcopy(step.params.get("fct_rf") or {})
+    if family == "wifi" and not ctx.rf_demo:
+        _apply_active_ap_wifi_cfg(cfg, ctx.run_vars)
+        active_ssid = str(cfg.get("ssid") or "").strip()
+        if active_ssid:
+            ctx.log("WiFi uses active Equipment AP profile: "
+                    f"SSID '{active_ssid}'")
     # M78-1/D3: the adapter's own (typed) timeout defaults to the ROW
     # budget - never a constant that silently shadows the declared row.
     if float(step.timeout_s or 0.0) > 0:
@@ -2010,6 +2047,68 @@ def _resolve_deploy_local(ctx: FctContext, local: str) -> str:
     return candidates[0]
 
 
+def _shell_quote_single(value: str) -> str:
+    """POSIX single-quoted shell literal."""
+    value = str(value if value is not None else "")
+    return "'" + value.replace("'", "'\\''") + "'"
+
+
+def _render_connect_wifi_script(text: str, run_vars: dict | None) -> str:
+    """Apply the Equipment active AP profile to ``connect_wifi.sh`` text.
+
+    The tracked project script keeps its safe template values; at deploy
+    time the ACTIVE Router AP profile chosen on the Equipment page is the
+    source of truth.  Only the two ROUTER declaration lines are rewritten
+    (never the HOTSPOT pair), and credentials never appear on a command
+    line, in logs or in the console echo.
+    """
+    values = dict(run_vars or {})
+    ssid = str(values.get("router_ap_ssid") or "").strip()
+    if not ssid:
+        # No active Router AP configured -> leave the script untouched.
+        return str(text or "")
+    password = str(values.get("router_ap_password") or "")
+    out = str(text or "")
+    for key, value in (("ROUTER_SSID", ssid),
+                       ("ROUTER_PASSWORD", password)):
+        name = f"AP_PROFILE_{key}"
+        pattern = re.compile(rf"(?m)^{re.escape(name)}=.*$")
+        if not pattern.search(out):
+            continue
+        line = f"{name}={_shell_quote_single(value)}"
+        out = pattern.sub(lambda _m, line=line: line, out, count=1)
+    return out
+
+
+def _materialize_connect_wifi_file(local: str, run_vars: dict | None
+                                   ) -> tuple[str, str]:
+    """Return ``(path_to_push, temp_dir)`` for a connect_wifi.sh deploy.
+
+    A non-script / non-matching file is returned unchanged with an empty
+    temp_dir.  Rewritten scripts live in a private temp directory whose
+    lifecycle is owned by :func:`_run_serial_push` (removed right after
+    the transfer, never persisted into the project or dist).
+    """
+    if not str(local or "").lower().endswith(".sh"):
+        return local, ""
+    try:
+        with open(local, "r", encoding="utf-8", newline="") as handle:
+            text = handle.read()
+    except OSError:
+        return local, ""
+    if "AP_PROFILE_ROUTER_SSID=" not in text:
+        return local, ""
+    rendered = _render_connect_wifi_script(text, run_vars)
+    if rendered == text:
+        return local, ""
+    import tempfile
+    temp_dir = tempfile.mkdtemp(prefix="mtkgui_ap_")
+    temp_path = os.path.join(temp_dir, os.path.basename(local))
+    with open(temp_path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(rendered)
+    return temp_path, temp_dir
+
+
 def _run_serial_push(step: FctStep, ctx: FctContext, channel) -> FctOutcome:
     """Serial-console asset deployment (params.fct_serial_push):
 
@@ -2025,10 +2124,16 @@ def _run_serial_push(step: FctStep, ctx: FctContext, channel) -> FctOutcome:
                           "serial push: no console channel bound")
     spec = step.params.get("fct_serial_push") or {}
     files: list = []
+    temp_dirs: list[str] = []
     total = 0
     missing: list = []
     for item in spec.get("files", []):
         local = _resolve_deploy_local(ctx, str(item.get("local", "")))
+        if os.path.isfile(local):
+            local, temp_dir = _materialize_connect_wifi_file(
+                local, ctx.run_vars)
+            if temp_dir:
+                temp_dirs.append(temp_dir)
         entry = {"local": local, "remote": str(item.get("remote", ""))}
         if item.get("unzip"):
             entry["unzip"] = str(item["unzip"])
@@ -2038,8 +2143,14 @@ def _run_serial_push(step: FctStep, ctx: FctContext, channel) -> FctOutcome:
         else:
             missing.append(local)
     if not files:
+        for temp_dir in temp_dirs:
+            import shutil
+            shutil.rmtree(temp_dir, ignore_errors=True)
         return FctOutcome(VERDICT_ERROR, "serial push: no files configured")
     if missing:
+        for temp_dir in temp_dirs:
+            import shutil
+            shutil.rmtree(temp_dir, ignore_errors=True)
         return FctOutcome(VERDICT_ERROR,
                           "serial push: local file(s) missing: "
                           + "; ".join(missing))
@@ -2074,6 +2185,11 @@ def _run_serial_push(step: FctStep, ctx: FctContext, channel) -> FctOutcome:
         return FctOutcome(VERDICT_FAIL, f"serial push: {exc}")
     except Exception as exc:                    # noqa: BLE001
         return FctOutcome(VERDICT_ERROR, f"serial push: {exc}")
+    finally:
+        if temp_dirs:
+            import shutil
+            for temp_dir in temp_dirs:
+                shutil.rmtree(temp_dir, ignore_errors=True)
 
     deployed = ", ".join(os.path.basename(r["remote"]) for r in results)
     unzipped = [r for r in results if r.get("unzip")]
