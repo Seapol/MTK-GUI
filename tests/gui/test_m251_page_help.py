@@ -22,15 +22,19 @@ from mtkgui.gui.help_entry import HELP_BUTTON_NAME, chapter_title
 
 HELP_ROOT = pathlib.Path(hc.__file__).resolve().parents[2] / "docs" / "help"
 YAML_RICH = ("examples/fct_frdm_imx93/"
-             "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.1.yaml")
+             "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml")
 
 
 # ------------------------------------------------------------ builders
 def _from_main_window(which: str):
     from mtkgui.main_window import MainWindow
     window = MainWindow()
-    page = (window.workflow_page if which == "workflow"
-            else window._yaml_wizard)
+    if which == "workflow":
+        page = window.workflow_page
+    else:
+        # M254g: the Yaml Build page builds lazily - ask for it first
+        window.yaml_build_page
+        page = window._yaml_wizard
     return window, page
 
 

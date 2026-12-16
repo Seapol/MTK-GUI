@@ -39,7 +39,7 @@ driven. Wiring the board to a bench supply is a different plan, not this one.
 
 1. Log in as **Supervisor** on the real bench.
 2. `File → Load Project` and pick
-   `FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml`.
+   `FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml`.
 3. Open **Yaml Build** and check the 7 nodes: 02 Parse nets and 05 Build ICT
    are `Unused` (ICT disabled), the rest are `Completed`.
 4. **Equipment → Host PC → Serial**: set `ser1` to the DUT's UART. The file

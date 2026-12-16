@@ -156,3 +156,15 @@ _stamp_spec = importlib.util.spec_from_file_location(
 _stamp = importlib.util.module_from_spec(_stamp_spec)
 _stamp_spec.loader.exec_module(_stamp)
 _stamp.write_stamp(pathlib.Path("dist") / "MTK_GUI")
+
+# ---------------------------------------------------------------------------
+# Examples (M254h): stage `examples/` BESIDE the exe (outside `_internal`),
+# so the shipped release plans and design files open from the dist folder
+# without a manual copy.  Uses PyInstaller's DISTPATH (honours --distpath).
+# ---------------------------------------------------------------------------
+_stage_spec = importlib.util.spec_from_file_location(
+    "stage_examples", os.path.join(os.getcwd(), "scripts", "stage_examples.py"))
+_stage = importlib.util.module_from_spec(_stage_spec)
+_stage_spec.loader.exec_module(_stage)
+_stage.stage_examples(pathlib.Path("examples"),
+                      pathlib.Path(DISTPATH) / "MTK_GUI" / "examples")

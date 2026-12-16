@@ -1,6 +1,6 @@
 # ICT example — 96624, built by Route A (Parse nets for ICT)
 
-This is the reference ICT plan for board **CORE 96624 / part A-96624** as
+This is the reference ICT plan for board **CORE 96624 / part S32N79-RDB-S** as
 Route A produced it, untouched by hand. Load it in the GUI to see what a
 complete ICT sequence built from a netlist looks like, then compare your own
 plan against it.
@@ -57,7 +57,7 @@ written.
 
 1. Log in as **Supervisor** in **Virtual** mode.
 2. `File → Load Project` (or `Yaml Build → Load current yaml`) and pick
-   `A-96624_ICT_Demo_v1.0.1.yaml`.
+   `S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml`.
 3. Open **Test Work Flow** and press **Run**. Expect PASS with the three
    disabled rows showing their comment.
 

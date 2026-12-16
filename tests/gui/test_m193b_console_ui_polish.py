@@ -62,6 +62,11 @@ def test_fixture_type_sits_inside_the_fixture_group(equipment):
 
 
 def test_refresh_button_is_right_of_the_ser_port_combo(workflow, monkeypatch):
+    # M254e: the console lives in its own tab now - only the CURRENT tab
+    # gets laid out, so bring it to the front before measuring
+    workflow.workflow_tabs.setCurrentWidget(workflow.multi_console)
+    QApplication.processEvents()
+    QApplication.processEvents()
     mc = workflow.multi_console
     channel = mc.channels["ser1"]
     combo = channel["port_combo"]

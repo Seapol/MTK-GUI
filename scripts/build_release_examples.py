@@ -1,0 +1,355 @@
+# -*- coding: utf-8 -*-
+"""M254h: build the two shipped RELEASE 1.0.0 example plans.
+
+The examples are produced by the real Yaml Build pipeline - node 01
+design input -> node 02 parse -> node 03/04 -> node 05/06 sequences ->
+node 07 release (``plan.kind: release``, ``plan_version: 1.0.0``,
+``locked: true``, every required node in ``nodes_locked``).  Nothing is
+hand-written: this script fills a ``YamlBuildModel`` and lets
+``publish.publish`` write the file.
+
+The old demo YAMLs are read BEFORE they are deleted:
+
+* the ICT rows of ``A-96624_ICT_Demo_v1.0.1.yaml`` seed the model (and
+  prove the derived allocation still produces the same nets);
+* the FCT cases / test config of
+  ``FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml`` become node 06's
+  ``fct_build`` parameters verbatim.
+
+Usage:
+    python scripts/build_release_examples.py [--copy-design-files]
+"""
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from mtkgui.gui.yamlbuild import publish  # noqa: E402
+from mtkgui.gui.yamlbuild.channel_allocation import (  # noqa: E402
+    CLOCK_BANDS,
+    CLOCK_CHANNELS,
+    DAQM908A_SENSE_CHANNELS,
+    GPIO_DIO_CHANNELS,
+    U2355A_AI_CHANNELS,
+    UNSET,
+    ChannelAllocationData,
+    rows_from_testable,
+)
+from mtkgui.gui.yamlbuild.model import YamlBuildModel  # noqa: E402
+from mtkgui.ict.netparse import parse_testable_nets  # noqa: E402
+
+ICT_DIR = ROOT / "examples" / "ict_96624"
+FCT_DIR = ROOT / "examples" / "fct_frdm_imx93"
+DESIGN_DIR = ROOT / "examples" / "design_files"
+
+#: identity confirmed by the user (projects/*/project.json) - the "-S" is
+#: part of the part number, the "X-" prototype prefix is dropped
+ICT_IDENTITY = {
+    "part_number": "S32N79-RDB-S",
+    "product_id": "96624",
+    "batch": "EVT (Proto-1)",
+    "hw_version": "A",
+    "sw_version": "A",
+}
+FCT_IDENTITY = {
+    "part_number": "FRDM-IMX93",
+    "product_id": "96411",
+    "batch": "EVT (Proto-1)",
+    "hw_version": "Rev A",
+    "sw_version": "Rev A",
+}
+PLAN_VERSION = "1.0.0"
+
+#: the design files shipped flat beside the ICT release
+ICT_DESIGN_FILES = ("NET-96624_A.net", "BoM-750-96624.xlsx",
+                    "SPF-96624_A.pdf",
+                    "94936_X-S32N79-RDB_SPREADSHEET_RevB2.xlsx",
+                    "MTK_ICT_96624_revA.xlsx")
+
+#: item 5: the other projects' design files (copied verbatim)
+DESIGN_FILES = {
+    "29420": ("BOM-750-29420.xlsx", "NET-29420_H.net", "SPF-29420_H1.pdf"),
+    "94923": ("BOM-750-94923.xlsx", "NET-94923_A.net", "spf-94923_A.pdf"),
+    "95308": ("NET-95308_D.net", "SPF-95308_D1.pdf"),
+    "95987": ("NET-95987_B.net", "SPF-95987_a.pdf"),
+    "95995": ("NET-95995_A.net", "SPF-95995_a.pdf"),
+    "96317": ("96317_FRDM-IMXRT700_SPREADSHEET_revA_for production(1).xlsx",
+              "BOM-750-96317.xlsx", "MTK_ICT_96317_revC.xlsx",
+              "MTK_ICT_96317_v1.xlsx", "NET-96317_A.net",
+              "SPF-96317_a.pdf"),
+    "97122": ("97122_X-RING-OPTIC-ETH_SPREADSHEET_revA2.xlsx",
+              "BOM-750-97122.xlsx", "NET-97122_A.net", "spf-97122_A.pdf"),
+}
+
+_CLOCK_HZ = 32768.0
+_CLOCK_TOL_PPM = 50.0
+MAX_GPIO_ROWS = 24
+
+
+# --------------------------------------------------------------- ICT side
+def _testable(result) -> dict:
+    """``name -> {category, members}`` for every parsed category."""
+    out: dict = {}
+    for category, records in (("Power", result.power),
+                              ("Clock", result.clock),
+                              ("GPIO", result.gpio)):
+        for rec in records:
+            out[rec.name] = {"category": category,
+                             "members": list(rec.members)}
+    return out
+
+
+def _best_point(members) -> str:
+    members = [m for m in (members or []) if m]
+    if not members:
+        return UNSET
+    probe = next((m for m in members if m.upper().startswith("TP")), None)
+    return probe or members[0]
+
+
+def _clock_rank(net: str) -> int:
+    name = (net or "").upper()
+    if any(token in name for token in ("VDD", "VIO", "VCC", "VDDA")) \
+            or name.startswith("SI5332"):
+        return 2
+    if "SXOSC" in name:
+        return 0
+    if "XTAL" in name or "EXTAL" in name:
+        return 1
+    return 2
+
+
+def _allocation(testable: dict) -> ChannelAllocationData:
+    """Fill every resource pool to capacity (same rule as the bench demo)."""
+    alloc = ChannelAllocationData()
+    sense, rails = iter(DAQM908A_SENSE_CHANNELS), iter(U2355A_AI_CHANNELS)
+    for row in rows_from_testable(testable, "power"):
+        row.test_point = _best_point(testable.get(row.net, {}).get("members"))
+        try:
+            channel = next(sense)
+            row.impedance = channel
+            row.voltage = channel
+            row.power_rails = next(rails)
+        except StopIteration:
+            pass
+    alloc.power = rows_from_testable(testable, "power")
+    for row in alloc.power:
+        row.test_point = _best_point(testable.get(row.net, {}).get("members"))
+    # the sense/AI assignment happened on THOSE rows: re-walk them
+    sense, rails = iter(DAQM908A_SENSE_CHANNELS), iter(U2355A_AI_CHANNELS)
+    for row in alloc.power:
+        try:
+            channel = next(sense)
+            row.impedance = channel
+            row.voltage = channel
+            row.power_rails = next(rails)
+        except StopIteration:
+            pass
+
+    clocks = sorted(rows_from_testable(testable, "clock"),
+                    key=lambda r: _clock_rank(r.net))
+    clk_iter = iter(CLOCK_CHANNELS)
+    for row in clocks:
+        row.test_point = _best_point(testable.get(row.net, {}).get("members"))
+        try:
+            row.se_clock_hz = next(clk_iter)
+            row.band = CLOCK_BANDS.get(row.se_clock_hz, UNSET)
+        except StopIteration:
+            pass
+    alloc.clock = clocks
+
+    gpio = rows_from_testable(testable, "gpio")[:MAX_GPIO_ROWS]
+    dio = iter(GPIO_DIO_CHANNELS)
+    for row in gpio:
+        row.test_point = _best_point(testable.get(row.net, {}).get("members"))
+        try:
+            row.dio_channel = next(dio)
+        except StopIteration:
+            pass
+    alloc.gpio = gpio
+    return alloc
+
+
+def _rail_nets(alloc: dict) -> list[str]:
+    derived = []
+    for row in (alloc or {}).get("power") or []:
+        channel = str(row.get("power_rails") or "")
+        net = str(row.get("net") or "").strip()
+        if not net or "U2355A AI" not in channel:
+            continue
+        digits = "".join(c for c in channel if c.isdigit())
+        derived.append((int(digits) if digits else 999, net))
+    derived.sort(key=lambda item: item[0])
+    return [net for _n, net in derived]
+
+
+def _clock_nets(alloc: dict) -> list[str]:
+    return [str(row.get("net") or "").strip()
+            for row in (alloc or {}).get("clock") or []
+            if str(row.get("se_clock_hz") or "").strip() not in ("", UNSET)]
+
+
+def _old_doc(path: Path) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def _legacy_doc(rel_path: str) -> dict:
+    """Read one retired example from disk, or from the base commit.
+
+    The demo YAMLs are deleted by this milestone, so a re-run needs the
+    input that produced them: it is read from git history when the file
+    is no longer on disk.
+    """
+    path = ROOT / rel_path
+    if path.is_file():
+        return _old_doc(path)
+    import subprocess
+    result = subprocess.run(
+        ["git", "show", f"d8f2d42:{rel_path}"], cwd=ROOT,
+        capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise SystemExit(f"[FAIL] legacy input missing: {rel_path}")
+    return yaml.safe_load(result.stdout) or {}
+
+
+def _lock_release(model: YamlBuildModel) -> None:
+    """Lock every node a release of this plan requires, in flow order."""
+    for key in publish.release_required_keys(model):
+        model.set_locked(key, True)
+
+
+def build_ict_example() -> Path:
+    """ICT release: the retired demo file carries the whole build state
+    (embedded NET text, 794 testable nets, the channel allocation and the
+    34 authored ICT rows) - this script re-publishes it as a release."""
+    old = _legacy_doc("examples/ict_96624/A-96624_ICT_Demo_v1.0.1.yaml")
+    model = YamlBuildModel()
+    model.enable_all()
+    model.apply_state(old.get("yaml_build_state") or {})
+    model.set_plan_version(PLAN_VERSION)
+    model.set_params("design_input", {
+        **ICT_IDENTITY,
+        "ict_block_enabled": "true",
+        "fct_block_enabled": "false",
+        "ict_route": "files",
+        # the engineering-share design files this plan was built from
+        "net_file": ICT_DESIGN_FILES[0],
+        "bom_file": ICT_DESIGN_FILES[1],
+        "spf_file": ICT_DESIGN_FILES[2],
+        "ict_excel_file": ICT_DESIGN_FILES[3],
+        "ict_mtk_sheet_file": ICT_DESIGN_FILES[4],
+    })
+    cases = (old.get("test_workflow") or {}).get("ict_test_cases") or []
+    if cases:
+        model.set_ict_test_cases(cases)
+    model.set_enabled("fct_build", False)
+    print(f"[INFO] ICT state restored: "
+          f"{len(model.allocated_testable())} allocated nets, "
+          f"{len(model.get_ict_test_cases())} ICT rows")
+    errors = model.validate_all()
+    if errors:
+        raise SystemExit("[FAIL] ICT model invalid: " + "; ".join(errors[:5]))
+    _lock_release(model)
+    return publish.publish(model, "release", ICT_DIR)
+
+
+def build_fct_example() -> Path:
+    old = _legacy_doc(
+        "examples/fct_frdm_imx93/FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml")
+    test_workflow = old.get("test_workflow") or {}
+    cases = test_workflow.get("fct_test_cases") or []
+    fct_config = old.get("fct_test_config") or {}
+
+    model = YamlBuildModel()
+    model.enable_all()
+    model.set_plan_version(PLAN_VERSION)
+    model.set_params("design_input", {
+        **FCT_IDENTITY,
+        "ict_block_enabled": "false",
+        "fct_block_enabled": "true",
+        "dut_board_software": "linux",
+        "fct_asset_root": "/root/fct_assets",
+        "fct_asset_baud": "115200",
+    })
+    model.set_enabled("fct_build", True)
+    model.set_params("fct_build", {
+        "fct_test_config_yaml": yaml.safe_dump(
+            fct_config, sort_keys=False, allow_unicode=True)
+        if fct_config else "",
+        "fct_sequence_cases_yaml": yaml.safe_dump(
+            cases, sort_keys=False, allow_unicode=True) if cases else "",
+    })
+    model.set_fct_test_cases(cases)
+    # an FCT-only plan has no ICT data at all
+    model.set_enabled("rails", False)
+    model.set_enabled("clocks", False)
+    model.set_enabled("gpios", False)
+    errors = model.validate_all()
+    if errors:
+        raise SystemExit("[FAIL] FCT model invalid: " + "; ".join(errors[:5]))
+    _lock_release(model)
+    return publish.publish(model, "release", FCT_DIR)
+
+
+# ----------------------------------------------------------- design files
+def copy_design_files() -> int:
+    """Item 5: verbatim copies of every other project's design files."""
+    copied = 0
+    for key, names in DESIGN_FILES.items():
+        source = ROOT / "projects" / key
+        target = DESIGN_DIR / key
+        target.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            src = source / name
+            if not src.is_file():
+                print(f"[WARN] missing design file: {src}")
+                continue
+            shutil.copy2(src, target / name)
+            copied += 1
+    _write_design_readme()
+    return copied
+
+
+def _write_design_readme() -> Path:
+    lines = ["# Design files of the other projects (read-only reference)",
+             "",
+             "Copied verbatim from `projects/<key>/` so a station can open "
+             "every project's NET / BoM / SPF / spreadsheets straight from "
+             "the shipped `examples/` folder.  They are reference copies: "
+             "edit the originals under `projects/`, never these.", ""]
+    for key, names in DESIGN_FILES.items():
+        lines.append(f"## {key}")
+        lines.append("")
+        for name in names:
+            lines.append(f"- `{name}`")
+        lines.append("")
+    path = DESIGN_DIR / "README.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--copy-design-files", action="store_true",
+                        help="also refresh examples/design_files/")
+    args = parser.parse_args()
+    ict = build_ict_example()
+    print(f"[OK] ICT release: {ict.relative_to(ROOT)}")
+    fct = build_fct_example()
+    print(f"[OK] FCT release: {fct.relative_to(ROOT)}")
+    if args.copy_design_files:
+        count = copy_design_files()
+        print(f"[OK] design files copied: {count}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

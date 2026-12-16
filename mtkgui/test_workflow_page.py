@@ -28,6 +28,7 @@ Demo mode: no real instruments are attached; the Run Demo button simulates
 a full pass run and writes a real CSV log.
 """
 
+import json
 import random
 from datetime import datetime
 from pathlib import Path
@@ -103,8 +104,9 @@ from .engine import (
 )
 from .engine.rails import DURATION_S
 from .gui.steps_editor import StepsEditorDialog as _SequenceEditorDialog
-from .gui.dialog_sizing import fit_dialog, wrap_scrollable
+from .gui.dialog_sizing import fit_dialog
 from .gui.test_case_viewer import TestCaseViewer
+from .gui.serial_prompt_dialog import SerialPromptDialog
 from .qt_guard import qt_safe
 from .startup_timing import mark as _startup_mark
 from .startup_timing import begin, end
@@ -118,6 +120,50 @@ _ICON_DIR = Path(__file__).resolve().parent / "assets"
 # power rails are fully YAML-defined (see TestWorkFlowPage.set_rails):
 # the project file carries name / nominal_v / ramp_offset_s / color and
 # the rail set is empty until a project is loaded
+
+#: M254e: the FCT table contract.  Col 1 is the small expand triangle,
+#: col 3 the one-line "what it tests" description, EN moved to col 4.
+FCT_HEADERS = ("#", "", "Test", "What it tests", "EN", "Duration (s)",
+               "Result")
+_FCT_COL_NUM = 0
+_FCT_COL_TOGGLE = 1
+_FCT_COL_TEST = 2
+_FCT_COL_WHAT = 3
+_FCT_COL_EN = 4
+_FCT_COL_DURATION = 5
+_FCT_COL_RESULT = 6
+#: width of the expand-triangle column (a flat 22 px tool button + margin)
+_FCT_TOGGLE_W = 26
+
+#: human label of an FCT case kind (the "What it tests" prefix)
+_FCT_KIND_LABELS = {
+    "MessageOK": "message check",
+    "MessageYesNo": "operator yes / no",
+    "MessageGoStop": "operator go / stop",
+    "MessageOKtoConsole": "console message",
+    "MessageYesNotoConsole": "console yes / no",
+    "MessageGoStoptoConsole": "console go / stop",
+    "Console_serial": "serial console command",
+    "Console_ssh": "SSH console command",
+    "Console_cli": "CLI command",
+    "Flash_GUI": "firmware flash (GUI)",
+    "Wifi_Scan": "Wi-Fi scan",
+    "Wifi_Ping": "Wi-Fi ping",
+    "Wifi_Iperf": "Wi-Fi throughput",
+    "BT_RSSI": "Bluetooth RSSI",
+    "BT_Pair": "Bluetooth pairing",
+    "BT_Tone": "Bluetooth tone",
+    "SSH SFTP: Push file to DUT": "SFTP upload",
+    "SSH SFTP: Pull file from DUT": "SFTP download",
+    "SerialPush": "serial file push",
+    "SerialPull": "serial file pull",
+    "op": "standard operation",
+    "test": "instrument measurement",
+}
+#: op_param keys that name the thing a case exercises (first hit wins)
+_FCT_TARGET_KEYS = ("command", "cmd", "send", "channel", "expect_pass",
+                    "expected", "tool", "tool_path", "item", "host", "ip",
+                    "interface", "path", "net", "measured")
 
 # ICT test cases: the sequence executes strictly top -> bottom. Standard
 # operations (fixture / instrument control) report Done/Error; measurement
@@ -757,6 +803,9 @@ class TestWorkFlowPage(QWidget):
         self._ict_placeholder = None
         self._fct_float_win = None
         self._fct_placeholder = None
+        # M254e: the stage whose tab the auto-switch already selected
+        # (None between runs / before the first stage step)
+        self._auto_tab_kind = None
         # virtual serial number counter (Auto-SN)
         self._sn_counter = 0
         # account permissions (defaults = supervisor until apply_permissions)
@@ -849,7 +898,8 @@ class TestWorkFlowPage(QWidget):
         return self.overall.item(r, 1).text()
 
     def _fct_row_count(self) -> int:
-        return self.fct.rowCount()
+        """Logical FCT case count (open detail rows are not cases)."""
+        return len(getattr(self, "fct_rows", []) or [])
 
     # ------------------------------------------------------------ UI
     def _build(self):
@@ -889,136 +939,36 @@ class TestWorkFlowPage(QWidget):
         header_row.addWidget(self.help_progress)
         root.addLayout(header_row)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        self.scroll = scroll
-        body = QWidget()
-        layout = QVBoxLayout(body)
-        layout.setSpacing(14)
-
         self.multi_console = MultiConsoleWidget()
         self.multi_console.channels_changed.connect(
             self._mirror_console_channels)
         _startup_mark("twf: fct + console built")
 
-        ict_stage = self._build_stage(
-            "ICT — In-Circuit Test", "numeric tests Ω / V / Hz",
-            self._build_ict(), self._build_rails(), "ict")
-        fct_stage = self._build_stage(
-            "FCT — Functional Test", "message tests",
-            self._build_fct(), self.multi_console, "fct")
-
-        # ICT / FCT rows can be resized via the splitter handle
-        splitter = QSplitter(Qt.Orientation.Vertical)
-        splitter.addWidget(ict_stage)
-        splitter.addWidget(fct_stage)
-        splitter.setChildrenCollapsible(False)
-        splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 1)
-        splitter.setSizes([500, 500])
-        self._vertical_splitter = splitter
-        layout.addWidget(splitter)
-
-        scroll.setWidget(body)
-        # M34: the body already lives in a QScrollArea - just mark it so
-        # the scroll guard recognises this page as protected (no re-wrap)
-        wrap_scrollable(body)
-        root.addWidget(scroll, 1)
-        self._restore_splitter_state()
+        # M254e (ISSUE-15): one vertical tab strip instead of the two
+        # stacked stage splitters inside a page scroll area.  Every pane
+        # now gets the FULL remaining page height and scrolls internally;
+        # the page itself no longer scrolls the four panes.
+        self.workflow_tabs = QTabWidget()
+        self.workflow_tabs.setObjectName("workflowTabs")
+        self.workflow_tabs.setTabPosition(QTabWidget.TabPosition.West)
+        self.workflow_tabs.setDocumentMode(True)
+        self._ict_tab = self._build_ict()
+        self._daq_tab = self._build_rails()
+        self._fct_tab = self._build_fct()
+        self._console_tab = self.multi_console
+        for page, label in ((self._ict_tab, "ICT"),
+                            (self._daq_tab, "DAQ"),
+                            (self._fct_tab, "FCT"),
+                            (self._console_tab, "Console")):
+            self.workflow_tabs.addTab(page, label)
+        self.workflow_tabs.setCurrentWidget(self._ict_tab)
+        # no page-level scroll area any more: the panes own their scroll
+        self.scroll = None
+        root.addWidget(self.workflow_tabs, 1)
         _startup_mark("twf: page layout done")
 
-    def _build_stage(self, title, subtitle, left, right, key):
-        """M101-B: one stage = header + horizontal splitter (left | chevron
-        | right), with the right pane collapsible via the chevron."""
-        stage = QWidget()
-        v = QVBoxLayout(stage)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(4)
-
-        header = QHBoxLayout()
-        title_label = QLabel(title)
-        title_label.setObjectName("strong")
-        header.addWidget(title_label)
-        sub_label = QLabel(subtitle)
-        sub_label.setObjectName("muted")
-        header.addWidget(sub_label)
-        header.addStretch(1)
-        v.addLayout(header)
-
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setChildrenCollapsible(False)
-        splitter.addWidget(left)
-        chevron = QToolButton()
-        chevron.setArrowType(Qt.ArrowType.RightArrow)
-        chevron.setAutoRaise(True)
-        chevron.setToolTip("Collapse right pane")
-        chevron.setFixedWidth(24)
-        splitter.addWidget(chevron)
-        splitter.addWidget(right)
-        splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 0)
-        splitter.setStretchFactor(2, 1)
-        splitter.setHandleWidth(8)
-        splitter.setSizes([500, 24, 500])
-        chevron.clicked.connect(
-            lambda _=False, s=splitter, c=chevron, r=right, k=key:
-            self._toggle_pane(s, c, r, k))
-        v.addWidget(splitter, 1)
-
-        if key == "ict":
-            self._ict_splitter = splitter
-            self._ict_chevron = chevron
-            self._ict_right = right
-            # keep the historical rails width clamp working on this row
-            self._mid_splitter = splitter
-            splitter.installEventFilter(self)
-        else:
-            self._fct_splitter = splitter
-            self._fct_chevron = chevron
-            self._fct_right = right
-        return stage
-
-    def _toggle_pane(self, splitter, chevron, right, key):
-        """M101-B: collapse / restore the right pane of one stage."""
-        total = splitter.width()
-        chevron_w = max(chevron.width(), 24)
-        if right.isVisible():
-            right.hide()
-            chevron.setArrowType(Qt.ArrowType.LeftArrow)
-            chevron.setToolTip("Expand right pane")
-        else:
-            right.show()
-            chevron.setArrowType(Qt.ArrowType.RightArrow)
-            chevron.setToolTip("Collapse right pane")
-            half = max(0, (total - chevron_w) // 2)
-            splitter.setSizes([half, chevron_w, half])
-        self._save_splitter_state()
-
-    def _save_splitter_state(self):
-        """D16-A: persist only the collapsed state, never the sizes."""
-        settings = QSettings(APP_ORG, APP_NAME)
-        settings.setValue("workflow_page/ict_collapsed",
-                          not self._ict_right.isVisible())
-        settings.setValue("workflow_page/fct_collapsed",
-                          not self._fct_right.isVisible())
-
-    def _restore_splitter_state(self):
-        """D16-A: restore only the collapsed state; sizes stay at the 1:1
-        defaults set during build."""
-        settings = QSettings(APP_ORG, APP_NAME)
-        for key, splitter, chevron, right in (
-                ("ict", self._ict_splitter, self._ict_chevron,
-                 self._ict_right),
-                ("fct", self._fct_splitter, self._fct_chevron,
-                 self._fct_right)):
-            if settings.value(f"workflow_page/{key}_collapsed",
-                              type=bool):
-                right.hide()
-                chevron.setArrowType(Qt.ArrowType.LeftArrow)
-                chevron.setToolTip("Expand right pane")
-
     def open_test_case_viewer(self):
-        """M12: open the detachable viewer (one merged ICT + FCT table)."""
+        """M12: open the detachable viewer (four read-only tabs, M254e)."""
         if self._case_viewer is None:
             self._case_viewer = TestCaseViewer(self, self.window())
         self._case_viewer.show()
@@ -1058,15 +1008,6 @@ class TestWorkFlowPage(QWidget):
         self.interval_spin.setEnabled(
             can_run_cfg and self.longrun_spin.value() > 1)
         self.multi_console.apply_permissions(perm, supervisor)
-
-    def eventFilter(self, obj, event):
-        """Power Rails Up Sequence: horizontal width at most 50% of the
-        ICT / rails row (re-clamped on every splitter resize)."""
-        if (obj is self._mid_splitter
-                and event.type() == QEvent.Type.Resize):
-            self.rails_group.setMaximumWidth(
-                max(280, obj.width() // 2))
-        return super().eventFilter(obj, event)
 
     def _overall_item_changed(self, item):
         """EN checkbox in Overall Flow -> enable / disable the stage."""
@@ -1135,16 +1076,29 @@ class TestWorkFlowPage(QWidget):
         layer, start empty (no default placeholder text, no residual
         cached data) and only refresh on a YAML load / switch.
         Serial Number stays the single per-unit manual input field.
+
+        M254f (ISSUE-16): a 3-row grid (two identity pairs per row, the
+        serial spanning both) replaces the five stacked form rows, so the
+        whole top row is visibly shorter.  Widgets and labels unchanged.
         """
         group = QGroupBox("Product Information")
-        form = QFormLayout(group)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        grid = QGridLayout(group)
+        grid.setContentsMargins(8, 4, 8, 4)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(2)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
+
+        def _label(text):
+            label = QLabel(text)
+            label.setAlignment(Qt.AlignmentFlag.AlignRight
+                               | Qt.AlignmentFlag.AlignVCenter)
+            return label
 
         self.part_edit = QLineEdit()
         self.part_edit.setReadOnly(True)
         self.part_edit.setMinimumWidth(108)
         self.part_edit.textChanged.connect(self._force_upper)
-        form.addRow("Product Part#:", self.part_edit)
 
         self.core_edit = QLineEdit()
         self.core_edit.setMinimumWidth(108)
@@ -1154,21 +1108,24 @@ class TestWorkFlowPage(QWidget):
         self.core_edit.setReadOnly(True)
         self.core_edit.setValidator(QRegularExpressionValidator(
             QRegularExpression(r"\d{0,10}"), self))
-        form.addRow("Core ID:", self.core_edit)
 
         self.batch_edit = QLineEdit()
         self.batch_edit.setReadOnly(True)
         self.batch_edit.setMinimumWidth(108)
-        form.addRow("Batch#:", self.batch_edit)
 
         # M191 D3: the 700 HW revision comes from Design Input 01 and is
         # shown read-only here (no second HW input on the run page).
         self.hw_edit = QLineEdit()
         self.hw_edit.setReadOnly(True)
-        form.addRow("700 HW Rev:", self.hw_edit)
 
         self.serial_edit = QLineEdit()
         self.serial_edit.setMinimumWidth(108)
+        # M254f (ISSUE-16): the operator must SEE where the DUT serial is
+        # scanned - the field carries an accent border (QSS)
+        self.serial_edit.setObjectName("serialHighlight")
+        # the field spans both identity columns; the cap keeps the layout
+        # audit's "stretched input" rule quiet (it sits at its own cap)
+        self.serial_edit.setMaximumWidth(320)
         # M72: the SN format follows the product, not one hard-coded
         # scheme - alphanumerics plus hyphen (e.g. FS1234567890 or the
         # directive-style FRDM-IMX93-1104).  Supervisor-only edit
@@ -1178,7 +1135,20 @@ class TestWorkFlowPage(QWidget):
         self.serial_edit.setValidator(QRegularExpressionValidator(
             QRegularExpression(r"[A-Z0-9\-]*"), self))
         self.serial_edit.textChanged.connect(self._force_upper)
-        form.addRow("Serial Number:", self.serial_edit)
+
+        # row 0: Product Part# | Core ID
+        grid.addWidget(_label("Product Part#:"), 0, 0)
+        grid.addWidget(self.part_edit, 0, 1)
+        grid.addWidget(_label("Core ID:"), 0, 2)
+        grid.addWidget(self.core_edit, 0, 3)
+        # row 1: Batch# | 700 HW Rev
+        grid.addWidget(_label("Batch#:"), 1, 0)
+        grid.addWidget(self.batch_edit, 1, 1)
+        grid.addWidget(_label("700 HW Rev:"), 1, 2)
+        grid.addWidget(self.hw_edit, 1, 3)
+        # row 2: Serial Number spans both columns
+        grid.addWidget(_label("Serial Number:"), 2, 0)
+        grid.addWidget(self.serial_edit, 2, 1, 1, 3)
 
         # item 15: Auto-SN is a configuration entry -> it lives in the
         # Settings top-level menu (checkable action).  The checkbox
@@ -1693,8 +1663,8 @@ class TestWorkFlowPage(QWidget):
                 c, QHeaderView.ResizeMode.ResizeToContents)
         ict_header.setSectionResizeMode(
             1, QHeaderView.ResizeMode.Stretch)
-        _cap_visible_rows(self.ict, 8)
-        layout.addWidget(self.ict)
+        # M254e: the table fills the whole ICT tab (no fixed row cap)
+        layout.addWidget(self.ict, 1)
         return group
 
     def _ict_item_changed(self, item):
@@ -2004,9 +1974,11 @@ class TestWorkFlowPage(QWidget):
         group = QWidget()
         layout = QVBoxLayout(group)
         self._fct_pane = group
-        self.fct = QTableWidget(7, 5)
-        self.fct.setHorizontalHeaderLabels(
-            ["#", "Test", "EN", "Duration (s)", "Result"])
+        # M254e (ISSUE-15): 7 columns - the small expand triangle, the
+        # test name and a one-line "what it tests" description.  The EN
+        # checkbox moved from column 2 to column 4.
+        self.fct = QTableWidget(0, len(FCT_HEADERS))
+        self.fct.setHorizontalHeaderLabels(list(FCT_HEADERS))
         self.fct.verticalHeader().setVisible(False)
         self.fct.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.fct_rows = [
@@ -2027,42 +1999,41 @@ class TestWorkFlowPage(QWidget):
             dict(OP_STEPS[n]) if n in OP_STEPS else None
             for n in self.fct_rows]
         self._fct_edit_guard = False
-        for r in range(len(self.fct_rows)):
-            self._fill_fct_row(r)
+        #: logical case row -> table row (an expanded detail row shifts it)
+        self._fct_row_starts: list[int] = []
+        #: logical case rows whose read-only detail block is open
+        self._fct_expanded: set[int] = set()
+        self._fill_fct_all()
         self.fct.itemChanged.connect(self._fct_item_changed)
         self.fct.cellDoubleClicked.connect(self._edit_fct_item)
         self.fct.setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu)
         self.fct.customContextMenuRequested.connect(
             self._fct_context_menu)
-        self.fct.setColumnWidth(0, 28)
-        self.fct.setColumnWidth(1, 220)
-        self.fct.setColumnWidth(2, 40)
-        # Duration and Result auto-size to content; Test absorbs leftover
+        self.fct.setColumnWidth(_FCT_COL_TOGGLE, _FCT_TOGGLE_W)
+        # Test and What-it-tests share the stretch; the fixed columns
+        # (# / triangle / EN / Duration / Result) size to their content
         fct_header = self.fct.horizontalHeader()
         fct_header.setStretchLastSection(False)
+        for col in (_FCT_COL_NUM, _FCT_COL_EN, _FCT_COL_DURATION,
+                    _FCT_COL_RESULT):
+            fct_header.setSectionResizeMode(
+                col, QHeaderView.ResizeMode.ResizeToContents)
         fct_header.setSectionResizeMode(
-            1, QHeaderView.ResizeMode.Stretch)
-        fct_header.setSectionResizeMode(
-            3, QHeaderView.ResizeMode.ResizeToContents)
-        fct_header.setSectionResizeMode(
-            4, QHeaderView.ResizeMode.ResizeToContents)
-        _cap_visible_rows(self.fct, 12)
-        # M162: the FCT stage's horizontal splitter lets the (very wide)
-        # console pane squeeze this table to ~193px, below its fixed columns
-        # (# + EN + Duration + Result ≈ 228px), so a horizontal scrollbar
-        # appeared.  Reserve the table's real minimum so it never collapses.
-        self.fct.setMinimumWidth(280)
-        layout.addWidget(self.fct)
+            _FCT_COL_TOGGLE, QHeaderView.ResizeMode.Fixed)
+        for col in (_FCT_COL_TEST, _FCT_COL_WHAT):
+            fct_header.setSectionResizeMode(
+                col, QHeaderView.ResizeMode.Stretch)
+        layout.addWidget(self.fct, 1)
         return group
 
     def _fct_item_changed(self, item):
-        """Handle Enable checkbox toggle."""
+        """Handle Enable checkbox toggle (M254e: EN is column 4)."""
         if self._fct_edit_guard:
             return
-        row = item.row()
+        row = self._fct_logical(item.row())
         col = item.column()
-        if col == 2 and 0 <= row < len(self.fct_enables):  # Enable checkbox
+        if col == _FCT_COL_EN and 0 <= row < len(self.fct_enables):
             self.fct_enables[row] = item.checkState() == Qt.CheckState.Checked
 
     # --------------------------------------------- debug (P3-B2, GUI only)
@@ -2077,18 +2048,32 @@ class TestWorkFlowPage(QWidget):
     def _on_debug_step_started(self, index):
         """Runner signal: a step is about to execute. When the node is
         a breakpointed ict/fct row, request a pause after it completes
-        (runner.pause() takes effect at the safe step boundary)."""
+        (runner.pause() takes effect at the safe step boundary).
+
+        M254e: the first ICT / FCT step of a run also brings its tab to
+        the front - DAQ and Console are never auto-selected, and a manual
+        tab click inside the same stage is not overridden."""
         steps = self._runner._run_steps
         if index >= len(steps):
             return
         kind, *args = steps[index]
         if kind not in ("ict", "fct"):
             return
+        self._auto_switch_tab(kind)
         bps = self.ict_breakpoints if kind == "ict" \
             else self.fct_breakpoints
         if args[0] in bps:
             self._log(f"Breakpoint: {self._debug_node_name(kind, args[0])}"
                       " -> pause after this node")
+
+    def _auto_switch_tab(self, kind: str) -> None:
+        """Show the ICT / FCT tab when the run enters that stage (M254e)."""
+        if kind == getattr(self, "_auto_tab_kind", None):
+            return
+        page = self._ict_tab if kind == "ict" else self._fct_tab
+        self._auto_tab_kind = kind
+        if self.workflow_tabs.currentWidget() is not page:
+            self.workflow_tabs.setCurrentWidget(page)
 
     def _on_debug_step_finished(self, index, result):
         """Runner signal: the step finished. A breakpoint hit or the
@@ -2305,7 +2290,10 @@ class TestWorkFlowPage(QWidget):
     def _fct_context_menu(self, pos):
         """Right-click an FCT row -> breakpoint / simulate FAIL / edit
         the node comment (P3-B2 debug feature)."""
-        row = self.fct.rowAt(pos.y())
+        table_row = self.fct.rowAt(pos.y())
+        if table_row < 0:
+            return
+        row = self._fct_logical(table_row)
         if row < 0:
             return
         menu = QMenu(self)
@@ -2345,30 +2333,163 @@ class TestWorkFlowPage(QWidget):
     def _edit_comment(self, table, row, comments):
         """Node comment editor: a small QInputDialog, stored per row and
         shown as the row tooltip; an empty text clears the comment."""
+        # M254e: the FCT name moved to col 2 (col 1 is the triangle)
+        name_col = 2 if table is self.fct else 1
         while len(comments) <= row:
             comments.append("")
         old = comments[row]
+        name_item = table.item(self._fct_row(row) if table is self.fct
+                               else row, name_col)
         text, ok = QInputDialog.getMultiLineText(
             self, "Node comment",
-            f"Comment for '{table.item(row, 1).text()}' "
+            f"Comment for '{name_item.text() if name_item else row}' "
             f"(empty clears it):", old)
         if not ok:
             return
         comments[row] = text.strip()
-        item = table.item(row, 1)
-        if item is not None:
-            item.setToolTip(comments[row])
+        if name_item is not None:
+            name_item.setToolTip(comments[row])
 
     def _is_impedance_short_row(self, r):
         """True for every R-GND Shorts test row (engine helper,
         mtkgui.engine.steps.is_impedance_short)."""
         return is_impedance_short_row(self.ict_steps[r])
 
-    def _fill_fct_row(self, r):
-        """Fill one FCT row: # / Test / Enable / Duration / Result."""
+    # ------------------------------------------- FCT row layout (M254e)
+    def _fct_row(self, logical: int) -> int:
+        """Table row of a logical FCT case (an open detail row shifts it)."""
+        starts = getattr(self, "_fct_row_starts", None) or []
+        if 0 <= logical < len(starts):
+            return starts[logical]
+        return logical
+
+    def _fct_logical(self, table_row: int) -> int:
+        """Logical case row of a table row (-1 for an open detail row)."""
+        starts = getattr(self, "_fct_row_starts", None) or []
+        for index, start in enumerate(starts):
+            if start == table_row:
+                return index
+            if start > table_row:
+                return -1
+        return -1
+
+    def _fct_what_it_tests(self, r) -> str:
+        """One-line "what it tests" text for case ``r`` (never empty).
+
+        Built from the case kind / op parameters in editor language - the
+        kind label plus its salient target (command, channel, expected
+        text, tool path).  A case without parameters keeps the label.
+        """
+        kind = str(self.fct_kinds[r] if r < len(self.fct_kinds) else "")
+        if kind in ("None", "none"):
+            kind = ""
+        params = self.fct_op_params[r] if r < len(self.fct_op_params) else None
+        step = params.get("fct_step") if isinstance(params, dict) else None
+        if isinstance(step, dict) and step:
+            parts = [str(step.get("category") or "").strip(),
+                     str(step.get("type") or "").strip()]
+            label = " ".join(p for p in parts if p).replace("_", " ").lower()
+            target = ""
+            for key in _FCT_TARGET_KEYS:
+                value = step.get(key)
+                if isinstance(value, (list, tuple)):
+                    value = value[0] if value else ""
+                text = str(value or "").strip()
+                if text:
+                    target = text
+                    break
+            if not target:
+                target = str(step.get("command") or "").strip()
+            label = label or _FCT_KIND_LABELS.get(kind) or "step"
+            return f"{label}: {target}" if target else label
+        label = _FCT_KIND_LABELS.get(kind) or kind.replace("_", " ").lower() \
+            or "step"
+        target = ""
+        if isinstance(params, dict):
+            for key in _FCT_TARGET_KEYS:
+                value = params.get(key)
+                if isinstance(value, (list, tuple)):
+                    value = value[0] if value else ""
+                text = str(value or "").strip()
+                if text:
+                    target = text
+                    break
+        return f"{label}: {target}" if target else label
+
+    def _fct_toggle(self, r) -> QToolButton:
+        """The small flat triangle that opens this case's detail block."""
+        expanded = r in self._fct_expanded
+        button = QToolButton(self.fct)
+        button.setObjectName("fctDetailToggle")
+        button.setText("▾" if expanded else "▸")
+        button.setAutoRaise(True)
+        button.setFixedSize(22, 22)
+        button.setToolTip("Hide the full step configuration" if expanded
+                          else "Show the full step configuration")
+        button.clicked.connect(lambda _=False, row=r:
+                               self._toggle_fct_details(row))
+        return button
+
+    def _fct_detail_text(self, r) -> str:
+        """Read-only detail text: kind, wait, timeout, EN, full op_params."""
+        kind = self.fct_kinds[r] if r < len(self.fct_kinds) else ""
+        wait = self.fct_waits[r] if r < len(self.fct_waits) else ""
+        timeout = (self.fct_timeouts[r]
+                   if r < len(self.fct_timeouts) else "")
+        enable = (self.fct_enables[r]
+                  if r < len(self.fct_enables) else False)
+        params = self.fct_op_params[r] if r < len(self.fct_op_params) else None
+        try:
+            pretty = json.dumps(params, indent=2, sort_keys=True,
+                                ensure_ascii=False) if params else "(none)"
+        except (TypeError, ValueError):
+            pretty = str(params)
+        return (f"kind: {kind or '-'}\n"
+                f"wait_ms: {wait}\n"
+                f"timeout_ms: {timeout}\n"
+                f"enable: {'yes' if enable else 'no'}\n"
+                f"op_params:\n{pretty}")
+
+    def _insert_fct_detail(self, r: int) -> None:
+        """Insert the spanned, read-only detail row below case ``r``."""
+        table_row = self._fct_row(r)
+        detail_row = table_row + 1
+        self.fct.insertRow(detail_row)
+        self.fct.setSpan(detail_row, 0, 1, len(FCT_HEADERS))
+        box = QWidget(self.fct)
+        box.setObjectName("fctDetail")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(28, 2, 6, 4)
+        label = QLabel(self._fct_detail_text(r), box)
+        label.setObjectName("fctDetailText")
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(label)
+        self.fct.setCellWidget(detail_row, 0, box)
+        self.fct.setRowHeight(detail_row, max(24, box.sizeHint().height()))
+
+    def _toggle_fct_details(self, r: int) -> None:
+        """Open / close the read-only detail block of case ``r``."""
+        if r in self._fct_expanded:
+            self._fct_expanded.discard(r)
+        else:
+            self._fct_expanded.add(r)
+        self._fill_fct_all()
+
+    def _collapse_fct_details(self) -> None:
+        """Collapse every open detail block (every run start / reload)."""
+        if not self._fct_expanded:
+            return
+        self._fct_expanded.clear()
+        self._fill_fct_all()
+
+    def _fill_fct_row(self, r, table_row=None):
+        """Fill one FCT case: # / ▸ / Test / What it tests / EN / Dur / Res."""
+        table_row = self._fct_row(r) if table_row is None else table_row
         # M107b: a re-fill clears the previous run's per-item block
-        if self.fct.cellWidget(r, 1) is not None:
-            self.fct.removeCellWidget(r, 1)
+        if self.fct.cellWidget(table_row, _FCT_COL_TEST) is not None:
+            self.fct.removeCellWidget(table_row, _FCT_COL_TEST)
         name = self.fct_rows[r]
         readonly = ~Qt.ItemFlag.ItemIsEditable
         # col 0: #
@@ -2377,15 +2498,23 @@ class TestWorkFlowPage(QWidget):
             f"● {r + 1}" if r in self.fct_breakpoints else str(r + 1))
         num_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         num_item.setFlags(num_item.flags() & readonly)
-        self.fct.setItem(r, 0, num_item)
-        # col 1: Test name
+        self.fct.setItem(table_row, _FCT_COL_NUM, num_item)
+        # col 1: the expand triangle
+        self.fct.setCellWidget(table_row, _FCT_COL_TOGGLE,
+                               self._fct_toggle(r))
+        # col 2: Test name
         item = QTableWidgetItem(name)
         item.setFlags(item.flags() & readonly)
         # node comment (P3-B2 debug feature) -> row tooltip
         comments = getattr(self, "fct_comments", None) or []
         item.setToolTip(comments[r] if r < len(comments) else "")
-        self.fct.setItem(r, 1, item)
-        # col 2: Enable checkbox
+        self.fct.setItem(table_row, _FCT_COL_TEST, item)
+        # col 3: what it tests (one line, elided; full text as tooltip)
+        what = QTableWidgetItem(self._fct_what_it_tests(r))
+        what.setFlags(what.flags() & readonly)
+        what.setToolTip(what.text())
+        self.fct.setItem(table_row, _FCT_COL_WHAT, what)
+        # col 4: Enable checkbox
         self._fct_edit_guard = True
         en_item = QTableWidgetItem()
         en_item.setFlags(en_item.flags() | Qt.ItemFlag.ItemIsUserCheckable
@@ -2393,23 +2522,35 @@ class TestWorkFlowPage(QWidget):
         en_item.setCheckState(Qt.CheckState.Checked
                               if self.fct_enables[r]
                               else Qt.CheckState.Unchecked)
-        self.fct.setItem(r, 2, en_item)
+        self.fct.setItem(table_row, _FCT_COL_EN, en_item)
         self._fct_edit_guard = False
-        # col 3: Duration (s) — filled after execution
+        # col 5: Duration (s) — filled after execution
         dur_item = QTableWidgetItem("--")
         dur_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         dur_item.setFlags(dur_item.flags() & readonly)
-        self.fct.setItem(r, 3, dur_item)
-        # col 4: Result (centered; column auto-sizes to content)
+        self.fct.setItem(table_row, _FCT_COL_DURATION, dur_item)
+        # col 6: Result (centered; column auto-sizes to content)
         res_item = QTableWidgetItem("Pending")
         res_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         res_item.setFlags(res_item.flags() & readonly)
-        self.fct.setItem(r, 4, res_item)
+        self.fct.setItem(table_row, _FCT_COL_RESULT, res_item)
 
     def _fill_fct_all(self):
+        """Rebuild every case row (and the open detail rows) in order."""
         self._status_cache.clear()   # rows are (re)built -> stale cache
-        for r in range(len(self.fct_rows)):
-            self._fill_fct_row(r)
+        self._fct_edit_guard = True
+        try:
+            self.fct.setRowCount(0)
+            self._fct_row_starts = []
+            for r in range(len(self.fct_rows)):
+                table_row = self.fct.rowCount()
+                self.fct.insertRow(table_row)
+                self._fct_row_starts.append(table_row)
+                self._fill_fct_row(r, table_row)
+                if r in self._fct_expanded:
+                    self._insert_fct_detail(r)
+        finally:
+            self._fct_edit_guard = False
 
     # ---- double-click a result row -> open the Build dialog ----
     # (task: single sequence source) the page no longer owns a sequence
@@ -2427,6 +2568,8 @@ class TestWorkFlowPage(QWidget):
         """Double-click FCT -> float the table as a read-only window."""
         if getattr(self, "_yaml_loading", False):
             return                  # staged yaml load in progress
+        if self._fct_logical(row) < 0:
+            return                  # an open detail row is not a case
         self._float_table("fct")
 
     # ------------------------------------------- float / dock a table (M101-C)
@@ -2550,10 +2693,9 @@ class TestWorkFlowPage(QWidget):
         self.fct_kinds = [str(c.get("kind", "MessageOK")) for c in cases]
         self.fct_op_params = [c.get("op_params") for c in cases]
         self.fct_breakpoints = set()
-        self.fct.setRowCount(len(cases))
-        self._fct_edit_guard = True
+        # M254e: reloading cases always starts fully collapsed
+        self._fct_expanded = set()
         self._fill_fct_all()
-        self._fct_edit_guard = False
 
     def _gen_rails(self):
         """Legacy demo rail waveforms (engine data service,
@@ -2698,7 +2840,9 @@ class TestWorkFlowPage(QWidget):
             table.scrollToItem(table.item(row, 0),
                                QTableWidget.ScrollHint.PositionAtCenter)
             # auto-scroll the page so the active table stays visible
-            self.scroll.ensureWidgetVisible(table, 60, 80)
+            # (M254e: the page itself no longer scrolls - the pane does)
+            if self.scroll is not None:
+                self.scroll.ensureWidgetVisible(table, 60, 80)
 
     def _clear_highlight(self):
         table, row = self._active_table, self._active_row
@@ -2719,7 +2863,7 @@ class TestWorkFlowPage(QWidget):
         if kind == "ict":
             self._highlight_row(self.ict, row)
         elif kind == "fct":
-            self._highlight_row(self.fct, row)
+            self._highlight_row(self.fct, self._fct_row(row))
         viewer = self._case_viewer
         if viewer is not None and viewer.isVisible():
             viewer.highlight_step(kind, row)
@@ -2743,11 +2887,13 @@ class TestWorkFlowPage(QWidget):
         elif kind == "fct":
             step_kind = (self.fct_kinds[row]
                          if row < len(self.fct_kinds) else "")
-            self._set_status(self.fct, row, 4,
+            table_row = self._fct_row(row)
+            self._set_status(self.fct, table_row, _FCT_COL_RESULT,
                              display_text(status,
                                           "op" if step_kind == "op" else ""))
             if duration is not None:
-                self._set_status(self.fct, row, 3, f"{duration:.2f}")
+                self._set_status(self.fct, table_row, _FCT_COL_DURATION,
+                                 f"{duration:.2f}")
         elif kind == "stage":
             self._set_status(self.overall, row, 3, display_text(status))
             if duration is not None:
@@ -2770,7 +2916,8 @@ class TestWorkFlowPage(QWidget):
         lay.setSpacing(0)
         header = QLabel(self.fct_rows[row], widget)
         header.setObjectName("fct_sub_items_step")
-        item = self.fct.item(row, 1)
+        table_row = self._fct_row(row)
+        item = self.fct.item(table_row, _FCT_COL_TEST)
         if item is not None:
             header.setToolTip(item.toolTip())
         lay.addWidget(header)
@@ -2794,10 +2941,11 @@ class TestWorkFlowPage(QWidget):
             line_lay.addWidget(label, 1)
             line_lay.addWidget(status)
             lay.addWidget(line)
-        self.fct.setCellWidget(row, 1, widget)
-        self.fct.resizeRowToContents(row)
-        self.fct.setRowHeight(row, max(self.fct.rowHeight(row),
-                                       widget.sizeHint().height() + 4))
+        self.fct.setCellWidget(table_row, _FCT_COL_TEST, widget)
+        self.fct.resizeRowToContents(table_row)
+        self.fct.setRowHeight(table_row,
+                              max(self.fct.rowHeight(table_row),
+                                  widget.sizeHint().height() + 4))
 
     def _store_rail_capture(self, samples, volts, plot_cache, csv_path,
                             review):
@@ -3063,12 +3211,39 @@ class TestWorkFlowPage(QWidget):
         for r in range(len(self.ict_steps)):
             self.ict.item(r, 4).setText("")
             self.ict.item(r, 7).setText("")
-        for r in range(self.fct.rowCount()):
-            self._set_status(self.fct, r, 3, "")
-            self._set_status(self.fct, r, 4, "")
+        for r in range(len(self.fct_rows)):
+            table_row = self._fct_row(r)
+            self._set_status(self.fct, table_row, _FCT_COL_DURATION, "")
+            self._set_status(self.fct, table_row, _FCT_COL_RESULT, "")
         for r in range(self.overall.rowCount()):
             self._set_status(self.overall, r, 3, "")
             self.overall.item(r, 4).setText("")
+
+    def _ensure_run_serial(self) -> bool:
+        """M254f (ISSUE-17): make sure the run carries a DUT serial.
+
+        * supervisor: an empty serial never blocks - a DUMMY serial is
+          filled in and one info line records it;
+        * operator: a scan prompt (``SerialPromptDialog``, no OK / Cancel)
+          writes the accepted serial back and the SAME run continues;
+          closing it blocks the run.
+
+        A serial that is already filled (typed or Auto-SN) is untouched.
+        """
+        if self.serial_edit.text().strip():
+            return True
+        if self._supervisor:
+            dummy = f"DUMMY-{datetime.now():%Y%m%d-%H%M%S}"
+            self.serial_edit.setText(dummy)
+            self._log(f"Serial Number empty - supervisor run uses dummy "
+                      f"serial {dummy}")
+            return True
+        dialog = SerialPromptDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.serial_edit.setText(dialog.value())
+            return True
+        self._log("Run blocked: Serial Number is empty")
+        return False
 
     def _next_serial(self):
         """Auto-SN checked -> all product info is virtual: empty fields
@@ -3309,14 +3484,9 @@ class TestWorkFlowPage(QWidget):
         if not self._ensure_rack_for_run():
             return
         self._next_serial()
-        # M191 D6: a run with an empty Serial Number is refused.  The
-        # serial is checked AFTER Auto-SN so a virtual serial passes.
-        if not self.serial_edit.text().strip():
-            QMessageBox.warning(
-                self, "Serial Number Required",
-                "Serial Number is empty.\n\n"
-                "Scan or type the DUT serial before starting a run.")
-            self._log("Run blocked: Serial Number is empty")
+        # M254f (ISSUE-17): a run needs a DUT serial - supervisor runs
+        # fall back to a DUMMY serial, operators get a scan prompt.
+        if not self._ensure_run_serial():
             return
         # M191: every run owns an evidence folder carrying the full
         # identity; a run must never start without it.
@@ -3349,6 +3519,10 @@ class TestWorkFlowPage(QWidget):
         # the F5 action is disabled for the whole run (VS behaviour)
         self.btn_run.setEnabled(False)
         self.btn_stop.setEnabled(True)
+        # M254e: a run starts with every FCT detail block collapsed and
+        # with no tab-switch memory (the first step decides the tab)
+        self._collapse_fct_details()
+        self._auto_tab_kind = None
         # long run skips product information input
         self.product_group.setEnabled(False)
         # M19f: auto-open the case viewer when the checkbox is on
@@ -3578,7 +3752,8 @@ class TestWorkFlowPage(QWidget):
                 self.ict.item(r, 4).setText("")
                 self.ict.item(r, 7).setText("")
             elif kind == "fct":
-                self._set_status(self.fct, step[1], 4, "")
+                self._set_status(self.fct, self._fct_row(step[1]),
+                                 _FCT_COL_RESULT, "")
             elif kind == "stage":
                 self._set_status(self.overall, step[1], 3, "")
                 self.overall.item(step[1], 4).setText("")
@@ -3646,15 +3821,16 @@ class TestWorkFlowPage(QWidget):
 
     def _reset_fct_results(self):
         """Clear FCT run artifacts: the per-item cell widget, Duration
-        (col 3) and Result (col 4)."""
+        (col 5) and Result (col 6)."""
         default_h = self.fct.verticalHeader().defaultSectionSize()
-        for r in range(self.fct.rowCount()):
-            if self.fct.cellWidget(r, 1) is not None:
+        for r in range(len(self.fct_rows)):
+            table_row = self._fct_row(r)
+            if self.fct.cellWidget(table_row, _FCT_COL_TEST) is not None:
                 # M107b: a cleared run drops the fat.py per-item block
-                self.fct.removeCellWidget(r, 1)
-                self.fct.setRowHeight(r, default_h)
-            self._set_status(self.fct, r, 3, "--")
-            self._set_status(self.fct, r, 4, "Pending")
+                self.fct.removeCellWidget(table_row, _FCT_COL_TEST)
+                self.fct.setRowHeight(table_row, default_h)
+            self._set_status(self.fct, table_row, _FCT_COL_DURATION, "--")
+            self._set_status(self.fct, table_row, _FCT_COL_RESULT, "Pending")
 
     def _reset_overall_results(self):
         """Clear the Overall Flow run-output cells: stage status (col 3)
@@ -3670,21 +3846,6 @@ def _bold():
     font = QFont()
     font.setBold(True)
     return font
-
-
-def _cap_visible_rows(table, n=12):
-    """Reserve a viewport n rows tall; extra rows get a scrollbar.
-
-    The viewport keeps its n-row capacity even when the table currently
-    holds fewer rows (e.g. a 12-row FCT area with only 7 cases). Only a
-    minimum height is set, so the user can still resize the table
-    (e.g. via a splitter handle)."""
-    fm = QFontMetrics(table.font())
-    row_h = fm.height() + 8
-    header_h = max(table.horizontalHeader().sizeHint().height(),
-                   fm.height() + 10)
-    table.setMinimumHeight(header_h + n * row_h + 4
-                           + table.frameWidth() * 2)
 
 
 def _fit_height(table):

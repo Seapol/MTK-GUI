@@ -96,14 +96,22 @@ def main():
     try:
         window = MainWindow(role, mode, fixture)
         _timing.mark("MainWindow constructed")
-    finally:
+    except Exception:
         # the progress window ALWAYS goes away, even if construction
         # raised (M14 F4)
         _timing.set_progress_handler(None)
         progress.close()
         progress.deleteLater()
+        raise
+    # M254g (ISSUE-14): show the window, let it paint, and only then
+    # retire the startup progress - closing it before the first paint
+    # left the operator looking at an empty desktop for a moment.
     window.show()
+    app.processEvents()
     _timing.mark("window shown")
+    _timing.set_progress_handler(None)
+    progress.close()
+    progress.deleteLater()
     sys.exit(app.exec())
 
 

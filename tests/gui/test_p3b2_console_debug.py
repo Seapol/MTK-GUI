@@ -278,7 +278,7 @@ def test_node_comment_yaml_round_trip(page, equipment):
         assert fresh.ict_comments[1] == "check R105 short"
         assert fresh.fct_comments[0] == "verify flash log"
         assert fresh.ict.item(1, 1).toolTip() == "check R105 short"
-        assert fresh.fct.item(0, 1).toolTip() == "verify flash log"
+        assert fresh.fct.item(0, 2).toolTip() == "verify flash log"
     finally:
         fresh.deleteLater()
 

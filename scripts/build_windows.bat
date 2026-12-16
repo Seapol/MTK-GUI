@@ -31,8 +31,7 @@ if errorlevel 1 (
 )
 
 echo [4/5] Staging examples beside the exe ...
-if exist "dist\MTK_GUI\examples" rmdir /s /q "dist\MTK_GUI\examples"
-xcopy "examples" "dist\MTK_GUI\examples" /E /I /Y /Q >nul
+.venv\Scripts\python scripts\stage_examples.py examples "dist\MTK_GUI\examples"
 if errorlevel 1 (
     echo Failed to stage examples.
     pause

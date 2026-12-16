@@ -90,7 +90,13 @@ def test_text_fit_reports_zero_violations_on_the_main_window(qapp):
                 # Send row so a long shell command stays readable.  Its
                 # sizeHint describes the placeholder, not a width cap.
                 and not (issue.rule == "input_oversized"
-                         and issue.widget_type == "CommandLineEdit")]
+                         and issue.widget_type == "CommandLineEdit")
+                # M254f: the DUT serial field spans both identity columns
+                # on purpose - it is the one field the operator scans into
+                # and must be findable at a glance
+                and not (issue.rule == "input_oversized"
+                         and issue.widget_path.endswith(
+                             "QLineEdit#serialHighlight"))]
         assert hard == [], "\n".join(str(issue) for issue in hard)
     finally:
         window.close()

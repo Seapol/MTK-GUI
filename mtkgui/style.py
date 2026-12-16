@@ -266,6 +266,16 @@ QLineEdit[invalid="true"] {
 QLineEdit[invalid="true"]:focus {
     border: 2px solid @text_bad;
 }
+/* M254f: the DUT serial field is the one the operator scans into - it
+   carries an accent border so it is findable at a glance */
+QLineEdit#serialHighlight {
+    border: 2px solid @accent;
+    border-radius: 3px;
+}
+QLineEdit#serialHighlight:focus {
+    border: 2px solid @accent;
+    background-color: @alt;
+}
 /* M254d: the SharePoint guide card on page A (one action per row) */
 QGroupBox#spGuide {
     border: 1px solid @border;

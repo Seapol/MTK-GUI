@@ -249,8 +249,10 @@ def test_main_pages_scroll_guard(qapp, tmp_path, monkeypatch):
     from mtkgui.test_workflow_page import TestWorkFlowPage
     from mtkgui.yaml_build_page import YamlBuildPage
 
+    # M254e: the Test Work Flow page owns no page-level scroll area any
+    # more (its four tabs scroll internally) - only the two remaining
+    # stacked pages keep the M34 wrapper.
     pages = [
-        ("TestWorkFlowPage", TestWorkFlowPage()),
         ("EquipmentPage", EquipmentPage()),
         ("YamlBuildPage", YamlBuildPage()),
     ]
@@ -259,6 +261,13 @@ def test_main_pages_scroll_guard(qapp, tmp_path, monkeypatch):
         _assert_page_wrapped(page, label)
         page.close()
         page.deleteLater()
+    workflow = TestWorkFlowPage()
+    try:
+        _check(workflow, "TestWorkFlowPage")
+        assert workflow.scroll is None
+    finally:
+        workflow.close()
+        workflow.deleteLater()
 
 
 def _write_yaml(path, data) -> str:

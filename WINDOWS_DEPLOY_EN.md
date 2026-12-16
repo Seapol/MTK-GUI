@@ -417,7 +417,7 @@ No GPIB card? Use a USB-to-GPIB adapter (e.g. Keysight 82357B) — it needs the 
   and copy them; do not edit them in place. They live in `_internal\projects\` and the next release replaces them
   wholesale — nothing under `_internal\` is yours to keep.
 - **FRDM-IMX93 FCT demo plan**: not shipped separately — from a source checkout run
-  `python scripts\build_frdm_fct_demo_yaml.py`, which rewrites `projects\FRDM-IMX93\`.
+  `python scripts\build_release_examples.py`, which rewrites the two shipped releases.
 - **Work in your own projects folder.** Resolution order: `MTKGUI_TENANT_BASE` → `projects\` beside the exe →
   bundled `_internal\projects\` → `projects\` under the current directory. Point `MTKGUI_TENANT_BASE` at your own
   path (or keep your own `projects\` beside the exe) so every project and asset you add stays in your tree. Each TE

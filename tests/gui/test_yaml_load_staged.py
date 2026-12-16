@@ -141,7 +141,7 @@ def test_project_switch_autocloses_previous(window, tmp_path, qapp):
     assert page.part_edit.text() == "PROJ-A"
     assert [page.ict.item(r, 1).text()
             for r in range(page.ict.rowCount())] == ["A_Impedance"]
-    assert [page.fct.item(r, 1).text()
+    assert [page.fct.item(r, 2).text()
             for r in range(page.fct.rowCount())] == ["A_Fct"]
 
     window._begin_yaml_load(str(b))
@@ -149,7 +149,7 @@ def test_project_switch_autocloses_previous(window, tmp_path, qapp):
     assert page.part_edit.text() == "PROJ-B"
     ict = [page.ict.item(r, 1).text()
            for r in range(page.ict.rowCount())]
-    fct = [page.fct.item(r, 1).text()
+    fct = [page.fct.item(r, 2).text()
            for r in range(page.fct.rowCount())]
     assert ict == ["B_Impedance"]          # A's rows are GONE
     assert fct == ["B_Fct"]

@@ -179,10 +179,13 @@ class DutReport:
                 measured=_cell(page.ict, r, 4),
                 low=_cell(page.ict, r, 5), high=_cell(page.ict, r, 6),
                 unit=unit, result=result, method=method))
-        # FCT rows (RF kinds -> RF category); the FCT table col 3 is the
-        # per-row Duration (s) cell
+        # FCT rows (RF kinds -> RF category); the FCT table carries the
+        # duration in col 5 and the result in col 6 (M254e: EN moved to
+        # col 4 and an expandable detail row can shift the table index)
         for r, name in enumerate(getattr(page, "fct_rows", [])):
-            result = _cell(page.fct, r, 4)
+            table_row = (page._fct_row(r) if hasattr(page, "_fct_row")
+                         else r)
+            result = _cell(page.fct, table_row, 6)
             # M110: every planned row is reported - an unreached row keeps
             # its blank result instead of disappearing from the report
             if result == "TBD":
@@ -191,7 +194,7 @@ class DutReport:
                     if r < len(page.fct_kinds) else "")
             category = (CAT_RF if kind in ("WIFI", "Bluetooth")
                         else CAT_FCT)
-            dur = _cell(page.fct, r, 3)
+            dur = _cell(page.fct, table_row, 5)
             report.items.append(ReportItem(
                 test_name=name, category=category, channel="console",
                 duration="" if dur == "--" else dur, result=result))

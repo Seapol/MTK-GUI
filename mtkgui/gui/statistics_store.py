@@ -276,9 +276,14 @@ def record_from_page(page, timestamp: str | None = None) -> RunRecord:
                     measurements[name] = (measured, lower, upper)
     fct = getattr(page, "fct", None)
     if fct is not None:
-        for row in range(fct.rowCount()):
-            if _is_failure(_row_text(fct, row, 4)):
-                failed_steps.append(_row_text(fct, row, 1))
+        # M254e: the FCT result is col 6 and the name col 2 (EN moved to
+        # col 4); an expanded detail row shifts the table index
+        names = getattr(page, "fct_rows", []) or []
+        for row in range(len(names)):
+            table_row = (page._fct_row(row) if hasattr(page, "_fct_row")
+                         else row)
+            if _is_failure(_row_text(fct, table_row, 6)):
+                failed_steps.append(_row_text(fct, table_row, 2))
 
     return RunRecord(
         timestamp=timestamp or datetime.now().isoformat(timespec="seconds"),

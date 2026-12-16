@@ -577,8 +577,11 @@ class MainWindow(QMainWindow):
         # M103: the runner's single transition funnel feeds the lock
         self.workflow_page._runner.state_changed.connect(
             self._on_run_state_changed)
-        # a freshly built model is not "dirty" (Close / Load stay quiet)
-        self.yaml_build_page.model.changed = False
+        # M254g (ISSUE-14): the fresh Yaml Build model is marked clean
+        # where the page is BUILT (see _build_secondary_ui) - touching
+        # self.yaml_build_page here built the whole page during
+        # construction and defeated its M14 lazy build (~0.3 s of startup
+        # the first paint never needed).
         self._build_menus()
         _startup_mark("ui: _build_menus done")
         self.apply_permissions()
@@ -935,11 +938,16 @@ class MainWindow(QMainWindow):
         self.event_log.customContextMenuRequested.connect(
             self._event_log_menu)
         fm = QFontMetrics(self.event_log.font())
-        six_rows = (fm.lineSpacing() * 6
-                    + 2 * self.event_log.frameWidth() + 6)
+        # M254f (ISSUE-16): four text rows instead of six - the log is a
+        # glance strip, and the freed height goes to the tabbed workspace
+        self._log_rows = 4
+        self._log_row_h = fm.lineSpacing()
+        self._log_frame = self.event_log.frameWidth()
+        four_rows = (fm.lineSpacing() * self._log_rows
+                     + 2 * self._log_frame + 6)
         # 2026-10-13 (user direction): the log pane shrank 30 % (1.5x
         # of the original 6-row design -> 1.05x) and is collapsible
-        self._log_expanded_h = int(six_rows * 1.05)
+        self._log_expanded_h = int(four_rows * 1.05)
         self.event_log.setMinimumHeight(self._log_expanded_h)
         log_layout.addWidget(self.event_log)
 
@@ -1037,7 +1045,9 @@ class MainWindow(QMainWindow):
         sb.addPermanentWidget(self.shopfloor_label)
         self.shopfloor_led = StatusLed()
         sb.addPermanentWidget(self.shopfloor_led)
-        self._refresh_shopfloor_light()
+        # M254g (ISSUE-14): the light reads state.json from disk - it is
+        # not needed for the first paint, so it runs in the deferred
+        # startup batch (see _run_deferred_startup).
         # M86 startup retry: once, after the window is up (non-blocking)
         QTimer.singleShot(0, self, qt_safe(self._startup_shopfloor_retry))
 
@@ -1090,7 +1100,7 @@ class MainWindow(QMainWindow):
         self.splitter.setCollapsible(1, False)
         self.splitter.setCollapsible(2, False)
         # hard vertical floors: the bottom region keeps at least the
-        # full 9-row log plus caption under every sizing scenario
+        # full 4-row log plus caption under every sizing scenario
         log_group.setMinimumHeight(log_group.minimumSizeHint().height())
         self._log_group = log_group
         # top and bottom keep their natural size; the tabs take the rest
@@ -1098,7 +1108,7 @@ class MainWindow(QMainWindow):
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setStretchFactor(2, 0)
         # initial sizes: top = all rows, bottom = the shrunken log
-        # (1.05x of the original 6 rows), middle = rest.  Enforced
+        # (1.05x of the 4 rows), middle = rest.  Enforced
         # again after the first layout pass - construction-time
         # sizeHints distort the distribution (same lesson as the P3
         # 1:1 splitter fix).
@@ -1120,11 +1130,32 @@ class MainWindow(QMainWindow):
         # scrollbars.
         QTimer.singleShot(0, self, qt_safe(self._lock_vertical_minimums))
 
-        # Apply the default background to every console channel.
-        self.apply_background(self.bg_color)
+        # M254g (ISSUE-14): everything that is not needed for the first
+        # paint runs after the window is up - the visible window never
+        # waits for it (< 300 ms rule).
+        self._deferred_startup_done = False
+        QTimer.singleShot(0, self, qt_safe(self._run_deferred_startup))
 
         # No YAML loaded yet -> clear ICT/FCT tables to 1 empty row each
         self.workflow_page.clear_tables()
+
+    def _run_deferred_startup(self) -> None:
+        """M254g (ISSUE-14): post-first-paint startup work.
+
+        Nothing here is visible in the first frame: the console channels
+        get their background and the shopfloor light reads its persisted
+        state from disk.  Keeping them out of ``__init__`` is what makes
+        the window appear without waiting for file I/O.
+        """
+        if getattr(self, "_deferred_startup_done", True):
+            return
+        self._deferred_startup_done = True
+        _startup_begin("startup: deferred work")
+        try:
+            self.apply_background(self.bg_color)
+            self._refresh_shopfloor_light()
+        finally:
+            _startup_end("startup: deferred work")
 
     # ------------------------------------------- M14 F2 lazy pages
     def _ensure_secondary_ui_deferred(self) -> None:
@@ -1237,6 +1268,10 @@ class MainWindow(QMainWindow):
             "Equipment")
 
         self._yaml_build_page = YamlBuildPage()
+        # M254g: a freshly built model is not "dirty" (Close / Load stay
+        # quiet) - set here, where the page really is built, instead of in
+        # __init__ (which forced the eager build).
+        self._yaml_build_page.model.changed = False
         _startup_mark("ui: YamlBuildPage built")
 
         yb = self._yaml_build_page
@@ -2473,7 +2508,10 @@ class MainWindow(QMainWindow):
             ("Done", 100, lambda: self._yaml_done()),
         ]
         self._yaml_loading_ui(True)
-        self._yaml_load_next()
+        # M254g (ISSUE-14): the FIRST stage (Closing the previous project)
+        # can block for a while - start the chain on the next event-loop
+        # turn so the progress dialog / stage label paints first.
+        QTimer.singleShot(0, self, qt_safe(self._yaml_load_next))
 
     def _yaml_load_next(self) -> None:
         """Run one load stage, then hand control back to the event
@@ -2661,6 +2699,10 @@ class MainWindow(QMainWindow):
             project_config.sync_product_identity(
                 self._yaml_config, self.workflow_page,
                 self.yaml_build_page.model)
+            # M254h: a loaded release must be RUNNABLE - project the
+            # plan's sequences / rails onto the run page (same derivation
+            # as Load current yaml, without the dialogs).
+            self._project_plan_to_workflow()
             if self._yaml_plan_errors:
                 # the plan branch already opens a Load Warnings box - fold
                 # the station issues into it
@@ -2689,6 +2731,43 @@ class MainWindow(QMainWindow):
             self._append_event_log(
                 "Released plan loaded - Test Work Flow ready: "
                 f"{Path(self._project_path or '').name}")
+
+    def _project_plan_to_workflow(self) -> None:
+        """M254h: push a loaded plan's sequences onto the run page."""
+        model = self.yaml_build_page.model
+        page = self.workflow_page
+        design = model.get_params("design_input") or {}
+
+        def _on(name):
+            return str(design.get(name, "true")).lower() not in \
+                ("false", "0", "no")
+
+        ict_on, fct_on = _on("ict_block_enabled"), _on("fct_block_enabled")
+        page.set_overall_en([ict_on, fct_on])
+        self._sync_rails_to_workflow()
+        if ict_on and model.allocated_testable():
+            try:
+                rows = self._ict_rows_from_model(model, list(page.ict_steps))
+            except Exception:             # noqa: BLE001 - never block a load
+                rows = []
+            if rows:
+                self._fill_ict_sequence(rows)
+        elif not ict_on:
+            page.ict_steps = []
+            page.ict_enables = []
+            page.ict_waits = []
+            page.ict_timeouts = []
+            page.ict.setRowCount(0)
+        if fct_on:
+            fct_params = model.get_params("fct_build") or {}
+            try:
+                cases, errors = self.yaml_build_page._emit_fct_sequence(
+                    fct_params)
+            except Exception:             # noqa: BLE001
+                cases, errors = [], ["fct sequence invalid"]
+            page.load_fct_cases(cases if not errors else [])
+        else:
+            page.load_fct_cases([])
 
     def _run_released_plan(self, path: str) -> None:
         """Node 07 [Go to Test Workflow]: load the release, open the run page.
@@ -2770,16 +2849,34 @@ class MainWindow(QMainWindow):
                 return
         if not self._confirm_frozen_evidence():
             return
-        self._reset_to_factory()
+        # M254g (ISSUE-14): a reset that stays under 300 ms shows no
+        # dialog at all; a slow one reports its stage instead of looking
+        # frozen.  One progress path only (mtkgui.gui.progress_dialog).
+        from .gui.progress_dialog import busy_progress
+        with busy_progress(self, "Closing project…", delay=0.3,
+                           maximum=100) as stage:
+            self._reset_to_factory(progress=stage)
 
-    def _reset_to_factory(self, auto: bool = False) -> None:
+    def _reset_to_factory(self, auto: bool = False, progress=None) -> None:
         """Factory reset shared by Close Yaml (confirmed) and the
-        auto-close before loading a different project (silent)."""
+        auto-close before loading a different project (silent).
+
+        M254g (ISSUE-14): every stage is timed (``close yaml: …`` in the
+        timing log) and ``progress`` is the delayed ``busy_progress``
+        stage callback Close Yaml passes in - a fast reset never shows a
+        dialog, a slow one reports where it is.
+        """
+        def _stage(value: int, label: str) -> None:
+            if progress is not None:
+                progress(value, label)
+
         page = self.workflow_page
+        _stage(5, "Closing project: product info")
+        _startup_begin("close yaml: product info")
         # M141: the draft store is restart-safe, so Close Yaml has to
         # forget this project's entry - otherwise the next launch
         # reloaded the project the operator just closed.
-        yaml_page = getattr(self, "yaml_build_page", None)
+        yaml_page = getattr(self, "_yaml_build_page", None)
         draft_key = (yaml_page.model.project_key()
                      if yaml_page is not None else "")
         # product info + stop policies back to the factory defaults
@@ -2791,51 +2888,77 @@ class MainWindow(QMainWindow):
         page.stop_if_short_cb.setChecked(True)
         page.auto_sn.setChecked(False)
         page._runner.set_retry(0, source="factory")
+        _startup_end("close yaml: product info")
         # user direction 2026-10-14: Close Yaml also clears the last
         # RUN state - Overall Flow statuses / durations, the Overall
         # Result verdict and the per-product statistics (the screenshot
         # showed a stale "Virtual PASS" panel next to Project File:
         # (none))
+        _stage(20, "Closing project: run state")
+        _startup_begin("close yaml: run state")
         page.products_passed = 0
         page.products_failed = 0
         page.cycle_times = []
         page.clear_results(keep_log=True)   # keep the session log
+        _startup_end("close yaml: run state")
         # overall flow EN + tables / rails / consoles -> no-yaml state
         # (no YAML -> both stages disabled, EN is read-only from YAML)
+        _stage(40, "Closing project: tables")
+        _startup_begin("close yaml: tables")
         page.set_overall_en([False, False])
         page.clear_tables()
         page.set_project_file(None)
         # console captures are project-scoped: close clears them
         self.capture_buffer.bind_project("")
-        # equipment defaults (same shape apply_config restores into)
-        from mtkgui.equipment_page import _mock_configs
-        self.equipment_page.configs = _mock_configs()
-        refresh = getattr(self.equipment_page, "refresh_from_configs", None)
-        if callable(refresh):
-            refresh()
+        _startup_end("close yaml: tables")
+        # equipment defaults (same shape apply_config restores into).
+        # M254g: the lazy page attribute, never the property - a reset must
+        # not build Equipment + Yaml Build just to reset hidden widgets
+        # (they come up from the station config / a clean model anyway).
+        _stage(60, "Closing project: equipment")
+        _startup_begin("close yaml: equipment")
+        equipment = getattr(self, "_equipment_page", None)
+        if equipment is not None:
+            from mtkgui.equipment_page import _mock_configs
+            equipment.configs = _mock_configs()
+            refresh = getattr(equipment, "refresh_from_configs", None)
+            if callable(refresh):
+                refresh()
+        _startup_end("close yaml: equipment")
         # Yaml Build model -> fresh (apply_state of an empty state
         # clears imported nets / allocation / rail config, keeps the
-        # factory parameter defaults)
-        self.yaml_build_page.model.apply_state({})
-        if draft_key:
-            from mtkgui.gui.yamlbuild.store import forget_project_state
-            forget_project_state(draft_key)
-        # M103: the factory state is the clean baseline (no dirty prompt)
-        self.yaml_build_page.model.changed = False
-        # M128: Close Yaml unlocks and empties every node of the wizard
-        wizard = getattr(self, "_yaml_wizard", None)
-        if wizard is not None:
-            wizard.refresh_from_model()
-        # the node reload must not leave the factory state dirty
-        self.yaml_build_page.model.changed = False
-        self._sync_rails_to_workflow()
-        self.yaml_build_page.refresh_all()
-        # the preview pane must NOT keep showing the stale document
-        # (user direction: Close Yaml clears the Yaml Preview)
-        self.yaml_build_page.clear_preview()
+        # factory parameter defaults).  When the page was never built it
+        # comes up factory-fresh by itself - rebuilding widgets nobody
+        # can see is exactly the Close-Yaml stall (M254g).
+        _stage(75, "Closing project: Yaml Build")
+        _startup_begin("close yaml: yaml build")
+        if yaml_page is not None:
+            yaml_page.model.apply_state({})
+            if draft_key:
+                from mtkgui.gui.yamlbuild.store import forget_project_state
+                forget_project_state(draft_key)
+            # M103: the factory state is the clean baseline (no dirty prompt)
+            yaml_page.model.changed = False
+            # M128: Close Yaml unlocks and empties every node of the wizard
+            wizard = getattr(self, "_yaml_wizard", None)
+            if wizard is not None:
+                wizard.refresh_from_model()
+            # the node reload must not leave the factory state dirty
+            yaml_page.model.changed = False
+        _startup_end("close yaml: yaml build")
+        _stage(90, "Closing project: pages")
+        _startup_begin("close yaml: pages")
+        if yaml_page is not None:
+            self._sync_rails_to_workflow()
+            yaml_page.refresh_all()
+            # the preview pane must NOT keep showing the stale document
+            # (user direction: Close Yaml clears the Yaml Preview)
+            yaml_page.clear_preview()
+        _startup_end("close yaml: pages")
         self._project_path = None
         from mtkgui import report_paths
         report_paths.set_current_project("")
+        _stage(100, "Closing project: done")
         self._append_event_log(
             f"[{datetime.now():%H:%M:%S}] "
             + ("Previous project auto-closed (project switch)"

@@ -694,6 +694,11 @@ class YamlBuildModel:
         if self.channel_allocation:
             section["channel_allocation"] = _without_unset(
                 self.channel_allocation)
+        # M254h: the node-02 parse result is emitted so a released plan
+        # restores the Power / Clock / Other tables when it is loaded
+        # (the same hand-off nodes 04/05 consume)
+        if self.parsed_nets:
+            section["parsed_nets"] = copy.deepcopy(self.parsed_nets)
         if self.power_rails_up_sequence:
             section["power_rails_up_sequence"] = \
                 self.power_rails_up_sequence
@@ -853,6 +858,12 @@ class YamlBuildModel:
         alloc = section.get("channel_allocation")
         if isinstance(alloc, dict):
             self.channel_allocation = alloc
+        # M254h: the node-02 parse result travels with a released plan, so
+        # opening the release restores the Power / Clock / Other tables
+        # (an absent section keeps the model's current result)
+        parsed = section.get("parsed_nets")
+        if isinstance(parsed, dict):
+            self.parsed_nets = parsed
         # Test Work Flow power-rails capture config restore
         pr = section.get("power_rails_up_sequence")
         if isinstance(pr, dict):

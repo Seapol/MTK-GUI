@@ -32,40 +32,33 @@ def test_fct_default_rows_drop_flash_gui_suffix(page):
     assert not any("(3rd-party GUI)" in n for n in names)
 
 
-def test_body_is_two_stages_vertical_1_1(page, qapp):
+def test_body_is_four_vertical_tabs(page, qapp):
+    """M254e: the two stage splitters became one West tab strip."""
+    from PySide6.QtWidgets import QTabWidget
     page.resize(1200, 900)
     page.show()
     qapp.processEvents()
-    vertical = page._vertical_splitter
-    assert vertical.orientation() == Qt.Orientation.Vertical
-    assert vertical.count() == 2
-    for splitter in (page._ict_splitter, page._fct_splitter):
-        assert splitter.orientation() == Qt.Orientation.Horizontal
-        assert splitter.count() == 3
+    tabs = page.workflow_tabs
+    assert isinstance(tabs, QTabWidget)
+    assert tabs.tabPosition() == QTabWidget.TabPosition.West
+    assert [tabs.tabText(i) for i in range(tabs.count())] == \
+        ["ICT", "DAQ", "FCT", "Console"]
+    assert tabs.currentWidget() is page._ict_tab
+    assert tabs.widget(0) is page._ict_tab
+    assert tabs.widget(1) is page._daq_tab
+    assert tabs.widget(2) is page._fct_tab
+    assert tabs.widget(3) is page.multi_console
 
 
-def test_chevron_collapses_right_pane_and_restores(page, qapp):
-    page.resize(1200, 900)
-    page.show()
-    qapp.processEvents()
-    splitter = page._ict_splitter
-    chevron = page._ict_chevron
-    right = page._ict_right
-    assert right.isVisible()
-    assert chevron.arrowType() == Qt.ArrowType.RightArrow
-    chevron.click()
-    qapp.processEvents()
-    assert not right.isVisible()
-    assert chevron.arrowType() == Qt.ArrowType.LeftArrow
-    chevron.click()
-    qapp.processEvents()
-    assert right.isVisible()
-    assert chevron.arrowType() == Qt.ArrowType.RightArrow
-    left, _chevron, right_w = splitter.sizes()
-    assert abs(left - right_w) <= 26
+def test_chevron_collapse_widgets_are_gone(page):
+    """M254e removed the per-stage collapse chevrons with the splitters."""
+    for name in ("_ict_splitter", "_fct_splitter", "_vertical_splitter",
+                 "_ict_chevron", "_fct_chevron", "_ict_right", "_fct_right",
+                 "_mid_splitter"):
+        assert not hasattr(page, name), name
 
 
-def test_collapsed_persists_sizes_do_not(qapp, tmp_path, monkeypatch):
+def test_no_collapse_state_is_persisted(qapp, tmp_path, monkeypatch):
     from PySide6.QtCore import QSettings
     store = QSettings(str(tmp_path / "settings.ini"),
                       QSettings.Format.IniFormat)
@@ -75,17 +68,16 @@ def test_collapsed_persists_sizes_do_not(qapp, tmp_path, monkeypatch):
     first.resize(1200, 900)
     first.show()
     qapp.processEvents()
-    first._ict_chevron.click()
+    first.workflow_tabs.setCurrentWidget(first._fct_tab)
     qapp.processEvents()
-    # D16-A: the collapse flag persists, the sizes never do.
-    assert store.value("workflow_page/ict_collapsed", type=bool) is True
+    # M254e: nothing about the old pane collapse survives
+    assert store.value("workflow_page/ict_collapsed") is None
+    assert store.value("workflow_page/fct_collapsed") is None
     assert store.value("workflow_page/vertical") is None
-    assert store.value("workflow_page/ict") is None
-    assert store.value("workflow_page/fct") is None
     second = TestWorkFlowPage()
     second.show()
     qapp.processEvents()
-    assert not second._ict_right.isVisible()
+    assert second.workflow_tabs.currentWidget() is second._ict_tab
     first.deleteLater()
     second.deleteLater()
 

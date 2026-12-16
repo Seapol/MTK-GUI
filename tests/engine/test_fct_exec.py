@@ -389,7 +389,7 @@ def test_runner_executes_fct_build_sequence_virtual(qapp):
         "ser1": ["blhost: success, image written"]}
     page.project_path = "virtual-dummy.yaml"
     page.run_demo()
-    results = [page.fct.item(r, 4).text()
+    results = [page.fct.item(r, 6).text()
                for r in range(page.fct.rowCount())]
     assert results, "no FCT results rendered"
     assert all(r in ("PASS", "Done") for r in results), results
@@ -407,7 +407,7 @@ def test_runner_gui_flash_path_virtual(qapp):
     _load_fct_sequence_into(page, seq)
     page.project_path = "virtual-dummy.yaml"
     page.run_demo()
-    results = [page.fct.item(r, 4).text()
+    results = [page.fct.item(r, 6).text()
                for r in range(page.fct.rowCount())]
     assert all(r in ("PASS", "Done") for r in results), results
     page.deleteLater()
@@ -427,7 +427,7 @@ def test_runner_fct_fail_blocks_overall(qapp):
     page.fct_virtual_script = {"ser1": ["error: flash refused"]}
     page.project_path = "virtual-dummy.yaml"
     page.run_demo()
-    assert page.fct.item(0, 4).text() == "FAIL"
+    assert page.fct.item(0, 6).text() == "FAIL"
     page.deleteLater()
 
 

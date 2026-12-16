@@ -126,16 +126,23 @@ if (Test-Path -LiteralPath $exe) {
         Where-Object { $_.Name -eq "fat_result.json" -or $_.Name -eq "fat.log" } |
         Remove-Item -Force -ErrorAction SilentlyContinue
 
-    $exIct = Join-Path $examplesDst "ict_96624\A-96624_ICT_Demo_v1.0.1.yaml"
+    $exIct = Join-Path $examplesDst "ict_96624\S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml"
     $exFct = Join-Path $examplesDst `
-        "fct_frdm_imx93\FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml"
+        "fct_frdm_imx93\FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml"
     $exCount = (Get-ChildItem -LiteralPath $examplesDst -Recurse -File |
         Measure-Object).Count
     Write-Host "    examples         : $exCount files beside the exe"
+    $exDesign = @("design_files\96317", "design_files\97122")
     if (-not ((Test-Path -LiteralPath $exIct) -and
               (Test-Path -LiteralPath $exFct))) {
         Write-Host "==> ERROR: examples\ is missing one of the two shipped plans"
         exit 1
+    }
+    foreach ($rel in $exDesign) {
+        if (-not (Test-Path -LiteralPath (Join-Path $examplesDst $rel))) {
+            Write-Host "==> ERROR: examples\$rel is missing"
+            exit 1
+        }
     }
 } else {
     Write-Host "==> ERROR: exe not found at $exe"

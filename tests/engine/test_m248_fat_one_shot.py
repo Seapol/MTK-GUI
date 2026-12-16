@@ -22,38 +22,41 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import yaml
+
+from mtkgui import project_config
 from mtkgui.engine.fct_test_runner import (
     FctTestRunner, parse_fat_summary, strip_ansi)
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAN = (ROOT / "examples/fct_frdm_imx93"
-        / "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.2.yaml")
+        / "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml")
 FIXTURE = ROOT / "tests/fixtures/fat_summary_oneshot_20261214.txt"
 
-FAT_NAME_RE = re.compile(r"\s*-\s*name:\s*'(FAT: [^']*)'")
+FAT_NAME_RE = re.compile(r"\s*-\s*name:\s*'?(FAT: [^'\n]*)'?")
 STEP_RE = re.compile(r"^  - name:")
 
 
 def _fat_rows() -> list[dict]:
     """The ``FAT:`` steps of the shipped plan, one dict per step.
 
-    ``body`` is the whole YAML block of that step (a folded ``send:``
-    spans several lines), which is what the assertions look at.
+    M254h: the FCT cases live inside the release's
+    ``fct_build.fct_sequence_cases_yaml`` block, so the plan is parsed
+    instead of grepped - ``text`` is the step's YAML dump.
     """
+    document = project_config.load_config(PLAN)
+    module = document["yaml_build"]["modules"]["fct_build"]
+    raw = module["fct_sequence_cases_yaml"]
+    if isinstance(raw, list):
+        raw = "\n".join(raw)
+    cases = yaml.safe_load(raw) or []
     rows: list[dict] = []
-    current: dict | None = None
-    for raw in PLAN.read_text(encoding="utf-8").splitlines():
-        if STEP_RE.match(raw):
-            current = None
-        m = FAT_NAME_RE.match(raw)
-        if m:
-            current = {"name": m.group(1), "body": [raw]}
-            rows.append(current)
+    for case in cases:
+        name = str(case.get("name") or "")
+        if not name.startswith("FAT: "):
             continue
-        if current is not None:
-            current["body"].append(raw)
-    for row in rows:
-        row["text"] = "\n".join(row["body"])
+        rows.append({"name": name,
+                     "text": yaml.safe_dump(case, sort_keys=False)})
     return rows
 
 
@@ -78,7 +81,8 @@ def test_every_other_step_is_display_only():
     for row in _fat_rows():
         if "parse_summary: true" in row["text"]:
             continue
-        assert re.search(r"fat_item:\s*'[^']+'", row["text"]), row["name"]
+        assert re.search(r"fat_item:\s*'?[^'\n]+'?", row["text"]), \
+            row["name"]
         assert re.search(r"send_enabled:\s*false", row["text"]), row["name"]
         assert not re.search(r"^\s+send:\s*\S", row["text"], re.M), row["name"]
 
@@ -106,10 +110,12 @@ def test_every_fat_item_selector_exists_in_the_real_summary():
              parse_fat_summary(FIXTURE.read_text(encoding="utf-8"))}
     missing = []
     for row in _fat_rows():
-        for part in row["text"].split("fat_item:")[1].split("'")[1].split(","):
-            wanted = part.strip()
-            if wanted and wanted not in names:
-                missing.append((row["name"], wanted))
+        raw = row["text"].split("fat_item:")[1].splitlines()[0]
+        value = raw.replace("'", "").strip()
+        # a selector may list several accepted names ("A, B")
+        parts = [value] + [p.strip() for p in value.split(",")]
+        if not any(p and p in names for p in parts):
+            missing.append((row["name"], value))
     assert not missing, missing
 
 

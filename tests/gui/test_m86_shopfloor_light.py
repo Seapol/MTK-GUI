@@ -108,6 +108,9 @@ def test_exit_does_not_clear_the_light(qapp):
     sharepoint_store.save_state(light="ok")
     window = MainWindow(role=ROLE_SUPERVISOR, fixture=FIXTURE_ATE)
     try:
+        # M254g: the light is painted in the deferred startup batch (it
+        # reads state.json), so let the first event-loop turn run
+        qapp.processEvents()
         assert "succeeded" in window.shopfloor_led.toolTip()
         window.close()
         assert sharepoint_store.load_state()["light"] == "ok"

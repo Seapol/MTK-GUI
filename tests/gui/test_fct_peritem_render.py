@@ -34,7 +34,7 @@ def test_render_fct_sub_items_lists_each_item(page):
     row_count = page.fct.rowCount()
     results_before = dict(page._runner._results)
     page._render_fct_sub_items(0, ITEMS)
-    widget = page.fct.cellWidget(0, 1)
+    widget = page.fct.cellWidget(0, 2)
     assert widget is not None
     labels = [label.text() for label in
               widget.findChildren(QLabel, "fct_sub_item_label")]
@@ -45,13 +45,13 @@ def test_render_fct_sub_items_lists_each_item(page):
     # display-only: no row inserted, no runner key, step name intact
     assert page.fct.rowCount() == row_count
     assert page._runner._results == results_before
-    assert page.fct.item(0, 1).text() == page.fct_rows[0]
+    assert page.fct.item(0, 2).text() == page.fct_rows[0]
 
 
 def test_rerender_replaces_previous_items(page):
     page._render_fct_sub_items(0, ITEMS[:1])
     page._render_fct_sub_items(0, ITEMS[1:])
-    widget = page.fct.cellWidget(0, 1)
+    widget = page.fct.cellWidget(0, 2)
     statuses = [label.text() for label in
                 widget.findChildren(QLabel, "fct_sub_item_status")]
     assert statuses == ["FAIL", "WARN"]
@@ -59,6 +59,6 @@ def test_rerender_replaces_previous_items(page):
 
 def test_clear_results_drops_the_per_item_block(page):
     page._render_fct_sub_items(0, ITEMS)
-    assert page.fct.cellWidget(0, 1) is not None
+    assert page.fct.cellWidget(0, 2) is not None
     page.clear_results(keep_log=True)
-    assert page.fct.cellWidget(0, 1) is None
+    assert page.fct.cellWidget(0, 2) is None

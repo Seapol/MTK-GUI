@@ -112,7 +112,7 @@ def test_report_matches_session_overall(qapp):
     page.ict.item(0, 7).setText("PASS")
     page.fct_rows = ["All Tests done."]
     page.fct.setRowCount(1)
-    page.fct.item(0, 4).setText("PASS")
+    page.fct.item(0, 6).setText("PASS")
     page.result_label.setText("Virtual PASS")
     report = DutReport.from_session(page)
     assert report.overall_result == "Virtual PASS"
@@ -143,9 +143,9 @@ def test_blank_fct_row_is_listed_with_empty_result(qapp):
     page.ict.setRowCount(0)
     page.fct_rows = ["A", "B", "C"]
     page.fct.setRowCount(3)
-    page.fct.item(0, 4).setText("PASS")
-    page.fct.item(1, 4).setText("")
-    page.fct.item(2, 4).setText("")
+    page.fct.item(0, 6).setText("PASS")
+    page.fct.item(1, 6).setText("")
+    page.fct.item(2, 6).setText("")
     report = DutReport.from_session(page)
     fct = [i for i in report.items if i.category == "FCT"]
     assert len(fct) == 3
