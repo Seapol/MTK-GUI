@@ -248,3 +248,25 @@ def test_ate_fixture_enables_io_control(qapp):
         assert ctl.isEnabled()
     finally:
         dlg.deleteLater()
+
+
+# --------------------------------------------------------------- #119
+def test_login_cancel_destroys_dialog(monkeypatch, qapp):
+    """#119 (DECO-EXIT-CRASH): ``LoginDialog.login`` destroys the dialog
+    as soon as ``exec()`` returns.  Left to interpreter shutdown, PySide6
+    deleted the Python-owned wrappers in unordered order and crashed with
+    an access violation (exit code 0xC0000005) after the window closed."""
+    import shiboken6
+
+    created = []
+    orig_init = LoginDialog.__init__
+
+    def spy_init(self, *a, **k):
+        orig_init(self, *a, **k)
+        created.append(self)
+
+    monkeypatch.setattr(LoginDialog, "__init__", spy_init)
+    monkeypatch.setattr(QDialog, "exec", lambda self: 0)
+    assert LoginDialog.login(None, allow_cancel=False) is None
+    assert created, "login() must construct the dialog"
+    assert not shiboken6.isValid(created[0])

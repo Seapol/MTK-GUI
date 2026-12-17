@@ -21,6 +21,8 @@ below); it never appears in the UI, the manual or any other document.
 import json
 from pathlib import Path
 
+from shiboken6 import Shiboken
+
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QShowEvent
 from PySide6.QtWidgets import (
@@ -586,11 +588,24 @@ class LoginDialog(QDialog):
     def login(parent=None, allow_cancel=True):
         """Show the dialog modally.
 
-        Returns (role, mode, fixture_type) or None on cancel."""
+        Returns (role, mode, fixture_type) or None on cancel.
+
+        #119 (DECO-EXIT-CRASH): the dialog is destroyed explicitly as soon
+        as ``exec()`` returns, while the QApplication and the event loop
+        are still alive.  If it is left to interpreter shutdown, PySide6's
+        ``destroyQCoreApplication()`` deletes the Python-owned object
+        wrappers in arbitrary hash order and a child widget ends up in
+        ``QObjectPrivate::setParent_helper()`` with an already-freed C++
+        parent -> access violation (exit code 0xC0000005) after the window
+        has already closed.  ``Shiboken.delete`` runs the C++ destructor
+        (and frees the child widgets) at a deterministic, safe point."""
         dlg = LoginDialog(parent, allow_cancel=allow_cancel)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
-            return dlg.role, dlg.mode, dlg.fixture_type
-        return None
+        try:
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                return dlg.role, dlg.mode, dlg.fixture_type
+            return None
+        finally:
+            Shiboken.delete(dlg)
 
 
 class PermissionsDialog(QDialog):
