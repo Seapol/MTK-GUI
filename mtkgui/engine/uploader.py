@@ -284,6 +284,7 @@ class SharePointRestTransport:
         self._digest = ""
         self._known_dirs: set[str] = set()
         self._web = ""            # owning web for ``_api`` (lazy probe)
+        self.last_request: tuple[str, str] = ("", "")
         if opener is not None:
             self._opener = opener
         else:
@@ -319,6 +320,8 @@ class SharePointRestTransport:
         """
         if self._web:
             return self._web
+        parts = urlsplit(self.site_url)
+        origin = f"{parts.scheme}://{parts.netloc}"
         folder = unquote(str(self.folder_path or "")).rstrip("/").lower()
         if not folder:
             self._web = self.site_url
@@ -331,10 +334,15 @@ class SharePointRestTransport:
                     timeout=min(self.timeout, 5.0))
             except (TransportError, ConnectionError):
                 continue
-            web = str((self._json(body).get("d") or {}).get(
-                "ServerRelativeUrl") or "").rstrip("/").lower()
+            web_raw = str((self._json(body).get("d") or {}).get(
+                "ServerRelativeUrl") or "").rstrip("/")
+            web = web_raw.lower()
             if web and folder.startswith(f"{web}/"):
-                self._web = candidate
+                # M256: cache the web the server named, not the candidate
+                # prefix that answered: a deeper path answers 200 with a
+                # shorter ServerRelativeUrl, and _api addressed from that
+                # deeper path is a 405.
+                self._web = f"{origin}{quote(unquote(web_raw), safe='/')}"
                 return self._web
         # no probe answered: keep the historical behaviour (tenant /
         # site root as given in the link) so the 403 names the real URL
@@ -373,6 +381,7 @@ class SharePointRestTransport:
                  headers: dict | None = None,
                  allow: tuple[int, ...] = (),
                  timeout: float | None = None) -> tuple[int, bytes]:
+        self.last_request = (method, url)
         req = urllib.request.Request(url, data=data, method=method)
         req.add_header("Accept", "application/json;odata=verbose")
         req.add_header("User-Agent", self.USER_AGENT)
@@ -418,7 +427,13 @@ class SharePointRestTransport:
         """
         if self._digest and not refresh:
             return self._digest
-        _, body = self._request("GET", self._api("contextinfo"))
+        try:
+            _, body = self._request("POST", self._api("contextinfo"), data=b"")
+        except TransportError as exc:
+            if "http 405" not in str(exc):
+                raise
+            # tenants that only accept the legacy GET verb on contextinfo
+            _, body = self._request("GET", self._api("contextinfo"))
         info = (self._json(body).get("d") or {}).get(
             "GetContextWebInformation") or {}
         value = str(info.get("FormDigestValue") or "")
@@ -450,8 +465,25 @@ class SharePointRestTransport:
             url = self._folder_url(parent.rsplit("/", 1)[0]
                                    if "/" in parent else "") \
                 + f"/Folders/add('{quote(part)}')"
-            self._request("POST", url, headers={
-                "X-RequestDigest": self._digest_value()}, allow=(409,))
+            try:
+                self._request("POST", url, headers={
+                    "X-RequestDigest": self._digest_value()}, allow=(409,))
+            except TransportError as exc:
+                text = str(exc)
+                if "http 405" not in text or "Folders/add" not in text:
+                    raise
+                # M256: tenants that refuse the Folders/add method take the
+                # documented SP.Folder payload on _api/web/folders instead.
+                payload = json.dumps({
+                    "__metadata": {"type": "SP.Folder"},
+                    "ServerRelativeUrl": join_folder(self.folder_path, parent),
+                }).encode("utf-8")
+                self._request(
+                    "POST", self._api("web/folders"), data=payload,
+                    headers={
+                        "Content-Type": "application/json; odata=verbose",
+                        "X-RequestDigest": self._digest_value()},
+                    allow=(409,))
             self._known_dirs.add(parent)
 
     def exists(self, path) -> bool:
@@ -577,6 +609,8 @@ class SharePointUploader:
         write = folder creation), the HTTP method + URL, the status code
         and a short response-body snippet - "connectivity: site
         unreachable" could not tell a 401 read from a 403 write.
+        M256: the method + URL are the transport's ``last_request`` (the
+        request that actually failed), not a label.
         """
         problems: list[str] = []
         cfg = self.config
@@ -592,15 +626,18 @@ class SharePointUploader:
         try:
             self.transport.head(read_url)
         except (ConnectionError, TransportError) as exc:
-            problems.append(self._probe_problem("read", "HEAD", read_url, exc))
+            method, url = getattr(self.transport, "last_request", None) \
+                or ("HEAD", read_url)
+            problems.append(self._probe_problem("read", method, url, exc))
         dest = self._dest_dir()
         write_url = (f"{cfg.site_url.rstrip('/')}/{dest}"
                      if cfg.site_url and dest else dest)
         try:
             self.transport.mkdirs(dest)
         except (TransportError, ConnectionError) as exc:
-            problems.append(
-                self._probe_problem("write", "MKCOL", write_url, exc))
+            method, url = getattr(self.transport, "last_request", None) \
+                or ("MKCOL", write_url)
+            problems.append(self._probe_problem("write", method, url, exc))
         self._log("precheck", "; ".join(problems) or "OK")
         return problems
 

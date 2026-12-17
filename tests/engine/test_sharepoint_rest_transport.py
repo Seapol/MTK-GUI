@@ -251,3 +251,124 @@ def test_current_user_uses_the_owning_web_too():
 
     transport_, _opener = transport(handler)
     assert transport_.current_user() == "Seapol Shen"
+
+
+def test_web_base_is_the_canonical_web_the_probe_answered():
+    """M256: a deep candidate can answer 200 with a shorter
+    ServerRelativeUrl; the canonical web the server names is the one
+    every ``_api`` URL is addressed from."""
+    def handler(req):
+        url = req.full_url
+        if url.endswith("?$select=ServerRelativeUrl"):
+            return Resp(json.dumps(
+                {"d": {"ServerRelativeUrl": "/teams/ext158/BTD"}}).encode())
+        if "/_api/web/GetFolderByServerRelativeUrl" in url:
+            return Resp()
+        raise http_error(url, 404)
+
+    transport_, opener = transport(handler)
+    transport_.head()
+    assert transport_._web == "https://nxp1.sharepoint.com/teams/ext158/BTD"
+    folder_calls = [r for r in opener.requests
+                    if "/_api/web/GetFolderByServerRelativeUrl" in r.full_url]
+    assert folder_calls
+    assert folder_calls[0].full_url.startswith(
+        "https://nxp1.sharepoint.com/teams/ext158/BTD/_api/")
+    assert "Shared%20Documents/_api" not in folder_calls[0].full_url
+
+
+def test_digest_uses_post_and_empty_body():
+    transport_, opener = transport(ok_handler)
+    transport_.put("a.csv", b"x")
+    context = [r for r in opener.requests
+               if r.full_url.endswith("/_api/contextinfo")]
+    assert len(context) == 1
+    assert context[0].get_method() == "POST"
+    assert context[0].data in (b"", None)
+
+
+def test_digest_falls_back_to_get_when_post_is_rejected():
+    def handler(req):
+        if req.full_url.endswith("/_api/contextinfo"):
+            if req.get_method() == "POST":
+                raise http_error(req.full_url, 405)
+            return Resp(DIGEST_BODY)
+        return Resp()
+
+    transport_, opener = transport(handler)
+    transport_.put("a.csv", b"x")
+    methods = [r.get_method() for r in opener.requests
+               if r.full_url.endswith("/_api/contextinfo")]
+    assert methods == ["POST", "GET"]
+    add = [r for r in opener.requests if "/Files/add(" in r.full_url][0]
+    assert add.get_header("X-requestdigest") == "DIGEST-1"
+
+
+def test_mkdirs_falls_back_to_web_folders_when_folders_add_is_405():
+    posted = []
+
+    def handler(req):
+        url = req.full_url
+        if "Folders/add" in url:
+            raise http_error(url, 405)
+        if url.endswith("/_api/web/folders"):
+            posted.append(req)
+            return Resp(b"{}", status=201)
+        return ok_handler(req)
+
+    transport_, _opener = transport(handler)
+    transport_.mkdirs("96317/reports")
+    assert len(posted) == 2
+    paths = []
+    for req in posted:
+        assert req.get_method() == "POST"
+        assert req.get_header("X-requestdigest") == "DIGEST-1"
+        assert req.get_header("Content-type") == \
+            "application/json; odata=verbose"
+        payload = json.loads(req.data.decode("utf-8"))
+        assert payload["__metadata"] == {"type": "SP.Folder"}
+        paths.append(payload["ServerRelativeUrl"])
+    assert paths == [
+        "/teams/ext158/BTD/Shared Documents/MTK Test Data/96317",
+        "/teams/ext158/BTD/Shared Documents/MTK Test Data/96317/reports",
+    ]
+
+
+def test_precheck_write_failure_names_the_actual_request(tmp_path):
+    """M256: the write probe prints the POST that SharePoint refused, not
+    the raw share link under a made-up MKCOL label."""
+    seen = []
+
+    def handler(req):
+        url = req.full_url
+        if url.endswith("?$select=ServerRelativeUrl"):
+            return Resp(json.dumps(
+                {"d": {"ServerRelativeUrl": "/teams/ext158/BTD"}}).encode())
+        if url.endswith("/_api/contextinfo"):
+            return Resp(DIGEST_BODY)
+        if "Folders/add" in url or url.endswith("/_api/web/folders"):
+            seen.append(req.get_method() + " " + url)
+            raise http_error(url, 405)
+        return Resp()
+
+    transport_, _opener = transport(handler)
+    uploader = SharePointUploader(tmp_path / "outbox",
+                                  state_dir=tmp_path / "state",
+                                  transport=transport_)
+    uploader.apply_config({"sharepoint": {
+        "enabled": True, "site_url": f"{SITE}{ROOT}", "retry_count": 0,
+        "project_dir": "fct_frdm_imx93",
+        "dest_segments": ["SMW009194-nxf85088"]}})
+    problems = uploader.precheck()
+    assert len(problems) == 1
+    line = problems[0]
+    assert seen[0].startswith(
+        "POST https://nxp1.sharepoint.com/teams/ext158/BTD/_api/web/"
+        "GetFolderByServerRelativeUrl(")
+    assert seen[0].endswith("Folders/add('fct_frdm_imx93')")
+    assert seen[-1] == "POST https://nxp1.sharepoint.com/teams/ext158/BTD/_api/web/folders"
+    assert line.startswith(
+        "write failed: POST https://nxp1.sharepoint.com/teams/ext158/BTD"
+        "/_api/web/folders -> HTTP 405 Method Not Allowed")
+    assert ":f:/r/" not in line
+    assert "MKCOL" not in line

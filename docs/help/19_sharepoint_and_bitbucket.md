@@ -96,6 +96,15 @@ current build; if you still see it, the probe found no web and the
 message carries the base it used (`[web ...]`). Report that line, the
 link and the account.
 
+### A 405 on the write probe
+
+`write failed: POST <url> -> HTTP 405 ...` names the request that SharePoint
+refused, not the share link. The transport fetches the form digest with
+`POST _api/contextinfo`, creates folders with
+`POST .../Folders/add('<name>')` and falls back to `POST _api/web/folders`
+when that verb is not allowed. If 405 still appears, copy the whole line —
+it carries the exact URL to compare with the tenant.
+
 ### Known tenant limitation
 
 Some tenants front the SharePoint REST API with an MCAS proxy that answers
