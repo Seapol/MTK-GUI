@@ -51,6 +51,30 @@ from mtkgui.gui.yamlbuild.stages import LEGACY_MODULE_MAP, \
 
 _STAGE_INDEX = {key: i for i, key in enumerate(STAGE_KEYS)}
 
+
+def _parse_fct_cases_param(raw) -> list | None:
+    """Parse ``fct_build.fct_sequence_cases_yaml`` into case dicts.
+
+    The module field stores the sequence as YAML text (or a list of
+    text lines after a YAML round trip).  Invalid / empty text returns
+    ``None`` so callers can keep the empty-list fallback.
+    """
+    if isinstance(raw, list):
+        text = "\n".join(str(line) for line in raw)
+    elif isinstance(raw, str):
+        text = raw
+    else:
+        return None
+    if not text.strip():
+        return None
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return None
+    if not isinstance(data, list):
+        return None
+    return [dict(case) for case in data if isinstance(case, dict)]
+
 #: M37: equipment-section keys that carry a configured instrument
 #: (the Equipment page device entries; anything else is host info)
 _INSTRUMENT_DOC_KEYS = ("daq973a", "m908a_1", "m908a_2", "m907a",
@@ -588,6 +612,23 @@ class YamlBuildModel:
             self.fct_test_cases = copy.deepcopy(cases)
             self.changed = True
 
+    def set_fct_sequence_cases(self, cases: list) -> None:
+        """Store the FCT cases and keep the YAML text field in sync.
+
+        Node 06's v2 panel is the single editor for the FCT sequence;
+        the released plan stores that sequence in the ``fct_build``
+        module field ``fct_sequence_cases_yaml``.  Writing both keeps
+        Save Draft / Release and the in-memory run sequence identical.
+        """
+        if not isinstance(cases, list):
+            return
+        self.set_fct_test_cases(cases)
+        params = self._params.setdefault("fct_build", {})
+        params["fct_sequence_cases_yaml"] = (
+            yaml.safe_dump(cases, sort_keys=False, allow_unicode=True)
+            if cases else "")
+        self.changed = True
+
     def get_parsed_nets(self) -> dict:
         """Return a deep copy of the node 02 parse result."""
         return copy.deepcopy(self.parsed_nets)
@@ -874,6 +915,20 @@ class YamlBuildModel:
         if isinstance(ict_cases, list):
             self.ict_test_cases = [dict(case) for case in ict_cases
                                    if isinstance(case, dict)]
+        # Node 06 FCT sequence: restore from the top-level list when
+        # present, otherwise from the fct_build module field used by
+        # released plans.  Without this the v2 panel opened a release
+        # with an empty sequence and seeded only the two power rows.
+        if "fct_build" in modules:
+            fct_cases = section.get("fct_test_cases")
+            if isinstance(fct_cases, list):
+                self.fct_test_cases = [dict(case) for case in fct_cases
+                                       if isinstance(case, dict)]
+            else:
+                params = self._params.get("fct_build") or {}
+                parsed = _parse_fct_cases_param(
+                    params.get("fct_sequence_cases_yaml"))
+                self.fct_test_cases = parsed or []
         # Test Work Flow power-rails capture config restore
         pr = section.get("power_rails_up_sequence")
         if isinstance(pr, dict):
@@ -1125,6 +1180,12 @@ class YamlBuildModel:
             for spec in MODULE_FIELDS.get(key, ()):
                 if spec.name in saved:
                     params[spec.name] = saved[spec.name]
+        if not self.fct_test_cases:
+            parsed = _parse_fct_cases_param(
+                (self._params.get("fct_build") or {}).get(
+                    "fct_sequence_cases_yaml"))
+            if parsed:
+                self.fct_test_cases = parsed
         # M59: a loaded project YAML already completed blocks 01-03 when
         # it was created - no design-file re-import on load
         self._derive_loaded_marks()

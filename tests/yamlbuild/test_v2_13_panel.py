@@ -62,12 +62,10 @@ def test_panel_validate():
         panel.deleteLater()
 
 
-def test_panel_advanced_signal():
+def test_panel_has_no_duplicate_advanced_editor():
     panel = BuildFctSequencePanel()
     try:
-        emitted = []
-        panel.advanced_requested.connect(lambda: emitted.append(True))
-        panel.btn_advanced.click()
-        assert emitted
+        assert not hasattr(panel, "btn_advanced")
+        assert not hasattr(panel, "advanced_requested")
     finally:
         panel.deleteLater()

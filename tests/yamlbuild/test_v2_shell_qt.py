@@ -94,7 +94,7 @@ def test_yamlbuild_combos_do_not_insert(qapp):
         w.deleteLater()
 
 
-def test_build_fct_is_a_panel_with_advanced(qapp):
+def test_build_fct_is_the_single_sequence_editor(qapp):
     from mtkgui.gui.yamlbuild.fct_sequence_v2_panel import \
         BuildFctSequencePanel
     model = _model()
@@ -107,9 +107,6 @@ def test_build_fct_is_a_panel_with_advanced(qapp):
         w.goto("build_fct")
         panel = w._panels.get("build_fct")
         assert isinstance(panel, BuildFctSequencePanel)
-        emitted = []
-        w.build_fct_requested.connect(lambda: emitted.append(True))
-        panel.btn_advanced.click()
-        assert emitted
+        assert not hasattr(panel, "btn_advanced")
     finally:
         w.deleteLater()

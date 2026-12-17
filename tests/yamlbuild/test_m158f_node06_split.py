@@ -58,9 +58,9 @@ def test_master_detail_split_puts_the_table_left_and_editor_right(qapp):
         assert split.widget(0) is panel.table
         right = split.widget(1)
         editor = _group(panel, "Selected step")
-        assert editor.parent() is right
+        assert right.isAncestorOf(editor)
         keywords = _group(panel, "Keyword tables (sequence-level)")
-        assert keywords.parent() is right
+        assert right.isAncestorOf(keywords)
     finally:
         panel.deleteLater()
 
@@ -80,7 +80,8 @@ def test_read_only_panel_disables_every_row_action(qapp):
     try:
         panel.setEnabled(False)
         for button in (panel.btn_add, panel.btn_delete, panel.btn_move_up,
-                       panel.btn_move_down, panel.btn_advanced):
+                       panel.btn_move_down):
             assert not button.isEnabled(), button.text()
+        assert not hasattr(panel, "btn_advanced")
     finally:
         panel.deleteLater()

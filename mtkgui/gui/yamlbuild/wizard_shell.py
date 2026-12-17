@@ -610,7 +610,7 @@ class YamlBuildWizard(QWidget):
             # the power-off prompts) around the spine
             self._seed_build_fct(panel)
             panel.content_changed.connect(
-                lambda: self.model.set_fct_test_cases(
+                lambda: self.model.set_fct_sequence_cases(
                     to_project_fct_cases(panel.sequence())))
             # M176: the generated power steps stay in the panel until the
             # project actually carries a node-06 sequence - seeding an
@@ -618,10 +618,11 @@ class YamlBuildWizard(QWidget):
             # win over fct_test_config_yaml at save time (M160 rule) and
             # silently drop its rows.
             if cases:
-                self.model.set_fct_test_cases(
+                self.model.set_fct_sequence_cases(
                     to_project_fct_cases(panel.sequence()))
-            # the v1 dialog remains reachable through the Advanced button
-            panel.advanced_requested.connect(self.build_fct_requested.emit)
+            # The v1 sequence editor is gone from Node 06: the table on
+            # the left is the single source of truth and edits are
+            # written back through content_changed above.
             return panel
         if key == "apply_save":
             from mtkgui.gui.yamlbuild.apply_save_panel import ApplySavePanel

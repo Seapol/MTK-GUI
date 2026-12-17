@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -36,6 +37,8 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QSplitter,
     QStackedWidget,
@@ -112,14 +115,48 @@ def _split_lines(text: str) -> list:
     return lines
 
 
+def _escape_control(text: str) -> str:
+    """Show CR/LF/TAB visibly in a single-line editor."""
+    return (str(text).replace("\r", "\\r")
+            .replace("\n", "\\n").replace("\t", "\\t"))
+
+
+def _unescape_control(text: str) -> str:
+    """Turn visible escape tokens typed in the editor back into chars."""
+    return (str(text).replace("\\r", "\r")
+            .replace("\\n", "\n").replace("\\t", "\t"))
+
+
 def _compact_form(parent=None) -> QFormLayout:
-    """A form whose fields keep their size hint instead of stretching to
-    the editor width (the M185 layout audit treats the stretched fields
-    as input_oversized noise)."""
+    """A form whose fields stay readable at every dialog width.
+
+Label sits left of the field when the pair fits, and moves above the
+field when the right pane is narrow (RowWrapPolicy.WrapLongRows).  A
+fixed left label column used to force the editor wider than the pane
+at 1000 px and clip the right edge.  Inputs keep a deliberate width via
+``_fix_width``; the outer right column scrolls vertically when a tall
+template needs the space.
+"""
     form = QFormLayout(parent)
     form.setFieldGrowthPolicy(
         QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
+    form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft
+                           | Qt.AlignmentFlag.AlignVCenter)
+    form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+    form.setHorizontalSpacing(10)
+    form.setVerticalSpacing(8)
     return form
+
+
+def _fix_width(widget, width: int):
+    """Give a parameter widget a stable, readable width.
+
+    Fixed widths also keep the M185 layout audit happy: a widget at its
+    own cap is never reported as ``input_oversized``.
+    """
+    widget.setMinimumWidth(width)
+    widget.setMaximumWidth(width)
+    return widget
 
 
 def _type_label(step: FctStep) -> str:
@@ -156,9 +193,9 @@ class BuildFctSequencePanel(QWidget):
     #: M201: the six-column table + full right-hand editor need room;
     #: below this width the editor becomes a stack of clipped fields.
     PREFERRED_DIALOG_SIZE = (1500, 950)
+    MINIMUM_DIALOG_SIZE = (1000, 720)
 
     content_changed = Signal()
-    advanced_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -207,12 +244,10 @@ class BuildFctSequencePanel(QWidget):
             "Import every Node 03 firmware Flash item once, in Node 03 "
             "order.  Parameters stay on Node 03.  No single-item insert.")
         self.btn_insert_flash.clicked.connect(self._import_flash_dialog)
-        self.btn_advanced = QPushButton("Advanced…")
         self.btn_delete.clicked.connect(self._delete_step)
         self.btn_duplicate.clicked.connect(self._duplicate_step)
         self.btn_move_up.clicked.connect(lambda: self._move(-1))
         self.btn_move_down.clicked.connect(lambda: self._move(+1))
-        self.btn_advanced.clicked.connect(self.advanced_requested.emit)
         btn_row.addWidget(self.btn_add)
         btn_row.addWidget(self.btn_import)
         btn_row.addWidget(self.btn_delete)
@@ -221,7 +256,6 @@ class BuildFctSequencePanel(QWidget):
         btn_row.addWidget(self.btn_move_down)
         btn_row.addWidget(self.btn_insert_flash)
         btn_row.addStretch(1)
-        btn_row.addWidget(self.btn_advanced)
         root.addLayout(btn_row)
 
         # -------------------------------------------------------- table
@@ -250,17 +284,33 @@ class BuildFctSequencePanel(QWidget):
         # right.
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.table)
-        right = QWidget()
-        right_lay = QVBoxLayout(right)
-        right_lay.setContentsMargins(0, 0, 0, 0)
+        # M255: the right column (selected-step editor + run variables +
+        # keyword tables) can be taller than a non-maximized dialog.  Put
+        # it in its own vertical scroll area so Qt never squeezes the
+        # groups below their natural height (which used to overlap the
+        # Capture rows with the group underneath).
+        right = QScrollArea()
+        right.setWidgetResizable(True)
+        right.setFrameShape(QFrame.Shape.NoFrame)
+        right.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        right_body = QWidget()
+        right_lay = QVBoxLayout(right_body)
+        right_lay.setContentsMargins(0, 0, 4, 0)
+        self._right_body = right_body
+        self._right_layout = right_lay
         self._build_editor(right_lay)
         self._build_run_variables(right_lay)
         self._build_keywords(right_lay)
         right_lay.addStretch(1)
+        right.setWidget(right_body)
         split.addWidget(right)
-        split.setStretchFactor(0, 58)
-        split.setStretchFactor(1, 42)
-        split.setSizes([620, 480])
+        split.setStretchFactor(0, 54)
+        split.setStretchFactor(1, 46)
+        # Leave the right editor enough width at the 1000 px dialog
+        # minimum so every fixed-width field and its label stay inside
+        # the pane (no clipped right edge).
+        split.setSizes([560, 480])
         root.addWidget(split, 1)
 
         # M159: one-line authoring hint (never a block)
@@ -281,6 +331,11 @@ class BuildFctSequencePanel(QWidget):
         self.set_dut_type("linux")
 
         self._render()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        if hasattr(self, "stack"):
+            self._sync_editor_height()
 
     # ------------------------------------------------------------- UI
     def _build_add_menu(self) -> QMenu:
@@ -303,44 +358,77 @@ class BuildFctSequencePanel(QWidget):
 
     def _build_editor(self, root) -> None:
         group = QGroupBox("Selected step")
+        self._editor_group = group
         outer = QVBoxLayout(group)
 
         common = _compact_form()
         self.edit_name = QLineEdit()
+        self.edit_name.setPlaceholderText("e.g. Boot wait for prompt")
+        self.edit_name.setToolTip(
+            "Step name shown in the sequence table, logs and report.\n"
+            "Example: Boot wait for prompt")
         self.edit_category = QComboBox()
         self.edit_category.setInsertPolicy(QComboBox.NoInsert)
         self.edit_category.addItems(list(FCT_CATEGORY_ORDER))
+        self.edit_category.setToolTip(
+            "Step family. Changing it resets the Type and its parameters.\n"
+            "Example: Console (serial / SSH / host command).")
         self.edit_type = QComboBox()
         self.edit_type.setInsertPolicy(QComboBox.NoInsert)
+        self.edit_type.setToolTip(
+            "Exact action this row performs.\n"
+            "Example: Console Serial waits for text on a serial channel.")
         self.edit_channel = QComboBox()
         self.edit_channel.setEditable(True)
         self.edit_channel.setInsertPolicy(QComboBox.NoInsert)
         self.edit_channel.lineEdit().setPlaceholderText(
-            "ser1 / ssh1 / ssh2 (configured console channels)")
+            "e.g. ser1 (serial) / ssh1 (SSH)")
+        self._channel_tip = (
+            "Configured console / SSH channel key.\n"
+            "Examples: ser1 = serial console; ssh1 = SSH session.\n"
+            "Transfer rows use ser1 for serial and ssh1 for SFTP.")
+        self.edit_channel.setToolTip(self._channel_tip)
+        self.edit_channel.lineEdit().setToolTip(self._channel_tip)
         self.edit_stop_on_fail = QCheckBox(
-            "Stop the whole run immediately on FAIL / ERROR")
+            "Stop run on FAIL / ERROR")
         self.edit_stop_on_fail.setToolTip(
-            "Default off: the row is recorded and the run continues.  "
-            "On = same effect as the main Stop button (no further row).")
+            "Default off: record the FAIL/ERROR and continue the run.\n"
+            "On: stop immediately after this row, like the main Stop button.\n"
+            "Example: enable on Kernel check to stop before deployment.")
         self.edit_not_tested = QCheckBox(
-            "Not test - publish this row disabled and skip it")
+            "Skip this step (Not test)")
         self.edit_not_tested.setToolTip(
-            "Same rule as Node 05 / the Test Work Flow FCT Enable cell.  "
+            "Publish this row as disabled / Not test and skip it at run time.\n"
+            "Same rule as Node 05 and the Test Work Flow FCT Enable cell.\n"
             "All rows Not test blocks Lock & Next.")
         self._common_form = common
+        _fix_width(self.edit_name, 320)
+        _fix_width(self.edit_category, 190)
+        _fix_width(self.edit_type, 280)
+        _fix_width(self.edit_channel, 250)
         common.addRow("Step name", self.edit_name)
         common.addRow("Category", self.edit_category)
         common.addRow("Type", self.edit_type)
-        common.addRow("Channel", self.edit_channel)
+        common.addRow("Console channel", self.edit_channel)
         self.edit_resource = QLineEdit()
         self.edit_resource.setPlaceholderText(
-            "Optional resource / inventory reference")
-        common.addRow("Resource", self.edit_resource)
+            "e.g. fixture-A1 (optional)")
+        self.edit_resource.setToolTip(
+            "Optional free-form resource / inventory reference for this row.\n"
+            "Example: fixture-A1, psu_main.  Leave blank when not needed.")
+        _fix_width(self.edit_resource, 320)
+        common.addRow("Resource (opt.)", self.edit_resource)
         common.addRow("", self.edit_stop_on_fail)
         common.addRow("", self.edit_not_tested)
         outer.addLayout(common)
 
         self.stack = QStackedWidget()
+        # The stacked page must take its natural height: with flexible
+        # height Qt squeezed the capture rows into each other when the
+        # window was smaller than the full editor.  The outer dialog is
+        # already scrollable, so a taller panel simply scrolls cleanly.
+        self.stack.setSizePolicy(QSizePolicy.Policy.Expanding,
+                                 QSizePolicy.Policy.Fixed)
         self._pages = {}
         self._phase_widgets: dict[str, dict] = {}
         for template in FCT_TEMPLATES:
@@ -359,15 +447,23 @@ class BuildFctSequencePanel(QWidget):
         # widgets (ref / override / future params).  The JSON is
         # read-only and reflects the model after each edit.
         raw_group = QGroupBox("Step data (read-only, all fields)")
+        self._raw_group = raw_group
         raw_group.setCheckable(True)
         raw_group.setChecked(False)
+        raw_group.setToolTip(
+            "Expand to inspect every serialized field of this step.\n"
+            "Read-only; useful when debugging YAML parameters.")
         raw_lay = QVBoxLayout(raw_group)
+        raw_lay.setContentsMargins(0, 0, 0, 0)
         self.edit_raw = QPlainTextEdit()
         self.edit_raw.setReadOnly(True)
         self.edit_raw.setMaximumHeight(150)
         self.edit_raw.setPlaceholderText(
             "Select a step to inspect its full JSON")
+        self.edit_raw.setVisible(False)
         raw_lay.addWidget(self.edit_raw)
+        raw_group.toggled.connect(self._on_raw_toggled)
+        raw_group.setMaximumHeight(30)
         outer.addWidget(raw_group)
 
         self.edit_name.textChanged.connect(self._on_editor_edited)
@@ -379,11 +475,64 @@ class BuildFctSequencePanel(QWidget):
         self.edit_not_tested.toggled.connect(self._on_editor_edited)
         root.addWidget(group)
 
+    def _on_raw_toggled(self, checked: bool) -> None:
+        self.edit_raw.setVisible(bool(checked))
+        self._raw_group.setMaximumHeight(16777215 if checked else 30)
+        self._sync_editor_height()
+
+    def _sync_editor_height(self, *_args) -> None:
+        """Size the stacked page to its current content.
+
+        Called after a template switch, field-visibility change, raw
+        panel toggle and resize.  Prevents Qt from shrinking the page
+        below its layout height when the dialog is not maximized.
+        """
+        page = self.stack.currentWidget()
+        if page is None:
+            return
+        if getattr(self, "_syncing_height", False):
+            return
+        self._syncing_height = True
+        try:
+            page.layout().activate()
+            width = max(1, self.stack.width() or page.width())
+            hfw = (page.heightForWidth(width)
+                   if page.hasHeightForWidth() else 0)
+            hint = max(page.sizeHint().height(),
+                       page.minimumSizeHint().height(), hfw, 1)
+            if self.stack.height() != hint:
+                self.stack.setFixedHeight(hint)
+            group = getattr(self, "_editor_group", None)
+            if group is not None:
+                group.layout().activate()
+                # Keep the editor group from being squeezed by the run
+                # variables / keyword groups underneath it.
+                gwidth = max(1, group.width())
+                ghfw = (group.heightForWidth(gwidth)
+                        if group.hasHeightForWidth() else 0)
+                need = max(group.layout().minimumSize().height(),
+                           group.layout().sizeHint().height(),
+                           group.sizeHint().height(), ghfw)
+                if group.minimumHeight() != need:
+                    group.setMinimumHeight(need)
+            body = getattr(self, "_right_body", None)
+            if body is not None:
+                self._right_layout.activate()
+                body_need = max(
+                    self._right_layout.minimumSize().height(),
+                    self._right_layout.sizeHint().height())
+                if body.minimumHeight() != body_need:
+                    body.setMinimumHeight(body_need)
+            self.updateGeometry()
+        finally:
+            self._syncing_height = False
+
     # --------------------------------------------------- 8 templates
     def _build_template_page(self, template: str) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
         if template == TEMPLATE_OPERATION:
             form = _compact_form()
             # The common Type combo is the one authoritative operation
@@ -391,17 +540,28 @@ class BuildFctSequencePanel(QWidget):
             # table show one op while params.op drove another; it is
             # gone (M201).
             self.edit_args = QLineEdit()
-            self.edit_args.setPlaceholderText(
-                'Operation args JSON, e.g. {"rate_hz": 20000}')
+            self.edit_args.setPlaceholderText('e.g. {"rate_hz": 20000}')
+            self.edit_args.setToolTip(
+                "Optional extra arguments as a JSON object.\n"
+                "Example: {\"rate_hz\": 20000}.\n"
+                "Leave blank to use the operation defaults.")
+            _fix_width(self.edit_args, 320)
             self.edit_delay_ms = QDoubleSpinBox()
             self.edit_delay_ms.setRange(0, 3_600_000)
             self.edit_delay_ms.setDecimals(0)
             self.edit_delay_ms.setSuffix(" ms")
             self.edit_delay_ms.setValue(1000)
+            self.edit_delay_ms.setToolTip(
+                "Wait duration before the next step, in milliseconds.\n"
+                "Example: 1000 = 1 second.")
+            _fix_width(self.edit_delay_ms, 170)
             self.edit_op_timeout = self._timeout_box("No timeout")
-            form.addRow("Args (JSON)", self.edit_args)
-            form.addRow("Delay", self.edit_delay_ms)
-            form.addRow("Timeout", self.edit_op_timeout)
+            self.edit_op_timeout.setToolTip(
+                "Maximum time for this operation, in seconds.\n"
+                "0 = no timeout.\nExample: 30 = stop/FAIL after 30 s.")
+            form.addRow("Extra args (JSON)", self.edit_args)
+            form.addRow("Wait duration", self.edit_delay_ms)
+            form.addRow("Timeout (s)", self.edit_op_timeout)
             self._wire(self.edit_args,
                        self.edit_delay_ms, self.edit_op_timeout)
             layout.addLayout(form)
@@ -415,34 +575,62 @@ class BuildFctSequencePanel(QWidget):
             self.edit_send = self._phase_widgets["ser"]["send_text"]
             self.edit_send_enabled = self._phase_widgets["ser"]["send_enabled"]
             self.edit_send_timeout = self._phase_widgets["ser"]["send_timeout"]
-            self.edit_capture_enabled =                 self._phase_widgets["ser"]["capture_enabled"]
-            self.edit_capture_pass =                 self._phase_widgets["ser"]["capture_pass"]
-            self.edit_capture_fail =                 self._phase_widgets["ser"]["capture_fail"]
-            self.edit_capture_timeout =                 self._phase_widgets["ser"]["capture_timeout"]
-            self.edit_capture_regex =                 self._phase_widgets["ser"]["capture_regex"]
-            self.edit_case_sensitive =                 self._phase_widgets["ser"]["case_sensitive"]
+            self.edit_capture_enabled = \
+                self._phase_widgets["ser"]["capture_enabled"]
+            self.edit_capture_pass = \
+                self._phase_widgets["ser"]["capture_pass"]
+            self.edit_capture_fail = \
+                self._phase_widgets["ser"]["capture_fail"]
+            self.edit_capture_timeout = \
+                self._phase_widgets["ser"]["capture_timeout"]
+            self.edit_capture_regex = \
+                self._phase_widgets["ser"]["capture_regex"]
+            self.edit_case_sensitive = \
+                self._phase_widgets["ser"]["case_sensitive"]
         elif template == TEMPLATE_CONSOLE_CLI:
             self.edit_command = QLineEdit()
             self.edit_command.setPlaceholderText(
-                "Command run on the Host PC terminal (CMD / PowerShell)")
+                "e.g. python flash.py --port COM4")
+            self.edit_command.setToolTip(
+                "Command run in a Host PC terminal (CMD / PowerShell).\n"
+                "Example: python flash.py --port COM4\n"
+                "Use {{name}} to insert a run variable.")
+            _fix_width(self.edit_command, 270)
             self._command_box = with_snippets(
                 self.edit_command, PAGE_WINDOWS)
+            self._command_box.setToolTip(
+                "Command run on the Host PC terminal (CMD / PowerShell).\n"
+                "Example: python flash.py --port COM4")
             row = _compact_form()
-            row.addRow("Command", self._command_box)
+            row.addRow("Host PC command", self._command_box)
             self.edit_cwd = QLineEdit()
-            self.edit_cwd.setPlaceholderText(
-                "Working directory on the Host PC (optional)")
+            self.edit_cwd.setPlaceholderText(r"e.g. C:\fw\imx93")
+            self.edit_cwd.setToolTip(
+                "Working folder on the Host PC for this command (optional).\n"
+                "Example: C:\\fw\\imx93.  Leave blank for the default folder.")
+            _fix_width(self.edit_cwd, 280)
             self.btn_cwd_browse = QPushButton("Browse...")
+            self.btn_cwd_browse.setToolTip(
+                "Choose the working folder on the Host PC.")
             self.btn_cwd_browse.clicked.connect(self._browse_cwd)
             cwd_row = QHBoxLayout()
-            cwd_row.addWidget(self.edit_cwd, 1)
+            cwd_row.setContentsMargins(0, 0, 0, 0)
+            cwd_row.addWidget(self.edit_cwd)
             cwd_row.addWidget(self.btn_cwd_browse)
-            row.addRow("Working directory", cwd_row)
+            cwd_row.addStretch(1)
+            row.addRow("Working folder", cwd_row)
             self.edit_cli_timeout = self._timeout_box("No timeout")
-            row.addRow("Timeout (idle)", self.edit_cli_timeout)
+            self.edit_cli_timeout.setToolTip(
+                "Idle timeout for the command, in seconds.\n"
+                "0 = no timeout.\nExample: 60 = stop if no output for 60 s.")
+            row.addRow("Idle timeout (s)", self.edit_cli_timeout)
             self.edit_cli_idle = QCheckBox(
-                "Idle timeout: reset the timer whenever new output arrives")
+                "Reset idle timer on new output")
             self.edit_cli_idle.setChecked(True)
+            self.edit_cli_idle.setToolTip(
+                "When on, the idle timer restarts whenever the command "
+                "prints new output.\nExample: a long build stays alive "
+                "while it keeps printing progress.")
             row.addRow("", self.edit_cli_idle)
             layout.addLayout(row)
             self._wire(self.edit_command, self.edit_cwd,
@@ -452,16 +640,30 @@ class BuildFctSequencePanel(QWidget):
         elif template == TEMPLATE_MESSAGE:
             form = _compact_form()
             self.edit_message = QLineEdit()
-            self.edit_message.setPlaceholderText("Operator message body")
+            self.edit_message.setPlaceholderText(
+                "e.g. Insert the SD card, then click OK")
+            self.edit_message.setToolTip(
+                "Text shown to the operator in the message dialog.\n"
+                "Example: Insert the SD card, then click OK.")
+            _fix_width(self.edit_message, 320)
             self.edit_msg_wait = QLineEdit()
             self.edit_msg_wait.setPlaceholderText(
-                "Console message to wait for before showing the dialog")
+                "e.g. login: (optional)")
+            self.edit_msg_wait.setToolTip(
+                "Console text to wait for before showing the dialog "
+                "(optional).\nExample: login: or root@imx93frdm.")
+            _fix_width(self.edit_msg_wait, 320)
             self.edit_msg_send = QLineEdit()
             self.edit_msg_send.setPlaceholderText(
-                "Text written back to the console (default: newline)")
-            form.addRow("Message", self.edit_message)
-            form.addRow("Console wait for", self.edit_msg_wait)
-            form.addRow("Send to console", self.edit_msg_send)
+                "e.g. y  (use \\n for Enter, \\r for CR)")
+            self.edit_msg_send.setToolTip(
+                "Text written back to the console when the operator "
+                "confirms.\nExample: y, \\n (newline / Enter) or \\r "
+                "(carriage return).\nThe default \\n sends Enter.")
+            _fix_width(self.edit_msg_send, 320)
+            form.addRow("Operator message", self.edit_message)
+            form.addRow("Wait for console text", self.edit_msg_wait)
+            form.addRow("Console reply", self.edit_msg_send)
             self._wire(self.edit_message, self.edit_msg_wait,
                        self.edit_msg_send)
             layout.addLayout(form)
@@ -470,6 +672,8 @@ class BuildFctSequencePanel(QWidget):
             form = _compact_form()
             self.edit_local = QLineEdit()
             self.edit_remote = QLineEdit()
+            _fix_width(self.edit_local, 320)
+            _fix_width(self.edit_remote, 320)
             # Serial-push asset bundles are authored outside Node 06
             # (Node 03 / YAML).  The editor shows them read-only instead
             # of pretending a single Local/Remote pair describes them.
@@ -479,10 +683,18 @@ class BuildFctSequencePanel(QWidget):
                 Qt.TextInteractionFlag.TextSelectableByMouse)
             self.edit_transfer_bundle.setStyleSheet(
                 f"color: {StyleSpec.TEXT_DIM};")
+            _fix_width(self.edit_transfer_bundle, 320)
+            self.edit_transfer_bundle.setToolTip(
+                "Serial-push bundle configured in YAML / Node 03.\n"
+                "Shown read-only because it can contain several files.")
             # Transfer is a fire-and-forget file copy: no timeout field.
-            form.addRow("Bundle", self.edit_transfer_bundle)
-            form.addRow("Local path", self.edit_local)
-            form.addRow("Remote path", self.edit_remote)
+            self._lbl_transfer_bundle = QLabel("Asset bundle")
+            self._lbl_local = QLabel("Local path")
+            self._lbl_remote = QLabel("DUT path")
+            form.addRow(self._lbl_transfer_bundle,
+                        self.edit_transfer_bundle)
+            form.addRow(self._lbl_local, self.edit_local)
+            form.addRow(self._lbl_remote, self.edit_remote)
             self._wire(self.edit_local, self.edit_remote)
             layout.addLayout(form)
             self._transfer_form = form
@@ -490,43 +702,73 @@ class BuildFctSequencePanel(QWidget):
             form = _compact_form()
             self.edit_tool = QLineEdit()
             self.edit_tool.setPlaceholderText(
-                "External tool / GUI executable path")
+                r"e.g. C:\Tools\flash_gui.exe")
+            self.edit_tool.setToolTip(
+                "Optional external tool / GUI executable launched before "
+                "the prompt.\nExample: C:\\Tools\\flash_gui.exe\n"
+                "Leave blank for manual flashing or the Equipment tool path.")
+            _fix_width(self.edit_tool, 270)
             self.btn_tool_browse = QPushButton("Browse...")
+            self.btn_tool_browse.setToolTip(
+                "Choose the external tool / GUI executable.")
             self.btn_tool_browse.clicked.connect(self._browse_tool)
             tool_row = QHBoxLayout()
-            tool_row.addWidget(self.edit_tool, 1)
+            tool_row.setContentsMargins(0, 0, 0, 0)
+            tool_row.addWidget(self.edit_tool)
             tool_row.addWidget(self.btn_tool_browse)
+            tool_row.addStretch(1)
             self.edit_prompt = QLineEdit()
-            self.edit_prompt.setPlaceholderText("Operator prompt")
+            self.edit_prompt.setPlaceholderText(
+                "e.g. Click Go when flashing is finished")
+            self.edit_prompt.setToolTip(
+                "Message shown in the operator dialog.\n"
+                "Example: Click Go when flashing is finished.")
+            _fix_width(self.edit_prompt, 320)
             self.edit_slot = QComboBox()
             self.edit_slot.setInsertPolicy(QComboBox.NoInsert)
             self.edit_slot.addItems(["fat", "oobe"])
-            form.addRow("Slot", self.edit_slot)
-            form.addRow("Tool / GUI path", tool_row)
-            form.addRow("Prompt", self.edit_prompt)
+            self.edit_slot.setToolTip(
+                "Firmware slot to flash.\n"
+                "fat = main application firmware; oobe = out-of-box setup.\n"
+                "Example: fat")
+            _fix_width(self.edit_slot, 140)
+            form.addRow("Flash slot", self.edit_slot)
+            form.addRow("Tool path (opt.)", tool_row)
+            form.addRow("Operator prompt", self.edit_prompt)
             self._wire(self.edit_tool, self.edit_prompt, self.edit_slot)
             layout.addLayout(form)
             self._external_form = form
         elif template == TEMPLATE_WIFI:
             form = _compact_form()
-            self.edit_rf_wifi = QLineEdit()
-            self.edit_rf_wifi.setPlaceholderText(
-                'RF config JSON (fct_rf), e.g. {"mode": "rssi_only"}')
+            self.edit_rf_wifi = self._json_box(
+                'e.g. {"mode": "rssi_only"}',
+                "Wi-Fi RF settings as JSON (fct_rf).\n"
+                "Example: {\"mode\": \"rssi_only\", \"expected_ssid\": \"MyAP\"}")
+            self._lbl_rf_wifi = QLabel("Wi-Fi settings (JSON)")
             self.edit_wifi_timeout = self._timeout_box("No timeout")
-            form.addRow("RF config", self.edit_rf_wifi)
-            form.addRow("Timeout", self.edit_wifi_timeout)
+            self.edit_wifi_timeout.setToolTip(
+                "Maximum time for this Wi-Fi step, in seconds.\n"
+                "0 = no timeout.\nExample: 60")
+            form.addRow(self._lbl_rf_wifi, self.edit_rf_wifi)
+            form.addRow("Timeout (s)", self.edit_wifi_timeout)
             self._wire(self.edit_rf_wifi, self.edit_wifi_timeout)
             layout.addLayout(form)
             self._build_phase_group(
                 layout, "wifi", wait=False, send=False, capture=True)
         elif template == TEMPLATE_BLUETOOTH:
             form = _compact_form()
-            self.edit_rf_bluetooth = QLineEdit()
-            self.edit_rf_bluetooth.setPlaceholderText(
-                'RF config JSON (fct_rf), e.g. {"mode": "rssi_only"}')
+            self.edit_rf_bluetooth = self._json_box(
+                'e.g. {"mode": "rssi_only"}',
+                "Bluetooth RF settings as JSON (fct_rf).\n"
+                "Example: {\"mode\": \"rssi_only\", \"expected_name\": \"FRDM\"}")
+            self._lbl_rf_bluetooth = QLabel("Bluetooth settings (JSON)")
             self.edit_bt_timeout = self._timeout_box("No timeout")
-            form.addRow("RF config", self.edit_rf_bluetooth)
-            form.addRow("Timeout", self.edit_bt_timeout)
+            self.edit_bt_timeout.setToolTip(
+                "Maximum time for this Bluetooth step, in seconds.\n"
+                "0 = no timeout.\nExample: 30")
+            form.addRow(self._lbl_rf_bluetooth,
+                        self.edit_rf_bluetooth)
+            form.addRow("Timeout (s)", self.edit_bt_timeout)
             self._wire(self.edit_rf_bluetooth, self.edit_bt_timeout)
             layout.addLayout(form)
             self._build_phase_group(
@@ -537,6 +779,17 @@ class BuildFctSequencePanel(QWidget):
         return page
 
     @staticmethod
+    def _json_box(placeholder: str, tooltip: str) -> QPlainTextEdit:
+        """Multi-line JSON editor: long settings stay fully readable."""
+        box = QPlainTextEdit()
+        box.setPlaceholderText(placeholder)
+        box.setToolTip(tooltip)
+        box.setFixedHeight(96)
+        box.setTabChangesFocus(True)
+        _fix_width(box, 320)
+        return box
+
+    @staticmethod
     def _timeout_box(empty_text: str = "No timeout") -> QDoubleSpinBox:
         box = QDoubleSpinBox()
         box.setRange(0.0, 86400.0)
@@ -544,6 +797,7 @@ class BuildFctSequencePanel(QWidget):
         box.setSingleStep(1.0)
         box.setSpecialValueText(empty_text)
         box.setValue(30.0)
+        _fix_width(box, 190)
         return box
 
     def _build_phase_group(self, layout, prefix: str, *,
@@ -551,51 +805,107 @@ class BuildFctSequencePanel(QWidget):
                            capture: bool) -> None:
         widgets: dict = {}
         if wait:
-            group = QGroupBox("Wait stage")
+            group = QGroupBox("Wait for output")
+            group.setToolTip(
+                "Wait until the console prints the given text before "
+                "continuing to the next stage.")
             form = _compact_form(group)
-            enabled = QCheckBox("Enable Wait")
+            enabled = QCheckBox("Enable wait stage")
+            enabled.setToolTip(
+                "Turn the wait stage on/off.\n"
+                "Example: enable to wait for the login prompt.")
             text = QLineEdit()
-            text.setPlaceholderText("Wait-for pattern (literal by default)")
+            text.setPlaceholderText("e.g. imx93frdm login:")
+            text.setToolTip(
+                "Console text to wait for before continuing.\n"
+                "Examples: imx93frdm login: (login prompt); "
+                "root@imx93frdm (shell prompt).\n"
+                "Literal text by default.")
+            _fix_width(text, 320)
             timeout = self._timeout_box("0 = wait forever")
+            timeout.setToolTip(
+                "Seconds to wait for the pattern.\n"
+                "0 = wait forever.\nExample: 60")
             form.addRow("", enabled)
-            form.addRow("Pattern", text)
-            form.addRow("Timeout", timeout)
+            form.addRow("Wait for text", text)
+            form.addRow("Wait timeout (s)", timeout)
             self._wire(enabled, text, timeout)
             layout.addWidget(group)
             widgets.update(wait_enabled=enabled, wait_text=text,
                            wait_timeout=timeout)
         if send:
-            group = QGroupBox("Send stage")
+            group = QGroupBox("Send text")
+            group.setToolTip(
+                "Write text to the console before the capture stage.")
             form = _compact_form(group)
-            enabled = QCheckBox("Enable Send")
+            enabled = QCheckBox("Enable send stage")
+            enabled.setToolTip(
+                "Turn the send stage on/off.\n"
+                "Example: enable to type 'root' at the login prompt.")
             text = QLineEdit()
-            text.setPlaceholderText("Text sent to the console")
+            text.setPlaceholderText("e.g. root")
+            text.setToolTip(
+                "Text sent to the console.\n"
+                "Examples: root, uname -r.\n"
+                "Use \\r for Enter (carriage return), \\n for newline.\n"
+                "Use {{name}} to insert a run variable.")
+            _fix_width(text, 320)
             timeout = self._timeout_box("0 = no send timeout")
+            timeout.setToolTip(
+                "Maximum time for the send operation, in seconds.\n"
+                "0 = no send timeout.\nExample: 4")
             form.addRow("", enabled)
-            form.addRow("Text", text)
-            form.addRow("Timeout", timeout)
+            form.addRow("Text to send", text)
+            form.addRow("Send timeout (s)", timeout)
             self._wire(enabled, text, timeout)
             layout.addWidget(group)
             widgets.update(send_enabled=enabled, send_text=text,
                            send_timeout=timeout)
         if capture:
-            group = QGroupBox("Capture stage")
+            group = QGroupBox("Capture and judge")
+            group.setToolTip(
+                "Capture console output and decide PASS / FAIL from the "
+                "pass and fail keywords.")
             form = _compact_form(group)
-            enabled = QCheckBox("Enable Capture")
+            enabled = QCheckBox("Enable capture and judge")
+            enabled.setToolTip(
+                "Turn capture + keyword judging on/off.\n"
+                "Example: enable to pass when output contains "
+                "'root@imx93frdm'.")
             pass_box = QPlainTextEdit()
-            pass_box.setPlaceholderText("Expect pass (one per line)")
-            pass_box.setFixedHeight(52)
+            pass_box.setPlaceholderText("e.g. root@imx93frdm\nLinux")
+            pass_box.setToolTip(
+                "One pass keyword per line.  The captured output PASSES "
+                "when it contains one of them.\n"
+                "Example:\nroot@imx93frdm\nLinux")
+            pass_box.setFixedHeight(64)
+            _fix_width(pass_box, 320)
             fail_box = QPlainTextEdit()
-            fail_box.setPlaceholderText("Expect fail (one per line)")
-            fail_box.setFixedHeight(52)
+            fail_box.setPlaceholderText("e.g. ERROR\nlogin incorrect")
+            fail_box.setToolTip(
+                "One fail keyword per line.  The captured output FAILS "
+                "when it contains one of them.\n"
+                "Example:\nERROR\nlogin incorrect")
+            fail_box.setFixedHeight(64)
+            _fix_width(fail_box, 320)
             timeout = self._timeout_box("0 = wait forever")
-            regex = QCheckBox("Regex keywords")
-            case = QCheckBox("Case sensitive")
+            timeout.setToolTip(
+                "Seconds to capture output before judging.\n"
+                "0 = wait forever.\nExample: 30")
+            regex = QCheckBox("Treat keywords as regex")
+            regex.setToolTip(
+                "Off: keywords are literal text (e.g. root@imx93frdm).\n"
+                "On: keywords are regular expressions "
+                "(e.g. root@\\w+).")
+            case = QCheckBox("Case-sensitive match")
             case.setChecked(True)
+            case.setToolTip(
+                "On: 'ERROR' does not match 'error'.\n"
+                "Off: keywords ignore upper/lower case.")
             form.addRow("", enabled)
-            form.addRow("Expect pass", pass_box)
-            form.addRow("Expect fail", fail_box)
-            form.addRow("Timeout", timeout)
+            form.addRow("Pass keywords", pass_box)
+            form.addRow("Fail keywords", fail_box)
+            form.addRow("Capture timeout (s)", timeout)
             form.addRow("", regex)
             form.addRow("", case)
             self._wire(enabled, pass_box, fail_box, timeout, regex, case)
@@ -607,6 +917,130 @@ class BuildFctSequencePanel(QWidget):
                            capture_regex=regex,
                            case_sensitive=case)
         self._phase_widgets[prefix] = widgets
+
+    def _apply_param_hints(self, step: FctStep) -> None:
+        """Per-subtype labels, grey examples and hover explanations."""
+        template = step.template()
+        if template == TEMPLATE_TRANSFER:
+            pull = step.type in ("sftp_get", "serial_pull")
+            if pull:
+                self._lbl_local.setText("Local dest. path")
+                self.edit_local.setPlaceholderText(
+                    "e.g. {{dut_report}}/fat.log")
+                self.edit_local.setToolTip(
+                    "Destination path on the Host PC.\n"
+                    "Example: {{dut_report}}/fat.log or reports/fat.log\n"
+                    "Run variables such as {{dut_report}} are expanded.")
+                self._lbl_remote.setText("DUT source path")
+                self.edit_remote.setPlaceholderText("e.g. /root/fat.log")
+                self.edit_remote.setToolTip(
+                    "Source file path on the DUT.\n"
+                    "Example: /root/fat.log")
+            else:
+                self._lbl_local.setText("Local source path")
+                self.edit_local.setPlaceholderText(
+                    "e.g. assets/test_assets.tar.gz")
+                self.edit_local.setToolTip(
+                    "Source file path on the Host PC.\n"
+                    "Example: assets/test_assets.tar.gz\n"
+                    "Relative paths are resolved from the project folder.")
+                self._lbl_remote.setText("DUT dest. path")
+                self.edit_remote.setPlaceholderText(
+                    "e.g. /root/test_assets.tar.gz")
+                self.edit_remote.setToolTip(
+                    "Destination file path on the DUT.\n"
+                    "Example: /root/test_assets.tar.gz")
+            channel_tip = (
+                "Channel used for this transfer: ssh1 for SFTP rows; "
+                "ser1 for serial push/pull rows.\nExample: ssh1")
+            self.edit_channel.setToolTip(channel_tip)
+            self.edit_channel.lineEdit().setToolTip(channel_tip)
+        elif template == TEMPLATE_EXTERNAL_GUI:
+            if step.type == "flash":
+                self.edit_tool.setPlaceholderText(
+                    r"e.g. C:\Tools\flash_gui.exe")
+                self.edit_tool.setToolTip(
+                    "Optional external flashing tool / GUI path.\n"
+                    "Example: C:\\Tools\\flash_gui.exe\n"
+                    "Leave blank for manual flashing or the Equipment "
+                    "tool path.")
+                self.edit_prompt.setPlaceholderText(
+                    "e.g. Click Go when flashing is finished")
+                self.edit_prompt.setToolTip(
+                    "Operator message shown in the Go / Stop dialog.\n"
+                    "Example: Click Go when flashing is finished.")
+                self.edit_slot.setToolTip(
+                    "Firmware slot to flash.\n"
+                    "fat = main application firmware; oobe = out-of-box setup.\n"
+                    "Example: fat")
+            else:
+                self.edit_tool.setPlaceholderText(
+                    r"e.g. C:\Tools\factory_test.exe")
+                self.edit_tool.setToolTip(
+                    "External test GUI / executable launched before the "
+                    "operator prompt.\n"
+                    "Example: C:\\Tools\\factory_test.exe")
+                self.edit_prompt.setPlaceholderText(
+                    "e.g. Did the LED turn green?")
+                self.edit_prompt.setToolTip(
+                    "Operator question shown in the Yes / No dialog.\n"
+                    "Example: Did the LED turn green?")
+        elif template == TEMPLATE_WIFI:
+            if step.type == "iperf":
+                self._lbl_rf_wifi.setText("iPerf settings (JSON)")
+                self.edit_rf_wifi.setPlaceholderText(
+                    'e.g. {"server_ip": "192.168.1.10", "min_mbps": 10}')
+                self.edit_rf_wifi.setToolTip(
+                    "iPerf throughput settings as JSON (fct_wifi_iperf).\n"
+                    "Keys: tool (iperf3 / iperf), server_ip (blank = auto "
+                    "Host LAN IP), min_mbps (pass threshold), duration (s).\n"
+                    "Example: {\"tool\": \"iperf3\", \"server_ip\": "
+                    "\"192.168.1.10\", \"min_mbps\": 10, \"duration\": 10}")
+            else:
+                self._lbl_rf_wifi.setText("Wi-Fi settings (JSON)")
+                if step.type == "ping":
+                    self.edit_rf_wifi.setPlaceholderText(
+                        'e.g. {"mode": "full_stack", "expected_ssid": "MyAP"}')
+                    self.edit_rf_wifi.setToolTip(
+                        "Wi-Fi ping settings as JSON (fct_rf).\n"
+                        "Example: {\"mode\": \"full_stack\", "
+                        "\"expected_ssid\": \"MyAP\", \"ping_count\": 20}\n"
+                        "mode = full_stack checks Host->AP, DUT->AP, "
+                        "DUT->Host.")
+                else:
+                    self.edit_rf_wifi.setPlaceholderText(
+                        'e.g. {"mode": "rssi_only"}')
+                    self.edit_rf_wifi.setToolTip(
+                        "Wi-Fi scan / RSSI settings as JSON (fct_rf).\n"
+                        "Example: {\"mode\": \"rssi_only\", "
+                        "\"expected_ssid\": \"MyAP\", \"rssi_min\": -70}\n"
+                        "Leave blank to use the defaults.")
+        elif template == TEMPLATE_BLUETOOTH:
+            self._lbl_rf_bluetooth.setText("Bluetooth settings (JSON)")
+            if step.type == "pair":
+                self.edit_rf_bluetooth.setPlaceholderText(
+                    'e.g. {"mode": "pair_connect"}')
+                self.edit_rf_bluetooth.setToolTip(
+                    "Bluetooth pairing settings as JSON (fct_rf).\n"
+                    "Example: {\"mode\": \"pair_connect\", "
+                    "\"expected_name\": \"FRDM\"}\n"
+                    "Pairs and verifies the connection.")
+            elif step.type == "tone":
+                self.edit_rf_bluetooth.setPlaceholderText(
+                    'e.g. {"mode": "a2dp_sink"}')
+                self.edit_rf_bluetooth.setToolTip(
+                    "Bluetooth tone / A2DP settings as JSON (fct_rf).\n"
+                    "Example: {\"mode\": \"a2dp_sink\", "
+                    "\"wav\": \"resources/tones/tone_1khz_6s.wav\"}\n"
+                    "wav / test_tone selects the audio file to play.")
+            else:
+                self.edit_rf_bluetooth.setPlaceholderText(
+                    'e.g. {"mode": "rssi_only"}')
+                self.edit_rf_bluetooth.setToolTip(
+                    "Bluetooth RSSI settings as JSON (fct_rf).\n"
+                    "Example: {\"mode\": \"rssi_only\", "
+                    "\"expected_name\": \"FRDM\", \"rssi_min\": -70}\n"
+                    "Discovers the DUT and checks RSSI when available.")
 
     def _build_run_variables(self, root) -> None:
         """M200: read-only static run variables (Equipment / YAML)."""
@@ -795,9 +1229,21 @@ class BuildFctSequencePanel(QWidget):
         kept = [step for step in current
                 if str((step.params or {}).get("power_source") or "")
                 != "node04"]
-        if not head and not tail and len(kept) == len(current):
+        if not current or not kept:
+            # Empty sequence (or only node-04 rows left): seed both ends.
+            new_steps = [*head, *tail]
+        else:
+            # Authored Power On / Power Off rows win at their end - do
+            # not stack a second Station-Resource pair around them.
+            authored = {(step.category, step.type) for step in kept}
+            add_head = [] if (CATEGORY_OPERATION, "power_on") in authored \
+                else head
+            add_tail = [] if (CATEGORY_OPERATION, "power_off") in authored \
+                else tail
+            new_steps = [*add_head, *kept, *add_tail]
+        if new_steps == current:
             return
-        self._sequence.steps = [*head, *kept, *tail]
+        self._sequence.steps = new_steps
         self._render()
 
     # --------------------------------------------------- console capture
@@ -1267,6 +1713,7 @@ class BuildFctSequencePanel(QWidget):
             self._refresh_raw(step)
         finally:
             self._loading = False
+        self._sync_editor_height()
 
     def _refresh_raw(self, step: FctStep) -> None:
         self.edit_raw.setPlainText(json.dumps(
@@ -1316,7 +1763,9 @@ class BuildFctSequencePanel(QWidget):
         if step.template() == TEMPLATE_OPERATION:
             self._op_form.setRowVisible(self.edit_delay_ms,
                                         step.type == "delay")
-            # Delay is a fixed wait: it has no timeout of its own.
+            # Delay has neither args nor an operation timeout.
+            self._op_form.setRowVisible(self.edit_args,
+                                        step.type != "delay")
             self._op_form.setRowVisible(self.edit_op_timeout,
                                         step.type != "delay")
         elif step.template() == TEMPLATE_MESSAGE:
@@ -1333,6 +1782,11 @@ class BuildFctSequencePanel(QWidget):
             self.edit_tool.setEnabled(not imported)
             self.btn_tool_browse.setEnabled(not imported)
             self.edit_prompt.setEnabled(not imported)
+        self._apply_param_hints(step)
+        self.edit_name.setToolTip(
+            "Step name shown in the sequence table, logs and report.\n"
+            "Example: " + (step.name or "Boot wait for prompt"))
+        self._sync_editor_height()
 
     def _load_template_fields(self, step: FctStep) -> None:
         p = dict(step.params or {})
@@ -1366,9 +1820,9 @@ class BuildFctSequencePanel(QWidget):
         elif template == TEMPLATE_MESSAGE:
             self.edit_message.setText(str(p.get("message", "") or ""))
             self.edit_msg_wait.setText(str(p.get("wait_pattern", "") or ""))
-            self.edit_msg_send.setText(
+            self.edit_msg_send.setText(_escape_control(
                 str(p.get("send", "\n") if p.get("send") is not None
-                    else "\n"))
+                    else "\n")))
             self._set_channel_text(step.channel)
         elif template == TEMPLATE_TRANSFER:
             bundle = p.get("fct_serial_push")
@@ -1401,15 +1855,21 @@ class BuildFctSequencePanel(QWidget):
                     p.get("flash_gui_prompt", "") or ""))
             self.edit_slot.setCurrentText(str(p.get("slot", "fat")))
         elif template in (TEMPLATE_WIFI, TEMPLATE_BLUETOOTH):
-            rf = p.get("fct_rf")
-            attr = (self.edit_rf_wifi if template == TEMPLATE_WIFI
+            is_wifi = template == TEMPLATE_WIFI
+            if is_wifi and step.type == "iperf":
+                rf = p.get("fct_wifi_iperf")
+            else:
+                rf = p.get("fct_rf")
+            attr = (self.edit_rf_wifi if is_wifi
                     else self.edit_rf_bluetooth)
-            attr.setText(json.dumps(rf) if isinstance(rf, dict) and rf else "")
+            attr.setPlainText(
+                json.dumps(rf, indent=2, ensure_ascii=False)
+                if isinstance(rf, dict) and rf else "")
             timeout = (self.edit_wifi_timeout
-                       if template == TEMPLATE_WIFI else self.edit_bt_timeout)
+                       if is_wifi else self.edit_bt_timeout)
             timeout.setValue(float(step.timeout_s or 0.0))
             self._set_phase_fields(
-                "wifi" if template == TEMPLATE_WIFI else "bt", step, p)
+                "wifi" if is_wifi else "bt", step, p)
 
     def _set_phase_fields(self, prefix: str, step: FctStep,
                           p: dict) -> None:
@@ -1425,8 +1885,8 @@ class BuildFctSequencePanel(QWidget):
             send_default = bool(p.get("send") or step.command)
             widgets["send_enabled"].setChecked(
                 bool(p.get("send_enabled", send_default)))
-            widgets["send_text"].setText(
-                str(p.get("send", step.command) or ""))
+            widgets["send_text"].setText(_escape_control(
+                str(p.get("send", step.command) or "")))
             widgets["send_timeout"].setValue(
                 float(p.get("send_timeout", 4.0) or 0.0))
         if "capture_enabled" in widgets:
@@ -1455,7 +1915,7 @@ class BuildFctSequencePanel(QWidget):
             p["wait_timeout"] = float(widgets["wait_timeout"].value())
         if "send_enabled" in widgets:
             p["send_enabled"] = widgets["send_enabled"].isChecked()
-            p["send"] = widgets["send_text"].text()
+            p["send"] = _unescape_control(widgets["send_text"].text())
             p["send_timeout"] = float(widgets["send_timeout"].value())
         if "capture_enabled" in widgets:
             p["capture_enabled"] = widgets["capture_enabled"].isChecked()
@@ -1633,7 +2093,7 @@ class BuildFctSequencePanel(QWidget):
                 step.channel = self._channel_text()
                 p["wait_pattern"] = self.edit_msg_wait.text().strip()
                 p["wait_enabled"] = bool(p["wait_pattern"])
-                p["send"] = self.edit_msg_send.text()
+                p["send"] = _unescape_control(self.edit_msg_send.text())
                 p["send_enabled"] = True
             else:
                 step.channel = ""
@@ -1697,32 +2157,37 @@ class BuildFctSequencePanel(QWidget):
         elif template in (TEMPLATE_WIFI, TEMPLATE_BLUETOOTH):
             is_wifi = template == TEMPLATE_WIFI
             text = (self.edit_rf_wifi if is_wifi
-                    else self.edit_rf_bluetooth).text().strip()
-            if text:
-                try:
-                    rf = json.loads(text)
-                except ValueError:
-                    rf = None
-                if isinstance(rf, dict):
-                    p["fct_rf"] = rf
-            elif step.type == "iperf" and is_wifi:
-                p.setdefault("fct_wifi_iperf", {
-                    "tool": "iperf3", "server_ip": "",
-                    "min_mbps": 10.0, "duration": 10})
-            else:
-                p.setdefault("fct_rf", {})
-            p["tool_family"] = "wifi" if is_wifi else "bluetooth"
+                    else self.edit_rf_bluetooth).toPlainText().strip()
             if is_wifi and step.type == "iperf":
-                p.setdefault("fct_wifi_iperf", {
-                    "tool": "iperf3", "server_ip": "",
-                    "min_mbps": 10.0, "duration": 10})
+                defaults = {"tool": "iperf3", "server_ip": "",
+                            "min_mbps": 10.0, "duration": 10}
+                current = dict(p.get("fct_wifi_iperf") or defaults)
+                if text:
+                    try:
+                        parsed = json.loads(text)
+                    except ValueError:
+                        parsed = None
+                    if isinstance(parsed, dict):
+                        current.update(parsed)
+                p["fct_wifi_iperf"] = current
+                p.pop("fct_rf", None)
             else:
+                if text:
+                    try:
+                        rf = json.loads(text)
+                    except ValueError:
+                        rf = None
+                    if isinstance(rf, dict):
+                        p["fct_rf"] = rf
+                else:
+                    p.setdefault("fct_rf", {})
                 rf = dict(p.get("fct_rf") or {})
                 rf["mode"] = {"scan": "rssi_only", "ping": "full_stack",
                               "rssi": "rssi_only", "pair": "pair_connect",
                               "tone": "a2dp_sink"}.get(step.type,
                                                        "rssi_only")
                 p["fct_rf"] = rf
+            p["tool_family"] = "wifi" if is_wifi else "bluetooth"
             step.timeout_s = float(
                 (self.edit_wifi_timeout if is_wifi
                  else self.edit_bt_timeout).value())
