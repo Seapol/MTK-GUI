@@ -12,7 +12,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 04_test_workflow.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 05_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 06_instruments.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 07_station_equipment.md | 8adb55b | 2026-12-15 | 2026-12-15 | backfill |
+| 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 08_hardware_bom.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
 | 09_yaml_build.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
 | 10_console.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
@@ -54,7 +54,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 05_channel_allocation.png | 519f5ea | 2026-12-15 |
 | 06_yaml_design_input.png | 519f5ea | 2026-12-15 |
 | 07_apply_save_concept.png | 67c2d71 | 2026-12-10 |
-| 07_station_equipment.png | 519f5ea | 2026-12-15 |
+| 07_station_equipment.png | c62f25b | 2026-12-18 |
 | 07_yaml_parse_nets.png | 519f5ea | 2026-12-15 |
 | 10_overall_flow.png | c59feb4 | 2026-12-18 |
 | 11_power_rails.png | c62f25b | 2026-12-18 |
@@ -107,6 +107,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 06_instruments.md | 2026-12-18 | c62f25b | M261: verified the five instrument classes against drivers/ and equipment_page.py - DAQM908A wire mode is 1-wire (single-ended) as the dialog shows, the DAQ973A bench button is Measure Ω (1-wire SE), the resource map names the real AO Output / DIO Loopback buttons, the module blocks are read-only Hardware Info while the parameter set is saved with the mainframe, R-GND limits are optional, and the Real-mode rack refusal wording matches the Run gate; all eight images inspected and kept (labels already match) |
 | 06_instruments.md | 2026-12-18 | c62f25b | M261 fix: only the three reachable instrument windows (DAQ973A Mainframe, U2355A, N5747A) are presented as configuration entries; the DAQM908A / DAQM907A module captures are labelled as reference captures of the internal dialog class and not reachable from the Equipment page, and the text no longer claims their parameters are persisted (the station save carries only their specification fields) |
 | 07_station_equipment.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
+| 07_station_equipment.md | 2026-12-18 | c62f25b | M261: audited against station_config.py and the main_window startup - the file also carries the recomputed sections block and the optional sharepoint section, edits enter through the left-column Config buttons (diagram clicks are read-only), the action bar lists status + Auto Detect Host + Apply Save Station Config + Help, the project YAML does carry the instrument interface/address snapshot but no COM port or credential, the fixture type is station-owned, and the instrument probe is the manual Refresh / Self-Test All VISA query that only drives the LEDs; action-bar screenshot retaken with Auto Detect Host |
 | 08_hardware_bom.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 09_yaml_build.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 10_console.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
@@ -153,6 +154,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 06_yaml_design_input.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 07_apply_save_concept.png | 2026-12-10 | 67c2d71 | M203: Node 07 becomes the single release gate |
 | 07_station_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 07_station_equipment.png | 2026-12-18 | c62f25b | M261: retaken as the actual action bar at the bottom of the Equipment page - status area plus Auto Detect Host / Apply Save Station Config / Help (the previous capture was a whole-page shot without Auto Detect Host) |
 | 07_yaml_parse_nets.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 10_overall_flow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 10_overall_flow.png | 2026-12-18 | c59feb4 | M259: Overall Flow retaken showing Project File, stop policies and the read-only EN stage table |

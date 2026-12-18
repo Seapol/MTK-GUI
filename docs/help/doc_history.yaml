@@ -80,13 +80,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261 fix: only the three reachable instrument windows (DAQ973A Mainframe, U2355A, N5747A) are presented as configuration entries; the DAQM908A / DAQM907A module captures are labelled as reference captures of the internal dialog class and not reachable from the Equipment page, and the text no longer claims their parameters are persisted (the station save carries only their specification fields)'
   07_station_equipment.md:
-    code_ref: "8adb55b"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "8adb55b"
         summary: 'fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: audited against station_config.py and the main_window startup - the file also carries the recomputed sections block and the optional sharepoint section, edits enter through the left-column Config buttons (diagram clicks are read-only), the action bar lists status + Auto Detect Host + Apply Save Station Config + Help, the project YAML does carry the instrument interface/address snapshot but no COM port or credential, the fixture type is station-owned, and the instrument probe is the manual Refresh / Self-Test All VISA query that only drives the LEDs; action-bar screenshot retaken with Auto Detect Host'
   08_hardware_bom.md:
     code_ref: "636d29d"
     updated: 2026-12-15
@@ -382,12 +385,15 @@ images:
         code_ref: "67c2d71"
         summary: 'M203: Node 07 becomes the single release gate'
   07_station_equipment.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: retaken as the actual action bar at the bottom of the Equipment page - status area plus Auto Detect Host / Apply Save Station Config / Help (the previous capture was a whole-page shot without Auto Detect Host)'
   07_yaml_parse_nets.png:
     code_ref: "519f5ea"
     captured: 2026-12-15

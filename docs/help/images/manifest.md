@@ -67,7 +67,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 6. Instruments | DAQ973A.webp | product photo |
 | 6. Instruments | DAQM907A.webp | product photo |
 | 6. Instruments | DAQM908A.png | product photo |
-| 7. Station Equipment | 07_station_equipment.png | station save / identify / help bar |
+| 7. Station Equipment | 07_station_equipment.png | Equipment page action bar: page status area, Auto Detect Host, Apply Save Station Config and Help |
 | 9. Yaml Build Page | 04_yaml_build.png | Yaml Build page, seven-node flow |
 | 9. Yaml Build Page | 05_channel_allocation.png | Channel Allocation card |
 | 9. Yaml Build Page | 06_yaml_design_input.png | node 01 Design Input panel |
