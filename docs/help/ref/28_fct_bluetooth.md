@@ -15,7 +15,8 @@ the host adapter.
 
 **Fields**
 
-The RF configuration, the timeout and the retries.
+The RF configuration JSON (mode, expected name / address, RSSI floor)
+and the row timeout.
 
 **Pass / Fail / Error**
 
@@ -36,13 +37,13 @@ missing-adapter error.
 
 **What it does**
 
-Pair, trust and connect the DUT's Bluetooth controller to the host
-adapter.
+Connect the DUT's Bluetooth controller to the host adapter and verify
+the link.
 
 **Fields**
 
-The RF configuration (for example the host address), the timeout and
-the retries.
+The RF configuration JSON (expected name / address) and the row
+timeout.
 
 **Pass / Fail / Error**
 
@@ -66,17 +67,22 @@ Drive a Bluetooth audio tone through the DUT and judge the audio path.
 
 **Fields**
 
-The RF configuration, the timeout and the retries.
+The RF configuration JSON (mode, expected name / address, RSSI floor)
+and the row timeout.
 
 **Pass / Fail / Error**
 
-A tone that comes through is a PASS. A tone that does not is a FAIL —
-the DUT's audio path is faulty. A host Bluetooth adapter that is missing
-is an ERROR on the platform side.
+The row connects the DUT, switches the host audio path and plays the
+configured tone segment. A playback that the host actually performed is
+a PASS; a tone command that fails, or a DUT that never connected, is a
+FAIL. MTK does not listen to the tone: a "heard it" answer belongs to a
+separate `Message Yes / No (Console)` row. A host Bluetooth adapter
+that is missing is an ERROR on the platform side.
 
 **Failure you will actually see**
 
-The row reports the audio failure, or the missing-adapter error.
+The row reports the connection failure or the failed tone playback, or
+the missing-adapter error.
 
 **See also**
 

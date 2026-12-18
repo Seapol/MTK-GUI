@@ -326,13 +326,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: route value corrected to host_hotspot (WIFI_PATH_HOST), the stale retries field dropped from all three rows (RF JSON + row timeout instead), and the iperf3 bundle / PlatformBackendMissing ERROR paths re-verified against fct_exec and the Windows spec'
   ref/28_fct_bluetooth.md:
-    code_ref: "9adb6dd"
-    updated: 2026-12-05
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-05
         code_ref: "9adb6dd"
         summary: 'M189 A: document all 32 step types and register the ref chapters'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: stale retries field dropped (RF JSON + row timeout), pair restated as connect + verify, and the tone row corrected - the host judges the playback it performed (tone_played), not audibility; a heard-it answer belongs to a separate Message Yes / No (Console) row'
   steps/01_design_input.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
