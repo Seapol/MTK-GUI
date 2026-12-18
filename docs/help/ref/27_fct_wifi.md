@@ -2,8 +2,8 @@
 
 The `Wifi` category runs radio checks through the DUT's Wi-Fi interface.
 The route is a plan decision: `router` (DUT station ↔ router AP ↔ host
-on wired Ethernet) or `host_ap` (the host wireless adapter running as an
-AP). A plan states the route explicitly; it is only portable to a
+on wired Ethernet) or `host_hotspot` (the host wireless adapter running
+as an AP). A plan states the route explicitly; it is only portable to a
 station that declares that capability.
 
 ## Wifi
@@ -17,8 +17,8 @@ and their signal strength.
 
 **Fields**
 
-The RF configuration (for example the expected SSID), the timeout and
-the retries.
+The RF configuration JSON (mode, targets, expected SSID / RSSI floor)
+and the row timeout.
 
 **Pass / Fail / Error**
 
@@ -44,7 +44,7 @@ or DUT to host — and judge the reachability.
 
 **Fields**
 
-The RF configuration naming the target, the timeout and the retries.
+The RF configuration JSON naming the target and the row timeout.
 
 **Pass / Fail / Error**
 
@@ -71,8 +71,8 @@ measured rate to the plan's expectation.
 
 **Fields**
 
-The RF configuration (server address, duration), the timeout and the
-retries. The host runs the iperf3 server.
+The RF configuration JSON (server address, duration) and the row
+timeout. The host runs the iperf3 server.
 
 The host binary ships inside the bundle: the Windows spec copies
 `tools\iperf3` into the package

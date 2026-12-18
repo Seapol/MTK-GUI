@@ -315,13 +315,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: flash launch failure corrected from ERROR to FAIL (flash GUI launch failed / Flash Tool Path is not configured), the slot named as stored step data edited in the source plan, and the test row corrected - it does not launch a tool, it only asks the operator for the Yes / No verdict'
   ref/27_fct_wifi.md:
-    code_ref: "216dd74"
-    updated: 2026-12-14
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-14
         code_ref: "216dd74"
         summary: 'M250: user guide drift fixes, node-page screenshots, image manifest rewritten'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: route value corrected to host_hotspot (WIFI_PATH_HOST), the stale retries field dropped from all three rows (RF JSON + row timeout instead), and the iperf3 bundle / PlatformBackendMissing ERROR paths re-verified against fct_exec and the Windows spec'
   ref/28_fct_bluetooth.md:
     code_ref: "9adb6dd"
     updated: 2026-12-05
