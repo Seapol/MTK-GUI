@@ -53,7 +53,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 04_yaml_build.png | c59feb4 | 2026-12-18 |
 | 05_channel_allocation.png | 519f5ea | 2026-12-15 |
 | 06_yaml_design_input.png | c62f25b | 2026-12-19 |
-| 07_apply_save_concept.png | 67c2d71 | 2026-12-10 |
+| 07_apply_save_concept.png | c62f25b | 2026-12-19 |
 | 07_station_equipment.png | c62f25b | 2026-12-19 |
 | 07_yaml_parse_nets.png | c62f25b | 2026-12-19 |
 | 10_overall_flow.png | c59feb4 | 2026-12-18 |
@@ -83,11 +83,11 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | DAQ973A.webp | c62f25b | 2026-12-18 |
 | DAQM907A.webp | c62f25b | 2026-12-18 |
 | DAQM908A.png | c62f25b | 2026-12-18 |
-| steps_03_firmware.png | 519f5ea | 2026-12-15 |
+| steps_03_firmware.png | c62f25b | 2026-12-19 |
 | steps_04_station_resource.png | c62f25b | 2026-12-19 |
-| steps_05_build_ict.png | 519f5ea | 2026-12-15 |
+| steps_05_build_ict.png | c62f25b | 2026-12-19 |
 | steps_06_build_fct.png | c62f25b | 2026-12-19 |
-| steps_07_apply_save.png | 519f5ea | 2026-12-15 |
+| steps_07_apply_save.png | c62f25b | 2026-12-19 |
 
 ## Chapter history
 
@@ -189,6 +189,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 06_yaml_design_input.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 06_yaml_design_input.png | 2026-12-19 | c62f25b | M261: retaken as the full 1200 x 1000 node-01 panel of the shipped 96624 plan - all three routes, the six FCT test types and the imported file lines are visible instead of the clipped block-dialog crop |
 | 07_apply_save_concept.png | 2026-12-10 | 67c2d71 | M203: Node 07 becomes the single release gate |
+| 07_apply_save_concept.png | 2026-12-19 | c62f25b | M261: drawn diagram inspected against c62f25b - the three states (EMPTY / UNRELEASED / RELEASED), the 01-02 confirmation desk, the six Build steps, the archive / exports and MTK ICT outputs, the Go to Test Workflow hand-off and the failure rails still match; image kept unchanged |
 | 07_station_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 07_station_equipment.png | 2026-12-18 | c62f25b | M261: retaken as the actual action bar at the bottom of the Equipment page - status area plus Auto Detect Host / Apply Save Station Config / Help (the previous capture was a whole-page shot without Auto Detect Host) |
 | 07_station_equipment.png | 2026-12-19 | c62f25b | M261 fix: retaken as the 2400 x 950 whole Equipment page after a real Apply Save Station Config press - the status line shows Saved: Station_Equipment_config.yaml, with the Hardware Configuration column and the rack diagram as context |
@@ -243,12 +244,15 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | DAQM908A.png | 2026-10-14 | 75278911 | feat: FCT message dialogs, console hardening, unified v1.0.0.0 |
 | DAQM908A.png | 2026-12-18 | c62f25b | M261: datasheet product photo inspected with the instrument chapter - still the correct DAQM908A module; kept unchanged |
 | steps_03_firmware.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_03_firmware.png | 2026-12-19 | c62f25b | M261: inspected against c62f25b - the compact node 03 editor still shows Terminal / Run as admin / Show terminal, CLI idle timeout 60 s, Working dir + Browse, Command + Snippets..., Pass SUCCESSFUL / Fail ERROR, the Flash GUI tab, the operator message and Reset / Add to list / Test this step / View log; image kept unchanged |
 | steps_04_station_resource.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | steps_04_station_resource.png | 2026-12-19 | c62f25b | M261: retaken with the shipped 96624 plan and a sanitised STN-DEMO-01 / demo-station file - 82 power nets, 20 clocks, 12 rails and the genuine required-resources strip for the 80-point demo rack |
 | steps_05_build_ict.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_05_build_ict.png | 2026-12-19 | c62f25b | M261: inspected against the v2 node 05 panel - Add test / Delete step / Move Up / Move Down / Reset to generated order, the # / Step / Type / Net / TP / Limits / Instrument / Timeout / Not tested columns and the fresh skeleton blocks still match; no Import Nets / Clear Sequence / Nominal / Review appears; image kept unchanged |
 | steps_06_build_fct.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | steps_06_build_fct.png | 2026-12-19 | c62f25b | M261: retaken from the shipped FRDM-IMX93 FCT plan - 43 rows, the current button bar with no Advanced... button, the six-column table and the Run variables / keyword tables |
 | steps_07_apply_save.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_07_apply_save.png | 2026-12-19 | c62f25b | M261: inspected against the current node 07 panel - UPSTREAM VALIDATION, scope FCT only, four NOT LOCKED + two SKIPPED, the release preview, Release revision 1.3.1, Release file, MTK ICT sheet and the UNRELEASED state with four findings still match; image kept unchanged |
 
 ## Changelog (code commit -> chapters)
 

@@ -483,12 +483,16 @@ images:
         code_ref: "c62f25b"
         summary: 'M261: retaken as the full 1200 x 1000 node-01 panel of the shipped 96624 plan - all three routes, the six FCT test types and the imported file lines are visible instead of the clipped block-dialog crop'
   07_apply_save_concept.png:
-    code_ref: "67c2d71"
-    captured: 2026-12-10
+  07_apply_save_concept.png:
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-12-10
         code_ref: "67c2d71"
         summary: 'M203: Node 07 becomes the single release gate'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: drawn diagram inspected against c62f25b - the three states (EMPTY / UNRELEASED / RELEASED), the 01-02 confirmation desk, the six Build steps, the archive / exports and MTK ICT outputs, the Go to Test Workflow hand-off and the failure rails still match; image kept unchanged'
   07_station_equipment.png:
     code_ref: "c62f25b"
     captured: 2026-12-19
@@ -765,12 +769,15 @@ images:
         code_ref: "c62f25b"
         summary: 'M261: datasheet product photo inspected with the instrument chapter - still the correct DAQM908A module; kept unchanged'
   steps_03_firmware.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against c62f25b - the compact node 03 editor still shows Terminal / Run as admin / Show terminal, CLI idle timeout 60 s, Working dir + Browse, Command + Snippets..., Pass SUCCESSFUL / Fail ERROR, the Flash GUI tab, the operator message and Reset / Add to list / Test this step / View log; image kept unchanged'
   steps_04_station_resource.png:
     code_ref: "c62f25b"
     captured: 2026-12-19
@@ -782,12 +789,15 @@ images:
         code_ref: "c62f25b"
         summary: 'M261: retaken with the shipped 96624 plan and a sanitised STN-DEMO-01 / demo-station file - 82 power nets, 20 clocks, 12 rails and the genuine required-resources strip for the 80-point demo rack'
   steps_05_build_ict.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against the v2 node 05 panel - Add test / Delete step / Move Up / Move Down / Reset to generated order, the # / Step / Type / Net / TP / Limits / Instrument / Timeout / Not tested columns and the fresh skeleton blocks still match; no Import Nets / Clear Sequence / Nominal / Review appears; image kept unchanged'
   steps_06_build_fct.png:
     code_ref: "c62f25b"
     captured: 2026-12-19
@@ -799,12 +809,15 @@ images:
         code_ref: "c62f25b"
         summary: 'M261: retaken from the shipped FRDM-IMX93 FCT plan - 43 rows, the current button bar with no Advanced... button, the six-column table and the Run variables / keyword tables'
   steps_07_apply_save.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against the current node 07 panel - UPSTREAM VALIDATION, scope FCT only, four NOT LOCKED + two SKIPPED, the release preview, Release revision 1.3.1, Release file, MTK ICT sheet and the UNRELEASED state with four findings still match; image kept unchanged'
 changelog:
   - hash: "ac37eff"
     date: 2026-12-06
