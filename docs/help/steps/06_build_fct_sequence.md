@@ -2,11 +2,12 @@
 
 > Node 06 of the seven-node [Yaml Build](../09_yaml_build.md) wizard. Previous: [05 Build ICT Test Sequence](05_build_ict_sequence.md). Next: [07 Apply & Save](07_apply_save.md).
 
-Node 06 authors the FCT sequence that runs after the FAT firmware flash
-and before the OOBE firmware flash:
+Node 06 authors the FCT sequence. Firmware rows imported from node 03 run
+wherever they are placed in the table; a project that ships pre-flashed
+(the shipped FRDM-IMX93 plan) simply carries no flash row:
 
 ```text
-ICT → FAT firmware flash → FCT body → OOBE firmware flash
+ICT test sequence → FCT sequence (firmware rows optional) → report
 ```
 
 ![Node 06 panel - sequence table, selected step form, Run variables and keyword tables](images/steps_06_build_fct.png)
@@ -59,9 +60,11 @@ step, including fields that have no dedicated widget.
    firmware row keeps an item snapshot; the source of truth stays on
    Node 03, so editing Node 03 and importing again refreshes the
    snapshot.
-3. `Import from Console capture` appends the console-annotation drafts.
+3. `Import from Console capture` appends or inserts the console-annotation
+   drafts.
 4. `Delete`, `Duplicate`, `Move up` and `Move down` operate on the
-   selected row. `Advanced…` opens the detailed editor.
+   selected row. The `Step data (read-only, all fields)` checkbox under the
+   editor shows the complete stored step, including fields without a widget.
 A firmware row's name comes from Node 03. Duplicate firmware names are
 allowed because the firmware item id is the identity. Duplicate
 non-firmware step names are refused.

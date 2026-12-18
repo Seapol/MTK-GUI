@@ -39,7 +39,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/03_firmware_config.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/04_station_resource.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/05_build_ict_sequence.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| steps/06_build_fct_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/06_build_fct_sequence.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/07_apply_save.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | version_history.md | 7799072 | 2026-12-15 | 2026-12-15 | backfill |
 
@@ -86,7 +86,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps_03_firmware.png | 519f5ea | 2026-12-15 |
 | steps_04_station_resource.png | c62f25b | 2026-12-19 |
 | steps_05_build_ict.png | 519f5ea | 2026-12-15 |
-| steps_06_build_fct.png | 519f5ea | 2026-12-15 |
+| steps_06_build_fct.png | c62f25b | 2026-12-19 |
 | steps_07_apply_save.png | 519f5ea | 2026-12-15 |
 
 ## Chapter history
@@ -158,6 +158,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/05_build_ict_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/05_build_ict_sequence.md | 2026-12-19 | c62f25b | M261: rewrote to the current v2 panel - no Import Nets or Clear Sequence, the real block names and columns (# / Step / Type / Net / TP / Limits / Instrument / Timeout / Not tested), inline timeout and skip, block-local moves, frame rows that cannot be deleted, generated prompt rows, the full validate_sequence message set, and the kHz note for the clock editor |
 | steps/06_build_fct_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/06_build_fct_sequence.md | 2026-12-19 | c62f25b | M261: audited against the current node 06 panel - dropped the non-existent Advanced... button, flow restated as ICT sequence -> FCT sequence (firmware rows optional) -> report, Step data (read-only, all fields), Import from Console capture append/insert, six-column table, 27 FCT atoms, eight editor templates, the 24-token Run variables table and the full validate message set |
 | steps/07_apply_save.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | version_history.md | 2026-12-15 | 7799072 | M253a: screenshot run skips the Virtual notice under MTKGUI_NO_MODAL_NOTICE=1; manifest documents the Windows capture set; static guard that every help_entry topic and node topic resolves |
 
@@ -235,6 +236,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps_04_station_resource.png | 2026-12-19 | c62f25b | M261: retaken with the shipped 96624 plan and a sanitised STN-DEMO-01 / demo-station file - 82 power nets, 20 clocks, 12 rails and the genuine required-resources strip for the 80-point demo rack |
 | steps_05_build_ict.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | steps_06_build_fct.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_06_build_fct.png | 2026-12-19 | c62f25b | M261: retaken from the shipped FRDM-IMX93 FCT plan - 43 rows, the current button bar with no Advanced... button, the six-column table and the Run variables / keyword tables |
 | steps_07_apply_save.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 
 ## Changelog (code commit -> chapters)

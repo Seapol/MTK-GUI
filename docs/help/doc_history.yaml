@@ -365,13 +365,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: rewrote to the current v2 panel - no Import Nets or Clear Sequence, the real block names and columns (# / Step / Type / Net / TP / Limits / Instrument / Timeout / Not tested), inline timeout and skip, block-local moves, frame rows that cannot be deleted, generated prompt rows, the full validate_sequence message set, and the kHz note for the clock editor'
   steps/06_build_fct_sequence.md:
-    code_ref: "4b2f859"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "4b2f859"
         summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: audited against the current node 06 panel - dropped the non-existent Advanced... button, flow restated as ICT sequence -> FCT sequence (firmware rows optional) -> report, Step data (read-only, all fields), Import from Console capture append/insert, six-column table, 27 FCT atoms, eight editor templates, the 24-token Run variables table and the full validate message set'
   steps/07_apply_save.md:
     code_ref: "4b2f859"
     updated: 2026-12-15
@@ -753,12 +756,15 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   steps_06_build_fct.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: retaken from the shipped FRDM-IMX93 FCT plan - 43 rows, the current button bar with no Advanced... button, the six-column table and the Run variables / keyword tables'
   steps_07_apply_save.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
