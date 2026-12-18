@@ -16,20 +16,20 @@ hardware.
 
 **Fields**
 
-Role (`Supervisor` / `Operator`), mode (`Virtual` / `Real`), and the
-ATE / Manual fixture switch on the login form.
+Account (`Supervisor` / `Operator`), Password, and Mode
+(`Real` / `Virtual`). The fixture type (`ATE` / `Manual`) is **not** a
+login field: it is station-owned and set on the Equipment tab.
 
 **Pass / Fail / Error**
 
-A successful sign-in opens the main window with the selected role and
+A successful sign-in opens the main window with the selected account and
 mode. A rejected sign-in is a platform ERROR (wrong password or an
 account problem) — the DUT is not involved.
 
 **Failure you will actually see**
 
-The login form stays open with the reason, or the main window opens with
-the Equipment page read-only because the station file could not be
-loaded.
+A `Login Failed` box with `Wrong supervisor password.`; the password
+field is reselected and the dialog stays open.
 
 **See also**
 
@@ -100,18 +100,24 @@ really provides.
 
 **Fields**
 
-`Check availability` (per-instrument `*IDN?` and connection state) and
-`Acquire configuration from Station` in the node 04 header.
+`Check availability` in the node 04 `INSTRUMENTS` block (one read-only
+status line for the enabled instruments) and `Refresh from Station` in
+the node 04 header.
 
 **Pass / Fail / Error**
 
-A passing acquire shows the green match strip. An instrument that does
-not answer is shown as offline (platform ERROR), never silently dropped.
+`Refresh from Station` re-reads the station file and repaints the match
+strip (fixture type, rail / clock counts, instrument capacity) plus the
+red requirements strip when the rack cannot meet the plan. A passing
+`Check availability` lists every enabled instrument as available; in
+Virtual mode every instrument answers available. The check is advisory:
+it does not enter `validate()` and does not block `Lock & Next`.
 
 **Failure you will actually see**
 
-`no reply · last try <time>` on an instrument row, and a red strip under
-the match strip listing the missing items.
+An instrument that does not answer is listed as offline in the
+`Check availability` line, and the red strip names every requirement
+the rack cannot meet.
 
 **See also**
 
@@ -127,23 +133,27 @@ once, then adjust limits, nominal, timeout, order and Not test as needed.
 
 **Fields**
 
-Node 05 rows: nominal, limits (min / max), timeout and `Not test` per
-row. The test point and instrument channel are read-only from node 04.
-Control rows may be deleted or moved between blocks; measurement rows stay
-in `OHM`, `DCV` or `CLK`.
+Node 05 rows: `Timeout` and `Not tested` are edited inline; per-type
+limits are edited in the row editor (`Min / Max (ohm)`, `Expected / Min /
+Max (V)`, `Expected (Hz) / ppm / Min / Max (Hz)`). The test point and
+instrument channel are read-only from node 04. Frame rows (`Init
+Instruments`, the power-on / power-off, `Reset Instruments`) cannot be
+deleted, and moves are block-local.
 
 **Pass / Fail / Error**
 
 A measured value inside its range is a PASS; outside is a FAIL (the
 board under test is faulty). A missing instrument or channel is an
-ERROR on the platform side. A skipped row is reported as SKIPPED.
+ERROR on the platform side. A `Not tested` row is published disabled
+and reports IGNORE - it never claims a PASS.
 
 **Failure you will actually see**
 
-`Import Nets` is grey when the table is not empty or node 04 has no
-power net. `Lock & Next` is blocked when every row is marked `Not test`
-and no executable step remains. A missing measurement row requires
-`Clear Sequence`, then `Import Nets`.
+`Delete step` refuses a frame row. `Lock & Next` is blocked when every
+row is `Not tested`, a `R-GND` row sits after the power-on, a
+`Power Voltage` / `Clock Hz` row sits before it, or a required block
+has no row. `Reset to generated order` brings the node-04 rows back
+and discards limits, timeouts, skips and order.
 
 **See also**
 
@@ -159,19 +169,24 @@ own reply.
 
 **Fields**
 
-Node 06 rows: `Name`, `Type`, `Channel`, `Command`, `Expect pass`,
-`Expect fail`, `On fail`, `Timeout`, `Retries`.
+Node 06 table: `#`, `Step`, `Type`, `Channel`, `Stop on fail`, `Not
+test`. Everything else lives in the selected-step editor: command /
+pattern, per-stage timeouts, RF JSON, transfer paths, operator prompt,
+and the read-only `Run variables` table.
 
 **Pass / Fail / Error**
 
-A console row passes when the expected keyword arrives; a reply without
-it is a FAIL, no reply at all is an ERROR. Message dialogs follow the
-Go/Stop and Yes/No verdict rules.
+A console row passes when the expected keyword arrives inside its
+capture timeout; unwanted evidence (`Expect fail`) is a FAIL, and a
+Wait / Send / Capture timeout is a FAIL. Message dialogs follow the
+Go / Stop and Yes / No verdict rules. A `Not test` row is published
+disabled and reports IGNORE.
 
 **Failure you will actually see**
 
-The node refuses to lock for a row without a judge, a duplicate name or
-an unknown dependency.
+The node refuses to lock for a Capture row without a judge, a duplicate
+non-firmware name, a missing console channel, or a `{{name}}` token that
+is not in `Run variables`.
 
 **See also**
 
@@ -186,20 +201,21 @@ four-sheet MTK ICT workbook for review.
 
 **Fields**
 
-The `Release revision`, the `Target file:` path, and the `YAML → MTK Excel`
-button. The footer button on this node reads `Release` (`Re-release` once a
-release exists) - it is not one of the 01-06 lock buttons.
+The `Release revision`, the `Release file:` path, and the
+`YAML → MTK Excel` button. The footer button on this node reads
+`Release` (`Re-release` once a release exists) - it is not one of the
+01-06 lock buttons.
 
 **Pass / Fail / Error**
 
-The `Release` button validates, writes atomically and reloads on success. A failed
-write keeps the node open with the reason (platform ERROR) — nothing is
-half-written.
+The `Release` button validates, writes atomically, archives and reloads
+on success. A failed write keeps the node open with the reason (platform
+ERROR) — nothing is half-written.
 
 **Failure you will actually see**
 
 `Validation: <n> error(s)` with the findings listed, or
-`Apply failed: <reason>`.
+`Writing <name>: <reason>` / `Loading <name> back: <reason>`.
 
 **See also**
 
@@ -241,7 +257,9 @@ hand before or during a run.
 
 **Fields**
 
-The channel row `Port` / `Host`, `Baud` / `Port` / `User`, then `Open`.
+The channel row `Port` / `Host`, the serial / SSH parameters configured
+under Equipment > Host PC (`Baud`, `DUT Host`, `Port`, `Username`), then
+`Open`.
 
 **Pass / Fail / Error**
 
@@ -319,7 +337,7 @@ timestamped stream.
 **Fields**
 
 The Event Log panel at the bottom of the main window and its right-click
-`Copy` / `Clear` / `Save as` menu.
+`Copy` / `Clear` / `Save as…` menu.
 
 **Pass / Fail / Error**
 

@@ -238,13 +238,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against the current dialog and uploader - the two-level status / Advanced UI, the project local_folder source, the station sharepoint section and Save to station config, the browser-session import fallback, the current 401/403 wording, the 30 s driver and outbox retry, the sanitised destination, the archived sign-in placeholder, and current example counts in the end-of-day record'
   ref/20_standard_operations.md:
-    code_ref: "52288bb"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "52288bb"
         summary: 'M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing)'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: audited every procedure against the current UI - login has no fixture switch, node 04 uses Check availability / Refresh from Station (no no-reply row text), OP-05 rewritten to the v2 ICT table (no Import Nets / Clear Sequence, Not tested = IGNORE, frame rows undeletable, block-local moves), OP-06 rewritten to the six-column FCT table and its editors, OP-07 Target file -> Release file and the real Writing / Loading messages, OP-09 serial parameters live under Equipment > Host PC, OP-12 Save as...'
   ref/21_ict_step_types.md:
     code_ref: "e3a3e35"
     updated: 2026-12-10
