@@ -26,7 +26,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 18_windows_deployment.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 19_sharepoint_and_bitbucket.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/20_standard_operations.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/21_ict_step_types.md | e3a3e35 | 2026-12-10 | 2026-12-10 | backfill |
+| ref/21_ict_step_types.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/22_fct_operation.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
 | ref/23_fct_console.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
 | ref/24_fct_message.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
@@ -141,6 +141,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/20_standard_operations.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | ref/20_standard_operations.md | 2026-12-19 | c62f25b | M261: audited every procedure against the current UI - login has no fixture switch, node 04 uses Check availability / Refresh from Station (no no-reply row text), OP-05 rewritten to the v2 ICT table (no Import Nets / Clear Sequence, Not tested = IGNORE, frame rows undeletable, block-local moves), OP-06 rewritten to the six-column FCT table and its editors, OP-07 Target file -> Release file and the real Writing / Loading messages, OP-09 serial parameters live under Equipment > Host PC, OP-12 Save as... |
 | ref/21_ict_step_types.md | 2026-12-10 | e3a3e35 | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| ref/21_ict_step_types.md | 2026-12-19 | c62f25b | M261: rewritten to the current v2 vocabulary - three test kinds (R-GND / Power Voltage / Clock Hz) with their row-editor fields and defaults, the six operation sub-types, the four neutral kinds, the six blocks and their order rules, and the DONE / PASS / FAIL / ERROR verdicts with Ignore at run time |
 | ref/22_fct_operation.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | ref/23_fct_console.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | ref/24_fct_message.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |

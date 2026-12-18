@@ -249,13 +249,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited every procedure against the current UI - login has no fixture switch, node 04 uses Check availability / Refresh from Station (no no-reply row text), OP-05 rewritten to the v2 ICT table (no Import Nets / Clear Sequence, Not tested = IGNORE, frame rows undeletable, block-local moves), OP-06 rewritten to the six-column FCT table and its editors, OP-07 Target file -> Release file and the real Writing / Loading messages, OP-09 serial parameters live under Equipment > Host PC, OP-12 Save as...'
   ref/21_ict_step_types.md:
-    code_ref: "e3a3e35"
-    updated: 2026-12-10
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-10
         code_ref: "e3a3e35"
         summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: rewritten to the current v2 vocabulary - three test kinds (R-GND / Power Voltage / Clock Hz) with their row-editor fields and defaults, the six operation sub-types, the four neutral kinds, the six blocks and their order rules, and the DONE / PASS / FAIL / ERROR verdicts with Ignore at run time'
   ref/22_fct_operation.md:
     code_ref: "9adb6dd"
     updated: 2026-12-05
