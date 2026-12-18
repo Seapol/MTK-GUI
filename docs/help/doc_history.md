@@ -13,7 +13,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 05_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 06_instruments.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 08_hardware_bom.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 08_hardware_bom.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 09_yaml_build.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
 | 10_console.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
 | 11_reports_logs.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
@@ -109,6 +109,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 07_station_equipment.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 07_station_equipment.md | 2026-12-18 | c62f25b | M261: audited against station_config.py and the main_window startup - the file also carries the recomputed sections block and the optional sharepoint section, edits enter through the left-column Config buttons (diagram clicks are read-only), the action bar lists status + Auto Detect Host + Apply Save Station Config + Help, the project YAML does carry the instrument interface/address snapshot but no COM port or credential, the fixture type is station-owned, and the instrument probe is the manual Refresh / Self-Test All VISA query that only drives the LEDs; action-bar screenshot retaken with Auto Detect Host |
 | 08_hardware_bom.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 08_hardware_bom.md | 2026-12-18 | c62f25b | M261: verified quantities and capacities against the equipment config and station capability derivation - 80 voltage and resistance points (CH101-CH240), fixture probe board 80 pinholes (not 128), peripherals named like the Test Peripherals table, FCT rows named after the current type labels (Wi-Fi scan, ping, iPerf; Bluetooth RSSI, pair, tone; Console Serial and Console SSH; Firmware Flash), and the host software list limited to what the package actually ships (iperf3) |
 | 09_yaml_build.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 10_console.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 11_reports_logs.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
