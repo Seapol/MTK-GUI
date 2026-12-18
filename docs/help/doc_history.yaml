@@ -1,0 +1,579 @@
+schema: 1
+thresholds:
+  warn_commits: 5
+  stale_commits: 10
+  warn_days: 7
+  stale_days: 14
+code_paths:
+  - mtkgui
+chapters:
+  01_overview.md:
+    code_ref: "ca7e722"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "ca7e722"
+        summary: 'M252: rewrite chapters 1-7 as task-first pages'
+  02_getting_started.md:
+    code_ref: "ca7e722"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "ca7e722"
+        summary: 'M252: rewrite chapters 1-7 as task-first pages'
+  03_menus.md:
+    code_ref: "44f68c6"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "44f68c6"
+        summary: 'M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9'
+  04_test_workflow.md:
+    code_ref: "636d29d"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "636d29d"
+        summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+  05_equipment.md:
+    code_ref: "ca7e722"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "ca7e722"
+        summary: 'M252: rewrite chapters 1-7 as task-first pages'
+  06_instruments.md:
+    code_ref: "4b2f859"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4b2f859"
+        summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+  07_station_equipment.md:
+    code_ref: "8adb55b"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "8adb55b"
+        summary: 'fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence'
+  08_hardware_bom.md:
+    code_ref: "636d29d"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "636d29d"
+        summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+  09_yaml_build.md:
+    code_ref: "44f68c6"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "44f68c6"
+        summary: 'M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9'
+  10_console.md:
+    code_ref: "636d29d"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "636d29d"
+        summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+  11_reports_logs.md:
+    code_ref: "44f68c6"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "44f68c6"
+        summary: 'M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9'
+  12_audit_security.md:
+    code_ref: "636d29d"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "636d29d"
+        summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+  13_case_editor_config.md:
+    code_ref: "636d29d"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "636d29d"
+        summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+  14_faq.md:
+    code_ref: "44f68c6"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "44f68c6"
+        summary: 'M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9'
+  15_example_ict.md:
+    code_ref: "52288bb"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "52288bb"
+        summary: 'M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing)'
+  16_example_fct.md:
+    code_ref: "4555d9f"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4555d9f"
+        summary: 'docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised'
+  17_tips_and_troubleshooting.md:
+    code_ref: "8adb55b"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "8adb55b"
+        summary: 'fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence'
+  18_windows_deployment.md:
+    code_ref: "52288bb"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "52288bb"
+        summary: 'M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing)'
+  19_sharepoint_and_bitbucket.md:
+    code_ref: "9c28d97"
+    updated: 2026-12-17
+    basis: backfill
+    history:
+      - date: 2026-12-17
+        code_ref: "9c28d97"
+        summary: 'M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request'
+  ref/20_standard_operations.md:
+    code_ref: "52288bb"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "52288bb"
+        summary: 'M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing)'
+  ref/21_ict_step_types.md:
+    code_ref: "e3a3e35"
+    updated: 2026-12-10
+    basis: backfill
+    history:
+      - date: 2026-12-10
+        code_ref: "e3a3e35"
+        summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
+  ref/22_fct_operation.md:
+    code_ref: "9adb6dd"
+    updated: 2026-12-05
+    basis: backfill
+    history:
+      - date: 2026-12-05
+        code_ref: "9adb6dd"
+        summary: 'M189 A: document all 32 step types and register the ref chapters'
+  ref/23_fct_console.md:
+    code_ref: "9adb6dd"
+    updated: 2026-12-05
+    basis: backfill
+    history:
+      - date: 2026-12-05
+        code_ref: "9adb6dd"
+        summary: 'M189 A: document all 32 step types and register the ref chapters'
+  ref/24_fct_message.md:
+    code_ref: "9adb6dd"
+    updated: 2026-12-05
+    basis: backfill
+    history:
+      - date: 2026-12-05
+        code_ref: "9adb6dd"
+        summary: 'M189 A: document all 32 step types and register the ref chapters'
+  ref/25_fct_transfer.md:
+    code_ref: "9e37320"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "9e37320"
+        summary: 'M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence'
+  ref/26_fct_external_gui.md:
+    code_ref: "216dd74"
+    updated: 2026-12-14
+    basis: backfill
+    history:
+      - date: 2026-12-14
+        code_ref: "216dd74"
+        summary: 'M250: user guide drift fixes, node-page screenshots, image manifest rewritten'
+  ref/27_fct_wifi.md:
+    code_ref: "216dd74"
+    updated: 2026-12-14
+    basis: backfill
+    history:
+      - date: 2026-12-14
+        code_ref: "216dd74"
+        summary: 'M250: user guide drift fixes, node-page screenshots, image manifest rewritten'
+  ref/28_fct_bluetooth.md:
+    code_ref: "9adb6dd"
+    updated: 2026-12-05
+    basis: backfill
+    history:
+      - date: 2026-12-05
+        code_ref: "9adb6dd"
+        summary: 'M189 A: document all 32 step types and register the ref chapters'
+  steps/01_design_input.md:
+    code_ref: "4b2f859"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4b2f859"
+        summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+  steps/02_parse_nets.md:
+    code_ref: "4b2f859"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4b2f859"
+        summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+  steps/03_firmware_config.md:
+    code_ref: "4b2f859"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4b2f859"
+        summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+  steps/04_station_resource.md:
+    code_ref: "4b2f859"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4b2f859"
+        summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+  steps/05_build_ict_sequence.md:
+    code_ref: "4b2f859"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4b2f859"
+        summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+  steps/06_build_fct_sequence.md:
+    code_ref: "4b2f859"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4b2f859"
+        summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+  steps/07_apply_save.md:
+    code_ref: "4b2f859"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "4b2f859"
+        summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+  version_history.md:
+    code_ref: "7799072"
+    updated: 2026-12-15
+    basis: backfill
+    history:
+      - date: 2026-12-15
+        code_ref: "7799072"
+        summary: 'M253a: screenshot run skips the Virtual notice under MTKGUI_NO_MODAL_NOTICE=1; manifest documents the Windows capture set; static guard that every help_entry topic and node topic resolves'
+images:
+  01_login.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  02_test_workflow.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  03_equipment.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  04_yaml_build.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  05_channel_allocation.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  06_yaml_design_input.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  07_apply_save_concept.png:
+    code_ref: "67c2d71"
+    captured: 2026-12-10
+    history:
+      - date: 2026-12-10
+        code_ref: "67c2d71"
+        summary: 'M203: Node 07 becomes the single release gate'
+  07_station_equipment.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  07_yaml_parse_nets.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  10_overall_flow.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  11_power_rails.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  11_reports_page.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  12_audit_page.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  12_console.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  13_case_editor.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  13_config_page.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  13_inst_daq973a.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  14_inst_daqm908a.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  15_01_design_input.png:
+    code_ref: "e3a3e35e"
+    captured: 2026-12-10
+    history:
+      - date: 2026-12-10
+        code_ref: "e3a3e35e"
+        summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
+  15_02_spf_imported.png:
+    code_ref: "e3a3e35e"
+    captured: 2026-12-10
+    history:
+      - date: 2026-12-10
+        code_ref: "e3a3e35e"
+        summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
+  15_03_three_files.png:
+    code_ref: "e3a3e35e"
+    captured: 2026-12-10
+    history:
+      - date: 2026-12-10
+        code_ref: "e3a3e35e"
+        summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
+  15_04_parse_result.png:
+    code_ref: "e3a3e35e"
+    captured: 2026-12-10
+    history:
+      - date: 2026-12-10
+        code_ref: "e3a3e35e"
+        summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
+  15_05_build_ict.png:
+    code_ref: "e3a3e35e"
+    captured: 2026-12-10
+    history:
+      - date: 2026-12-10
+        code_ref: "e3a3e35e"
+        summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
+  15_inst_daqm907a.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  16_01_fct_sequence.png:
+    code_ref: "e3a3e35e"
+    captured: 2026-12-10
+    history:
+      - date: 2026-12-10
+        code_ref: "e3a3e35e"
+        summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
+  16_02_fct_run_finished.png:
+    code_ref: "9e37320"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "9e37320"
+        summary: 'M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence'
+  16_03_fct_case_list_top.png:
+    code_ref: "9e37320"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "9e37320"
+        summary: 'M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence'
+  16_inst_u2355a.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  17_inst_n5747a.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  20_sharepoint_upload_dialog.png:
+    code_ref: "c781b23"
+    captured: 2026-11-23
+    history:
+      - date: 2026-11-23
+        code_ref: "c781b23"
+        summary: 'docs(sp): WebEngine sign-in + periodic re-login; add screenshots'
+  21_sharepoint_signin.png:
+    code_ref: "c781b23"
+    captured: 2026-11-23
+    history:
+      - date: 2026-11-23
+        code_ref: "c781b23"
+        summary: 'docs(sp): WebEngine sign-in + periodic re-login; add screenshots'
+  32_example_fct_plan.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  DAQ973A.webp:
+    code_ref: "75278911"
+    captured: 2026-10-14
+    history:
+      - date: 2026-10-14
+        code_ref: "75278911"
+        summary: 'feat: FCT message dialogs, console hardening, unified v1.0.0.0'
+  DAQM907A.webp:
+    code_ref: "75278911"
+    captured: 2026-10-14
+    history:
+      - date: 2026-10-14
+        code_ref: "75278911"
+        summary: 'feat: FCT message dialogs, console hardening, unified v1.0.0.0'
+  DAQM908A.png:
+    code_ref: "75278911"
+    captured: 2026-10-14
+    history:
+      - date: 2026-10-14
+        code_ref: "75278911"
+        summary: 'feat: FCT message dialogs, console hardening, unified v1.0.0.0'
+  steps_03_firmware.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  steps_04_station_resource.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  steps_05_build_ict.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  steps_06_build_fct.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+  steps_07_apply_save.png:
+    code_ref: "519f5ea"
+    captured: 2026-12-15
+    history:
+      - date: 2026-12-15
+        code_ref: "519f5ea"
+        summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+changelog: []

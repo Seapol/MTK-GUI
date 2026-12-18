@@ -1,0 +1,181 @@
+# User Guide change history
+
+Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --write`. Do not edit by hand.
+
+## Chapter baselines
+
+| Chapter | Code baseline | Baseline date | Updated | Basis |
+|---|---|---|---|---|
+| 01_overview.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
+| 02_getting_started.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
+| 03_menus.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
+| 04_test_workflow.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 05_equipment.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
+| 06_instruments.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| 07_station_equipment.md | 8adb55b | 2026-12-15 | 2026-12-15 | backfill |
+| 08_hardware_bom.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 09_yaml_build.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
+| 10_console.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 11_reports_logs.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
+| 12_audit_security.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 13_case_editor_config.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 14_faq.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
+| 15_example_ict.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
+| 16_example_fct.md | 4555d9f | 2026-12-15 | 2026-12-15 | backfill |
+| 17_tips_and_troubleshooting.md | 8adb55b | 2026-12-15 | 2026-12-15 | backfill |
+| 18_windows_deployment.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
+| 19_sharepoint_and_bitbucket.md | 9c28d97 | 2026-12-17 | 2026-12-17 | backfill |
+| ref/20_standard_operations.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
+| ref/21_ict_step_types.md | e3a3e35 | 2026-12-10 | 2026-12-10 | backfill |
+| ref/22_fct_operation.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
+| ref/23_fct_console.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
+| ref/24_fct_message.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
+| ref/25_fct_transfer.md | 9e37320 | 2026-12-15 | 2026-12-15 | backfill |
+| ref/26_fct_external_gui.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
+| ref/27_fct_wifi.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
+| ref/28_fct_bluetooth.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
+| steps/01_design_input.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/02_parse_nets.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/03_firmware_config.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/04_station_resource.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/05_build_ict_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/06_build_fct_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/07_apply_save.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| version_history.md | 7799072 | 2026-12-15 | 2026-12-15 | backfill |
+
+## Image baselines
+
+| Image | Code baseline | Captured |
+|---|---|---|
+| 01_login.png | 519f5ea | 2026-12-15 |
+| 02_test_workflow.png | 519f5ea | 2026-12-15 |
+| 03_equipment.png | 519f5ea | 2026-12-15 |
+| 04_yaml_build.png | 519f5ea | 2026-12-15 |
+| 05_channel_allocation.png | 519f5ea | 2026-12-15 |
+| 06_yaml_design_input.png | 519f5ea | 2026-12-15 |
+| 07_apply_save_concept.png | 67c2d71 | 2026-12-10 |
+| 07_station_equipment.png | 519f5ea | 2026-12-15 |
+| 07_yaml_parse_nets.png | 519f5ea | 2026-12-15 |
+| 10_overall_flow.png | 519f5ea | 2026-12-15 |
+| 11_power_rails.png | 519f5ea | 2026-12-15 |
+| 11_reports_page.png | 519f5ea | 2026-12-15 |
+| 12_audit_page.png | 519f5ea | 2026-12-15 |
+| 12_console.png | 519f5ea | 2026-12-15 |
+| 13_case_editor.png | 519f5ea | 2026-12-15 |
+| 13_config_page.png | 519f5ea | 2026-12-15 |
+| 13_inst_daq973a.png | 519f5ea | 2026-12-15 |
+| 14_inst_daqm908a.png | 519f5ea | 2026-12-15 |
+| 15_01_design_input.png | e3a3e35e | 2026-12-10 |
+| 15_02_spf_imported.png | e3a3e35e | 2026-12-10 |
+| 15_03_three_files.png | e3a3e35e | 2026-12-10 |
+| 15_04_parse_result.png | e3a3e35e | 2026-12-10 |
+| 15_05_build_ict.png | e3a3e35e | 2026-12-10 |
+| 15_inst_daqm907a.png | 519f5ea | 2026-12-15 |
+| 16_01_fct_sequence.png | e3a3e35e | 2026-12-10 |
+| 16_02_fct_run_finished.png | 9e37320 | 2026-12-15 |
+| 16_03_fct_case_list_top.png | 9e37320 | 2026-12-15 |
+| 16_inst_u2355a.png | 519f5ea | 2026-12-15 |
+| 17_inst_n5747a.png | 519f5ea | 2026-12-15 |
+| 20_sharepoint_upload_dialog.png | c781b23 | 2026-11-23 |
+| 21_sharepoint_signin.png | c781b23 | 2026-11-23 |
+| 32_example_fct_plan.png | 519f5ea | 2026-12-15 |
+| DAQ973A.webp | 75278911 | 2026-10-14 |
+| DAQM907A.webp | 75278911 | 2026-10-14 |
+| DAQM908A.png | 75278911 | 2026-10-14 |
+| steps_03_firmware.png | 519f5ea | 2026-12-15 |
+| steps_04_station_resource.png | 519f5ea | 2026-12-15 |
+| steps_05_build_ict.png | 519f5ea | 2026-12-15 |
+| steps_06_build_fct.png | 519f5ea | 2026-12-15 |
+| steps_07_apply_save.png | 519f5ea | 2026-12-15 |
+
+## Chapter history
+
+| Chapter | Date | Code baseline | Summary |
+|---|---|---|---|
+| 01_overview.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
+| 02_getting_started.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
+| 03_menus.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
+| 04_test_workflow.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 05_equipment.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
+| 06_instruments.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| 07_station_equipment.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
+| 08_hardware_bom.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 09_yaml_build.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
+| 10_console.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 11_reports_logs.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
+| 12_audit_security.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 13_case_editor_config.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 14_faq.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
+| 15_example_ict.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
+| 16_example_fct.md | 2026-12-15 | 4555d9f | docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised |
+| 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
+| 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
+| 19_sharepoint_and_bitbucket.md | 2026-12-17 | 9c28d97 | M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request |
+| ref/20_standard_operations.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
+| ref/21_ict_step_types.md | 2026-12-10 | e3a3e35 | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| ref/22_fct_operation.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
+| ref/23_fct_console.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
+| ref/24_fct_message.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
+| ref/25_fct_transfer.md | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
+| ref/26_fct_external_gui.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
+| ref/27_fct_wifi.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
+| ref/28_fct_bluetooth.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
+| steps/01_design_input.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/02_parse_nets.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/03_firmware_config.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/04_station_resource.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/05_build_ict_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/06_build_fct_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/07_apply_save.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| version_history.md | 2026-12-15 | 7799072 | M253a: screenshot run skips the Virtual notice under MTKGUI_NO_MODAL_NOTICE=1; manifest documents the Windows capture set; static guard that every help_entry topic and node topic resolves |
+
+## Image history
+
+| Image | Date | Code baseline | Summary |
+|---|---|---|---|
+| 01_login.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 02_test_workflow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 03_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 04_yaml_build.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 05_channel_allocation.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 06_yaml_design_input.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 07_apply_save_concept.png | 2026-12-10 | 67c2d71 | M203: Node 07 becomes the single release gate |
+| 07_station_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 07_yaml_parse_nets.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 10_overall_flow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 11_power_rails.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 11_reports_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 12_audit_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 12_console.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 13_case_editor.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 13_config_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 13_inst_daq973a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 14_inst_daqm908a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 15_01_design_input.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_02_spf_imported.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_03_three_files.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_04_parse_result.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_05_build_ict.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_inst_daqm907a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 16_01_fct_sequence.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 16_02_fct_run_finished.png | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
+| 16_03_fct_case_list_top.png | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
+| 16_inst_u2355a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 17_inst_n5747a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 20_sharepoint_upload_dialog.png | 2026-11-23 | c781b23 | docs(sp): WebEngine sign-in + periodic re-login; add screenshots |
+| 21_sharepoint_signin.png | 2026-11-23 | c781b23 | docs(sp): WebEngine sign-in + periodic re-login; add screenshots |
+| 32_example_fct_plan.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| DAQ973A.webp | 2026-10-14 | 75278911 | feat: FCT message dialogs, console hardening, unified v1.0.0.0 |
+| DAQM907A.webp | 2026-10-14 | 75278911 | feat: FCT message dialogs, console hardening, unified v1.0.0.0 |
+| DAQM908A.png | 2026-10-14 | 75278911 | feat: FCT message dialogs, console hardening, unified v1.0.0.0 |
+| steps_03_firmware.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_04_station_resource.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_05_build_ict.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_06_build_fct.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_07_apply_save.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+
+## Changelog (code commit -> chapters)
+
+| Hash | Date | Milestone | Chapters | Summary |
+|---|---|---|---|---|
+_none yet_
