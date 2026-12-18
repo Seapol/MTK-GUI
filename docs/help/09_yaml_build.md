@@ -146,7 +146,8 @@ are added or removed in Yaml Build and exported again.
   05 or 06 after such a change.
 - Node 04 never stores `Not test`; node 05 does. The runtime `Not test` state in
   Test Work Flow is temporary and never written back.
-- ICT values use Ω, V and Hz everywhere - UI, YAML, thresholds, results.
+- ICT values use Ω, V and kHz everywhere - UI, YAML, thresholds, results.
+  Clock values are kHz from node 02 through the released YAML.
 - Neither ICT nor FCT generates general-purpose I/O test rows.
 - An Operator cannot open Yaml Build or change a saved plan.
 

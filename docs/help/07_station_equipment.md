@@ -44,7 +44,7 @@ parameters and the host / router group values) plus the console channel
 5. Confirm the Event Log line and, next launch, the
    `Station config loaded: <id> @ <host>, N instruments` line.
 
-![The Equipment page action bar - Auto Detect Host, Apply Save Station Config and Help](images/07_station_equipment.png)
+![The Equipment page - Hardware Configuration column, rack diagram and the bottom action bar with the page status line, Auto Detect Host, Apply Save Station Config and Help](images/07_station_equipment.png)
 
 The action bar carries, left to right: a one-line page status (`Saved:
 Station_Equipment_config.yaml`, the identify notice, the auto-detect progress),

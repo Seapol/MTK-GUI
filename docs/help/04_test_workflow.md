@@ -204,7 +204,7 @@ Executes strictly top -> bottom. Columns:
 | `#` | execution order, with the `●` breakpoint marker when set |
 | `Test / Operation` | step name; standard operations are blue and bold, measurements plain |
 | `EN` | single-click to enable / disable the step |
-| `Unit` | `Ω`, `V`, `Hz`, `ch`; `—` for operations |
+| `Unit` | `Ω`, `V`, `kHz`, `ch`; `—` for operations; clock values are kHz |
 | `Measured` | value captured during the run |
 | `Min` / `Max` | numeric limits; either side may stay `—` |
 | `Result` | `PASS` / `FAIL` / `TBD` for measurements, `Done` / `Error` for operations, `Ignore` for a disabled row |
@@ -216,6 +216,12 @@ carries 34 rows in this order: `Init Instruments`, `Fixture Ready`,
 12 x `Power Voltage - <net>`, 3 x `Clock Hz - <net>`, `Power Off DUT`,
 `Reset Instruments`. Three of the twelve `Power Voltage` rows ship disabled
 (no limit in the source spreadsheet), so they report `Ignore`.
+
+That bundled plan predates the kHz switch: its three `Clock Hz` rows still
+carry `unit: Hz` with their limits in Hz (`32766.4` - `32769.6`), which is why
+the `Unit` column shows `Hz` while the old file is loaded. The current builder
+writes `unit: kHz` for `Clock Hz` rows, so a plan rebuilt in Yaml Build shows
+`kHz` end to end.
 
 Three points about that skeleton:
 

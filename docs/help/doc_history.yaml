@@ -54,6 +54,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: align the page with the M254 UI - vertical ICT/DAQ/FCT/Console tab strip, Test Case Viewer checkbox and page Help, read-only Overall Flow EN indicator (no toggle, no log line on refresh), Core ID up to 10 digits, serial alphabet and placeholder, the full Run gate chain (station requirements, report render, release-only plan, IO port, console transport, instrument rack, dummy serial / scan prompt, run folder), FCT seven columns with detail block, TBD rollup, three-page rails properties dialog with cursors, run-folder CSV path, demo plan 34 rows (12 R-GND, 12 Power Voltage, 3 Clock Hz) and the real file name; power-rails screenshot retaken for the four-tab layout'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261 fix: the ICT Unit column vocabulary is ohm, volt, kHz and channel - clock rows are kHz end to end in the current builder and MTK workbook; the bundled 96624 plan is marked as a pre-kHz example whose three Clock Hz rows still store unit: Hz with limits in Hz until the plan is rebuilt'
   05_equipment.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -90,6 +93,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: audited against station_config.py and the main_window startup - the file also carries the recomputed sections block and the optional sharepoint section, edits enter through the left-column Config buttons (diagram clicks are read-only), the action bar lists status + Auto Detect Host + Apply Save Station Config + Help, the project YAML does carry the instrument interface/address snapshot but no COM port or credential, the fixture type is station-owned, and the instrument probe is the manual Refresh / Self-Test All VISA query that only drives the LEDs; action-bar screenshot retaken with Auto Detect Host'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261 fix: the screenshot is retaken as the whole Equipment page (Hardware Configuration column, rack diagram, action bar) after a real Apply Save Station Config press, so the page status line reads Saved: Station_Equipment_config.yaml; the previous strip crop was empty and had no page context'
   08_hardware_bom.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -112,6 +118,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: audited the seven-step wizard (steps_v2) - node titles and order, the footer set (back, padlock that turns into Release on node 07, node help, Save Draft hidden on 07, Lock and Next, Exit), native title-bar minimize and maximize, the resume strip buttons and its state file under the work folder, node 07 release fields and file naming, the post-release YAML to MTK Excel button, and ICT units as ohm, volt and hertz; the retired Channel Allocation card is gone (allocation lives in node 04 tables) and its screenshot is archived in the manifest'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261 fix: ICT values are ohm, volt and kHz everywhere - clock values are kHz in the UI, the YAML, the thresholds and the results, matching the builder and the MTK workbook header; Hz remains only in instrument bandwidth and sample-rate specifications'
   10_console.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -404,7 +413,7 @@ images:
         summary: 'M203: Node 07 becomes the single release gate'
   07_station_equipment.png:
     code_ref: "c62f25b"
-    captured: 2026-12-18
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
@@ -412,6 +421,9 @@ images:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: retaken as the actual action bar at the bottom of the Equipment page - status area plus Auto Detect Host / Apply Save Station Config / Help (the previous capture was a whole-page shot without Auto Detect Host)'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261 fix: retaken as the 2400 x 950 whole Equipment page after a real Apply Save Station Config press - the status line shows Saved: Station_Equipment_config.yaml, with the Hardware Configuration column and the rack diagram as context'
   07_yaml_parse_nets.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
