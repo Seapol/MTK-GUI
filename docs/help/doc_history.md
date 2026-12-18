@@ -8,7 +8,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 |---|---|---|---|---|
 | 01_overview.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
 | 02_getting_started.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
-| 03_menus.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
+| 03_menus.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 04_test_workflow.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
 | 05_equipment.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
 | 06_instruments.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
@@ -97,6 +97,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 02_getting_started.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 02_getting_started.md | 2026-12-18 | c59feb4 | M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken |
 | 03_menus.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
+| 03_menus.md | 2026-12-18 | c62f25b | M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity |
 | 04_test_workflow.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 05_equipment.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 06_instruments.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |

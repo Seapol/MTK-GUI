@@ -30,13 +30,16 @@ chapters:
         code_ref: "c59feb4"
         summary: 'M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken'
   03_menus.md:
-    code_ref: "44f68c6"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "44f68c6"
         summary: 'M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity'
   04_test_workflow.md:
     code_ref: "636d29d"
     updated: 2026-12-15

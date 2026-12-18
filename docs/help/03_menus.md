@@ -25,23 +25,24 @@ Project file and account handling.
 | **Load Yaml…** | Ctrl+O | loads a project YAML into the whole application: test tables, rails, consoles, instrument parameters, channel allocation | none (always allowed) |
 | **Save Yaml (current file)** | Ctrl+S | commits the page state into the project YAML and writes the loaded file; with no current file yet it behaves like Save As | `save_yaml` |
 | **Save Yaml As… (current file)** | Ctrl+Shift+S | same commit, but you choose the file | `save_yaml` |
-| **Close Yaml** | - | unloads the project: test tables clear completely (zero rows), rails and Overall Flow clear, Overall Result resets, the Event Log history is kept | `save_yaml` when there are unsaved changes |
+| **Close Yaml** | - | unloads the project: test tables clear completely (zero rows), rails and Overall Flow clear, Overall Result resets, the Event Log history is kept; refused while a run is active, and an unsaved configuration asks `Discard it?` first | `edit_yaml_build` |
 | **Excel** ▸ | - | four spreadsheet bridges, gated and re-checked every time the submenu opens | see below |
-| **Switch Account…** | - | reopens the login dialog; switching to Supervisor re-authenticates | none |
+| **Switch Account…** | - | reopens the login dialog; switching to Supervisor re-authenticates, and a Supervisor → Operator switch closes the current project | none |
 | **Restart GUI** | - | closes this window with the ordered cleanup and starts a fresh process with the same account and command line; a run in progress refuses, unsaved configuration asks `Discard it and restart?` first; the replacement starts before this process exits, and the old process always exits normally | none |
 | **Exit** | - | closes the application with the ordered resource cleanup | none |
 
 Loading a large plan runs a staged chain tracked by a modal progress dialog
-(`Loading project…`, stages at 5 % / 25 % / 45 % / 95 % / 100 %) which also
-mirrors on the status-bar progress bar. Run Control and double-click table
-editing stay disabled until the load finishes, a project already loaded is
-closed first (switching projects never blends two plans), and a run still
-active blocks the load with a hint - stop it first.
+(`Loading project…`, stages at 5 % closing the previous project / 25 % reading
+the file / 45 % applying it / 70 % station compatibility / 95 % Yaml Build
+refresh / 100 % done) which also mirrors on the status-bar progress bar. Run
+Control and double-click table editing stay disabled until the load finishes, a
+project already loaded is closed first (switching projects never blends two
+plans), and a run still active blocks the load with a hint - stop it first.
 
 The **Excel** submenu holds exactly four entries:
 
 - **Export Config Workbook…** - writes the current configuration to an `.xlsx`
-  workbook.
+  workbook; needs a loaded project.
 - **Import Traditional ICT Test Plan…** - reads a traditional ICT plan sheet
   into the project.
 - **Import MTK ICT Sheet (Route C)…** - reads an MTK ICT sheet (Route C
@@ -49,8 +50,9 @@ The **Excel** submenu holds exactly four entries:
 - **Export MTK ICT Sheet (Route C)…** - writes the ICT plan back out in the
   Route C layout; needs a loaded project whose validation reports no error.
 
-All four keep the YAML-build gate. The two imports additionally need no run in
-progress.
+All four need the YAML-build right (`edit_yaml_build`, Supervisor always). The
+two imports additionally need no run in progress; the two exports are read-only
+and stay available during a run.
 
 ## View
 
@@ -67,7 +69,7 @@ progress.
 | **Auto-SN (virtual serial, +1 per run)** | per key `run_policy_auto_sn` | checkable; disables the four Product Information fields and fills them virtually on every Run (defaults + an auto-incrementing serial) |
 | **Serial Number Format Check...** | per key `sn_format_check` | serial rule editor (`prefix` + digit count, either part may stay empty = that part is not checked), applied by the pre-test check before every run |
 | **Virtual Fault Injection...** | Supervisor + Virtual mode | fault-injection configuration (Virtual Test Fail Ratio 0-100 %, Virtual Equipment Error 0-100 %); disabled everywhere else |
-| **Report Folders…** | Supervisor only | the reports root plus the run-folder and event-folder names (default `runs` / `event`); saved to `work/report_paths.json`, which survives a package upgrade; `MTKGUI_REPORT_HOME` supplies the root only while nothing is saved; resolved paths preview live |
+| **Report Folders…** | Supervisor only | the reports root plus the DUT sub-folder name (default `runs`); saved to `config/report_paths.json`, which survives a package upgrade; `MTKGUI_REPORT_HOME` supplies the root only while nothing is saved; the project folder is read-only and the resolved paths preview live |
 | **Event Log** ▸ | Operators get `Simplified` only | `Simplified` hides the chatty DEBUG lines, `Detailed` shows every event with its timestamp; applies immediately and is remembered for the next login; the session auto-save file always records every line regardless of the level |
 
 Reports live under `<root>/<PROJECT>/`, one tree per project; the project
@@ -79,7 +81,7 @@ read-only in the dialog.
 | Entry | What it does |
 |---|---|
 | **Record performance timing (this session)** | checkable, on by default while the GUI is under development; toggling applies immediately - the file is created on the first line, so recording can be switched on after the window already slowed down; the log is `_performance_timing_<timestamp>.log` beside the exe for a package build, under `logs/` for a development run; `MTK_TIMING=0` forces it off for a production station |
-| **Show Performance Timing Log…** | the live window on the same lines: whether recording is on, the heartbeat threshold and log path (`Open log file` / `Open log folder`), an `Only stalls / slow / exceptions` filter, the same `Recording (applies now)` switch; a UI freeze longer than `stall_threshold_s` (default 0.40 s) writes `[STALL 1.4s] UI frozen - while yamlbuild: node 02 - build dialog`, naming the operation that blocked the window; `[SLOW]` marks a single operation over 0.35 s, `[EXCEPTION]` a crash |
+| **Show Performance Timing Log…** | the live window on the same lines: whether recording is on, the heartbeat threshold and log path (`Open log file` / `Open log folder` / `Export Markdown…`), an `Only stalls / slow / exceptions` filter, the same `Recording (applies now)` switch; a UI freeze longer than `stall_threshold_s` (default 0.40 s) writes `[STALL 1.4s] UI frozen - while yamlbuild: node 02 - build dialog`, naming the operation that blocked the window; `[SLOW]` marks a single operation over 0.35 s, `[EXCEPTION]` a crash |
 | **FCT Watchdog…** | one application-level stall watchdog applied to the next run (`0` = off; every FCT step then waits its own Timeout) |
 
 There is deliberately **no** instrument batch submenu. Instruments are opened
@@ -99,7 +101,7 @@ are in [Test Work Flow](04_test_workflow.md#run-control).
 | **Stop Run** | Shift+F5 | abort the current run (teardown rows still execute) |
 | **Restart Run** | Ctrl+Shift+F5 | abort, then start fresh |
 | **Step Over (Single Node Run)** | F10 | execute exactly one more workflow node, then pause |
-| **Step Into** | F11 | same granularity, keeps single-step mode engaged |
+| **Step Into** | F11 | same single-node granularity as Step Over - the engine steps whole workflow nodes |
 | **Step Out** | Shift+F11 | leave single-step mode and resume full speed |
 | **Toggle Breakpoint** | F9 | toggle the breakpoint of the current row of the focused ICT / FCT table |
 | **Clear All Breakpoints** | Ctrl+Shift+F9 | remove every breakpoint |
@@ -111,14 +113,14 @@ are in [Test Work Flow](04_test_workflow.md#run-control).
 |---|---|---|
 | **DUT Report** | Ctrl+Shift+D | opens the folder where the automatic DUT reports (PDF + MES CSV) land - `<reports root>/<PROJECT>/runs`; a saved `DUT Report` value is read as `runs`. The PDF is written by the run, see [Reports & Logs](11_reports_logs.md) |
 | **Event Log Folder…** | Ctrl+Shift+E | opens the folder holding the session `event_*.log` files |
-| **Statistics** | Ctrl+Shift+T | the quality statistics dashboard (Yield, cycle time, UPH/UPD, CpK, error ranking) over day / week / month / year / batch |
-| **SharePoint Upload…** | - | Supervisor only: site link, local folder, real-time sync vs timestamped packaged upload, **Connect & Sign in...** for the real tenant session (embedded login, MFA included, no password stored), Test Connection probing reachability and write permission; Virtual mode uses the fake transport. The upload also runs by itself at three moments - at the end of a run, when the dialog opens, and once at startup for whatever the previous session left pending ([Publishing Results](19_sharepoint_and_bitbucket.md)) |
+| **Statistics** | Ctrl+Shift+T | the quality statistics dashboard: Overview cards (Total Units / Passed / Failed / Yield % / Avg Cycle Time / UPH), the yield and cycle-time charts, the failure-classification pie, the Cp / CpK table and the run-history table; the `Data source:` switch picks `Session (current run state)` or `History (runs.json)` |
+| **SharePoint Upload…** | - | Supervisor only: site link, local folder, real-time sync vs timestamped packaged upload, **Connect & Sign in…** for the real tenant session (embedded login, MFA included, no password stored), Test Connection probing reachability and write permission; Virtual mode uses the fake transport. The upload also runs by itself at three moments - at the end of a run, when the dialog opens, and once at startup for whatever the previous session left pending ([Publishing Results](19_sharepoint_and_bitbucket.md)) |
 
 ## Help
 
 | Entry | What it does |
 |---|---|
-| **User Guide** | renders this guide (every chapter on one page with a sidebar TOC) into a temporary HTML file and opens it in the system browser; the render runs in the background and shows an indeterminate `Rendering Help` progress bar if it takes longer than 300 ms; disabled until the browser opens, so a double-click cannot start two renders |
+| **User Guide** | renders this guide (every chapter on one page with a sidebar TOC) into a temporary HTML file and opens it in the system browser; the render runs in the background and shows an indeterminate `Rendering Help …` progress bar if it takes longer than 300 ms; the entry stays disabled for the duration of the render, so a double-click cannot start two renders |
 | **Version History** | same path for the release log ([Version History](version_history.md)) |
 | **About** | version, branch and build information; degrades silently when the build metadata is unavailable |
 
@@ -128,14 +130,14 @@ are in [Test Work Flow](04_test_workflow.md#run-control).
 |---|---|---|
 | File > Load Yaml… | available (always allowed by design) | - |
 | File > Save Yaml / Save Yaml As… | disabled | `save_yaml` |
-| File > Close Yaml | available when nothing is unsaved | `save_yaml` |
-| File > Excel ▸ | gated with the YAML-build right | `edit_yaml_build` + `save_yaml` |
-| Settings > Operator Permissions… | supervisor only | - |
+| File > Close Yaml | disabled | `edit_yaml_build` |
+| File > Excel ▸ | disabled | `edit_yaml_build` |
+| Settings > Operator Permissions… | hidden (supervisor only) | - |
 | Settings > Auto-SN | disabled | `run_policy_auto_sn` |
 | Settings > Serial Number Format Check... | disabled | `sn_format_check` |
-| Settings > Virtual Fault Injection... | hidden (not Virtual + Supervisor) | - |
-| Settings > Report Folders… | disabled | - (supervisor only) |
-| Settings > Event Log ▸ | `Simplified` forced | - |
+| Settings > Virtual Fault Injection... | disabled (not Virtual + Supervisor) | - |
+| Settings > Report Folders… | disabled (supervisor only) | - |
+| Settings > Event Log ▸ | both entries disabled, `Simplified` forced | - |
 | Run menu | available; Run / Stop / Restart stay available for every role | single-step and breakpoint entries need a loaded plan |
-| Report > SharePoint Upload… | hidden | - (supervisor only) |
+| Report > SharePoint Upload… | disabled (supervisor only) | - |
 | Help menu | available | - |
