@@ -40,6 +40,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261 fix: permission quick map now matches the real gate - an Operator sees Close Yaml and the Excel submenu title still enabled, Close Yaml answers with a Permission dialog and all four Excel entries are greyed out; the Excel paragraph states that the submenu title always opens'
   04_test_workflow.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -73,6 +76,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: verified the five instrument classes against drivers/ and equipment_page.py - DAQM908A wire mode is 1-wire (single-ended) as the dialog shows, the DAQ973A bench button is Measure Ω (1-wire SE), the resource map names the real AO Output / DIO Loopback buttons, the module blocks are read-only Hardware Info while the parameter set is saved with the mainframe, R-GND limits are optional, and the Real-mode rack refusal wording matches the Run gate; all eight images inspected and kept (labels already match)'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261 fix: only the three reachable instrument windows (DAQ973A Mainframe, U2355A, N5747A) are presented as configuration entries; the DAQM908A / DAQM907A module captures are labelled as reference captures of the internal dialog class and not reachable from the Equipment page, and the text no longer claims their parameters are persisted (the station save carries only their specification fields)'
   07_station_equipment.md:
     code_ref: "8adb55b"
     updated: 2026-12-15

@@ -60,8 +60,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 4. Test Work Flow Page | 11_power_rails.png | DAQ tab after a Virtual run: 12-rail legend, captured waveform with the VIRTUAL DATA badge and the rail visibility checkboxes (ICT 96624 example) |
 | 5. Equipment Page | 03_equipment.png | Equipment page: rack diagram, station action bar and Fixture type |
 | 6. Instruments | 13_inst_daq973a.png | DAQ973A configuration dialog |
-| 6. Instruments | 14_inst_daqm908a.png | DAQM908A module parameter window (the module block on the Equipment diagram opens read-only Hardware Info) |
-| 6. Instruments | 15_inst_daqm907a.png | DAQM907A module parameter window (the module block on the Equipment diagram opens read-only Hardware Info) |
+| 6. Instruments | 14_inst_daqm908a.png | reference capture of the internal DAQM908A module dialog class - not reachable from the current Equipment page (the module block opens read-only Hardware Info) |
+| 6. Instruments | 15_inst_daqm907a.png | reference capture of the internal DAQM907A module dialog class - not reachable from the current Equipment page (the module block opens read-only Hardware Info) |
 | 6. Instruments | 16_inst_u2355a.png | U2355A configuration dialog |
 | 6. Instruments | 17_inst_n5747a.png | N5747A configuration dialog |
 | 6. Instruments | DAQ973A.webp | product photo |

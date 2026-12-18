@@ -27,10 +27,14 @@
   750 W with 4-wire sense at the load, so harness drop does not shift the DUT
   supply, plus LAN control and an inhibit input for the safety chain.
 
-Parameter values, interface and address are edited in each instrument window
-and persisted in the **station file** (`Station_Equipment_config.yaml`) by
-`Apply Save Station Config` - see [Station Equipment](07_station_equipment.md).
-The project YAML carries a mirrored copy for reference only.
+The three instrument windows you can open - `DAQ973A Mainframe`, `U2355A` and
+`N5747A`, each behind the `Config` button of the Equipment page's `Instruments`
+group - edit the parameter values, interface and address, and
+`Apply Save Station Config` persists them in the **station file**
+(`Station_Equipment_config.yaml`) - see
+[Station Equipment](07_station_equipment.md). The project YAML carries a
+mirrored copy for reference only. The two DAQM modules have no `Config` entry of
+their own (see their sections below).
 
 ## DAQ973A Mainframe (DAQM)
 
@@ -61,7 +65,7 @@ The project YAML carries a mirrored copy for reference only.
 
 ![DAQM908A 40-channel multiplexer module - relay matrix](images/DAQM908A.png)
 
-![DAQM908A module parameter window](images/14_inst_daqm908a.png)
+![DAQM908A module parameter window (reference capture of the internal module dialog class - not reachable from the current Equipment page)](images/14_inst_daqm908a.png)
 
 - **Role** - two 40-channel single-ended multiplexers (slots 1 and 2): the
   switching matrix that lands one net at a time on the mainframe DMM.
@@ -72,10 +76,13 @@ The project YAML carries a mirrored copy for reference only.
 - **Station build** - CH101-CH140 (module 1) and CH201-CH240 (module 2); each
   channel maps to one fixture test point (TP_P1 - TP_P80); the DMM function is
   a 2-wire resistance then a DCV screen.
-- **Configure** - `Wire mode` `1-wire (single-ended)`, `Bias source` off; the
-  net -> channel assignment comes from the Yaml Build allocation, not from this
-  window. The module blocks on the diagram open read-only `Hardware Info`; the
-  parameter set shown here is saved with the mainframe's equipment entry.
+- **Configure** - there is **no `Config` entry** for a module: the Equipment
+  page lists only `DAQ973A Mainframe`, `U2355A` and `N5747A`, and clicking a
+  module block on the diagram opens read-only `Hardware Info`. The dialog in the
+  reference capture belongs to the internal module class and is not reachable
+  from the current page; its values (`Wire mode` `1-wire (single-ended)`,
+  `Bias source` off) are class defaults, not saved station data. The
+  net -> channel assignment comes from the Yaml Build allocation.
 - **Connects to the fixture** - the module terminal block is wired 1:1 to the
   fixture test points through the harness.
 - **In the tests** - R-GND Shorts and Power Voltage rows; `Scan CH101 - CH140`
@@ -87,7 +94,7 @@ The project YAML carries a mirrored copy for reference only.
 
 ![DAQM907A multifunction module](images/DAQM907A.webp)
 
-![DAQM907A module parameter window](images/15_inst_daqm907a.png)
+![DAQM907A module parameter window (reference capture of the internal module dialog class - not reachable from the current Equipment page)](images/15_inst_daqm907a.png)
 
 - **Role** - slot 3 module for digital and stimulus work: it drives the fixture
   actuators, stimulates analog test points and counts pulses on one
@@ -98,9 +105,10 @@ The project YAML carries a mirrored copy for reference only.
   sensing channels.
 - **Station build** - open-drain digital outputs rated 42 V / 400 mA per line;
   totalizer input -> CLK1; analog outputs 2 x 16 bit, 15 mA/ch.
-- **Configure** - `Totalizer gate (s)` 1, `AO0 (V)` / `AO1 (V)` setpoints; the
-  module block on the diagram is read-only (`Hardware Info`) and the values are
-  saved with the mainframe's equipment entry.
+- **Configure** - no `Config` entry exists for this module either: its block on
+  the diagram opens read-only `Hardware Info`, and the reference capture's
+  values (`Totalizer gate (s)` 1, `AO0 (V)` / `AO1 (V)` setpoints) are class
+  defaults that are not written to the station file.
 - **Connects to the fixture** - the open-drain lines drive clamp `press`,
   `inpos` feedback and the `estop` chain; AO0 / AO1 land on analog test points
   (the factory plan stimulates `TP_ADC` with ±12 V); the totalizer input takes
@@ -200,7 +208,8 @@ The project YAML carries a mirrored copy for reference only.
 
 ## Configuring and connecting
 
-Configure interface, address and parameters in the instrument window on the
+Configure interface, address and parameters in one of the three reachable
+instrument windows (`DAQ973A Mainframe`, `U2355A`, `N5747A`) on the
 [Equipment Page](05_equipment.md), press `Connect` then `Test Connection`, and
 persist with `Apply Save Station Config`. You can skip the manual connect: Run
 opens every configured instrument itself and hands the live session to the run.

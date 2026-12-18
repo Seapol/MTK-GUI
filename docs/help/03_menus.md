@@ -25,7 +25,7 @@ Project file and account handling.
 | **Load Yaml…** | Ctrl+O | loads a project YAML into the whole application: test tables, rails, consoles, instrument parameters, channel allocation | none (always allowed) |
 | **Save Yaml (current file)** | Ctrl+S | commits the page state into the project YAML and writes the loaded file; with no current file yet it behaves like Save As | `save_yaml` |
 | **Save Yaml As… (current file)** | Ctrl+Shift+S | same commit, but you choose the file | `save_yaml` |
-| **Close Yaml** | - | unloads the project: test tables clear completely (zero rows), rails and Overall Flow clear, Overall Result resets, the Event Log history is kept; refused while a run is active, and an unsaved configuration asks `Discard it?` first | `edit_yaml_build` |
+| **Close Yaml** | - | unloads the project: test tables clear completely (zero rows), rails and Overall Flow clear, Overall Result resets, the Event Log history is kept; refused while a run is active, and an unsaved configuration asks `Discard it?` first. Without the right the entry stays enabled and a `Permission` dialog refuses the action | `edit_yaml_build` |
 | **Excel** ▸ | - | four spreadsheet bridges, gated and re-checked every time the submenu opens | see below |
 | **Switch Account…** | - | reopens the login dialog; switching to Supervisor re-authenticates, and a Supervisor → Operator switch closes the current project | none |
 | **Restart GUI** | - | closes this window with the ordered cleanup and starts a fresh process with the same account and command line; a run in progress refuses, unsaved configuration asks `Discard it and restart?` first; the replacement starts before this process exits, and the old process always exits normally | none |
@@ -52,7 +52,9 @@ The **Excel** submenu holds exactly four entries:
 
 All four need the YAML-build right (`edit_yaml_build`, Supervisor always). The
 two imports additionally need no run in progress; the two exports are read-only
-and stay available during a run.
+and stay available during a run. The `Excel` submenu title itself always opens -
+the gating is re-applied to the four entries every time it opens, so an
+Operator sees the submenu with all four entries greyed out.
 
 ## View
 
@@ -130,8 +132,8 @@ are in [Test Work Flow](04_test_workflow.md#run-control).
 |---|---|---|
 | File > Load Yaml… | available (always allowed by design) | - |
 | File > Save Yaml / Save Yaml As… | disabled | `save_yaml` |
-| File > Close Yaml | disabled | `edit_yaml_build` |
-| File > Excel ▸ | disabled | `edit_yaml_build` |
+| File > Close Yaml | entry stays enabled; clicking opens a `Permission` dialog and the project is not closed | `edit_yaml_build` |
+| File > Excel ▸ | submenu opens; all four entries disabled | `edit_yaml_build` |
 | Settings > Operator Permissions… | hidden (supervisor only) | - |
 | Settings > Auto-SN | disabled | `run_policy_auto_sn` |
 | Settings > Serial Number Format Check... | disabled | `sn_format_check` |
