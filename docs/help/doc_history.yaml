@@ -143,6 +143,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: rewritten around what the main window reaches - the Report menu items, the per-run evidence folder (dut.json, console.log, rails CSV, certificate PDF, ASCII dump, MES CSV), the real Statistics dialog (data source switch, overview cards, charts, Cp and CpK, run history) with its month shard under work/statistics, and the current Event Log pane (one stamp per line, Simplified and Detailed levels, right-click copy, clear and save, session file under logs/event); the retired ReportPage dashboard and its audit-log claims are gone and its screenshot is archived in the manifest'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261 fix: the console appendix cap is 10 pages x 90 lines = 900 wrapped lines (report_console.APPENDIX_MAX_LINES), not 1000'
   12_audit_security.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -176,6 +179,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: rewrote the FAQ symptom-first against the current build - dropped the retired RBAC, Config, Case I/O and Cluster pages, the invented export permission and the Chinese validation strings; every quoted message now comes from the code (netlist parse, instrument Address, rails CSV, console port and credential errors, the nine Run gates, IGNORE rule, login and Switch Account, operator permission dialogs, invalid station file, Yaml Build lock and Release checks, MTK ICT Sheet fingerprint, report artefacts, Shopfloor light, Exit upload wait, Simplified and Detailed log levels, keyring fallback, firewall rules with iperf3 port 5201)'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261 fix: Q2 names the real File menu entry (Save Yaml (current file), not Apply and Save Yaml) and the run evidence path everywhere is <reports root>/<PROJECT>/runs/<run-id>, default projects/<PROJECT>/runs/<run-id> (Q3, Q14 and Still stuck)'
   15_example_ict.md:
     code_ref: "c62f25b"
     updated: 2026-12-19

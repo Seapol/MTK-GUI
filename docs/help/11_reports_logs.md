@@ -61,7 +61,7 @@ while nothing is saved.
   run of identical lines becomes one line plus `(xN)`, and a block that repeats
   an earlier block becomes one `[+N lines repeated: "..."]` marker. The ASCII
   dump is unaffected and keeps every line.
-- A transcript that still exceeds the 10-page cap (1000 wrapped lines) is
+- A transcript that still exceeds the 10-page cap (900 wrapped lines) is
   printed as a verdict-context excerpt - every `PASS` / `FAIL` / `ERROR` /
   `TIMEOUT` line with its surrounding lines, `PASS` in green and the rest in
   red - plus the pointer to the ASCII dump file

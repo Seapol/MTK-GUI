@@ -45,8 +45,8 @@ shows in dialogs, the Event Log or a page status line.
      `Config` button in the left `Hardware Configuration` list.
   2. Fill the `Address` field of the connection panel and apply the window.
   3. Press `Apply Save Station Config` on the action bar.
-  4. Save the project again (`File > Apply and Save Yaml`, Supervisor) so the
-     project's equipment snapshot carries the Address, then Run.
+  4. Save the project again (`File > Save Yaml (current file)`, Supervisor) so
+     the project's equipment snapshot carries the Address, then Run.
 - **Note:** Virtual mode never opens a real rack, so a missing Address does not
   block a Virtual ICT run.
 
@@ -63,7 +63,7 @@ shows in dialogs, the Event Log or a page status line.
   2. Check that the ICT sequence still contains the `DAQ AI Start` /
      `DAQ AI End` pair around `Power On DUT`.
   3. Run again and look in the run's own evidence folder
-     `runs/<run-id>/`.
+     `projects\<PROJECT>\runs\<run-id>\` (the default reports root).
 - **Note:** a Virtual capture is written with `_virtual` in the file name and is
   marked `VIRTUAL DATA (simulated)` in the report.
 
@@ -228,7 +228,7 @@ shows in dialogs, the Event Log or a page status line.
 - **Fix:**
   1. Check the Event Log for the report line of that run.
   2. Open `Report > DUT Report` (`Ctrl+Shift+D`) and look in
-     `runs/<PROJECT>/<run-id>/` for `DUT_<verdict>_<...>.pdf` and
+     `projects\<PROJECT>\runs\<run-id>\` for `DUT_<verdict>_<...>.pdf` and
      `DUT_detail_<...>.csv`.
   3. If the folder is missing, check the reports root with
      `Settings > Report Folders…` and disk space, then run again.
@@ -322,4 +322,5 @@ shell once during bench setup.
   [Reports & Logs](11_reports_logs.md) for the exact log/CSV locations.
 - Check [Audit & Security](12_audit_security.md) for roles and credentials.
 - Collect the Event Log lines around the failure and the files in the run folder
-  `runs/<PROJECT>/<run-id>/` and attach them to your support request.
+  `<reports root>\<PROJECT>\runs\<run-id>\` (default
+  `projects\<PROJECT>\runs\<run-id>\`) and attach them to your support request.
