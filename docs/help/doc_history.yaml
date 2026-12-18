@@ -124,13 +124,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: the console is the fourth tab of the Test Work Flow page (not a bottom-right splitter pane), the Help button stays disabled for the render itself, and the status-bar console lights claim is gone - each tab shows its state through Open and Close and its log; SER tab colors, port refresh, log options, send panel, command helper and capture flow verified against the widgets; screenshot inspected and kept'
   11_reports_logs.md:
-    code_ref: "44f68c6"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "44f68c6"
         summary: 'M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: rewritten around what the main window reaches - the Report menu items, the per-run evidence folder (dut.json, console.log, rails CSV, certificate PDF, ASCII dump, MES CSV), the real Statistics dialog (data source switch, overview cards, charts, Cp and CpK, run history) with its month shard under work/statistics, and the current Event Log pane (one stamp per line, Simplified and Detailed levels, right-click copy, clear and save, session file under logs/event); the retired ReportPage dashboard and its audit-log claims are gone and its screenshot is archived in the manifest'
   12_audit_security.md:
     code_ref: "636d29d"
     updated: 2026-12-15

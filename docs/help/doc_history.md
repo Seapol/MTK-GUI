@@ -16,7 +16,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 08_hardware_bom.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 09_yaml_build.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 10_console.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 11_reports_logs.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
+| 11_reports_logs.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 12_audit_security.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
 | 13_case_editor_config.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
 | 14_faq.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
@@ -115,6 +115,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 10_console.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 10_console.md | 2026-12-18 | c62f25b | M261: the console is the fourth tab of the Test Work Flow page (not a bottom-right splitter pane), the Help button stays disabled for the render itself, and the status-bar console lights claim is gone - each tab shows its state through Open and Close and its log; SER tab colors, port refresh, log options, send panel, command helper and capture flow verified against the widgets; screenshot inspected and kept |
 | 11_reports_logs.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
+| 11_reports_logs.md | 2026-12-18 | c62f25b | M261: rewritten around what the main window reaches - the Report menu items, the per-run evidence folder (dut.json, console.log, rails CSV, certificate PDF, ASCII dump, MES CSV), the real Statistics dialog (data source switch, overview cards, charts, Cp and CpK, run history) with its month shard under work/statistics, and the current Event Log pane (one stamp per line, Simplified and Detailed levels, right-click copy, clear and save, session file under logs/event); the retired ReportPage dashboard and its audit-log claims are gone and its screenshot is archived in the manifest |
 | 12_audit_security.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 13_case_editor_config.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 14_faq.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |

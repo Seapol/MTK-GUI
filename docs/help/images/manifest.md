@@ -73,7 +73,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 9. Yaml Build Page | 06_yaml_design_input.png | node 01 Design Input panel |
 | 9. Yaml Build Page | 07_yaml_parse_nets.png | node 02 Parse Nets block |
 | 10. Console | 12_console.png | Console pane of the Test Work Flow page: SER1 selected, Port + Refresh, Config / Open / Close / Float, log options and the Send row |
-| 11. Reports & Logs | 11_reports_page.png | Reports page with sample records |
+| 11. Reports & Logs | 11_reports_page.png | (archived) internal ReportPage of the retired `reports` route - not reachable from the main window; the chapter documents the Report menu, the run folders and the Statistics dialog instead |
 | 12. Audit & Security | 12_audit_page.png | Audit page |
 | 13. Case Editor & Config | 13_case_editor.png | Case Editor page |
 | 13. Case Editor & Config | 13_config_page.png | Config page |
