@@ -38,7 +38,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/02_parse_nets.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/03_firmware_config.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/04_station_resource.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| steps/05_build_ict_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/05_build_ict_sequence.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/06_build_fct_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | steps/07_apply_save.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | version_history.md | 7799072 | 2026-12-15 | 2026-12-15 | backfill |
@@ -156,6 +156,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/04_station_resource.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/04_station_resource.md | 2026-12-19 | c62f25b | M261: audited against station_resource.py and station_panel.py - the scrollable layout, one row per parsed net (82 in the example, not an 80-row cap), the real channel spellings and example values, the relay-or-prompts rule and the full validate() message set including power-input ways and clock resource fit |
 | steps/05_build_ict_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/05_build_ict_sequence.md | 2026-12-19 | c62f25b | M261: rewrote to the current v2 panel - no Import Nets or Clear Sequence, the real block names and columns (# / Step / Type / Net / TP / Limits / Instrument / Timeout / Not tested), inline timeout and skip, block-local moves, frame rows that cannot be deleted, generated prompt rows, the full validate_sequence message set, and the kHz note for the clock editor |
 | steps/06_build_fct_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/07_apply_save.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | version_history.md | 2026-12-15 | 7799072 | M253a: screenshot run skips the Virtual notice under MTKGUI_NO_MODAL_NOTICE=1; manifest documents the Windows capture set; static guard that every help_entry topic and node topic resolves |
