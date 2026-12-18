@@ -89,7 +89,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 19. SharePoint & Bitbucket | 20_sharepoint_upload_dialog.png | SharePoint Upload dialog, Advanced page: site link, sign-in row, local folder, upload mode and the sanitised Virtual destination (STN-DEMO-01 / Admin) |
 | 19. SharePoint & Bitbucket | 21_sharepoint_signin.png | (archived) placeholder WebEngine sign-in capture; the corporate sign-in page is not reproducible headlessly and the current chapter does not use it |
 | Step 3. Firmware Flash | steps_03_firmware.png | node 03 panel with one flash item |
-| Step 4. Station Resources | steps_04_station_resource.png | node 04 panel |
+| Step 4. Station Resources | steps_04_station_resource.png | node 04 with the shipped 96624 plan and a sanitised STN-DEMO-01 station: 82 power nets / 20 clocks / 12 rails and the genuine required-resources strip (82 nets vs 80 DAQM points) |
 | Step 5. Build ICT Sequence | steps_05_build_ict.png | node 05 panel, fresh project |
 | Step 6. Build FCT Sequence | steps_06_build_fct.png | node 06 panel |
 | Step 7. Apply and Save | steps_07_apply_save.png | node 07 panel |

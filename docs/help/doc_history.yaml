@@ -343,13 +343,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against firmware_panel.py - field labels (Working dir:, CLI idle timeout:), the exact pass / fail keyword presets, the advisory Test this step rule that never blocks Add to list, and the one-item-one-flash-row contract'
   steps/04_station_resource.md:
-    code_ref: "4b2f859"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "4b2f859"
         summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: audited against station_resource.py and station_panel.py - the scrollable layout, one row per parsed net (82 in the example, not an 80-row cap), the real channel spellings and example values, the relay-or-prompts rule and the full validate() message set including power-input ways and clock resource fit'
   steps/05_build_ict_sequence.md:
     code_ref: "4b2f859"
     updated: 2026-12-15
@@ -730,12 +733,15 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   steps_04_station_resource.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: retaken with the shipped 96624 plan and a sanitised STN-DEMO-01 / demo-station file - 82 power nets, 20 clocks, 12 rails and the genuine required-resources strip for the 80-point demo rack'
   steps_05_build_ict.png:
     code_ref: "519f5ea"
     captured: 2026-12-15

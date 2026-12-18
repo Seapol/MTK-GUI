@@ -2,13 +2,16 @@
 
 > Node 04 of the seven-node [Yaml Build](../09_yaml_build.md) wizard. Previous: [03 Firmware Config](03_firmware_config.md). Next: [05 Build ICT Test Sequence](05_build_ict_sequence.md).
 
-Node 04 lays the test plan out against one station. It fits on a single
-screen (1408 × 876 at the 1440 × 900 reference): a sticky header, an
-`ATE FIXTURE` / `POWER` row, one full-width `ICT` card with tabs, an
-`FCT` group holding the folded `CONSOLE` / `NETWORKING` bars, and the
-bottom summary.
+Node 04 lays the test plan out against one station. It is one scrollable
+panel: a sticky header, an `ATE FIXTURE` / `POWER` row, one full-width
+`ICT` card with tabs, an `FCT` group holding the folded `CONSOLE` /
+`NETWORKING` bars, and the bottom summary.
 
 ![Node 04 panel - the station resource layout](images/steps_04_station_resource.png)
+The capture shows the shipped 96624 plan against the demo station: the red
+requirements strip is genuine - 82 parsed power nets need more R-GND and
+voltage points than the two 40-point DAQM908A modules provide.
+
 Node 04 answers one question: **which station resource carries this
 project**. It does not decide whether ICT or FCT runs (node 01 owns that),
 it does not own test limits and it does not own `Not test` (node 05 owns
@@ -56,8 +59,8 @@ both).
    the editor, does not enter `validate()`, does not mark the project
    dirty, and does not block `Lock & Next`.
 4. **`ICT`** is one full-width card with three tabs:
-   - `Power nets` - `Net / Test Point / Nominal (V) / Channel`
-     (80 rows capacity, at least ten visible, the table scrolls inside);
+   - `Power nets` - `Net / Test Point / Nominal (V) / Channel`, one row per
+     parsed net (82 in the shipped 96624 plan); the table scrolls inside;
    - `Clocks` - `Net / Test Point / Nominal (kHz) / Resource`;
    - `Rails` - `Rail / Nominal (V) / AI channel (U2355A) / Move`.
    The nominal and channel are resource facts. **No Min/Max, no R-GND
@@ -85,21 +88,21 @@ both).
 
 ```text
 Power source:      PSU
-PSU voltage:       5.0 V
-PSU current limit: 2.0 A
+PSU voltage:       12.0 V
+PSU current limit: 3.0 A
 
-Power net:         VDD_1V8
-Test point:        TP12
-Nominal:           1.800 V   (read-only, from node 02)
-Channel:           daqm908a_1:12
+Power net:         1V2_RGMII_A_AVDDL
+Test point:        C132.1
+Nominal:           1.200 V   (read-only, from node 02)
+Channel:           DAQM908A #1 CH101
 
-Clock net:         CLK_32K
-Test point:        TP21
+Clock net:         SXOSC_EXTAL
+Test point:        C820.1
 Nominal:           32.768 kHz (read-only, from node 02)
-Resource:          daqm907a:totalizer
+Resource:          DAQM907A TOT
 
-Rail:              VDD_1V8
-Nominal:           1.800 V
+Rail:              1V2_RGMII_A_AVDDL
+Nominal:           1.200 V
 AI channel:        U2355A AI01
 Order:             1
 ```
@@ -123,7 +126,7 @@ is not available is a warning and does not switch the Wi-Fi path.
 
 - A power-on source is selected.
 - Every power and clock row is allocated to a channel / resource.
-- Adapter power needs the fixture relay channel or both prompts.
+- Adapter power needs the fixture relay channel, or both prompts.
 - The rail rows have their AI channel and no duplicate assignment.
 - The instrument check is **not** on this list; run it for information,
   not as a gate.
@@ -136,6 +139,12 @@ is not available is a warning and does not switch the Wi-Fi path.
   nets not allocated` - assign the missing channels or resources.
 - `Not complete: adapter power needs the fixture relay or a prompt` - set
   the relay channel or both prompts.
+- `Not complete: no main power input confirmed` / `two ways share <net>` -
+  confirm one input way; two ways may not name the same net.
+- `Not complete: node 04 has no power allocation - node 02 parsed <n> nets` -
+  the parse produced candidates but no rows were allocated.
+- `Not complete: clock <net>: <n> kHz does not fit <resource>` - move the
+  clock to a totalizer (0-100 kHz) or counter (0.1 Hz-6 MHz).
 - `Not complete: fixture port address malformed` - use a valid DAQM port
   address such as `301` / `302`.
 

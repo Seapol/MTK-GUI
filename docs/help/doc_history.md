@@ -37,7 +37,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/01_design_input.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/02_parse_nets.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/03_firmware_config.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| steps/04_station_resource.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/04_station_resource.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/05_build_ict_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | steps/06_build_fct_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | steps/07_apply_save.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
@@ -84,7 +84,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | DAQM907A.webp | c62f25b | 2026-12-18 |
 | DAQM908A.png | c62f25b | 2026-12-18 |
 | steps_03_firmware.png | 519f5ea | 2026-12-15 |
-| steps_04_station_resource.png | 519f5ea | 2026-12-15 |
+| steps_04_station_resource.png | c62f25b | 2026-12-19 |
 | steps_05_build_ict.png | 519f5ea | 2026-12-15 |
 | steps_06_build_fct.png | 519f5ea | 2026-12-15 |
 | steps_07_apply_save.png | 519f5ea | 2026-12-15 |
@@ -154,6 +154,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/03_firmware_config.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/03_firmware_config.md | 2026-12-19 | c62f25b | M261: audited against firmware_panel.py - field labels (Working dir:, CLI idle timeout:), the exact pass / fail keyword presets, the advisory Test this step rule that never blocks Add to list, and the one-item-one-flash-row contract |
 | steps/04_station_resource.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/04_station_resource.md | 2026-12-19 | c62f25b | M261: audited against station_resource.py and station_panel.py - the scrollable layout, one row per parsed net (82 in the example, not an 80-row cap), the real channel spellings and example values, the relay-or-prompts rule and the full validate() message set including power-input ways and clock resource fit |
 | steps/05_build_ict_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/06_build_fct_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/07_apply_save.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
@@ -230,6 +231,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | DAQM908A.png | 2026-12-18 | c62f25b | M261: datasheet product photo inspected with the instrument chapter - still the correct DAQM908A module; kept unchanged |
 | steps_03_firmware.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | steps_04_station_resource.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| steps_04_station_resource.png | 2026-12-19 | c62f25b | M261: retaken with the shipped 96624 plan and a sanitised STN-DEMO-01 / demo-station file - 82 power nets, 20 clocks, 12 rails and the genuine required-resources strip for the 80-point demo rack |
 | steps_05_build_ict.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | steps_06_build_fct.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | steps_07_apply_save.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
