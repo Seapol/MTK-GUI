@@ -11,8 +11,7 @@ close-window (X) answer is fixed by the engine.
 
 **What it does**
 
-Show the operator a non-modal OK notice and record a PASS when it is
-acknowledged.
+Show the operator an OK notice and continue when it is acknowledged.
 
 **Fields**
 
@@ -20,8 +19,9 @@ The message body.
 
 **Pass / Fail / Error**
 
-OK — or closing the window (X) — is a PASS. There is no fail answer for
-this dialog.
+OK — or closing the window (X) — completes the row as DONE. A message
+row is a structure step, not a DUT test, so it never claims a PASS.
+There is no fail answer for this dialog.
 
 **Failure you will actually see**
 
@@ -45,8 +45,8 @@ The message body.
 
 **Pass / Fail / Error**
 
-Yes is a PASS. No is a FAIL — the DUT did not satisfy the check.
-Closing the window (X) is a FAIL.
+Yes completes the row as DONE. No is a FAIL — the DUT did not satisfy
+the check — and the run continues. Closing the window (X) is a FAIL.
 
 **Failure you will actually see**
 
@@ -69,8 +69,8 @@ The message body.
 
 **Pass / Fail / Error**
 
-Go is a PASS. Stop is a FAIL and aborts the run at once. Closing the
-window (X) counts as Stop.
+Go completes the row as DONE. Stop is a FAIL and aborts the run at
+once. Closing the window (X) counts as Stop.
 
 **Failure you will actually see**
 
@@ -93,14 +93,16 @@ The channel, the wait-for pattern, and the message body.
 
 **Pass / Fail / Error**
 
-OK — or closing the window (X) — is a PASS. The wait itself follows the
-console rule: no reply at all is an ERROR, a reply without the expected
-pattern is a FAIL.
+OK — or closing the window (X) — completes the row as DONE. The wait
+comes first: the pattern must arrive on the channel. A wait timeout is
+a FAIL, and a missing channel is a platform ERROR. The notice is
+modeless — once the message arrives the run continues and the notice
+does not block it.
 
 **Failure you will actually see**
 
-`Error` when the channel is silent, `FAIL` when it answered but not
-with the expected pattern.
+`FAIL` when the wait times out; `ERROR` only when the channel cannot be
+bound.
 
 **See also**
 
@@ -119,14 +121,15 @@ The channel, the wait-for pattern, and the message body.
 
 **Pass / Fail / Error**
 
-Yes is a PASS. No is a FAIL — the DUT did not satisfy the check.
-Closing the window (X) is a FAIL. The wait itself follows the console
-rule: no reply at all is an ERROR.
+Yes completes the row as DONE. No is a FAIL — the DUT did not satisfy
+the check — and the run continues. Closing the window (X) is a FAIL.
+The wait comes first: a wait timeout is a FAIL, a missing channel is a
+platform ERROR.
 
 **Failure you will actually see**
 
-`Error` when the channel is silent, `FAIL` when the operator answers No
-or closes the dialog.
+`FAIL` when the wait times out or the operator answers No / closes the
+dialog; `ERROR` only when the channel cannot be bound.
 
 **See also**
 
@@ -145,14 +148,14 @@ The channel, the wait-for pattern, and the message body.
 
 **Pass / Fail / Error**
 
-Go is a PASS. Stop is a FAIL and aborts the run at once. Closing the
-window (X) counts as Stop. The wait itself follows the console rule: no
-reply at all is an ERROR.
+Go completes the row as DONE. Stop is a FAIL and aborts the run at
+once. Closing the window (X) counts as Stop. The wait comes first: a
+wait timeout is a FAIL, a missing channel is a platform ERROR.
 
 **Failure you will actually see**
 
-`Error` when the channel is silent; otherwise the run stops at the gate
-and the Overall Result records the abort.
+`FAIL` when the wait times out or the operator answers Stop; `ERROR`
+only when the channel cannot be bound.
 
 **See also**
 
