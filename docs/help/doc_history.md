@@ -20,7 +20,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 12_audit_security.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 13_case_editor_config.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 14_faq.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 15_example_ict.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
+| 15_example_ict.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 16_example_fct.md | 4555d9f | 2026-12-15 | 2026-12-15 | backfill |
 | 17_tips_and_troubleshooting.md | 8adb55b | 2026-12-15 | 2026-12-15 | backfill |
 | 18_windows_deployment.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
@@ -65,11 +65,12 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 13_config_page.png | 519f5ea | 2026-12-15 |
 | 13_inst_daq973a.png | c62f25b | 2026-12-18 |
 | 14_inst_daqm908a.png | c62f25b | 2026-12-18 |
-| 15_01_design_input.png | e3a3e35e | 2026-12-10 |
-| 15_02_spf_imported.png | e3a3e35e | 2026-12-10 |
-| 15_03_three_files.png | e3a3e35e | 2026-12-10 |
-| 15_04_parse_result.png | e3a3e35e | 2026-12-10 |
-| 15_05_build_ict.png | e3a3e35e | 2026-12-10 |
+| 15_01_design_input.png | c62f25b | 2026-12-19 |
+| 15_02_spf_imported.png | c62f25b | 2026-12-19 |
+| 15_03_three_files.png | c62f25b | 2026-12-19 |
+| 15_04_parse_result.png | c62f25b | 2026-12-19 |
+| 15_05_build_ict.png | c62f25b | 2026-12-19 |
+| 15_06_apply_save.png | c62f25b | 2026-12-19 |
 | 15_inst_daqm907a.png | c62f25b | 2026-12-18 |
 | 16_01_fct_sequence.png | e3a3e35e | 2026-12-10 |
 | 16_02_fct_run_finished.png | 9e37320 | 2026-12-15 |
@@ -126,6 +127,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 14_faq.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 14_faq.md | 2026-12-19 | c62f25b | M261: rewrote the FAQ symptom-first against the current build - dropped the retired RBAC, Config, Case I/O and Cluster pages, the invented export permission and the Chinese validation strings; every quoted message now comes from the code (netlist parse, instrument Address, rails CSV, console port and credential errors, the nine Run gates, IGNORE rule, login and Switch Account, operator permission dialogs, invalid station file, Yaml Build lock and Release checks, MTK ICT Sheet fingerprint, report artefacts, Shopfloor light, Exit upload wait, Simplified and Detailed log levels, keyring fallback, firewall rules with iperf3 port 5201) |
 | 15_example_ict.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
+| 15_example_ict.md | 2026-12-19 | c62f25b | M261: rebuilt the walkthrough on the shipped 96624 release - real identity and file names, node 02 summary counts, 82 / 20 / 24 station rows with the two unallocated power nets noted, the current node-05 columns and buttons, the row editor fields, 4 / 4 required nodes for an ICT-only plan, RELEASED rev-1.0.0 and a File name from the released file; all five screenshots retaken and a node-07 shot added |
 | 16_example_fct.md | 2026-12-15 | 4555d9f | docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised |
 | 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
@@ -182,10 +184,16 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 14_inst_daqm908a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 14_inst_daqm908a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - via DAQ973A slot 1, Wire mode 1-wire (single-ended), Bias source off and the Scan / Relay Self Test buttons still match; image kept unchanged |
 | 15_01_design_input.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_01_design_input.png | 2026-12-19 | c62f25b | M261: retaken headlessly in Ocean theme from a real node-01 session - identity of the 96624 example typed, ICT enabled, FCT disabled, no file imported yet |
 | 15_02_spf_imported.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_02_spf_imported.png | 2026-12-19 | c62f25b | M261: retaken after a real SPF import of examples/ict_96624/SPF-96624_A.pdf - the title block fills Product Part # and Core ID and the advisory name check is visible |
 | 15_03_three_files.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_03_three_files.png | 2026-12-19 | c62f25b | M261: retaken after the real NET and BOM imports - three file lines, BOM 3545 records and 437 DNP; the old shot showed FCT enabled and ICT disabled, the reverse of the chapter |
 | 15_04_parse_result.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_04_parse_result.png | 2026-12-19 | c62f25b | M261: retaken from node 02 of the loaded shipped plan - Power 82, SE Clock 20, GND 4, Other 2124 and 106 warning rows; the old shot showed a different 2230-net design |
 | 15_05_build_ict.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 15_05_build_ict.png | 2026-12-19 | c62f25b | M261: retaken from node 05 with the 34 authored rows of the shipped plan (27 measurements, 7 operations); the old image was an instrument-rail form that did not belong to this step |
+| 15_06_apply_save.png | 2026-12-19 | c62f25b | M261: new capture of node 07 for the shipped ICT-only plan - 4 / 4 required nodes valid + locked, plan scope ICT only, RELEASED rev-1.0.0 |
 | 15_inst_daqm907a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 15_inst_daqm907a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - via DAQ973A slot 3, Totalizer gate (s) 1, AO0 / AO1 and the DIO Write / DIO Read / Totalizer (CLK1) / AO Output buttons still match; image kept unchanged |
 | 16_01_fct_sequence.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |

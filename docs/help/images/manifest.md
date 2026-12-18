@@ -77,11 +77,12 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 12. Audit & Security | 12_audit_page.png | (archived) internal AuditPage of the retired `audit` route - not reachable from the main window; the chapter documents the login roles, the permission matrix, the session record and the credential keyring instead |
 | 13. Case Editor & Config | 13_case_editor.png | (archived) internal CaseEditorPage of the retired `cases` route - not reachable from the main window; test cases are edited in Yaml Build nodes 05 and 06 and on the Test Work Flow page |
 | 13. Case Editor & Config | 13_config_page.png | (archived) internal ConfigPage of the retired `config` route - not reachable from the main window; configuration lives on the Equipment page and the Settings dialogs |
-| 15. Example Build of ICT Test Case | 15_01_design_input.png | node 01 in the walkthrough |
-| 15. Example Build of ICT Test Case | 15_02_spf_imported.png | imported SPF |
-| 15. Example Build of ICT Test Case | 15_03_three_files.png | three source files |
-| 15. Example Build of ICT Test Case | 15_04_parse_result.png | parse result |
-| 15. Example Build of ICT Test Case | 15_05_build_ict.png | node 05 sequence |
+| 15. Example Build of ICT Test Case | 15_01_design_input.png | node 01 of the 96624 example: identity typed, ICT enabled, FCT disabled, no file imported yet |
+| 15. Example Build of ICT Test Case | 15_02_spf_imported.png | node 01 after importing SPF-96624_A.pdf: title-block Product Part # and Core ID plus the advisory name-vs-Core-ID warning |
+| 15. Example Build of ICT Test Case | 15_03_three_files.png | node 01 with all three Route A files imported (SPF, NET and the 3545-record BOM) |
+| 15. Example Build of ICT Test Case | 15_04_parse_result.png | node 02 of the shipped 96624 plan: Power 82, SE Clock 20, GND 4, Other 2124, 106 warning rows |
+| 15. Example Build of ICT Test Case | 15_05_build_ict.png | node 05 of the shipped plan: the 34-row ICT sequence (27 measurements, 7 operations) with the six block headers |
+| 15. Example Build of ICT Test Case | 15_06_apply_save.png | node 07 of the shipped ICT-only plan: 4 / 4 required nodes valid and locked, plan scope ICT only, RELEASED rev-1.0.0 |
 | 16. Example Build of FCT Test Case | 16_01_fct_sequence.png | node 06 sequence |
 | 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | window right after a real 43-row bench run — Overall Result, stage table, event log |
 | 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | the same run, case list scrolled to the top, rows 4-15 with verdicts |
