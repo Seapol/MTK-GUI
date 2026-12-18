@@ -54,10 +54,10 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | chapter | file | captured from |
 |---|---|---|
 | 2. Getting Started | 01_login.png | login dialog |
-| 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, ICT 96624 demo plan |
-| 4. Test Work Flow Page | 10_overall_flow.png | Overall Flow block |
+| 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, four-pane tab strip (ICT shown), ICT 96624 example after a Virtual demo run |
+| 4. Test Work Flow Page | 10_overall_flow.png | Overall Flow block: Project File, stop policies and the read-only EN stage table |
 | 4. Test Work Flow Page | 11_power_rails.png | Power rails chart after a Virtual run |
-| 5. Equipment Page | 03_equipment.png | Equipment page rack diagram |
+| 5. Equipment Page | 03_equipment.png | Equipment page: rack diagram, station action bar and Fixture type |
 | 6. Instruments | 13_inst_daq973a.png | DAQ973A configuration dialog |
 | 6. Instruments | 14_inst_daqm908a.png | DAQM908A configuration dialog |
 | 6. Instruments | 15_inst_daqm907a.png | DAQM907A configuration dialog |
@@ -67,7 +67,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 6. Instruments | DAQM907A.webp | product photo |
 | 6. Instruments | DAQM908A.png | product photo |
 | 7. Station Equipment | 07_station_equipment.png | station save / identify / help bar |
-| 9. Yaml Build Page | 04_yaml_build.png | Yaml Build page, five-card flow |
+| 9. Yaml Build Page | 04_yaml_build.png | Yaml Build page, seven-node flow |
 | 9. Yaml Build Page | 05_channel_allocation.png | Channel Allocation card |
 | 9. Yaml Build Page | 06_yaml_design_input.png | node 01 Design Input panel |
 | 9. Yaml Build Page | 07_yaml_parse_nets.png | node 02 Parse Nets block |

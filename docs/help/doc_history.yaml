@@ -8,13 +8,16 @@ code_paths:
   - mtkgui
 chapters:
   01_overview.md:
-    code_ref: "ca7e722"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c59feb4"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "ca7e722"
         summary: 'M252: rewrite chapters 1-7 as task-first pages'
+      - date: 2026-12-18
+        code_ref: "c59feb4"
+        summary: 'refresh chapter 01 to the M251-M258 UI: read-only Overall Flow EN, four-tab Test Work Flow, status bar without instrument LEDs, page Help entries, Fixture type on Equipment; four screenshots retaken'
   02_getting_started.md:
     code_ref: "ca7e722"
     updated: 2026-12-15
@@ -304,26 +307,35 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   02_test_workflow.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c59feb4"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c59feb4"
+        summary: 'M259: Test Work Flow retaken with the ICT 96624 example after a Virtual run, four-pane tab strip and populated rows'
   03_equipment.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c59feb4"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c59feb4"
+        summary: 'M259: Equipment page retaken showing the rack diagram, station action bar and Fixture type'
   04_yaml_build.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c59feb4"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c59feb4"
+        summary: 'M259: Yaml Build page retaken showing the seven-node flow after loading the ICT 96624 example'
   05_channel_allocation.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
@@ -360,12 +372,15 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   10_overall_flow.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c59feb4"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c59feb4"
+        summary: 'M259: Overall Flow retaken showing Project File, stop policies and the read-only EN stage table'
   11_power_rails.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
@@ -576,4 +591,28 @@ images:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
-changelog: []
+changelog:
+  - hash: "ac37eff"
+    date: 2026-12-06
+    milestone: "M193"
+    chapters:
+      - "01_overview.md"
+    summary: "Fixture type is a station setting on the Equipment page, not a per-login choice"
+  - hash: "80b442a"
+    date: 2026-12-15
+    milestone: "M251"
+    chapters:
+      - "01_overview.md"
+    summary: "Page Help buttons on Test Work Flow and Yaml Build (console pane and Equipment action bar included)"
+  - hash: "a82fb64"
+    date: 2026-12-16
+    milestone: "M254a"
+    chapters:
+      - "01_overview.md"
+    summary: "Overall Flow is one compact table with read-only EN; refreshing EN writes no Event Log line"
+  - hash: "bc0be30"
+    date: 2026-12-16
+    milestone: "M254c"
+    chapters:
+      - "01_overview.md"
+    summary: "Four-tab Test Work Flow (ICT/DAQ/FCT/Console), new Product Information fields, Test Case Viewer and serial gate"

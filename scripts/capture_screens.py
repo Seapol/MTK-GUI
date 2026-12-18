@@ -41,7 +41,7 @@ def _activate(app, window, widget):
         app.processEvents()
 
 
-def _grab(app, window, widget):
+def _grab(app, window, widget, before_grab=None):
     """Grab *widget* at a size where nothing is clipped.
 
     Offscreen pages that were never current keep their 640x480 default,
@@ -52,6 +52,10 @@ def _grab(app, window, widget):
     widget.resize(2400, 950)
     for _ in range(3):
         app.processEvents()
+    if before_grab is not None:
+        before_grab()
+        for _ in range(3):
+            app.processEvents()
     pix = widget.grab()
     if pix.width() < 1100:                     # layout refused the resize
         window.resize(2640, 1800)
@@ -63,18 +67,43 @@ def _grab(app, window, widget):
     return pix
 
 
+def _before_workflow_shot(app, window):
+    """Populate the Test Work Flow screenshot with a Virtual demo run."""
+    page = window.workflow_page
+    page.workflow_tabs.setCurrentIndex(0)       # ICT pane
+    page.run_demo()
+    for _ in range(10):
+        app.processEvents()
+    page.ict.scrollToTop()
+    page.ict.horizontalScrollBar().setValue(0)
+    for _ in range(3):
+        app.processEvents()
+
+
+def _before_yaml_build_shot(app, window):
+    """The visible Yaml Build page is the wizard, not the hidden v1 page."""
+    wizard = window._yaml_wizard
+    wizard.refresh_from_model()
+    for _ in range(3):
+        app.processEvents()
+
+
 SCREENS = {
     # main tabs -------------------------------------------------------
     "01_login": lambda app, w: _login(app),
-    "02_test_workflow": lambda app, w: _grab(app, w, w.workflow_page),
+    "02_test_workflow": lambda app, w: _grab(
+        app, w, w.workflow_page,
+        before_grab=lambda: _before_workflow_shot(app, w)),
     "03_equipment": lambda app, w: _grab(app, w, w.equipment_page),
-    "04_yaml_build": lambda app, w: _grab(app, w, w.yaml_build_page),
+    "04_yaml_build": lambda app, w: _grab(
+        app, w, w._yaml_wizard,
+        before_grab=lambda: _before_yaml_build_shot(app, w)),
     # test workflow details -------------------------------------------
     # 10 = the Overall Flow group: project file + the stop-policy
     # checkboxes (the Run Control group itself carries only Run / Stop
     # / Long Run and is visible in 02_test_workflow.png)
     "10_overall_flow":
-        lambda app, w: _grab(app, w, w.workflow_page.overall_group),
+        lambda app, w: _grab_natural(app, w, w.workflow_page.overall_group),
     "11_power_rails":
         lambda app, w: _grab(app, w, _find(w.workflow_page, "Rail")),
     "12_console":
@@ -163,13 +192,13 @@ def _find(page, keyword: str):
     return page
 
 
-EXAMPLE_ICT = ROOT / "examples" / "ict_96624" / "A-96624_ICT_Demo_v1.0.1.yaml"
-#: the 1.3.1 sample is the only plan that carries both ICT cases (5) and
-#: a full FCT sequence (45), so nodes 05/06 illustrate it
+EXAMPLE_ICT = (ROOT / "examples" / "ict_96624"
+               / "S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml")
+#: the FCT sample carries both an ICT test-case table and an FCT sequence
 EXAMPLE_RICH = (ROOT / "examples" / "fct_frdm_imx93"
-                / "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.1.yaml")
+                / "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml")
 EXAMPLE_FCT = (ROOT / "examples" / "fct_frdm_imx93"
-               / "FRDM-IMX93_i.MX93_EVT-(Proto-1)_rev_1.3.1.yaml")
+               / "FRDM-IMX93_96411_EVT-Proto-1_HW-Rev-A_SW-Rev-A_rev-1.0.0.yaml")
 
 
 def _load_plan(app, window, path: Path):
@@ -179,16 +208,59 @@ def _load_plan(app, window, path: Path):
     from mtkgui import project_config
 
     cfg = project_config.load_config(path)
-    project_config.apply_config(cfg, window.workflow_page,
-                                window.equipment_page,
-                                window.yaml_build_page.model)
+    if isinstance(cfg, dict) and ("yaml_build" in cfg or "plan" in cfg):
+        # published plan YAML (plan + yaml_build): the same model apply
+        # and projection the GUI's File > Load Yaml performs (M254h).
+        model = window.yaml_build_page.model
+        errors = model.apply_yaml_dict(cfg, validate_no_ui=False)
+        if errors:
+            raise RuntimeError("; ".join(str(e) for e in errors))
+        window._yaml_config = cfg
+        window._yaml_plan_errors = []
+        window._project_path = str(path)
+        project_config.sync_product_identity(
+            cfg, window.workflow_page, model)
+        window._project_plan_to_workflow()
+        window._sync_rails_to_workflow()
+        window.yaml_build_page.refresh_all()
+        wizard = getattr(window, "_yaml_wizard", None)
+        if wizard is not None:
+            wizard.refresh_from_model()
+        window.yaml_build_page.apply_load_gating()
+        window.yaml_build_page.model.changed = False
+        try:
+            from mtkgui import report_paths
+            report_paths.set_current_project(
+                report_paths.project_label_for(str(path)))
+        except Exception:                    # noqa: BLE001 - cosmetic
+            pass
+        try:
+            window.capture_buffer.bind_project(str(path))
+        except Exception:                    # noqa: BLE001 - cosmetic
+            pass
+        window.workflow_page.set_project_file(str(path))
+    else:
+        project_config.apply_config(cfg, window.workflow_page,
+                                    window.equipment_page,
+                                    window.yaml_build_page.model)
     window.workflow_page.set_mode("Virtual")
     # the tables read the model, and the model only repaints after an
     # explicit refresh (same call the GUI makes on 'Load current yaml')
     window.yaml_build_page.refresh_all()
+    wizard = getattr(window, "_yaml_wizard", None)
+    if wizard is not None:
+        wizard.refresh_from_model()
     for _ in range(5):
         app.processEvents()
     return cfg
+
+
+def _grab_natural(app, window, widget):
+    """Grab a widget at its laid-out size (for the compact Overall Flow
+    group; resizing it to a full page leaves a tall empty box)."""
+    for _ in range(5):
+        app.processEvents()
+    return widget.grab()
 
 
 def _capture_examples(app, window) -> list[tuple[str, str]]:
@@ -236,7 +308,7 @@ def _capture_examples(app, window) -> list[tuple[str, str]]:
         pass
     shot("02_test_workflow", window.workflow_page)
     shot("11_power_rails", _find(window.workflow_page, "Rail"))
-    shot("04_yaml_build", window.yaml_build_page, full_page=True)
+    shot("04_yaml_build", window._yaml_wizard, full_page=True)
     shot("05_channel_allocation", window.yaml_build_page.channel_alloc)
     return failures
 
@@ -412,12 +484,41 @@ def _capture_panels(app, window) -> list[tuple[str, str]]:
     return failures
 
 
+def _parse_only(argv: list[str]) -> list[str] | None:
+    """Parse ``--only a,b`` / ``--only=a,b``; None when not requested."""
+    for index, arg in enumerate(argv):
+        if arg == "--only":
+            if index + 1 >= len(argv):
+                return []
+            return [item.strip() for item in argv[index + 1].split(",") if item.strip()]
+        if arg.startswith("--only="):
+            return [item.strip() for item in arg.split("=", 1)[1].split(",") if item.strip()]
+    return None
+
+
 def main() -> int:
     from PySide6.QtWidgets import QApplication
     from mtkgui.main_window import MainWindow
 
+    only = _parse_only(sys.argv[1:])
+    if only is not None:
+        if not only:
+            print("--only requires at least one screen name", file=sys.stderr)
+            return 2
+        unknown = [name for name in only if name not in SCREENS]
+        if unknown:
+            print("FAILED unknown --only screen(s): " + ", ".join(unknown),
+                  file=sys.stderr)
+            return 2
+
     app = QApplication.instance() or QApplication(sys.argv)
     window = MainWindow(role="Supervisor", mode="Virtual")
+    # Do not launch the first-open host auto-detect probe: a screenshot
+    # run must not mutate the station config or leave a QThread running.
+    try:
+        window.equipment_page._host_detect_once = True
+    except Exception:                        # noqa: BLE001 - cosmetic
+        pass
     # 2240px wide: the five workflow cards get ~430 px each so every
     # card title fits ONE line (the card height is locked at 46 px -
     # wrapped titles would clip, user directive 2026-10-14)
@@ -453,7 +554,9 @@ def main() -> int:
         print(f"example plan not loaded: {exc}", file=sys.stderr)
 
     failures = []
-    for name, getter in SCREENS.items():
+    selected = ([(name, SCREENS[name]) for name in only]
+                if only is not None else list(SCREENS.items()))
+    for name, getter in selected:
         try:
             widget = getter(app, window)
             app.processEvents()
@@ -475,10 +578,34 @@ def main() -> int:
     tabs.setCurrentIndex(saved)
     app.processEvents()
 
-    if "--examples" in sys.argv:
-        failures += _capture_examples(app, window)
-    if "--panels" in sys.argv:
-        failures += _capture_panels(app, window)
+    if only is None:
+        if "--examples" in sys.argv:
+            failures += _capture_examples(app, window)
+        if "--panels" in sys.argv:
+            failures += _capture_panels(app, window)
+
+    # Close the window through its normal cleanup path so no worker
+    # QThread is still running when the interpreter tears Qt down.
+    try:
+        window.yaml_build_page.model.changed = False
+    except Exception:                        # noqa: BLE001 - best effort
+        pass
+    window.close()
+    for _ in range(5):
+        app.processEvents()
+    # Wait for any screenshot-triggered probe worker to wind down before
+    # Python tears the Qt objects down (avoids "QThread destroyed while
+    # running" aborts on exit).
+    try:
+        from PySide6.QtCore import QThread
+        for thread in window.findChildren(QThread):
+            if thread.isRunning():
+                if not thread.wait(15000):
+                    thread.terminate()
+                    thread.wait(1000)
+    except Exception:                        # noqa: BLE001 - best effort
+        pass
+    app.quit()
 
     for name, why in failures:
         print(f"FAILED {name}: {why}", file=sys.stderr)

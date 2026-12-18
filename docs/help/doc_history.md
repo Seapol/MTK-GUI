@@ -6,7 +6,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 
 | Chapter | Code baseline | Baseline date | Updated | Basis |
 |---|---|---|---|---|
-| 01_overview.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
+| 01_overview.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
 | 02_getting_started.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
 | 03_menus.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
 | 04_test_workflow.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
@@ -48,15 +48,15 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | Image | Code baseline | Captured |
 |---|---|---|
 | 01_login.png | 519f5ea | 2026-12-15 |
-| 02_test_workflow.png | 519f5ea | 2026-12-15 |
-| 03_equipment.png | 519f5ea | 2026-12-15 |
-| 04_yaml_build.png | 519f5ea | 2026-12-15 |
+| 02_test_workflow.png | c59feb4 | 2026-12-18 |
+| 03_equipment.png | c59feb4 | 2026-12-18 |
+| 04_yaml_build.png | c59feb4 | 2026-12-18 |
 | 05_channel_allocation.png | 519f5ea | 2026-12-15 |
 | 06_yaml_design_input.png | 519f5ea | 2026-12-15 |
 | 07_apply_save_concept.png | 67c2d71 | 2026-12-10 |
 | 07_station_equipment.png | 519f5ea | 2026-12-15 |
 | 07_yaml_parse_nets.png | 519f5ea | 2026-12-15 |
-| 10_overall_flow.png | 519f5ea | 2026-12-15 |
+| 10_overall_flow.png | c59feb4 | 2026-12-18 |
 | 11_power_rails.png | 519f5ea | 2026-12-15 |
 | 11_reports_page.png | 519f5ea | 2026-12-15 |
 | 12_audit_page.png | 519f5ea | 2026-12-15 |
@@ -93,6 +93,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | Chapter | Date | Code baseline | Summary |
 |---|---|---|---|
 | 01_overview.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
+| 01_overview.md | 2026-12-18 | c59feb4 | refresh chapter 01 to the M251-M258 UI: read-only Overall Flow EN, four-tab Test Work Flow, status bar without instrument LEDs, page Help entries, Fixture type on Equipment; four screenshots retaken |
 | 02_getting_started.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 03_menus.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 04_test_workflow.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
@@ -135,14 +136,18 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 |---|---|---|---|
 | 01_login.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 02_test_workflow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 02_test_workflow.png | 2026-12-18 | c59feb4 | M259: Test Work Flow retaken with the ICT 96624 example after a Virtual run, four-pane tab strip and populated rows |
 | 03_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 03_equipment.png | 2026-12-18 | c59feb4 | M259: Equipment page retaken showing the rack diagram, station action bar and Fixture type |
 | 04_yaml_build.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 04_yaml_build.png | 2026-12-18 | c59feb4 | M259: Yaml Build page retaken showing the seven-node flow after loading the ICT 96624 example |
 | 05_channel_allocation.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 06_yaml_design_input.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 07_apply_save_concept.png | 2026-12-10 | 67c2d71 | M203: Node 07 becomes the single release gate |
 | 07_station_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 07_yaml_parse_nets.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 10_overall_flow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 10_overall_flow.png | 2026-12-18 | c59feb4 | M259: Overall Flow retaken showing Project File, stop policies and the read-only EN stage table |
 | 11_power_rails.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 11_reports_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_audit_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
@@ -178,4 +183,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 
 | Hash | Date | Milestone | Chapters | Summary |
 |---|---|---|---|---|
-_none yet_
+| ac37eff | 2026-12-06 | M193 | 01_overview.md | Fixture type is a station setting on the Equipment page, not a per-login choice |
+| 80b442a | 2026-12-15 | M251 | 01_overview.md | Page Help buttons on Test Work Flow and Yaml Build (console pane and Equipment action bar included) |
+| a82fb64 | 2026-12-16 | M254a | 01_overview.md | Overall Flow is one compact table with read-only EN; refreshing EN writes no Event Log line |
+| bc0be30 | 2026-12-16 | M254c | 01_overview.md | Four-tab Test Work Flow (ICT/DAQ/FCT/Console), new Product Information fields, Test Case Viewer and serial gate |
