@@ -63,13 +63,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against equipment_page.py - the diagram is read-only and only the left-column Config buttons edit; removed the status-bar Instruments LED row (state lives on the page: window LED plus left-column row LEDs and Refresh / Self-Test All); Parameter Configuration now lists only the three reachable instruments; zoom range 50-300 % with Fit / Reset 100% and auto-fit; Console Configuration framing plus SSH only; Router Wi-Fi AP is a profile manager and RJ45 keeps the route check; read-only blocks described as Hardware Info windows; Real-mode Connect wording and the Manual Fixture notice; screenshot inspected and kept (already current)'
   06_instruments.md:
-    code_ref: "4b2f859"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "4b2f859"
         summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: verified the five instrument classes against drivers/ and equipment_page.py - DAQM908A wire mode is 1-wire (single-ended) as the dialog shows, the DAQ973A bench button is Measure Ω (1-wire SE), the resource map names the real AO Output / DIO Loopback buttons, the module blocks are read-only Hardware Info while the parameter set is saved with the mainframe, R-GND limits are optional, and the Real-mode rack refusal wording matches the Run gate; all eight images inspected and kept (labels already match)'
   07_station_equipment.md:
     code_ref: "8adb55b"
     updated: 2026-12-15

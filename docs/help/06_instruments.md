@@ -52,8 +52,8 @@ The project YAML carries a mirrored copy for reference only.
   noisy R-GND readings).
 - **Connects to the PC** - `GPIB0::9::INSTR` (LAN / USB also available); all
   three slot modules share this address.
-- **In the tests** - `Measure 2-wire Ω` behind every R-GND row, `Measure DCV`
-  behind Power Voltage, `Measure Frequency` for slow clock rows.
+- **In the tests** - `Measure Ω (1-wire SE)` behind every R-GND row,
+  `Measure DCV` behind Power Voltage, `Measure Frequency` for slow clock rows.
 - **Reference** -
   [Keysight DAQ973A](https://www.keysight.com/us/en/product/DAQ973A/data-acquisition-system-usb-lan-gpib.html)
 
@@ -61,7 +61,7 @@ The project YAML carries a mirrored copy for reference only.
 
 ![DAQM908A 40-channel multiplexer module - relay matrix](images/DAQM908A.png)
 
-![DAQM908A configuration window in the GUI](images/14_inst_daqm908a.png)
+![DAQM908A module parameter window](images/14_inst_daqm908a.png)
 
 - **Role** - two 40-channel single-ended multiplexers (slots 1 and 2): the
   switching matrix that lands one net at a time on the mainframe DMM.
@@ -70,10 +70,12 @@ The project YAML carries a mirrored copy for reference only.
   channels rated 300 V; the module low is isolated from earth and may float to
   300 V; every two-wire internal measurement except current is supported.
 - **Station build** - CH101-CH140 (module 1) and CH201-CH240 (module 2); each
-  channel maps to one fixture test point (TP_P1 - TP_P80); reuse =
-  `2-wire Ω then DCV`.
-- **Configure** - `Wire mode` 2-wire, `Bias source` off; the net -> channel
-  assignment comes from the Yaml Build allocation, not from this window.
+  channel maps to one fixture test point (TP_P1 - TP_P80); the DMM function is
+  a 2-wire resistance then a DCV screen.
+- **Configure** - `Wire mode` `1-wire (single-ended)`, `Bias source` off; the
+  net -> channel assignment comes from the Yaml Build allocation, not from this
+  window. The module blocks on the diagram open read-only `Hardware Info`; the
+  parameter set shown here is saved with the mainframe's equipment entry.
 - **Connects to the fixture** - the module terminal block is wired 1:1 to the
   fixture test points through the harness.
 - **In the tests** - R-GND Shorts and Power Voltage rows; `Scan CH101 - CH140`
@@ -85,7 +87,7 @@ The project YAML carries a mirrored copy for reference only.
 
 ![DAQM907A multifunction module](images/DAQM907A.webp)
 
-![DAQM907A configuration window in the GUI](images/15_inst_daqm907a.png)
+![DAQM907A module parameter window](images/15_inst_daqm907a.png)
 
 - **Role** - slot 3 module for digital and stimulus work: it drives the fixture
   actuators, stimulates analog test points and counts pulses on one
@@ -96,7 +98,9 @@ The project YAML carries a mirrored copy for reference only.
   sensing channels.
 - **Station build** - open-drain digital outputs rated 42 V / 400 mA per line;
   totalizer input -> CLK1; analog outputs 2 x 16 bit, 15 mA/ch.
-- **Configure** - `Totalizer gate (s)` 1, `AO0 (V)` / `AO1 (V)` setpoints.
+- **Configure** - `Totalizer gate (s)` 1, `AO0 (V)` / `AO1 (V)` setpoints; the
+  module block on the diagram is read-only (`Hardware Info`) and the values are
+  saved with the mainframe's equipment entry.
 - **Connects to the fixture** - the open-drain lines drive clamp `press`,
   `inpos` feedback and the `estop` chain; AO0 / AO1 land on analog test points
   (the factory plan stimulates `TP_ADC` with ±12 V); the totalizer input takes
@@ -143,8 +147,9 @@ The project YAML carries a mirrored copy for reference only.
 - **Key specifications** - 60 V / 12.5 A / 750 W; 4-wire remote sense at the
   load; LAN (LXI) + USB + GPIB; J1 analog program and RI/FLT inhibit.
 - **Configure** - `Voltage set (V)` 12.0, `Current limit (A)` 2.0, `OVP (V)`
-  15.0; the sequence editor's `Power On DUT` dialog edits the same setpoints
-  per run.
+  15.0 (the window shows whatever the station file saved - the screenshot
+  station runs a 3.0 A limit); the sequence editor's `Power On DUT` dialog edits
+  the same setpoints per run.
 - **Connects to the PC** - LAN `TCPIP0::192.168.1.20::inst0` (USB / GPIB also
   available).
 - **Connects to the fixture** - the output feeds the fixture power blades with
@@ -162,16 +167,16 @@ The project YAML carries a mirrored copy for reference only.
 | Slow-clock frequency | DAQ973A frequency function | 3 Hz - 300 kHz | Clock Hz (RTC crystals) |
 | Fast-clock counters | U2355A counters | CTR0 / CTR1, 0.1 Hz - 6 MHz | Clock Hz above 300 kHz |
 | Fixture DIO | DAQM907A open-drain outputs | DIO01 - DIO16 (42 V / 400 mA) | `Fixture Ready` |
-| Analog stimulus | DAQM907A AO0 / AO1 | ±12 V, 15 mA/ch | bench `AO0 / AO1` button only - no test row |
+| Analog stimulus | DAQM907A AO0 / AO1 | ±12 V, 15 mA/ch | bench `AO Output` button only - no test row |
 | Pulse counting | DAQM907A totalizer | CLK1, 0 - 100 kHz | pulse sources |
-| DUT control IO | U2355A TTL DIO | DIO01 - DIO24 | bench `DIO Read` / `DIO Write` buttons only - no test row |
+| DUT control IO | U2355A TTL DIO | DIO01 - DIO24 | bench `DIO Loopback` button only - no test row |
 | DUT power | N5747A | 60 V / 12.5 A / 750 W | Power On / Off DUT |
 
 ## How the tests use the instruments
 
 - **R-GND** - the DAQM908A closes the net's crosspoint and the DAQ973A reads
-  2-wire resistance against the row Min limit; `NPLC` trades noise against
-  scan speed.
+  resistance against the row Min limit (when the plan sets one); `NPLC` trades
+  noise against scan speed.
 - **Power Voltage** - the same channel pair is reused for DCV after
   `Power On DUT`; every rail is judged against its Min / Max window.
 - **Clock Hz** - slow clocks go through the DAQ973A frequency function, fast
@@ -199,5 +204,6 @@ Configure interface, address and parameters in the instrument window on the
 [Equipment Page](05_equipment.md), press `Connect` then `Test Connection`, and
 persist with `Apply Save Station Config`. You can skip the manual connect: Run
 opens every configured instrument itself and hands the live session to the run.
-Real mode never simulates - without a connected rack the affected steps report
-`Error` and the Event Log carries the reason.
+Real mode never simulates: an instrument that cannot be opened refuses the Run
+with the `Instrument Rack` dialog, and a measurement without a gateway reports
+`Error` with the reason in the Event Log.
