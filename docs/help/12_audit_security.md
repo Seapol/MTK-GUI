@@ -1,172 +1,149 @@
 # Audit & Security
 
-> **Where this chapter sits:** the `audit` page plus the role model behind every
-> guarded button in the GUI - who may do what, where it is recorded, and how
+> **Where this chapter sits:** the role model behind every guarded control in
+> the GUI - who may do what, where the record of a session lands, and how
 > credentials are kept out of the YAML.
-> **Read next:** [Reports & Logs](11_reports_logs.md) for the reports the ledger
-> guards, [Case Editor & Config](13_case_editor_config.md) for the settings it
-> audits.
+> **Read next:** [Reports & Logs](11_reports_logs.md) for the reports the
+> session record covers, [Case Editor & Config](13_case_editor_config.md) for
+> the settings the permissions guard.
 
-Two roles, enforced by an RBAC gate; every guarded call is written to the
-append-only audit ledger.
+Two roles, enforced by the GUI-layer permission gate:
 
 - **Supervisor**: full access; may switch to Virtual; grants Operator
-  permissions (Settings > Operator Permissions).
-- **Operator**: no password; permissions default-deny; Product Info
+  permissions (`Settings > Operator Permissions…`).
+- **Operator**: no password; permissions default-deny; Product Information
   read-only; Real mode only.
 
-## AuditPage (审计记录, route `audit`)
+## Signing in and switching accounts
 
-The audit page is the human window onto the `AuditLog` ledger:
+The login dialog is `Account` → `Password` → `Mode` → `Login`:
 
-![AuditPage - login box, session badge and the ledger table](images/12_audit_page.png)
+- `Supervisor` needs the Supervisor password; `Operator` needs none.
+- `Mode` is a Real / Virtual switch, and **Virtual is Supervisor-only** - an
+  Operator account always logs in to Real mode.
+- The station fixture type (`ATE` / `Manual`) is **not** part of the login: it
+  is a station setting on the Equipment page
+  ([Equipment Page](05_equipment.md)).
+- `File > Switch Account…` reopens the dialog without restarting the GUI. A
+  Supervisor password is re-checked; a Supervisor → Operator switch closes the
+  current project so an unpublished draft never stays reachable under an
+  Operator account. The switch is refused while a run is active.
 
-The `Help` button in the sign-in bar opens this chapter.
+## Permission keys
 
-- **Login box** — username/password log in through the access control
-  object; after login the session badge shows the role
-  (`管理员(全权限)` / `操作员(受限权限)`) or `未登录`.
-  - Failed logins are audited too (`login:DENY` entries) — the badge
-    shows 未登录 and the attempt stays on record.
-- **Guarded demo action** — the `修改配置(受权限管控)` button calls the
-  permission gate with action `edit_config`:
-  - denied → the session line shows `| 无权限（已留痕）` and a `DENY`
-    entry is recorded; nothing changes;
-  - granted (admin) → the change is logged with before/after values
-    and the detail note.
-- **Audit board** — ledger table with 7 columns:
-  时间 / 操作员 / 动作 / 对象 / 变更前 / 变更后 / 备注.
-- **Filters** — action combo (`全部动作`, plus login / edit_config /
-  edit_case / import / export / upload / report_delete /
-  audit_export), operator text filter, free-text search, `查询`
-  button.  All criteria are AND-combined.
-- **Export** — `导出 CSV` and `导出 JSON` one-click exports of the
-  filtered ledger; each export is itself logged as `audit_export`.
+`Settings > Operator Permissions…` (Supervisor only) is the matrix; it is saved
+to `config/permissions.json` and re-read on the next login.
 
-**Note:** the ledger is append-only.  Nothing in the GUI edits or
-deletes audit entries; the only way to reduce noise is to filter the
-view or export and archive the file.
+| Key | Grants |
+|---|---|
+| `save_yaml` | Save Yaml / Save Yaml As… |
+| `edit_yaml_build` | edit the Yaml Build page, Close Yaml and the Excel imports |
+| `edit_ict` | edit ICT test cases, node comments and the sequence |
+| `edit_fct` | edit FCT test cases, node comments and the sequence |
+| `edit_run_control` | edit Long Run / Interval |
+| `edit_serial_params` | open the Console Configuration dialog |
+| `manage_channels` | add / remove console channels |
+| `equipment_config` | open the Equipment page configuration windows |
+| `sn_format_check` | edit the Serial Number Format Check rule |
+| `run_policy_stop_failure` | toggle `Stop if failure` |
+| `run_policy_stop_short` | toggle `Stop if any R-GND short` |
+| `run_policy_auto_sn` | toggle Auto-SN |
 
-### Step-by-step: review today's audit trail
+Two rules keep the model predictable:
 
-1. Open the `audit` route.
-2. Leave 动作 at `全部动作` and clear the operator filter for a full
-   sweep, or narrow it (e.g. 动作 `export`, 操作员 your account).
-3. Press `查询` — the table re-renders from the filtered entries.
-4. Use the free-text box to hunt for one target (a case name, a config
-   path) across all actions.
-5. Export the result to CSV/JSON and attach it to the release record;
-   the export action itself appears as the newest row.
+- **Default-deny**: every key starts `false`; only what the Supervisor ticks is
+  granted, and an Operator with no grants can still run, watch the console and
+  read the results.
+- **Loaded at login**: a running Operator session keeps its matrix until the
+  next login, so a downgrade never changes a run in flight.
 
-### What gets recorded
+`toggle_stages` still appears in the matrix as a legacy label, but **nothing
+consumes it any more**: the Overall Flow `EN` state is read-only from the
+project YAML for every role, so the switch cannot change a stage.
 
-- Every login attempt: `login:GRANT` / `login:DENY`.
-- Every guarded action attempt: `edit_config`, `edit_case`,
-  `export_report`, `report_delete`, `upload`, ... with
-  `GRANT`/`DENY`.
-- Data changes: before/after snapshots so a diff is always available.
-- Import/export/report flows, device failover (`[CLUSTER]` lines) and
-  credential operations.
+The permission gate is enforced at the entry points - greyed `Config` buttons,
+the `Permission` dialog on `File > Close Yaml`, read-only product fields,
+hidden Yaml Build tab - not in the engine.
 
-## RBAC & the audit hub
+## Where the record lives
 
-- The RBAC gate is the single permission source: an action is allowed
-  only if the session's role grants it; `*` grants everything
-  (Supervisor/ADMIN).
-- `require(session, action, target)` raises `PermissionError` on
-  denial **and** records the attempt — a denial is never silent.
-- Operator permissions are **default-deny**: only explicitly granted
-  actions (run / view / export / upload) pass; configuration editing
-  and case editing always require Supervisor.
-- Page access levels map route keys to minimum roles, so the same
-  matrix drives both the menus and the backend gate.
-- The audit hub sits on top of the append-only `AuditLog` store and
-  adds categorized queries (`category:action`), per-user/per-category
-  statistics, deny counters and integrity verification of the JSONL
-  ledger.
+The main window keeps no separate audit database; the evidence of a session is
+spread over three reachable places:
 
-### Step-by-step: grant an Operator a permission
+| Record | Location | Content |
+|---|---|---|
+| Session Event Log | `<station root>/logs/event/event_<PROJECT>_<ts>.log` | every Event Log line of the session (start, logins, run steps, verdicts, errors), independent of the display level |
+| Released plan | the release YAML from node 07 | `plan.kind: release`, `locked`, `core_id`, `part_number`, `built_with`, `released_at`, `nodes_locked` - the traceable record of what was approved to run |
+| Permission matrix | `config/permissions.json` | which rights an Operator account holds |
 
-1. Log in as Supervisor.
-2. Open Settings > Operator Permissions (the permission matrix view).
-3. Tick the action you want to grant (e.g. `export_report`).
-4. Save — the matrix is persisted and takes effect for new sessions.
-5. Have the Operator re-log-in; verify the allowed action now passes
-   and check the audit board for the `GRANT` entry.
+The Event Log pane shows `Simplified` (the default for Operators) or
+`Detailed`; the file always receives every line.
 
-**Warning:** permissions are loaded at login.  A running Operator
-session keeps its old matrix until re-login — do not expect live
-downgrades to kick in mid-run.
+## Credentials and the keyring
 
-## Credentials & the keyring
-
-- **Credentials** (SSH / DUT login) are stored in the OS keyring
-  (macOS Keychain / Windows Credential Manager) — the YAML only keeps
-  a `credential_ref`, never the secret.
-- Lookup order for one credential reference:
-  1. OS keyring, service `mtk-gui`;
-  2. environment variable `MTK_CRED_<REF>` (uppercased reference) —
-     used only as a fallback, **with an explicit warning** the caller
-     must surface (Event Log + UI banner);
-  3. neither → the channel open fails with a clear reason and nothing
-     is guessed.
-- Plaintext storage is never used; if the keyring backend is
-  unavailable the app says so instead of silently degrading.
-- `set_credential` writes through the keyring; if the keyring refuses
-  the write, you are told to use the environment fallback.
-- **Supervisor password reset** clears stored credential refs; the
-  operator re-enters them (see docs/fct/B3 spec section 7.2).
-- **Where the supervisor password comes from:** it lives only in the
-  application source (`SUPERVISOR_PASSWORD` in `mtkgui/permissions.py`)
-  and is checked when the Supervisor role is unlocked. It never appears
-  in the UI, the manual, or any other document. There is no per-station
-  password file to set or reset.
+- SSH / DUT passwords are stored in the **OS keyring** (macOS Keychain /
+  Windows Credential Manager) under service `mtk-gui`; the YAML and the station
+  file keep only a `credential_ref`, never the secret.
+- Lookup order for one reference:
+  1. OS keyring;
+  2. environment variable `MTK_CRED_<REF>` (upper-cased, `-` becomes `_`) -
+     a fallback only, returned **with a warning** that the caller must surface
+     (Event Log line and the channel dialog);
+  3. neither → `CredentialUnavailable` and the channel open fails with the
+     reason; nothing is guessed.
+- Plaintext storage is never used. If the keyring backend is unavailable the
+  GUI says so instead of silently degrading.
+- `set_credential` writes through the keyring; when the keyring refuses, the
+  message tells you to set the environment variable instead.
 
 ### Step-by-step: store a DUT login credential
 
-1. Open the equipment entry that needs SSH/DUT login and set its
-   `credential_ref` name (the YAML keeps only this reference).
-2. Enter the secret once in the credential dialog — it goes into the
-   OS keyring under service `mtk-gui`.
-3. Connect; if a banner mentions the environment fallback, either fix
-   the keyring or `export MTK_CRED_<REF>=...` before the next start.
-4. Rotate the secret by re-entering it (the keyring value is
-   overwritten; the YAML reference stays unchanged).
-5. After a Supervisor password reset, re-enter the refs as prompted —
-   the stored credential list was cleared on purpose.
+1. Open `Equipment > Host PC > Console Configuration` and fill the `SSH1`
+   `DUT Host` / `Username`; leave the password field for step 2.
+2. Type the password once and press `OK` - it goes into the OS keyring, the
+   entry keeps only its `credential_ref` (`station_ssh_ssh1`).
+3. Connect from the `SSH1` console tab; if a warning mentions the environment
+   fallback, fix the keyring or set `MTK_CRED_<REF>` before the next start.
+4. Rotate by re-entering the secret (the keyring value is overwritten; the
+   reference stays the same).
 
-### Symptom → Cause → Fix
+## Virtual mode and the session notices
 
-- **Symptom:** `keyring unavailable` warning at startup.
-  - **Cause:** no usable OS keyring backend (headless box, missing
-    service).
-  - **Fix:** set `MTK_CRED_<REF>` for every referenced credential, or
-    restore the keyring service; plaintext storage is never used as a
-    fallback.
-- **Symptom:** Operator cannot export a report.
-  - **Cause:** `export_report` is not in the Operator's granted set
-    (default-deny).
-  - **Fix:** Supervisor grants `export_report` in Settings > Operator
-    Permissions; Operator re-logs-in.
-- **Symptom:** a guarded button shows `无权限（已留痕）`.
-  - **Cause:** the gate denied the action for your role — this is the
-    designed behavior, and the attempt is on the audit ledger.
-  - **Fix:** request the permission from a Supervisor; verify the
-    `DENY` entry under 动作 on the audit page.
-- **Symptom:** audit table empty after login.
-  - **Cause:** filters are too narrow (action combo or operator box).
-  - **Fix:** reset 动作 to `全部动作`, clear both text filters, press
-    `查询`.
-- **Symptom:** credential ref resolves but login still fails.
-  - **Cause:** stale keyring value after a password rotation on the
-    DUT side.
-  - **Fix:** re-enter the secret via the credential dialog (step 4
-    above) and retry.
+- Virtual mode is Supervisor-only and only virtualises the ICT instrument
+  measurements; FCT always runs against real hardware. One notice per Virtual
+  login records this in the Event Log.
+- `Settings > Virtual Fault Injection…` is reachable only as Supervisor in
+  Virtual mode; the ratios are stored in `config/virtual_fault.json`.
+
+## Symptom → Cause → Fix
+
+- **Symptom:** an Operator cannot open a configuration window.
+  - **Cause:** `equipment_config` is not granted (default-deny).
+  - **Fix:** Supervisor grants it in `Settings > Operator Permissions…`; the
+    Operator logs in again.
+- **Symptom:** `File > Close Yaml` answers with a `Permission` dialog.
+  - **Cause:** the account lacks `edit_yaml_build`; the entry stays enabled on
+    purpose and refuses on click.
+  - **Fix:** grant `edit_yaml_build`, or close the project as Supervisor.
+- **Symptom:** a granted permission does not take effect.
+  - **Cause:** permissions load at login.
+  - **Fix:** log the Operator account in again.
+- **Symptom:** `keyring unavailable` warning while connecting SSH.
+  - **Cause:** no usable OS keyring backend (headless box, missing service).
+  - **Fix:** set `MTK_CRED_<REF>` for every referenced credential, or restore
+    the keyring service.
+- **Symptom:** `CredentialUnavailable` for a DUT login.
+  - **Cause:** no keyring entry and no environment variable for that ref.
+  - **Fix:** re-enter the password in `Console Configuration`, or export the
+    variable before starting the GUI.
+- **Symptom:** the Operator cannot switch to Virtual mode.
+  - **Cause:** Virtual is Supervisor-only by design.
+  - **Fix:** log in as Supervisor for demo / virtual runs.
 
 ## Related chapters
 
-- [Reports & Logs](11_reports_logs.md) - the report exports under
-  `reports/<PROJECT>/runs/<run-id>/` that the ledger guards.
-- [Case Editor & Config](13_case_editor_config.md) - the config-edit permission
-  that the guarded button mirrors.
+- [Reports & Logs](11_reports_logs.md) - the run folders and the Event Log the
+  session record follows.
+- [Case Editor & Config](13_case_editor_config.md) - where the guarded settings
+  live.
 - [FAQ](14_faq.md) - the keyring and Run-blocked quick fixes.

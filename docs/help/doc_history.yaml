@@ -135,13 +135,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: rewritten around what the main window reaches - the Report menu items, the per-run evidence folder (dut.json, console.log, rails CSV, certificate PDF, ASCII dump, MES CSV), the real Statistics dialog (data source switch, overview cards, charts, Cp and CpK, run history) with its month shard under work/statistics, and the current Event Log pane (one stamp per line, Simplified and Detailed levels, right-click copy, clear and save, session file under logs/event); the retired ReportPage dashboard and its audit-log claims are gone and its screenshot is archived in the manifest'
   12_audit_security.md:
-    code_ref: "636d29d"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "636d29d"
         summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: rewritten around the reachable security surface - Supervisor and Operator login, Supervisor-only Virtual mode, account switching, the permission matrix and its keys (with the dead toggle_stages label explained), the real session record (event log file, release header, permissions.json), the OS keyring credential layer with its MTK_CRED fallback and CredentialUnavailable, and the Virtual fault-injection reachability; the retired AuditPage ledger and its CSV and JSON exports are gone and the screenshot is archived in the manifest'
   13_case_editor_config.md:
     code_ref: "636d29d"
     updated: 2026-12-15
