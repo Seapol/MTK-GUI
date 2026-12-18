@@ -321,13 +321,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against design_input_panel.py - the Route A / B / C labels, the real batch options, the six FCT test types and their DUT-software subsets, the validated import behaviour, the Assets gate and the exact lock messages; the example now uses the shipped 96624 identity and files'
   steps/02_parse_nets.md:
-    code_ref: "4b2f859"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "4b2f859"
         summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: audited against parse_nets_v2_panel.py - current table headers and summary (WARNINGS / skipped), the Auto sort power nets action with manual row moves, the greyed Other table and route notes on Route B and C, and the test-point / POWER IN warning rule'
   steps/03_firmware_config.md:
     code_ref: "4b2f859"
     updated: 2026-12-15
@@ -455,12 +458,15 @@ images:
         code_ref: "c62f25b"
         summary: 'M261 fix: retaken as the 2400 x 950 whole Equipment page after a real Apply Save Station Config press - the status line shows Saved: Station_Equipment_config.yaml, with the Hardware Configuration column and the rack diagram as context'
   07_yaml_parse_nets.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: retaken from the current node 02 of the shipped 96624 plan - two buttons, Power / Clock & GND / Other tables and the real summary; the old shot showed the retired Parsed Nets / Filtered Nets layout'
   10_overall_flow.png:
     code_ref: "c59feb4"
     captured: 2026-12-18

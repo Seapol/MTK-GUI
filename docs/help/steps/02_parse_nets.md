@@ -13,9 +13,12 @@ Node 05 later imports the result; node 02 does not own limits.
 
 - Node 01 is locked with a Route A netlist (`SPF + NET + BoM`) - locking
   it already runs the first parse.
-- On `ICT Excel Spreadsheet (Traditional)` (Route B) and
-  `MTK ICT Excel Sheet` (Route C), this node is a read-only preview: there
-  is no `Parse nets` action, no Other table and no Auto-sort.
+- On `Route B - ICT Excel Spreadsheet (Traditional)` and
+  `Route C - MTK ICT Excel Sheet`, this node is a read-only preview: the
+  `Parse nets` and `Auto sort power nets` buttons are hidden, the Other table
+  stays visible but greyed with a route note (`Route B has no NET file, so no
+  net can be enumerated as Other` / `Route C is the applied MTK sheet - only
+  limits can be edited, on node 05`).
 - The project's power/clock/GND names and nominal values are the values
   node 04 and node 05 will read. Check them here before locking.
 
@@ -23,7 +26,7 @@ Node 05 later imports the result; node 02 does not own limits.
 
 - `Power` table: `Net Name`, `Tree Position`, `Test Point`, `Nominal`,
   `Evidence`, `POWER IN`.
-- `Clock / GND` table: `Net Name`, `Class`, `Test Point`, `Nominal`,
+- `Clock & GND` table: `Net Name`, `Class`, `Test Point`, `Nominal`,
   `Evidence`.
 - `Other` table: `Net Name`, `Category`, `Evidence` (Route A only).
 `Test Point` accepts only TP / CP names. `POWER IN` may name a connector,
@@ -33,14 +36,15 @@ warning, not a lock failure.
 ### Steps
 
 1. Read the summary line under the tables, for example
-   `Power 82 · SE Clock 20 · GND 4 · Other 2124 · skipped 0 rows`.
-2. Review the `Power` and `Clock / GND` rows. Correct the `Test Point`,
+   `Power 82 · SE Clock 20 · GND 4 · Other 2124 · WARNINGS 106 · skipped 0`.
+2. Review the `Power` and `Clock & GND` rows. Correct the `Test Point`,
    `Nominal` and `POWER IN` values that the parser marked as weak or
    missing.
 3. Move a net between groups with its `Category` dropdown. No re-parse is
    needed for that.
-4. Keep the consumption order with `Move Up` / `Move Down` when the table
-   offers it.
+4. Use `Auto sort power nets` to sort the Power block by the schematic power
+   tree (input → DCDC/LDO → chip rails); the row arrows still move a single
+   net by hand.
 5. Press `Parse nets` only when the NET file changed outside the tool; the
    run shows a percentage bar with the parser stages.
 

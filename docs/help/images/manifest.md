@@ -70,7 +70,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 9. Yaml Build Page | 04_yaml_build.png | Yaml Build page, seven-node flow |
 | 9. Yaml Build Page | 05_channel_allocation.png | (archived) internal Channel Allocation page of the retired v1 Yaml Build page - allocation now lives in node 04 Station Resources, so this shot is not reachable from the seven-step tab |
 | 9. Yaml Build Page | 06_yaml_design_input.png | full node 01 Design Input panel of the shipped 96624 plan: identity, the three ICT routes and the FCT test-type list |
-| 9. Yaml Build Page | 07_yaml_parse_nets.png | node 02 Parse Nets block |
+| 9. Yaml Build Page | 07_yaml_parse_nets.png | node 02 of the shipped 96624 plan: Parse nets and Auto sort, the Power / Clock & GND / Other tables and the current summary line |
 | 10. Console | 12_console.png | Console pane of the Test Work Flow page: SER1 selected, Port + Refresh, Config / Open / Close / Float, log options and the Send row |
 | 11. Reports & Logs | 11_reports_page.png | (archived) internal ReportPage of the retired `reports` route - not reachable from the main window; the chapter documents the Report menu, the run folders and the Statistics dialog instead |
 | 12. Audit & Security | 12_audit_page.png | (archived) internal AuditPage of the retired `audit` route - not reachable from the main window; the chapter documents the login roles, the permission matrix, the session record and the credential keyring instead |
