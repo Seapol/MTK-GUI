@@ -37,11 +37,45 @@ Entry format:
 
 ## Latest activity (2026-12)
 
-GUI head: **`4b2f859` (M252d) - 2026-12-15**. Everything up to it is on
-`origin/develop` after the docs push; a bundle built from the code head
-runs the same test logic. This log itself rides one docs-only commit
-after that head (a commit hash cannot name its own commit).
+GUI head: **`c62f25b` (M260) - 2026-12-18** on the local `develop`
+branch (not pushed yet). A bundle built from the code head runs the
+same test logic. This log itself rides docs-only commits after that
+head (a commit hash cannot name its own commit).
 
+- `M261` - User Guide refreshed end to end against `c62f25b`: chapters
+  03-19, the seven node pages (`steps/01-07`) and the nine reference
+  pages (`ref/20-28`) were audited against the current code, the
+  `doc_history.yaml` ledger and image manifest were kept in step, and
+  the stale screenshots were retaken headlessly on the Ocean theme
+  (`06_yaml_design_input`, `07_yaml_parse_nets`, `07_station_equipment`,
+  `11_power_rails`, `steps_04_station_resource`, `steps_06_build_fct`,
+  `15_01-15_06`, `16_01`, `20_sharepoint_upload_dialog`). Wave 3
+  acceptance fixes: the FAQ menu / run-folder paths and the 900-line
+  appendix cap.
+- `M260` - chapter 2 Getting Started rewritten against the real login
+  dialog and run pages, with a fresh login screenshot.
+- `M259` - chapter 1 Overview rewritten and its four screenshots
+  retaken; the User Guide gained the `doc_history.yaml` code-baseline
+  ledger and the `tools/doc_freshness.py` checker.
+- `M258` - the iron-rules gate skips the shipped examples folder, so
+  packaging no longer needs a manual delete.
+- `M257` - the login dialog is destroyed right after `exec()`, removing
+  the exit-time access violation (#119).
+- `M256` - SharePoint REST uses the canonical web, a POST digest and a
+  folder fallback, and prints the real failed request.
+- `M255` - node 06 sequence editor unified and step parameters
+  clarified; Router Wi-Fi AP profiles are stored and the Equipment host
+  info is filled from them.
+- `M254c` - Test Work Flow became four tabs (ICT / DAQ / FCT / Console)
+  with the new FCT table and case viewer, a compact header with a serial
+  gate, and the three stalls removed; release 1.0.0 examples staged
+  beside the exe.
+- `M254a / M254b / M254h` - Overall Flow EN no longer logs on every
+  login and the node lock banner is one line; node 02 restores the
+  saved parse and keeps its table frame, node 03 fits without
+  scrolling, SharePoint settings moved to their real homes; the
+  96317 / 97122 ICT examples ship, plan PSU setpoints are applied on
+  load, and FCT release power rows stay single.
 - `M253` - the whole picture set was retaken on the **Windows bench PC**
   with `QT_QPA_PLATFORM=windows`: the offscreen set rendered every CJK
   glyph as a box on Windows, and a Virtual run now fills the ICT table

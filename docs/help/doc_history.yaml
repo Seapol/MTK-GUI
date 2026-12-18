@@ -414,13 +414,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against the current node 07 panel - the Release button lives in the dialog footer (disabled while EMPTY and turning into Re-release after a release), Save Draft is hidden and Exit writes nothing, an invalid revision is ignored and reverts, the release checks include a disabled required module, and the MTK ICT sheet example now uses the real revA token'
   version_history.md:
-    code_ref: "7799072"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "7799072"
         summary: 'M253a: screenshot run skips the Virtual notice under MTKGUI_NO_MODAL_NOTICE=1; manifest documents the Windows capture set; static guard that every help_entry topic and node topic resolves'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: rolling block moved from 4b2f859 (M252d) to c62f25b (M260), the v1.0.0.0 release entry and the versioning rule kept, and the missing milestones added from the commit log - M254a/b/c/h, M255, M256, M257, M258, M259, M260 and the M261 User Guide refresh'
 images:
   01_login.png:
     code_ref: "c59feb4"
