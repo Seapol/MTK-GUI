@@ -1,15 +1,16 @@
 # Console
 
-> **Where this chapter sits:** the console panel embedded bottom-right on
-> [Test Work Flow](04_test_workflow.md), next to the FCT table (50 / 50 split).
-> The panel's own **Help** button opens this chapter.
+> **Where this chapter sits:** the `Console` tab of
+> [Test Work Flow](04_test_workflow.md) - the fourth pane of the vertical
+> `ICT | DAQ | FCT | Console` strip. The pane's own **Help** button opens this
+> chapter.
 > **Read next:** [FCT Console](ref/23_fct_console.md) for the console step
 > family, [FCT Message](ref/24_fct_message.md) for the console message dialogs.
 
 Five fixed serial / SSH terminals, a Linux command helper and pop-out windows.
 FCT console rows read the same channel buffers to judge what the DUT said.
 
-![Console window: Annotate / Record / Cmd Helper action row, log and Send row](images/12_console.png)
+![Console pane: SER1 selected, port row, Annotate / Record / Cmd Helper action row, log and Send row](images/12_console.png)
 
 ## Open a serial channel in five steps
 
@@ -37,9 +38,9 @@ Host PC and the password lives in the OS keyring.
   operator to open `Config`.
 - Per-channel accent colors identify the channels at a glance:
   `SER1` green, `SER2` yellow, `SER3` orange, `SER4` red, `SSH1` blue.
-- **Help** in the panel header opens this page.  It renders in the
-  background and shows an inline progress bar only when rendering takes
-  longer than 300 ms; the button is disabled until the browser opens.
+- **Help** in the pane header opens this page. It renders in the background
+  and shows an inline progress bar only when rendering takes longer than
+  300 ms; the button stays disabled for the duration of the render.
 - Each tab header carries four actions:
   - **Config** - jumps to Equipment > Host PC > serial / ssh and opens
     the matching Console Config dialog. Saving there updates the tab
@@ -295,8 +296,9 @@ Raw RX / TX traffic stays in the per-channel console log and is **never**
 duplicated into the Event Log. Only the events land there: connect /
 disconnect, FCT verdicts such as `FCT <step>: found 'Pass' -> PASS`, and
 run-control messages, all stamped `YYYY-MM-DD HH:MM:SS` ([Getting
-Started](02_getting_started.md#4-event-log)). The status bar carries one LED per
-channel.
+Started](02_getting_started.md#4-event-log)). The status bar carries no console
+lights - each tab shows its own state through the `Open` / `Close` toggle and
+its log.
 
 ## Permissions
 

@@ -15,7 +15,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 08_hardware_bom.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 09_yaml_build.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 10_console.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 10_console.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 11_reports_logs.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
 | 12_audit_security.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
 | 13_case_editor_config.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
@@ -60,7 +60,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 11_power_rails.png | c62f25b | 2026-12-18 |
 | 11_reports_page.png | 519f5ea | 2026-12-15 |
 | 12_audit_page.png | 519f5ea | 2026-12-15 |
-| 12_console.png | 519f5ea | 2026-12-15 |
+| 12_console.png | c62f25b | 2026-12-18 |
 | 13_case_editor.png | 519f5ea | 2026-12-15 |
 | 13_config_page.png | 519f5ea | 2026-12-15 |
 | 13_inst_daq973a.png | c62f25b | 2026-12-18 |
@@ -113,6 +113,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 09_yaml_build.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 09_yaml_build.md | 2026-12-18 | c62f25b | M261: audited the seven-step wizard (steps_v2) - node titles and order, the footer set (back, padlock that turns into Release on node 07, node help, Save Draft hidden on 07, Lock and Next, Exit), native title-bar minimize and maximize, the resume strip buttons and its state file under the work folder, node 07 release fields and file naming, the post-release YAML to MTK Excel button, and ICT units as ohm, volt and hertz; the retired Channel Allocation card is gone (allocation lives in node 04 tables) and its screenshot is archived in the manifest |
 | 10_console.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 10_console.md | 2026-12-18 | c62f25b | M261: the console is the fourth tab of the Test Work Flow page (not a bottom-right splitter pane), the Help button stays disabled for the render itself, and the status-bar console lights claim is gone - each tab shows its state through Open and Close and its log; SER tab colors, port refresh, log options, send panel, command helper and capture flow verified against the widgets; screenshot inspected and kept |
 | 11_reports_logs.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 12_audit_security.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 13_case_editor_config.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
@@ -165,6 +166,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 11_reports_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_audit_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_console.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 12_console.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - SER1-SER4 plus SSH1 tabs, Port + Refresh, Config / Open / Close / Float, Timestamp / HEX / Auto scroll / Filter, Annotate / Record / Cmd Helper / Clear / Save and the Send row still match; image kept unchanged |
 | 13_case_editor.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 13_config_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 13_inst_daq973a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |

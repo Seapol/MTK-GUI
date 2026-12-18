@@ -113,13 +113,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited the seven-step wizard (steps_v2) - node titles and order, the footer set (back, padlock that turns into Release on node 07, node help, Save Draft hidden on 07, Lock and Next, Exit), native title-bar minimize and maximize, the resume strip buttons and its state file under the work folder, node 07 release fields and file naming, the post-release YAML to MTK Excel button, and ICT units as ohm, volt and hertz; the retired Channel Allocation card is gone (allocation lives in node 04 tables) and its screenshot is archived in the manifest'
   10_console.md:
-    code_ref: "636d29d"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "636d29d"
         summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: the console is the fourth tab of the Test Work Flow page (not a bottom-right splitter pane), the Help button stays disabled for the render itself, and the status-bar console lights claim is gone - each tab shows its state through Open and Close and its log; SER tab colors, port refresh, log options, send panel, command helper and capture flow verified against the widgets; screenshot inspected and kept'
   11_reports_logs.md:
     code_ref: "44f68c6"
     updated: 2026-12-15
@@ -442,12 +445,15 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   12_console.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against c62f25b - SER1-SER4 plus SSH1 tabs, Port + Refresh, Config / Open / Close / Float, Timestamp / HEX / Auto scroll / Filter, Annotate / Record / Cmd Helper / Clear / Save and the Send row still match; image kept unchanged'
   13_case_editor.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
