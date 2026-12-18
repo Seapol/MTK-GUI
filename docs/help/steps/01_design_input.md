@@ -12,8 +12,10 @@ Every later node reads what you enter here.
 
 * Have the Allegro Smart PDF (SPF) and the netlist (NET) ready; the BOM is
   optional.
-* Know the `Batch #` - it is required and marks a `Production` batch as
-  production.
+* Know the `Batch #` - it is required and becomes part of the release file
+  name. The dropdown carries `EVT (Proto-1)`, `DVT (Proto-2)`,
+  `PVT (Pilot-1)`, `Ramp-up (Pilot-2)`, `MP (Production)`,
+  `Deviation (DRQ)`, `R&R (Return&Rework)` and `Customized`.
 * Decide whether this project needs ICT, FCT, or both. At least one must
   be enabled.
 
@@ -21,19 +23,25 @@ Every later node reads what you enter here.
 
 1. Fill `Product Part #`, `Core ID`, `FSW Revision`, `700 HW Revision`
    and `Batch #`.
-2. In `Design Files for ICT`, pick one route: `SPF + NET + BoM`,
-   `ICT Excel Spreadsheet (Traditional)` or `MTK ICT Excel Sheet`.
-3. For `SPF + NET + BoM`, press `Import SPF…`, then `Import NET…`, then
+2. In `Design Files for ICT`, pick one route: `Route A - SPF + NET + BoM`,
+   `Route B - ICT Excel Spreadsheet (Traditional)` or
+   `Route C - MTK ICT Excel Sheet`.
+3. For `Route A - SPF + NET + BoM`, press `Import SPF…`, then `Import NET…`, then
    `Import BOM…` when you have one. The status lines read `SPF: …`,
    `NET: …`, `BOM: …`.
-4. For `ICT Excel Spreadsheet (Traditional)`, press `Import ICT Excel…`.
+4. For `Route B - ICT Excel Spreadsheet (Traditional)`, press
+   `Import ICT Excel…`.
    The workbook is validated before it is recorded: the `RESULTS` sheet
    must carry the `STATIC IMPEDANCE TEST`, `VOLTAGE MEASUREMENTS` and
    `FREQUENCY MEASUREMENTS` blocks, plus the test-point and `Nominal`
    columns node 02 reads. A rejected workbook writes nothing.
-5. For `MTK ICT Excel Sheet`, press `Import MTK ICT Excel Sheet…`.
-6. In `Pre-Configure for FCT`, pick `DUT Board Software` and tick the
-   test types. `Select all` and `Select none` are shortcuts. The `Assets`
+5. For `Route C - MTK ICT Excel Sheet`, press `Import MTK ICT Excel Sheet…`.
+6. In `Pre-Configure for FCT`, pick `DUT Board Software` and tick the test
+   types. A `linux` DUT offers `Console serial (serial / SSH)`,
+   `Serial file transfer`, `SSH SFTP`, `Message dialogs`, `Wi-Fi (RF)` and
+   `Bluetooth (RF)`; `bare_metal` offers console, message, Wi-Fi and
+   Bluetooth; `slave_daughter` offers message only. `Select all` and
+   `Select none` are shortcuts. The `Assets`
    button beside `Enable` opens the generated project `assets/` folder;
    it stays grey with the tooltip `Generate Project Folder first` until
    the folder exists.
@@ -43,17 +51,18 @@ Every later node reads what you enter here.
 ### Example
 
 ```
-Product Part #   A-96624
+Product Part #   S32N79-RDB-S
 Core ID         96624
 FSW Revision    A
-700 HW Revision B
+700 HW Revision A
 Batch #         EVT (Proto-1)
 
-ICT route:      SPF + NET + BoM
-Files:          demo.spf, demo.net, demo.bom
+ICT route:      Route A - SPF + NET + BoM
+Files:          SPF-96624_A.pdf, NET-96624_A.net, BoM-750-96624.xlsx
 
-FCT:            Linux DUT
-Test types:     Console, Firmware, Wi-Fi, Bluetooth
+FCT:            linux DUT
+Test types:     Console serial (serial / SSH), Serial file transfer,
+                SSH SFTP, Message dialogs, Wi-Fi (RF), Bluetooth (RF)
 ```
 The example is a Route A project. Replace the file names and FCT types
 with the real project's values; do not copy the sample identity into a

@@ -310,13 +310,16 @@ chapters:
         code_ref: "9adb6dd"
         summary: 'M189 A: document all 32 step types and register the ref chapters'
   steps/01_design_input.md:
-    code_ref: "4b2f859"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "4b2f859"
         summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: audited against design_input_panel.py - the Route A / B / C labels, the real batch options, the six FCT test types and their DUT-software subsets, the validated import behaviour, the Assets gate and the exact lock messages; the example now uses the shipped 96624 identity and files'
   steps/02_parse_nets.md:
     code_ref: "4b2f859"
     updated: 2026-12-15
@@ -422,12 +425,15 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   06_yaml_design_input.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: retaken as the full 1200 x 1000 node-01 panel of the shipped 96624 plan - all three routes, the six FCT test types and the imported file lines are visible instead of the clipped block-dialog crop'
   07_apply_save_concept.png:
     code_ref: "67c2d71"
     captured: 2026-12-10

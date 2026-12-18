@@ -34,7 +34,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/26_fct_external_gui.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
 | ref/27_fct_wifi.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
 | ref/28_fct_bluetooth.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
-| steps/01_design_input.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/01_design_input.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/02_parse_nets.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | steps/03_firmware_config.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | steps/04_station_resource.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
@@ -52,7 +52,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 03_equipment.png | c59feb4 | 2026-12-18 |
 | 04_yaml_build.png | c59feb4 | 2026-12-18 |
 | 05_channel_allocation.png | 519f5ea | 2026-12-15 |
-| 06_yaml_design_input.png | 519f5ea | 2026-12-15 |
+| 06_yaml_design_input.png | c62f25b | 2026-12-19 |
 | 07_apply_save_concept.png | 67c2d71 | 2026-12-10 |
 | 07_station_equipment.png | c62f25b | 2026-12-19 |
 | 07_yaml_parse_nets.png | 519f5ea | 2026-12-15 |
@@ -148,6 +148,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/27_fct_wifi.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
 | ref/28_fct_bluetooth.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | steps/01_design_input.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/01_design_input.md | 2026-12-19 | c62f25b | M261: audited against design_input_panel.py - the Route A / B / C labels, the real batch options, the six FCT test types and their DUT-software subsets, the validated import behaviour, the Assets gate and the exact lock messages; the example now uses the shipped 96624 identity and files |
 | steps/02_parse_nets.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/03_firmware_config.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/04_station_resource.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
@@ -170,6 +171,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 04_yaml_build.png | 2026-12-18 | c59feb4 | M259: Yaml Build page retaken showing the seven-node flow after loading the ICT 96624 example |
 | 05_channel_allocation.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 06_yaml_design_input.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 06_yaml_design_input.png | 2026-12-19 | c62f25b | M261: retaken as the full 1200 x 1000 node-01 panel of the shipped 96624 plan - all three routes, the six FCT test types and the imported file lines are visible instead of the clipped block-dialog crop |
 | 07_apply_save_concept.png | 2026-12-10 | 67c2d71 | M203: Node 07 becomes the single release gate |
 | 07_station_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 07_station_equipment.png | 2026-12-18 | c62f25b | M261: retaken as the actual action bar at the bottom of the Equipment page - status area plus Auto Detect Host / Apply Save Station Config / Help (the previous capture was a whole-page shot without Auto Detect Host) |
