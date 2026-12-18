@@ -6,95 +6,108 @@
 
 ## 1. Where your data lives
 
-A station is one folder - `<station>\` with `app\` and `work\` inside it
-(`C:\MTK_Station\` in the shipped layout, the repo root when you run from
-source). Everything that must survive a software upgrade is under
-`<station>\work\`: `projects\`, `reports\`, `statistics\`, `state\`, plus the
-`logs\` folder beside `app\`. Replacing `app\` wholesale never touches `work\`;
-deleting `work\` deletes the station's history.
+A station is one folder - `<station>\` with `app\`, `work\`, `projects\`,
+`config\` and `logs\` inside it (`C:\MTK_Station\` in the shipped layout, the
+repo root when you run from source). The split matters on upgrade:
+
+- `app\` is replaced wholesale;
+- `work\` survives - it holds `statistics\`, `sharepoint\` state, `state\`
+  (Yaml Build resume / drafts) and the SPF index;
+- `projects\` survives and is the default report root
+  (`projects\<PROJECT>\runs\<run-id>\` unless `Settings > Report Folders…`
+  points elsewhere);
+- `logs\event\` survives, outside the work dir;
+- `config\` is **replaced** by a package upgrade - `permissions.json`,
+  `settings.json`, `report_paths.json` and the station file return to the
+  factory defaults.
 
 **More:** [Windows Deployment](18_windows_deployment.md).
 
 ## 2. One editor for YAML
 
-Use the **Yaml Build** page. The Excel export exists for reviewing a plan
-offline and for editing nominal values and limits; the YAML is the source of
+Use the **Yaml Build** page. The MTK ICT Sheet export exists for reviewing a
+plan offline and for editing preset values and limits; the YAML is the source of
 truth. A plan is only really changed when the YAML says so.
 
 **More:** [Yaml Build](09_yaml_build.md) and
-[Case Editor & Config](13_case_editor_config.md).
+[Case Editor & Configuration](13_case_editor_config.md).
 
 ## 3. Excel round-trip rules
 
-The export marks columns read-only; changing a read-only column and re-importing
-loses that edit. Import is field-by-field, so an empty cell clears the field it
-belongs to. Fill a cell only when you mean to change it - and never import a
-workbook over a locked case, the whole import is refused.
+A release-exported MTK ICT Sheet carries a structure fingerprint. Only preset
+values and limits may change; adding, removing or reordering a sheet, header or
+net is refused on import (`The sheet layout changed: expected ..., found ...`),
+and an import always starts a **new build** from node 01 - it never edits the
+open model. Re-export from node 07 instead of repairing the workbook by hand.
 
-**More:** [Case Editor & Config](13_case_editor_config.md), section *Case I/O*.
+**More:** [Yaml Build](09_yaml_build.md) and [FAQ Q13](14_faq.md).
 
 ## 4. Console output keeps its colours - also on paper
 
 The DUT console is rendered with its ANSI colours, and the PDF appendix is
 compacted (`\r` / `\b` replay, blank and repeat folding) and capped at 10 pages
-(1000 wrapped lines). The full transcript is always written next to the PDF as
-`<pdf name>_console_log.txt`.
+(900 wrapped lines). The full transcript is always written next to the PDF:
+`console.log` (UTF-8) and `<pdf name>_console_log.txt` (ASCII dump).
 
 **More:** [Console](10_console.md), section *Console Log Area*.
 
 ## 5. `fat.log` wins
 
 When a run pulls `fat.log` from the DUT, the report appendix renders that file,
-not the console capture. The report states which source it used, so the appendix
-never silently mixes the two.
+not the console capture. Without a pulled `fat.log` it renders the console
+transcript. The run folder tells you which one was used - `fat.log` or
+`console.log`.
 
 **More:** [Example FCT](16_example_fct.md), section *The FAT block: one suite
 run, then 25 read-out rows*.
 
 ## 6. The Shopfloor light
 
-One lamp in the status bar reports the SharePoint upload of the last run: grey =
-not configured, green = uploaded, amber = no upload yet, red = failed. Hover it
-for the reason.
+One lamp in the status bar reports the SharePoint upload state: grey = off or
+not configured, green = last upload succeeded with nothing pending, amber =
+uploading or files waiting to retry, red = the upload failed and the files stay
+in the outbox. Hover it for the exact reason.
 
-**More:** [FAQ Q14b](14_faq.md) and
+**More:** [FAQ Q15](14_faq.md) and
 [SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md).
 
-## 7. Uploads happen three times by themselves
+## 7. Uploads retry by themselves
 
-At the end of a run, when the Upload dialog is opened, and once at startup for
-whatever the previous session left pending. You can upload the pending files
-without running again.
+The upload runs automatically at the end of a run and once at startup for
+whatever the previous session left pending. You can also push the queue without
+running again: `Report > SharePoint Upload…` lists the pending files and its
+`Upload pending now` button pushes them.
 
 **More:** [SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md).
 
 ## 8. Exit waits for the upload
 
-Leave the GUI with `File ▸ Exit`. An upload in flight is waited for (up to a few
-seconds per file); killing the process instead can cut the upload and leave a
-partial file on the share.
+Leave the GUI with `File ▸ Exit`. A running upload worker is waited for up to
+three seconds, then stopped so the window can close; killing the process instead
+can cut the upload and leave a partial file on the share.
 
 **More:** [Menus Reference](03_menus.md), section *File*.
 
 ## 9. Statistics are per project and per month
 
-The history is one `work\statistics\<PROJECT>\YYYY-MM.jsonl` per month. A failed
-write is a warning in the Event Log and never stops the run.
+The history is one `work\statistics\<PROJECT>\<YYYY-MM>.jsonl` file per month.
+A failed write is a `WARNING: statistics record not saved: ...` line in the
+Event Log and never stops the run.
 
-**More:** [Reports & Logs](11_reports_logs.md), section *statistics history*.
+**More:** [Reports & Logs](11_reports_logs.md), section *Statistics*.
 
 ## 10. A run with no measurement is not counted
 
-The run-end hook only records a unit when `cycle_times` is non-empty, so browsing
-without a real run does not pollute the yield. Load a plan, run it, and the unit
-is counted once.
+The run-end hook only records a unit when the page's `cycle_times` list is
+non-empty, so browsing without a real run does not pollute the yield. Load a
+plan, run it, and the unit is counted once.
 
 **More:** [Test Work Flow](04_test_workflow.md), section *Run Control*.
 
 ## 11. Host Wi-Fi and Bluetooth tests are adapter-bound
 
-They read through `netsh wlan` and the WinRT BLE API: Airplane mode yields zero
-results, a classic-only dongle cannot see BLE advertisements, and
+They read through `netsh wlan` and the WinRT BLE scan (bleak): Airplane mode
+yields zero results, a classic-only dongle cannot see BLE advertisements, and
 `WLAN AutoConfig` must be running. Never run them on the NIC that carries
 instrument traffic.
 
@@ -103,8 +116,10 @@ instrument traffic.
 
 ## 12. Virtual mode is for training
 
-`Virtual` runs the same plan against a simulated DUT and the fault injector; use
-it to practise before the fixture and the real DUT are on the line.
+`Virtual` simulates the ICT instrument measurements (and the serial DUT console);
+FCT always runs against real hardware - the real DUT plus the Host PC Wi-Fi /
+Bluetooth and the Wi-Fi router. The fault injector is a Supervisor tool inside
+Virtual mode.
 
 **More:** [Test Work Flow](04_test_workflow.md), section *Virtual mode*.
 
@@ -119,22 +134,23 @@ verdict before you blame either side.
 **More:** [Test Work Flow](04_test_workflow.md), section *Common errors and
 recovery*.
 
-## 14. A disabled row is a coverage decision, not a deletion
+## 14. A skipped row is a coverage decision, not a deletion
 
 When the rack cannot perform a test (an AP that isolates clients, no paired
-Bluetooth peer, no loopback jumper), uncheck `Enable`, keep the row, and write
-the reason in its `Notes`. The run then logs the row as skipped and the gap stays
-visible in the table and the report. Coverage you cannot see is coverage you do
-not have.
+Bluetooth peer, no loopback jumper), tick `Not test` / `Not tested`, keep the
+row, and write the reason in the row's comment (right-click the row,
+`Edit comment...`). The run reports the row as `Ignore` and the gap stays visible
+in the table and the report. Coverage you cannot see is coverage you do not
+have.
 
 **More:** [Test Work Flow](04_test_workflow.md), section *FCT Test Cases*.
 
 ## 15. The row budget must outlast the work inside it
 
 A 10 s BLE scan inside a 15 s row can only end in `budget exceeded ... (no
-verdict) -> ERROR`. Size the budget at least a couple of seconds above the
+verdict)` -> `Error`. Size the budget at least a couple of seconds above the
 sub-timeout it wraps, and watch the Event Log for the advisory
-`WARNING budget ... <= declared sub-timeout ...`.
+`WARNING budget ... <= declared sub-timeout ... - raise the row timeout`.
 
 **More:** [Test Work Flow](04_test_workflow.md), section *Common errors and
 recovery*.
@@ -143,8 +159,8 @@ recovery*.
 
 `Power On DUT` sets no voltage - it is a passive state row. The PSU output and
 current limit live in **04 · Station Resources**. Left empty, the supply stays
-off and the whole powered column fails together (`DCV = 0.001 V but PSU output is
-OFF`), clocks included (`0 Hz (DUT unpowered)`). Fill the Station Resources card
-before blaming the DUT.
+off and the whole powered column fails together (`DCV = 0.001 V but PSU output
+is OFF`), clocks included (`0 Hz (DUT unpowered)`). Fill the Station Resources
+card before blaming the DUT.
 
 **More:** [steps/04 Station Resources](steps/04_station_resource.md).

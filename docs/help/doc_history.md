@@ -22,7 +22,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 14_faq.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 15_example_ict.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 16_example_fct.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 17_tips_and_troubleshooting.md | 8adb55b | 2026-12-15 | 2026-12-15 | backfill |
+| 17_tips_and_troubleshooting.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 18_windows_deployment.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
 | 19_sharepoint_and_bitbucket.md | 9c28d97 | 2026-12-17 | 2026-12-17 | backfill |
 | ref/20_standard_operations.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
@@ -131,6 +131,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 16_example_fct.md | 2026-12-15 | 4555d9f | docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised |
 | 16_example_fct.md | 2026-12-19 | c62f25b | M261: rewrote around the shipped FRDM-IMX93 rev-1.0.0 release - exact file name and 96411 identity, 43 all-enabled rows with the shipped category and type counts, current node-06 columns and editor, 4 / 4 required nodes, the three-entry deploy list with the connect_wifi.sh gap, the 26-row FAT block, the current Run-gate chain, and the pre-M254 bench shots archived as history |
 | 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
+| 17_tips_and_troubleshooting.md | 2026-12-19 | c62f25b | M261: re-verified all sixteen tips - corrected the station folders (projects root, replaced config dir, logs outside work), the MTK-sheet fingerprint rules, the 10-page / 900-line console appendix and its console.log dump, the fat.log source wording, the Shopfloor busy state, the upload retry moments, the three-second Exit wait, the Statistics path, the Virtual-mode scope, the row comment entry and the Not test vocabulary |
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 19_sharepoint_and_bitbucket.md | 2026-12-17 | 9c28d97 | M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request |
 | ref/20_standard_operations.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
