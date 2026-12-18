@@ -1,12 +1,13 @@
 # ICT Step Types
 
-The ICT sequence (node 05) mixes three judged **test** kinds with
+The ICT sequence (node 05) mixes three judged **Measurement** kinds with
 platform and operator rows. Every row still ends in one verdict, but
-only the three test kinds measure the DUT.
+only the three measurement kinds judge the DUT. The operator-facing type
+labels are `R-GND`, `Power Voltage` and `Clock Hz`.
 
-## Test kinds
+## Measurement
 
-### R-GND — Resistance to ground {#ict-measurement-r_gnd}
+### r_gnd — Resistance to ground {#ict-measurement-r_gnd}
 
 **What it does**
 
@@ -22,7 +23,8 @@ timeout, and the DAQ 2-wire channel that drives the reading.
 
 A reading inside the limit is a PASS. A reading outside it is a FAIL —
 the board under test is faulty. A missing or unreadable channel is an
-ERROR on the platform side. A `Not tested` row reports `Ignore` at run time.
+ERROR on the platform side. A `Not tested` row reports `Ignore` at run
+time.
 
 **Failure you will actually see**
 
@@ -33,7 +35,7 @@ Overall Result as FAIL or ERROR.
 
 [9. Yaml Build Page](../09_yaml_build.md), [20. Standard Operations](20_standard_operations.md).
 
-### Power Voltage — DC voltage {#ict-measurement-voltage}
+### voltage — DC voltage {#ict-measurement-voltage}
 
 **What it does**
 
@@ -49,7 +51,8 @@ A fresh row defaults to ±0.1 % of the nominal.
 
 A reading inside the limit is a PASS. A reading outside it is a FAIL —
 the board under test is faulty. A missing or unreadable channel is an
-ERROR on the platform side. A `Not tested` row reports `Ignore` at run time.
+ERROR on the platform side. A `Not tested` row reports `Ignore` at run
+time.
 
 **Failure you will actually see**
 
@@ -60,7 +63,7 @@ Overall Result as FAIL or ERROR.
 
 [9. Yaml Build Page](../09_yaml_build.md), [20. Standard Operations](20_standard_operations.md).
 
-### Clock Hz — Clock frequency {#ict-measurement-clock}
+### clock — Clock frequency {#ict-measurement-clock}
 
 **What it does**
 
@@ -77,7 +80,8 @@ counter for fast ones). A fresh row defaults to ±50 ppm.
 
 A frequency inside the limit is a PASS. A frequency outside it is a
 FAIL — the board under test is faulty. A missing or unreadable channel
-is an ERROR on the platform side. A `Not tested` row reports `Ignore` at run time.
+is an ERROR on the platform side. A `Not tested` row reports `Ignore` at
+run time.
 
 **Failure you will actually see**
 
