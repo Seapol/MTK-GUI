@@ -166,13 +166,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: rewritten as the editing and configuration map of the current GUI - test cases in Yaml Build nodes 05 and 06 plus the Test Work Flow context menu (edit sequence, comment, breakpoint, simulated fail), configuration in the station file, the Settings dialogs, permissions.json and the released project YAML; the unreachable cases, case_io and config editors are gone and both screenshots are archived in the manifest'
   14_faq.md:
-    code_ref: "44f68c6"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "44f68c6"
         summary: 'M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: rewrote the FAQ symptom-first against the current build - dropped the retired RBAC, Config, Case I/O and Cluster pages, the invented export permission and the Chinese validation strings; every quoted message now comes from the code (netlist parse, instrument Address, rails CSV, console port and credential errors, the nine Run gates, IGNORE rule, login and Switch Account, operator permission dialogs, invalid station file, Yaml Build lock and Release checks, MTK ICT Sheet fingerprint, report artefacts, Shopfloor light, Exit upload wait, Simplified and Detailed log levels, keyring fallback, firewall rules with iperf3 port 5201)'
   15_example_ict.md:
     code_ref: "52288bb"
     updated: 2026-12-15

@@ -19,7 +19,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 11_reports_logs.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 12_audit_security.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 13_case_editor_config.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 14_faq.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
+| 14_faq.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 15_example_ict.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
 | 16_example_fct.md | 4555d9f | 2026-12-15 | 2026-12-15 | backfill |
 | 17_tips_and_troubleshooting.md | 8adb55b | 2026-12-15 | 2026-12-15 | backfill |
@@ -124,6 +124,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 13_case_editor_config.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 13_case_editor_config.md | 2026-12-18 | c62f25b | M261: rewritten as the editing and configuration map of the current GUI - test cases in Yaml Build nodes 05 and 06 plus the Test Work Flow context menu (edit sequence, comment, breakpoint, simulated fail), configuration in the station file, the Settings dialogs, permissions.json and the released project YAML; the unreachable cases, case_io and config editors are gone and both screenshots are archived in the manifest |
 | 14_faq.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
+| 14_faq.md | 2026-12-19 | c62f25b | M261: rewrote the FAQ symptom-first against the current build - dropped the retired RBAC, Config, Case I/O and Cluster pages, the invented export permission and the Chinese validation strings; every quoted message now comes from the code (netlist parse, instrument Address, rails CSV, console port and credential errors, the nine Run gates, IGNORE rule, login and Switch Account, operator permission dialogs, invalid station file, Yaml Build lock and Release checks, MTK ICT Sheet fingerprint, report artefacts, Shopfloor light, Exit upload wait, Simplified and Detailed log levels, keyring fallback, firewall rules with iperf3 port 5201) |
 | 15_example_ict.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 16_example_fct.md | 2026-12-15 | 4555d9f | docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised |
 | 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |

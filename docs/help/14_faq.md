@@ -6,253 +6,320 @@
 > habits that prevent these symptoms.
 
 Every entry follows the same structure: **Symptom** → possible **Cause** →
-**Fix** (step by step).
+**Fix** (step by step). The quoted texts are the strings the current build
+shows in dialogs, the Event Log or a page status line.
 
 ## What is in here
 
 | Question | Subject |
 |---|---|
-| Q1-Q3 | netlist parsing, project YAML fields, power-rail CSV |
-| Q4-Q8 | console ports, keyring, Run blocked, verdict IGNORE, login |
-| Q9-Q12 | exports, config save, case locking, review-Excel import |
-| Q13-Q14c | cluster queue, missing CSV, Shopfloor light, slow Exit |
-| Q15-Q17 | event log, credentials after reset, firewall rules |
+| Q1-Q3 | netlist parsing, instrument address, power-rail CSV |
+| Q4-Q6 | console connections, keyring, the Run gates |
+| Q7-Q10 | overall verdict, login and roles, permissions, station file |
+| Q11-Q13 | Yaml Build locks, Release refusal, MTK ICT Sheet import |
+| Q14-Q16 | run artefacts, Shopfloor light, slow Exit |
+| Q17-Q19 | Event Log display level, stored credentials, firewall rules |
 
-## Q1: "no nets found" when parsing a netlist
+## Q1: node 02 reports "no nets found"
 
-- **Symptom:** the YAML build reports `no nets found` and produces an
-  empty design.
-- **Possible cause:** the loaded file has no recognizable netlist
-  content — most often the wrong file was picked (the SPF instead of
-  the NET).
+- **Symptom:** node 02 shows `Parse failed: ...` and the message
+  `no nets found - the file has no recognizable netlist content (wrong file or
+  unsupported format)`, or the longer variant that names the detected format
+  and the first line.
+- **Cause:** the file picked in node 01 is not a netlist this build can read -
+  most often the SPF/PDF instead of the NET file, or an empty/truncated export.
 - **Fix:**
-  1. Re-open the file picker in the YAML build page.
-  2. Load the **NET** file, not the SPF file.
-  3. Re-run the parse; the net count should now be non-zero.
+  1. Re-open node 01 `Design Input` and browse to the **NET** file.
+  2. Lock node 01 again, then re-parse on node 02.
+  3. A file that is still rejected is not a supported NET/SPF section layout;
+     re-export it from the schematic tool.
 
-## Q2: "no 'Address' field in the project YAML"
+## Q2: an instrument has no Address in the project YAML
 
-- **Symptom:** an instrument entry is rejected with `no 'Address'
-  field in the project YAML`.
-- **Possible cause:** the instrument entry has no Address configured.
+- **Symptom:** the run refuses to open the rack with
+  `equipment.<key>: no 'Address' field in the project YAML`.
+- **Cause:** the loaded project YAML carries that instrument's entry without an
+  `Address` field (an old file, or the entry was never configured).
 - **Fix:**
-  1. Open the Equipment page.
-  2. Configure the Address for that instrument entry.
-  3. Save the project YAML and re-run.
-- **Note:** Virtual mode Tools batch does not need an Address — the
-  virtual instruments are addressed internally.
+  1. Open the [Equipment](05_equipment.md) tab and press the instrument's
+     `Config` button in the left `Hardware Configuration` list.
+  2. Fill the `Address` field of the connection panel and apply the window.
+  3. Press `Apply Save Station Config` on the action bar.
+  4. Save the project again (`File > Apply and Save Yaml`, Supervisor) so the
+     project's equipment snapshot carries the Address, then Run.
+- **Note:** Virtual mode never opens a real rack, so a missing Address does not
+  block a Virtual ICT run.
 
-## Q3: "power rail CSV log missing"
+## Q3: no power-rails CSV in the run folder
 
-- **Symptom:** the rails capture produced no CSV log (rare, Virtual
-  mode).
-- **Possible cause:** the rails capture window did not overlap the
-  sequence (timing race between capture and test delays).
+- **Symptom:** a finished run has the PDF and the MES CSV but no
+  `power_rails_*.csv`.
+- **Cause:** there was nothing to capture - `power_rails_up_sequence` is empty
+  (no rails allocated on node 04 / the DAQ tab lists no rails), or the run
+  stopped before `DAQ AI End` closed the capture window.
 - **Fix:**
-  1. Re-run the sequence once — the race usually resolves itself.
-  2. If it repeats: check the rails capture window against the
-     sequence delays and widen the capture window.
-  3. Re-run and verify the CSV appears under
-     `reports/<PROJECT>/runs/`.
+  1. Open node 04 `Station Resources` and assign the rails to U2355A AI
+     channels; the rail set feeds the DAQ tab.
+  2. Check that the ICT sequence still contains the `DAQ AI Start` /
+     `DAQ AI End` pair around `Power On DUT`.
+  3. Run again and look in the run's own evidence folder
+     `runs/<run-id>/`.
+- **Note:** a Virtual capture is written with `_virtual` in the file name and is
+  marked `VIRTUAL DATA (simulated)` in the report.
 
-## Q4: "Connect failed" on a console port
+## Q4: a console tab will not connect
 
-- **Symptom:** the console link refuses to open.
-- **Possible cause:** port busy (another session holds it) or wrong
-  baud rate.
+- **Symptom:** `Open` fails, or the Run is blocked with a console message.
+- **Cause and fix:**
+  1. **No port selected** - `Console Port Not Selected`: `Select a COM port for
+     this SER tab first.` Pick the port in the tab's port list; the list is
+     enumerated live and never stored in the station or project YAML.
+  2. **Port busy** - `Serial Port Error`: `Could not open <port>. ... Another
+     application may already own this port.` Close the other terminal and open
+     the tab again.
+  3. **SSH without a credential** - `SSH Credential`: `No SSH credential for
+     <ref>.` Set the password in `Equipment > Console Configuration` (stored in
+     the OS keyring) or export `MTK_CRED_...`.
+  4. **Run gate** - `Console Not Connected`: the plan needs a serial or SSH
+     channel and none is connected; connect one tab and press Run again.
+- **Note:** Virtual mode simulates the serial connection; no hardware is
+  required. See [Console](10_console.md) for the tab layout.
+
+## Q5: "keyring unavailable"
+
+- **Symptom:** a channel opens, but the console or Event Log shows
+  `keyring unavailable - using environment fallback for <ref>`, or the open
+  fails with `no credential for '<ref>' (keyring unavailable and MTK_CRED_<REF>
+  not set)`.
+- **Cause:** the OS keyring backend is unavailable (headless session, missing
+  service) and no environment fallback is set.
 - **Fix:**
-  1. Close any other terminal that uses the port.
-  2. Verify the baud rate matches the DUT console setting.
-  3. Reconnect.
-- **Note:** Virtual mode needs no hardware — the fake DUT port
-  appears without a device attached.
+  1. Export `MTK_CRED_<REF>` (uppercase, `-` becomes `_`) for each credential
+     reference and restart the app.
+  2. Or repair the OS keyring (Windows Credential Manager / macOS Keychain) and
+     re-enter the password in the configuration dialog.
+- **Warning:** there is no plaintext password file - the environment variable is
+  the only fallback.
 
-## Q5: "keyring unavailable" warning
+## Q6: the Run button refuses to start
 
-- **Symptom:** a warning at startup or when opening a channel.
-- **Possible cause:** the OS keyring backend is unavailable (headless
-  box, missing service).
+- **Symptom:** a warning dialog appears instead of a run; the Event Log records
+  `Run blocked: ...`.
+- **Cause and fix by dialog title:**
+  1. `No Test Project` - no YAML is loaded; use `File > Load Yaml`.
+  2. `Plan Not Released` - the file is a Draft or a damaged release; release it
+     on node 07 (see Q12).
+  3. `No Available Tests` - ICT and FCT are both disabled in Overall Flow;
+     enable at least one stage in the project YAML.
+  4. `No Test Items` - both case tables are empty; add at least one test case.
+  5. `Console Port Not Selected` / `Console Not Connected` - see Q4.
+  6. `Instrument Rack` - `Cannot open the instrument rack: ... Check the
+     Equipment page (port / address / power).`
+  7. `Station Requirements` - the project and the station file disagree; the
+     dialog lists every blocking `code: message` line.
+  8. `Run Folder` - the evidence folder could not be created; check the reports
+     root in `Settings > Report Folders…` and free space.
+  9. `DUT Report Still Rendering` - the previous run's report is still being
+     generated; wait and press Run again.
+- **Note:** the full gate order is in
+  [Test Work Flow](04_test_workflow.md).
+
+## Q7: Overall shows IGNORE
+
+- **Symptom:** the big verdict is `IGNORE` although rows ran.
+- **Cause / meaning:** this is the designed verdict when a run is stopped and no
+  item failed, or when the run only completed operations / `Not test` rows and
+  judged no product test. A single `FAIL` always wins over Stop.
+- **Fix:** no action needed. If you expected `PASS`, inspect the item list for
+  the failing row; a run with no judgement is never promoted to `PASS`.
+
+## Q8: Login fails, or the role must change
+
+- **Symptom:** `Login Failed` with `Wrong supervisor password.`, or you need a
+  different account without restarting.
+- **Cause:** only the `Supervisor` account uses a password; `Operator` needs
+  none. The password is source-owned and never shown in the UI.
 - **Fix:**
-  1. Set the environment variables `MTK_CRED_<REF>` for every
-     credential reference.
-  2. Or repair the OS keyring (macOS Keychain / Windows Credential
-     Manager) and restart the app.
-- **Warning:** the fallback is the environment variable — plaintext
-  storage is never used, do not look for a "save password in file"
-  option.
+  1. Re-enter the Supervisor password (case-sensitive).
+  2. To change account, use `File > Switch Account…`; a running test blocks the
+     switch with `Run Active`.
+  3. A Supervisor → Operator switch closes the current project and logs
+     `Account switched to Operator - current project closed`.
+- **Note:** Virtual mode is reserved for the Supervisor; an Operator login is
+  always `Real`.
 
-## Q6: "Run blocked: no YAML loaded"
+## Q9: an Operator cannot change something
 
-- **Symptom:** the Run button refuses to start.
-- **Possible cause:** no project YAML is loaded in this session.
+- **Symptom:** a `Permission` dialog says `Operator account cannot ...`, or a
+  control is greyed out.
+- **Cause:** operator rights are per key and default to off.
 - **Fix:**
-  1. Use `File > Load Yaml` and pick the project YAML.
-  2. Verify the status line shows the loaded project.
-  3. Press Run again.
+  1. The Supervisor opens `Settings > Operator Permissions…` and ticks the right
+     (for example `Edit ICT test cases`, `Edit Yaml Build page`, `Save YAML`).
+  2. The Operator logs in again (or the Supervisor re-applies the matrix).
+  3. Retry the action.
+- **Note:** connecting / disconnecting instruments is always allowed; there is
+  no report-export permission - both roles can open the report folders. The key
+  list is in [Audit & Security](12_audit_security.md).
 
-## Q7: Overall verdict shows IGNORE
+## Q10: the station is read-only
 
-- **Symptom:** the DUT overall shows `Ignore` although items ran.
-- **Possible cause:** this is the designed rule — only a Stop with NO
-  failed item shows Ignore.
-- **Fix:** no action needed; but remember: any FAIL (even one that
-  happened after Stop) reports FAIL overall.  If you expected PASS,
-  inspect the item list for the failing step.
-
-## Q8: Login fails with a correct-looking password
-
-- **Symptom:** `登录失败` although the credentials seem right.
-- **Possible cause:** role/password mismatch (Operator accounts may
-  have been reset), or the account store was re-bootstrapped.
+- **Symptom:** the Event Log shows `Station config invalid: <reason>; Equipment
+  is read-only and Run is disabled`; every `Config` button, `Auto Detect Host`
+  and `Apply Save Station Config` is disabled and Run does nothing.
+- **Cause:** `Station_Equipment_config.yaml` failed validation at startup
+  (`schema_version`, `station.id`, `station.host`, `equipment` or duplicate
+  console channel names).
 - **Fix:**
-  1. Confirm the account exists (ask the Supervisor).
-  2. Supervisor: re-create or reset the account in the RBAC page.
-  3. Re-login; failed attempts are audited (see `12_audit_security.md`).
+  1. Open the station file named in the log and fix the reported field.
+  2. Or delete the file - the next launch recreates the template
+     (`Station config not found - created at <path>`).
+  3. Restart the GUI. See [Station Equipment](07_station_equipment.md) for the
+     file layout.
 
-## Q9: Operator cannot export a report
+## Q11: a Yaml Build node cannot be edited
 
-- **Symptom:** export is denied for the Operator role.
-- **Possible cause:** permissions are default-deny; export must be
-  granted explicitly.
+- **Symptom:** node 02-07 is read-only and shows
+  `Lock <prerequisite> first to edit this step.`
+- **Cause:** the wizard is a chain - a node opens for editing only after its
+  prerequisite is locked.
 - **Fix:**
-  1. Supervisor opens Settings > Operator Permissions.
-  2. Grant the export permission.
-  3. Operator re-logs-in and retries the export.
+  1. Lock the prerequisite named in the banner (padlock, or `Lock & Next`).
+  2. If the padlock refuses, a `Module check` dialog lists the findings; fix
+     them and lock again.
+  3. Unlocking a node unlocks every later node with it.
+- **Note:** node 07 has no padlock - its button is `Release`.
 
-## Q10: Config save blocked
+## Q12: Release is refused on node 07
 
-- **Symptom:** `校验失败，保存被拦截` on the Config page.
-- **Possible cause:** one or more fields fail schema validation.
+- **Symptom:** the state line says `Not released - fix the findings`; a
+  `Release check` dialog lists errors.
+- **Cause:** not every required node is `VALID · LOCKED`, the plan version or
+  file name is invalid, or an upstream node changed after it was locked.
 - **Fix:**
-  1. Press `全量校验` to list every issue.
-  2. Fix the red-marked fields.
-  3. Save again — the snapshot is taken automatically on success.
+  1. Fix the findings named in the dialog, then lock the node again.
+  2. Set the release fields and press `Release`; the state line changes to
+     `RELEASED · <file name>`.
+  3. Test Work Flow still refuses a hand-renamed Draft - release it again.
 
-## Q11: A case refuses to be edited
+## Q13: importing an MTK ICT Sheet is blocked
 
-- **Symptom:** saving a case reports it is locked.
-- **Possible cause:** the case is version-locked (freeze workflow).
+- **Symptom:** the Route C import (`File > Excel > Import MTK ICT Sheet
+  (Route C)…`) refuses the workbook or the import stops before node 01.
+- **Cause:** the workbook does not belong to this build's structure. Typical
+  messages: `Sheet not found: <sheet>`, `MTK ICT sheet structure fingerprint is
+  corrupt - re-export it from Node 07`, or `The sheet layout changed: expected
+  ..., found .... A release sheet may only be edited in preset values and
+  limits - re-export it from Node 07`.
 - **Fix:**
-  1. Select the case in the tree.
-  2. Press `解锁用例`.
-  3. Edit and save; re-lock afterwards if needed.
+  1. Re-export the sheet from node 07 of the project it belongs to.
+  2. Edit only preset values and limits in the four sheets (`Info`, `R-GND`,
+     `Voltage`, `Clock`); add or remove power nets in Yaml Build, never in the
+     sheet.
+  3. Import again and confirm the `Import ICT Workbook` warning: the import
+     closes the current YAML and starts a new build from node 01.
+- **Note:** importing never applies a workbook to the open model.
 
-## Q12: Import of the review Excel is blocked
+## Q14: no PDF or MES CSV after a run
 
-- **Symptom:** `导入被拦截` / `锁定冲突` on the case I/O page.
-- **Possible cause:** missing file, corrupt workbook, or the import
-  would overwrite version-locked cases.
+- **Symptom:** a run finishes (or is stopped) and no new artifacts appear.
+- **Cause:** the automatic report is written at the end of a run, for both
+  roles; a stopped or crashed run can leave the folder without the PDF/CSV.
 - **Fix:**
-  1. Check the file path exists.
-  2. Re-export the review workbook and re-apply edits on the fresh
-     copy.
-  3. Unlock the listed cases, then import again.
+  1. Check the Event Log for the report line of that run.
+  2. Open `Report > DUT Report` (`Ctrl+Shift+D`) and look in
+     `runs/<PROJECT>/<run-id>/` for `DUT_<verdict>_<...>.pdf` and
+     `DUT_detail_<...>.csv`.
+  3. If the folder is missing, check the reports root with
+     `Settings > Report Folders…` and disk space, then run again.
+- **Note:** the Event Log is not part of the report tree; see
+  [Reports & Logs](11_reports_logs.md).
 
-## Q13: Cluster tasks stay QUEUED forever
+## Q15: What does the Shopfloor light mean?
 
-- **Symptom:** tasks never leave the queue on the Cluster page.
-- **Possible cause:** no idle device of the matching kind; all
-  matching devices are in `ERROR`.
-- **Fix:**
-  1. Compare task 类型 with the device 类型 column.
-  2. `恢复选中设备` for any device in `ERROR`.
-  3. Press `派发下一任务` again.
+- **Symptom:** the small lamp next to `Shopfloor:` changes colour.
+- **Cause / meaning:** it mirrors the persisted SharePoint upload state:
+  grey = off or not configured, green = the last upload succeeded with nothing
+  pending, amber = uploading or files waiting to retry, red = the upload failed
+  and the files stay in the outbox. Hover the lamp for the exact reason.
+- **Fix:** amber or red clears on the next automatic retry (run end, upload
+  dialog, startup). Red in Virtual mode only means the fake transport reported a
+  failure.
 
-## Q14: The MES CSV is missing after a run
+## Q16: File > Exit takes a few seconds
 
-- **Symptom:** no new CSV after running a batch.
-- **Possible cause:** export requires Supervisor - the Operator preview is
-  read-only and writes nothing. Every artefact also lands in the run's own
-  folder `reports/<PROJECT>/runs/<run-id>/`, never in a `DUT Report` folder.
-- **Fix:**
-  1. Log in as Supervisor.
-  2. `Report > DUT Report` (`Ctrl+Shift+D`).
-  3. Check `reports/<PROJECT>/runs/<run-id>/DUT_detail_<...>.csv`; the publish
-     history appears in the audit ledger.
-
-## Q14b: What does the Shopfloor light mean?
-
-- **Symptom:** the small lamp next to `Shopfloor:` changes colour and
-  you need to know why.
-- **Cause / meaning:** it mirrors the SharePoint upload of the last
-  run - grey = upload not configured / off, green = last upload
-  succeeded with nothing pending, amber = uploading or files waiting
-  to retry, red = the upload failed and the files stay in the outbox.
-  Hover the lamp for the exact reason.
-- **Fix:** amber or red clears itself on the next automatic retry
-  (run end, Upload dialog, startup); red in Virtual mode only means
-  the fake transport reported a failure.
-
-## Q14c: Why does File > Exit take a few seconds?
-
-- **Symptom:** the window closes slower than usual.
-- **Cause:** an upload is in flight. Exit waits for the upload worker
-  (up to a few seconds per file) so a package swap cannot leave a
+- **Symptom:** the window does not close immediately.
+- **Cause:** an upload worker is still running. Exit waits up to three seconds
+  for it, then stops it so the process can close.
+- **Fix:** none needed - let it finish. Killing the process instead can leave a
   partial file on the share.
-- **Fix:** none needed - let it finish. Killing the process instead
-  cuts the upload and can leave a partial file on the share.
 
-## Q15: The event log shows nothing during a run
+## Q17: the Event Log seems to miss lines
 
-- **Symptom:** the bottom log panel stays empty.
-- **Possible cause:** level filter set to a level nobody logs (e.g.
-  `ERROR` during an all-PASS run), or a leftover keyword filter.
+- **Symptom:** the log pane does not show every event, or the level entries are
+  greyed out.
+- **Cause:** `Settings > Event Log` has two display levels. `Simplified` hides
+  routine detail; `Detailed` shows every entry. `Operator` accounts are always
+  forced to `Simplified` (tooltip: `Operator accounts use the simplified event
+  log`), and only a Supervisor can switch the level.
 - **Fix:**
-  1. Set the level combo back to `ALL`.
-  2. Clear the keyword box.
-  3. If lines are still missing, press `Clear` and re-run — the
-     buffer re-renders under the active filters.
+  1. As Supervisor, select `Settings > Event Log > Detailed`.
+  2. Re-check the pane; the choice is persisted for the next login.
+  3. For a past session, open `Report > Event Log Folder…` and read the session
+     log file.
 
-## Q16: The app forgot a stored credential after a reset
+## Q18: a stored credential is asked for again
 
-- **Symptom:** channels ask for credentials again after a Supervisor
-  password reset.
-- **Possible cause:** by design — a password reset clears stored
-  credential refs.
+- **Symptom:** a console or equipment dialog asks for a password that was
+  entered before.
+- **Cause:** the OS keyring entry is gone or unreadable (another Windows user,
+  a reset keyring, a rebuilt station), and no `MTK_CRED_*` fallback exists.
+  Credentials are never written to the YAML - only the `credential_ref` is.
 - **Fix:**
-  1. Re-enter the credentials (they are stored in the OS keyring, the
-     YAML only keeps `credential_ref`).
-  2. Operator accounts must re-enter them after the reset (see
-     docs/fct/B3 spec section 7.2).
+  1. Re-enter the password in the dialog (`Equipment > Console Configuration`
+     for SSH channels); it is stored in the OS keyring.
+  2. Or export `MTK_CRED_<REF>` for the reference before starting the app.
+  3. Check the Event Log for the `keyring unavailable` warning and the reference
+     name it names.
 
-## Q17: Which Windows firewall rules does the FCT bench need?
+## Q19: Which Windows firewall rules does the FCT bench need?
 
-The Host->AP ping and the iperf3 throughput test need two inbound
-rules.  Add them once during bench setup.
+The iperf3 throughput test needs the host-side server reachable from the DUT,
+and some benches also ping the host. Add the rules once during bench setup.
 
 **Method A - netsh (administrator PowerShell):**
 
 ```
-netsh advfirewall firewall add rule name="MTK-FCT ICMPv4 In" dir=in action=allow protocol=icmpv4:8,any profile=any
 netsh advfirewall firewall add rule name="MTK-FCT iperf3 5201 In" dir=in action=allow protocol=TCP localport=5201 profile=any
+netsh advfirewall firewall add rule name="MTK-FCT ICMPv4 In" dir=in action=allow protocol=icmpv4:8,any profile=any
 ```
 
-Both return `Ok` on success.
+Both return `Ok` on success. The iperf3 server listens on TCP **5201**
+(`mtkgui/engine/iperf_server.py`, `PORT = 5201`); the ICMP rule is only needed
+when the DUT or AP must ping the host.
 
 **Method B - Windows Defender Firewall GUI:**
 
-Inbound rule -> Custom -> All programs -> Protocol ICMPv4 / ICMP type 8
-(echo request) for the first rule; Protocol TCP, local port 5201 for
-the second; Profile = All.
+Inbound rule -> Custom -> All programs -> Protocol TCP, local port 5201 for the
+first rule; Protocol ICMPv4 / ICMP type 8 (echo request) for the second;
+Profile = All.
 
 **Verification (administrator PowerShell):**
 
 ```
-netsh advfirewall firewall show rule name="MTK-FCT ICMPv4 In"
 netsh advfirewall firewall show rule name="MTK-FCT iperf3 5201 In"
+netsh advfirewall firewall show rule name="MTK-FCT ICMPv4 In"
 ```
 
 Expect `Enabled: Yes` and the protocol/port fields to match.
 
-**Note:** an **unelevated** shell cannot add these rules -
-`netsh advfirewall firewall add rule` and `Start-Process -Verb RunAs`
-both fail without elevation, so the operator must run an administrator
+**Note:** an **unelevated** shell cannot add these rules - run an administrator
 shell once during bench setup.
 
 ## Still stuck?
 
-- Check `11_reports_logs.md` for the exact log/CSV locations.
-- Check `12_audit_security.md` for role and credential questions.
-- Collect the event log lines around the failure (filter by `ERROR`)
-  and attach them - with the CSV from the run folder
-  `reports/<PROJECT>/runs/<run-id>/` - to your support request.
+- Check [Test Work Flow](04_test_workflow.md) for the Run gates and
+  [Reports & Logs](11_reports_logs.md) for the exact log/CSV locations.
+- Check [Audit & Security](12_audit_security.md) for roles and credentials.
+- Collect the Event Log lines around the failure and the files in the run folder
+  `runs/<PROJECT>/<run-id>/` and attach them to your support request.
