@@ -75,8 +75,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 10. Console | 12_console.png | Console pane of the Test Work Flow page: SER1 selected, Port + Refresh, Config / Open / Close / Float, log options and the Send row |
 | 11. Reports & Logs | 11_reports_page.png | (archived) internal ReportPage of the retired `reports` route - not reachable from the main window; the chapter documents the Report menu, the run folders and the Statistics dialog instead |
 | 12. Audit & Security | 12_audit_page.png | (archived) internal AuditPage of the retired `audit` route - not reachable from the main window; the chapter documents the login roles, the permission matrix, the session record and the credential keyring instead |
-| 13. Case Editor & Config | 13_case_editor.png | Case Editor page |
-| 13. Case Editor & Config | 13_config_page.png | Config page |
+| 13. Case Editor & Config | 13_case_editor.png | (archived) internal CaseEditorPage of the retired `cases` route - not reachable from the main window; test cases are edited in Yaml Build nodes 05 and 06 and on the Test Work Flow page |
+| 13. Case Editor & Config | 13_config_page.png | (archived) internal ConfigPage of the retired `config` route - not reachable from the main window; configuration lives on the Equipment page and the Settings dialogs |
 | 15. Example Build of ICT Test Case | 15_01_design_input.png | node 01 in the walkthrough |
 | 15. Example Build of ICT Test Case | 15_02_spf_imported.png | imported SPF |
 | 15. Example Build of ICT Test Case | 15_03_three_files.png | three source files |

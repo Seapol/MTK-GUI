@@ -146,13 +146,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: rewritten around the reachable security surface - Supervisor and Operator login, Supervisor-only Virtual mode, account switching, the permission matrix and its keys (with the dead toggle_stages label explained), the real session record (event log file, release header, permissions.json), the OS keyring credential layer with its MTK_CRED fallback and CredentialUnavailable, and the Virtual fault-injection reachability; the retired AuditPage ledger and its CSV and JSON exports are gone and the screenshot is archived in the manifest'
   13_case_editor_config.md:
-    code_ref: "636d29d"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "636d29d"
         summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: rewritten as the editing and configuration map of the current GUI - test cases in Yaml Build nodes 05 and 06 plus the Test Work Flow context menu (edit sequence, comment, breakpoint, simulated fail), configuration in the station file, the Settings dialogs, permissions.json and the released project YAML; the unreachable cases, case_io and config editors are gone and both screenshots are archived in the manifest'
   14_faq.md:
     code_ref: "44f68c6"
     updated: 2026-12-15

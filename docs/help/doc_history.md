@@ -18,7 +18,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 10_console.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 11_reports_logs.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 12_audit_security.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 13_case_editor_config.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 13_case_editor_config.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 14_faq.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
 | 15_example_ict.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
 | 16_example_fct.md | 4555d9f | 2026-12-15 | 2026-12-15 | backfill |
@@ -119,6 +119,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 12_audit_security.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 12_audit_security.md | 2026-12-18 | c62f25b | M261: rewritten around the reachable security surface - Supervisor and Operator login, Supervisor-only Virtual mode, account switching, the permission matrix and its keys (with the dead toggle_stages label explained), the real session record (event log file, release header, permissions.json), the OS keyring credential layer with its MTK_CRED fallback and CredentialUnavailable, and the Virtual fault-injection reachability; the retired AuditPage ledger and its CSV and JSON exports are gone and the screenshot is archived in the manifest |
 | 13_case_editor_config.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 13_case_editor_config.md | 2026-12-18 | c62f25b | M261: rewritten as the editing and configuration map of the current GUI - test cases in Yaml Build nodes 05 and 06 plus the Test Work Flow context menu (edit sequence, comment, breakpoint, simulated fail), configuration in the station file, the Settings dialogs, permissions.json and the released project YAML; the unreachable cases, case_io and config editors are gone and both screenshots are archived in the manifest |
 | 14_faq.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 15_example_ict.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 16_example_fct.md | 2026-12-15 | 4555d9f | docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised |
