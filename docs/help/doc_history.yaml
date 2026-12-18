@@ -376,13 +376,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against the current node 06 panel - dropped the non-existent Advanced... button, flow restated as ICT sequence -> FCT sequence (firmware rows optional) -> report, Step data (read-only, all fields), Import from Console capture append/insert, six-column table, 27 FCT atoms, eight editor templates, the 24-token Run variables table and the full validate message set'
   steps/07_apply_save.md:
-    code_ref: "4b2f859"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "4b2f859"
         summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: audited against the current node 07 panel - the Release button lives in the dialog footer (disabled while EMPTY and turning into Re-release after a release), Save Draft is hidden and Exit writes nothing, an invalid revision is ignored and reverts, the release checks include a disabled required module, and the MTK ICT sheet example now uses the real revA token'
   version_history.md:
     code_ref: "7799072"
     updated: 2026-12-15

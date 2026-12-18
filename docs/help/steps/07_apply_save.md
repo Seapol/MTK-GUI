@@ -33,8 +33,8 @@ unlocking an upstream node does not lock or unlock 07 itself.
 - The scope in node 01 is the plan you intend to release.
 - The release revision is the version you want in the file name.
 Locking a node already ran that node's own checks, so 07 does not repeat
-them. It only checks that the locks exist, that the model validates and
-that the release name can be composed.
+them. It only checks that the locks exist, that the model validates, that
+no required module is disabled and that the release name can be composed.
 
 ### Steps
 
@@ -43,12 +43,14 @@ that the release name can be composed.
 2. Fix anything the list reports in its own node, then return here.
 3. Check the scope line and the release preview.
 4. Set the **Release revision** (`x.y.z`). It is the only version field:
-   it goes into the file name and into `plan.plan_version`.
+   it goes into the file name and into `plan.plan_version`. A value that
+   is not three dot-separated numbers is ignored and the field reverts.
 5. Check the **Release file** path. The default is the project folder plus
    the canonical name; `Browse…` chooses another folder or name.
-6. Press **Release**. The file is written atomically, archived, and loaded
-   back. The state turns `RELEASED · rev-x.y.z` and
-   **Go to Test Workflow** appears.
+6. Press **Release** at the bottom of the node window. The button is
+   disabled while the panel is `EMPTY`. The file is written atomically,
+   archived, and loaded back. The state turns `RELEASED · rev-x.y.z`,
+   `Go to Test Workflow` appears and the button becomes `Re-release`.
 7. Export the MTK ICT sheet, if the plan needs Excel review, with
    `YAML → MTK Excel`. This is only possible after the release.
 8. Press **Go to Test Workflow** to load the release and open the run page.
@@ -122,7 +124,7 @@ A plan with all six required nodes locked, revision `1.0.0`:
 2. `Release` -> the file `MTK12345_96317_MP-Production_HW-A_SW-1.2.3_rev-1.0.0.yaml`
    is written, read back, compared with the open plan, and only then the
    bar turns `RELEASED · rev-1.0.0`.
-3. `YAML -> MTK Excel` -> `MTK_ICT_96317_MP-Production_HW-A_rev-1.0.0.xlsx`
+3. `YAML -> MTK Excel` -> `MTK_ICT_96317_MTK12345_revA_rev-1.0.0.xlsx`
    lands beside it with the four sheets.
 4. `Go to Test Workflow` -> the run page opens with this release loaded.
 Change anything upstream afterwards and step 2 must be repeated: the
@@ -141,7 +143,9 @@ status bar drops to `UNRELEASED` as soon as one required node is open.
 - `already exists - raise the release revision first` - the overwrite
   question was answered with `No`.
 
-### Close
+### Exit
 
-`Close` writes nothing. The only edits on this panel are the release
-revision and the two output paths.
+`Exit` writes nothing. Node 07 has no `Save Draft`: the footer carries
+`← Back`, the release button (`Release` / `Re-release`) and the help
+icon. The only editable fields are the release revision and the two
+output paths.

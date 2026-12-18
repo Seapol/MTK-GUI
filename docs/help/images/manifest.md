@@ -92,5 +92,5 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | Step 4. Station Resources | steps_04_station_resource.png | node 04 with the shipped 96624 plan and a sanitised STN-DEMO-01 station: 82 power nets / 20 clocks / 12 rails and the genuine required-resources strip (82 nets vs 80 DAQM points) |
 | Step 5. Build ICT Sequence | steps_05_build_ict.png | node 05 panel, fresh project |
 | Step 6. Build FCT Sequence | steps_06_build_fct.png | node 06 panel with the shipped FRDM-IMX93 FCT plan: 43 rows, the six-column table, the selected-step editor and the Run variables / keyword tables |
-| Step 7. Apply and Save | steps_07_apply_save.png | node 07 panel |
+| Step 7. Apply and Save | steps_07_apply_save.png | node 07 panel for an FCT-only plan: 01/03/04/06 NOT LOCKED, 02/05 SKIPPED, the release preview and the UNRELEASED state with its four findings |
 | Step 7. Apply and Save | 07_apply_save_concept.png | concept diagram (drawn, not a UI shot) |
