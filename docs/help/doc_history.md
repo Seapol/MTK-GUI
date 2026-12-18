@@ -28,7 +28,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/20_standard_operations.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/21_ict_step_types.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/22_fct_operation.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/23_fct_console.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
+| ref/23_fct_console.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/24_fct_message.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
 | ref/25_fct_transfer.md | 9e37320 | 2026-12-15 | 2026-12-15 | backfill |
 | ref/26_fct_external_gui.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
@@ -145,6 +145,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/22_fct_operation.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | ref/22_fct_operation.md | 2026-12-19 | c62f25b | M261: verdicts corrected to the real op semantics (DONE on success, ERROR on a platform failure - never PASS/FAIL), Fixture Ready described with its debounce and its three Error texts, DAQ AI Start / End marked ICT-only with rate_hz / arm_lead_ms / window_ms, Delay has no timeout field, and adapter power noted as the seeded MessageGoStop rows |
 | ref/23_fct_console.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
+| ref/23_fct_console.md | 2026-12-19 | c62f25b | M261: corrected the console verdicts - Wait / Send / Capture timeouts are FAIL (never ERROR), fail-only capture passes on timeout, capture without a judge is refused, the SSH connection failure stays an ERROR, and the CLI row now documents its host-side execution, working directory, idle timer, exit-code rule and the blank-command ERROR |
 | ref/24_fct_message.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | ref/25_fct_transfer.md | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
 | ref/26_fct_external_gui.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
