@@ -11,12 +11,14 @@ window size) and where the session log goes.
 
 ## 1. Install and launch
 
-1. Python 3.9 or newer, then from the repository root:
+1. Python 3.12-3.14 (Windows deployment baseline; verified on 3.12-3.14),
+   then from the repository root:
 
        pip install -r requirements.txt
 
-   (`PySide6`, `pyserial`, `paramiko`, `PyYAML`, `openpyxl`, `keyring` - the
-   pinned list lives in `requirements.txt`.)
+   (`PySide6`, `pyserial`, `paramiko`, `PyYAML`, `openpyxl`, `PyInstaller`,
+   `keyring`, `pyvisa`, `bleak` - the full list with version floors lives in
+   `requirements.txt`.)
 
 2. Launch with `python main.py`, or start the packaged executable
    `MTK_GUI.exe` (see [Windows Build, Deployment and Station
@@ -40,7 +42,9 @@ Fields, fixed order top to bottom:
 | **Account** | `Supervisor` / `Operator` | Supervisor needs the password; Operator ignores the password field |
 | **Password** | masked | validated for Supervisor only |
 | **Mode** | `Real` (green) / `Virtual` (purple) | starts greyed on Real; unlocks for Supervisor only |
-| **Fixture** | `ATE` (blue) / `Manual` (amber) | per login, never persisted |
+
+Fixture type is not a login field: it is station-owned. Set `Fixture type`
+(`ATE` / `Manual`) on the `Equipment` tab; see [Equipment Page](05_equipment.md).
 
 The hint under the form restates the rules:
 
@@ -57,7 +61,8 @@ on Virtual.
 Buttons:
 
 - **Login** - the accent button; validates the supervisor password when
-  needed and opens the main window with the chosen role, mode and fixture.
+  needed and opens the main window with the chosen role and mode (the
+  station's fixture type stays as configured on the `Equipment` tab).
 - **Cancel** - hidden at first start (an account must be chosen); it appears
   when the dialog is reopened through `File > Switch Account…`.
 
@@ -76,28 +81,32 @@ own chapter, the chapter is the authority - this list only keeps the order.
 1. **Decide the mode.** Hardware present and wired -> log in as Supervisor on
    `Real`. No hardware -> Supervisor on `Virtual` (ICT measurements are then
    simulated, including fault injection). FCT always needs real hardware.
-2. **Check the station file.** `Equipment` tab: the rack instruments
-   (`DAQM` = DAQ973A + 2x DAQM908A + DAQM907A, `DAQ` = U2355A, `PSU` =
-   N5747A) must show their addresses and be connected - the status-bar LEDs
-   are green when they are. In Virtual mode the simulated instruments connect
-   themselves shortly after startup. Details:
+2. **Check the station.** `Equipment` tab: the `Instruments` group lists
+   `DAQ973A Mainframe` (holding 2x DAQM908A + DAQM907A), `U2355A` (DAQ) and
+   `N5747A` (PSU). `Refresh` queries the connection; `Self-Test All` turns
+   their row LEDs green when passed. In Virtual mode the simulated
+   instruments connect themselves shortly after startup. Details:
    [Equipment Page](05_equipment.md).
 3. **Load the project.** `File > Load Yaml…` (Ctrl+O) and pick a project YAML,
-   e.g. `examples/ict_96624/A-96624_ICT_Demo_v1.0.1.yaml`. Without a project
-   YAML the run is blocked on purpose - that is a guard, not a bug.
-4. **Read the plan you just loaded.** `Test Work Flow` tab: the ICT table lists
-   the steps and their limits, the FCT table the message checks, and `Overall
-   Flow` shows which stages are enabled (`EN`).
-5. **Enter the serial number** in Product Information. It is the only field
-   you type per unit; `Product Part#`, `Core ID` and `Batch#` come from the
-   YAML and are read-only.
+   e.g. `examples/ict_96624/S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml`
+   (other examples live under `examples/`). Without a project YAML, or with a
+   Draft plan that has not been released in `Yaml Build` node 07, the run is
+   blocked on purpose - that is a guard, not a bug.
+4. **Read the plan you just loaded.** `Test Work Flow` tab: the vertical tabs
+   are `ICT`, `DAQ`, `FCT` and `Console`; the ICT table lists the steps and
+   their limits, the FCT table the message checks, and `Overall Flow` shows
+   which stages are enabled (`EN`, read-only from the YAML).
+5. **Enter the serial number** in Product Information. `Serial Number` is the
+   only field you type per unit (uppercase letters, digits and `-`);
+   `Product Part#`, `Core ID`, `Batch#` and `700 HW Rev` come from the YAML
+   and are read-only.
 6. **Run.** F5, or **Run** in Run Control. The status-bar progress bar goes
    live and the Event Log narrates each phase.
 7. **Read the result.** Overall Result carries the accumulated verdict
    (`Virtual PASS` / `Virtual FAIL` if virtualised ICT contributed), PASS /
    FAIL / Error lines are coloured in the Event Log, and
-   `Report > DUT Report` opens the folder holding the generated PDF and MES
-   CSV.
+   `Report > DUT Report` (Ctrl+Shift+D) opens the `runs` root under the
+   project report folder, where each run's PDF and MES CSV are written.
 
 Creating a project from nothing instead of loading one: `Yaml Build` tab, the
 seven nodes 01..07 in order, each node's `?` button opens its own page in this
@@ -112,9 +121,11 @@ resource automation, so make sure the fixture is in a safe state before a run.
 The bottom pane is the central activity record:
 
 - One `YYYY-MM-DD HH:MM:SS` stamp per line; PASS green, FAIL red, Error
-  orange (the exact tokens are theme tokens, so they follow the active theme).
+  orange, bold (fixed highlight colours).
 - Auto-scrolls as lines arrive; `Settings > Event Log` switches between
-  `Simplified` and `Detailed`.
+  `Simplified` and `Detailed`. A Supervisor's choice is saved to
+  `settings.json` (default `Detailed`); Operator accounts are fixed to
+  `Simplified` and those menu entries are disabled.
 - Right-click: `Copy` (selection, or the whole log when nothing is selected),
   `Clear` (clears the pane only), `Save as…`.
 - Independently of the pane, each session appends to
@@ -139,13 +150,14 @@ height afterwards so the Event Log and status bar are never clipped.
 
 ## 6. Window geometry
 
-- A window size you set by hand is remembered and restored on the next start
-  instead of the automatic fit.
+- A window geometry (position and size) you set by hand is remembered and
+  restored on the next start instead of the automatic fit.
 - A restored size is clamped to the current screen, so geometry saved on a
   larger display never overflows a smaller one; the window is re-centred.
 - With no saved geometry the window auto-fits the current screen: optimal
   size, centred, never oversized.
-- All dialogs open centred on the primary screen.
+- Dialogs open centred on the screen where they appear; the login dialog
+  always opens centred on the primary screen.
 
 ## 7. Credentials
 
@@ -153,10 +165,15 @@ SSH and console credentials for FCT channels are resolved through the
 credential layer, in this order:
 
 1. The OS keyring (service `mtk-gui`, account = credential ref).
-2. The environment variable `MTK_CRED_<REF>` - when this fallback is used, a
-   loud warning goes to the Event Log and to the affected channel dialog.
-3. Neither available -> the channel open fails with a clear reason; nothing is
-   guessed.
+2. The environment variable `MTK_CRED_<REF>` where `<REF>` is uppercased and
+   `-` becomes `_` (ref `dut_ssh` -> `MTK_CRED_DUT_SSH`). When this fallback
+   is used, the warning is shown in the affected console channel (or appended
+   to the FCT channel error).
+3. Neither available -> `CredentialUnavailable`: a manual SSH console stops
+   with an `SSH Credential` dialog pointing to `Equipment > Console
+   Configuration` and the environment variable; an FCT SSH channel may still
+   try local SSH agent/keys and fails with a clear `ChannelClosed` reason if
+   that also fails. Nothing is guessed.
 
 Credentials are never written to plaintext files by the application. If the
 keyring is unavailable (headless machine, missing backend), set the
@@ -166,5 +183,5 @@ keyring is unavailable (headless machine, missing backend), set the
 
 - [Menus Reference](03_menus.md) - every menu item and shortcut.
 - [Test Work Flow](04_test_workflow.md) - the run page.
-- [Audit & Security](12_audit_security.md#permission-keys) - who may do what.
+- [Audit & Security](12_audit_security.md) - who may do what.
 - [FAQ / Troubleshooting](14_faq.md) - when a step above does not work.

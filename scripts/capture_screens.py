@@ -170,10 +170,24 @@ def _block_dialog(app, window, key: str):
 
 
 def _login(app):
-    from mtkgui.permissions import LoginDialog
-    dlg = LoginDialog()
-    dlg.resize(dlg.sizeHint().expandedTo(dlg.size()))
-    return dlg
+    from mtkgui import permissions
+    from mtkgui.gui import identity
+    # The guide shows the first-start dialog: no Cancel button, sanitized
+    # identity, and the Ocean theme used by every other guide screenshot.
+    orig_station = identity.get_station_id
+    orig_user = identity.get_user
+    orig_theme = permissions.saved_theme
+    identity.get_station_id = lambda: "STN-DEMO-01"
+    identity.get_user = lambda: "Admin"
+    permissions.saved_theme = lambda: "Ocean"
+    try:
+        dlg = permissions.LoginDialog(allow_cancel=False)
+        dlg.resize(dlg.sizeHint().expandedTo(dlg.size()))
+        return dlg
+    finally:
+        identity.get_station_id = orig_station
+        identity.get_user = orig_user
+        permissions.saved_theme = orig_theme
 
 
 def _find(page, keyword: str):

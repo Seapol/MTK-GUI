@@ -7,7 +7,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | Chapter | Code baseline | Baseline date | Updated | Basis |
 |---|---|---|---|---|
 | 01_overview.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
-| 02_getting_started.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
+| 02_getting_started.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
 | 03_menus.md | 44f68c6 | 2026-12-15 | 2026-12-15 | backfill |
 | 04_test_workflow.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
 | 05_equipment.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
@@ -47,7 +47,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 
 | Image | Code baseline | Captured |
 |---|---|---|
-| 01_login.png | 519f5ea | 2026-12-15 |
+| 01_login.png | c59feb4 | 2026-12-18 |
 | 02_test_workflow.png | c59feb4 | 2026-12-18 |
 | 03_equipment.png | c59feb4 | 2026-12-18 |
 | 04_yaml_build.png | c59feb4 | 2026-12-18 |
@@ -95,6 +95,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 01_overview.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 01_overview.md | 2026-12-18 | c59feb4 | refresh chapter 01 to the M251-M258 UI: read-only Overall Flow EN, four-tab Test Work Flow, status bar without instrument LEDs, page Help entries, Fixture type on Equipment; four screenshots retaken |
 | 02_getting_started.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
+| 02_getting_started.md | 2026-12-18 | c59feb4 | M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken |
 | 03_menus.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 04_test_workflow.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 05_equipment.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
@@ -135,6 +136,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | Image | Date | Code baseline | Summary |
 |---|---|---|---|
 | 01_login.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 01_login.png | 2026-12-18 | c59feb4 | M260: login dialog retaken on first start (Cancel button hidden, Station ID STN-DEMO-01, User Admin, Ocean theme) |
 | 02_test_workflow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 02_test_workflow.png | 2026-12-18 | c59feb4 | M259: Test Work Flow retaken with the ICT 96624 example after a Virtual run, four-pane tab strip and populated rows |
 | 03_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |

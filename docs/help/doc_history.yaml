@@ -19,13 +19,16 @@ chapters:
         code_ref: "c59feb4"
         summary: 'refresh chapter 01 to the M251-M258 UI: read-only Overall Flow EN, four-tab Test Work Flow, status bar without instrument LEDs, page Help entries, Fixture type on Equipment; four screenshots retaken'
   02_getting_started.md:
-    code_ref: "ca7e722"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c59feb4"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "ca7e722"
         summary: 'M252: rewrite chapters 1-7 as task-first pages'
+      - date: 2026-12-18
+        code_ref: "c59feb4"
+        summary: 'M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken'
   03_menus.md:
     code_ref: "44f68c6"
     updated: 2026-12-15
@@ -300,12 +303,15 @@ chapters:
         summary: 'M253a: screenshot run skips the Virtual notice under MTKGUI_NO_MODAL_NOTICE=1; manifest documents the Windows capture set; static guard that every help_entry topic and node topic resolves'
 images:
   01_login.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c59feb4"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c59feb4"
+        summary: 'M260: login dialog retaken on first start (Cancel button hidden, Station ID STN-DEMO-01, User Admin, Ocean theme)'
   02_test_workflow.png:
     code_ref: "c59feb4"
     captured: 2026-12-18

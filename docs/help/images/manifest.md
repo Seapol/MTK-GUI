@@ -53,7 +53,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 
 | chapter | file | captured from |
 |---|---|---|
-| 2. Getting Started | 01_login.png | login dialog |
+| 2. Getting Started | 01_login.png | login dialog at first start (Cancel button hidden) |
 | 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, four-pane tab strip (ICT shown), ICT 96624 example after a Virtual demo run |
 | 4. Test Work Flow Page | 10_overall_flow.png | Overall Flow block: Project File, stop policies and the read-only EN stage table |
 | 4. Test Work Flow Page | 11_power_rails.png | Power rails chart after a Virtual run |
