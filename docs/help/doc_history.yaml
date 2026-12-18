@@ -260,13 +260,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: rewritten to the current v2 vocabulary - three test kinds (R-GND / Power Voltage / Clock Hz) with their row-editor fields and defaults, the six operation sub-types, the four neutral kinds, the six blocks and their order rules, and the DONE / PASS / FAIL / ERROR verdicts with Ignore at run time'
   ref/22_fct_operation.md:
-    code_ref: "9adb6dd"
-    updated: 2026-12-05
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-05
         code_ref: "9adb6dd"
         summary: 'M189 A: document all 32 step types and register the ref chapters'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: verdicts corrected to the real op semantics (DONE on success, ERROR on a platform failure - never PASS/FAIL), Fixture Ready described with its debounce and its three Error texts, DAQ AI Start / End marked ICT-only with rate_hz / arm_lead_ms / window_ms, Delay has no timeout field, and adapter power noted as the seeded MessageGoStop rows'
   ref/23_fct_console.md:
     code_ref: "9adb6dd"
     updated: 2026-12-05

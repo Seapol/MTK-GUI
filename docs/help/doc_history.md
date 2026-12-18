@@ -27,7 +27,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 19_sharepoint_and_bitbucket.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/20_standard_operations.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/21_ict_step_types.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/22_fct_operation.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
+| ref/22_fct_operation.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/23_fct_console.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
 | ref/24_fct_message.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
 | ref/25_fct_transfer.md | 9e37320 | 2026-12-15 | 2026-12-15 | backfill |
@@ -143,6 +143,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/21_ict_step_types.md | 2026-12-10 | e3a3e35 | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | ref/21_ict_step_types.md | 2026-12-19 | c62f25b | M261: rewritten to the current v2 vocabulary - three test kinds (R-GND / Power Voltage / Clock Hz) with their row-editor fields and defaults, the six operation sub-types, the four neutral kinds, the six blocks and their order rules, and the DONE / PASS / FAIL / ERROR verdicts with Ignore at run time |
 | ref/22_fct_operation.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
+| ref/22_fct_operation.md | 2026-12-19 | c62f25b | M261: verdicts corrected to the real op semantics (DONE on success, ERROR on a platform failure - never PASS/FAIL), Fixture Ready described with its debounce and its three Error texts, DAQ AI Start / End marked ICT-only with rate_hz / arm_lead_ms / window_ms, Delay has no timeout field, and adapter power noted as the seeded MessageGoStop rows |
 | ref/23_fct_console.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | ref/24_fct_message.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | ref/25_fct_transfer.md | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |

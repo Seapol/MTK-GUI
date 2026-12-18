@@ -5,6 +5,12 @@ drive the rack, the fixture and the DUT power, rather than judging a DUT
 reply. They carry an operation name and optional JSON arguments; they
 have no keyword judge.
 
+An operation row ends **DONE** when it completes and **ERROR** when the
+platform cannot drive it. It never claims a PASS: a standard operation
+is not a product test. Two of the eight steps (`DAQ AI Start` /
+`DAQ AI End`) belong to the ICT rails capture and are not offered in
+node 06.
+
 ## Operation
 
 ### init_instruments — Initialise the instruments {#fct-operation-init_instruments}
@@ -20,7 +26,7 @@ The operation name (`Init Instruments`) and optional JSON arguments.
 
 **Pass / Fail / Error**
 
-A completed initialisation is a PASS. An instrument that cannot be
+A completed initialisation is DONE. An instrument that cannot be
 reached or initialised is an ERROR on the platform side — no DUT
 judgement is made here.
 
@@ -46,7 +52,7 @@ The operation name (`Reset Instruments`) and optional JSON arguments.
 
 **Pass / Fail / Error**
 
-A completed reset is a PASS. An instrument that cannot be reset is an
+A completed reset is DONE. An instrument that cannot be reset is an
 ERROR on the platform side.
 
 **Failure you will actually see**
@@ -67,18 +73,22 @@ healthy before probing begins.
 
 **Fields**
 
-The operation name (`Fixture Ready`) and optional JSON arguments.
+The operation name (`Fixture Ready`) and optional JSON arguments
+(`debounce_ms` defaults to 200: the fixture bits are read twice that far
+apart and must agree).
 
 **Pass / Fail / Error**
 
-A ready fixture is a PASS. A fixture that reports the DUT is not
-clamped or in position is a FAIL on the DUT / fixture side; a missing
-DIO channel is an ERROR on the platform side.
+A ready fixture reports DONE (`FIXTURE READY`). A fixture whose bits do
+not settle, a missing fixture signal, or a project logged in as Manual
+is an ERROR on the platform side - the row never returns FAIL and never
+judges the DUT.
 
 **Failure you will actually see**
 
-The run stops at the fixture check and the row reports the signal that
-was not in its good state.
+`FIXTURE READY` never appears: the row reports `NOT READY - <condition>`,
+`Fixture state is not stable - re-seat the board` or
+`Fixture Ready needs an ATE fixture - this project logs in as Manual`.
 
 **See also**
 
@@ -88,23 +98,24 @@ was not in its good state.
 
 **What it does**
 
-Switch the DUT supply on, through the PSU or the external adapter, at
-the start of the powered section of the run.
+Switch the DUT supply on through the configured power source at the
+start of the powered section of the run.
 
 **Fields**
 
-The operation name (`Power On DUT`), the timeout (0 = wait for the
-operator forever) and optional JSON arguments.
+The operation name (`Power On DUT`) and optional JSON arguments. With
+adapter power node 06 seeds the generated `MessageGoStop` prompt rows
+instead of this row (the prompt text comes from node 04).
 
 **Pass / Fail / Error**
 
-A supply that turns on and holds is a PASS. A supply that trips or never
-comes up is an ERROR on the platform side.
+A supply that turns on is DONE. A supply that trips, is not configured
+or never comes up is an ERROR on the platform side.
 
 **Failure you will actually see**
 
-The Go/Stop gate asks you to power the DUT; if the supply does not come
-up, the run stops and the Event Log records the power step that failed.
+The run stops at the power step and the Event Log records the reason
+the supply could not be switched.
 
 **See also**
 
@@ -118,12 +129,11 @@ Switch the DUT supply off at the end of the powered section of the run.
 
 **Fields**
 
-The operation name (`Power Off DUT`), the timeout (0 = wait for the
-operator forever) and optional JSON arguments.
+The operation name (`Power Off DUT`) and optional JSON arguments.
 
 **Pass / Fail / Error**
 
-A supply that turns off cleanly is a PASS. A relay or PSU that refuses
+A supply that turns off cleanly is DONE. A relay or PSU that refuses
 the command is an ERROR on the platform side.
 
 **Failure you will actually see**
@@ -139,16 +149,17 @@ The teardown row reports the power step that failed to execute.
 **What it does**
 
 Arm the DAQ analog-input capture so the rail waveform is recorded across
-the measurement block.
+the measurement block. This row belongs to the ICT rails capture; node
+06 does not offer it.
 
 **Fields**
 
-The operation name (`DAQ AI Start`), the capture rate and optional JSON
-arguments.
+The operation name (`DAQ AI Start`) plus `rate_hz` and `arm_lead_ms` in
+the argument JSON; the node 05 row editor exposes both.
 
 **Pass / Fail / Error**
 
-An armed capture is a PASS. A DAQ channel that will not arm is an ERROR
+An armed capture is DONE. A DAQ channel that will not arm is an ERROR
 on the platform side.
 
 **Failure you will actually see**
@@ -165,15 +176,17 @@ that would not start.
 **What it does**
 
 Stop the DAQ capture and commit the recorded rail waveform for the run.
+This row belongs to the ICT rails capture; node 06 does not offer it.
 
 **Fields**
 
-The operation name (`DAQ AI End`) and optional JSON arguments.
+The operation name (`DAQ AI End`) plus `window_ms` in the argument JSON;
+the node 05 row editor exposes it.
 
 **Pass / Fail / Error**
 
-A clean stop that commits the waveform is a PASS. A DAQ channel that
-will not stop is an ERROR on the platform side.
+A clean stop that commits the waveform is DONE. A DAQ channel that will
+not stop is an ERROR on the platform side.
 
 **Failure you will actually see**
 
@@ -193,12 +206,12 @@ device finish a handshake.
 
 **Fields**
 
-The duration and the timeout (0 = wait forever); the delay carries no
-judge.
+The duration (`Delay ms`); the timeout field is hidden for this row and
+the delay carries no judge.
 
 **Pass / Fail / Error**
 
-A delay always completes as a PASS when the platform clock runs; it can
+A delay always completes as DONE when the platform clock runs; it can
 only surface an ERROR if the run is aborted from outside.
 
 **Failure you will actually see**
