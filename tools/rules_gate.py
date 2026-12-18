@@ -16,12 +16,26 @@ REPO = Path(__file__).resolve().parents[1]
 DEPLOY_DIRS = ("dist", "build")
 TEMP_PATTERNS = ("tmp_*.py", "debug_*.py", "fix_*.py", "scratch_*.py",
                  "test_tmp_*.py")
+# M258: <deploy>/<bundle>/examples/ is the shipped demo asset tree.
+# build_windows.ps1 copies the repository's examples/ there verbatim and
+# those demo helpers legitimately include Python scripts (e.g.
+# scripts/bt_adv.py).  That tree is demo data, not bundle source, so the
+# "no Python source in a deployment directory" rule skips it; every other
+# .py under dist/ and build/ is still flagged.
+EXEMPT_DIR_NAMES = frozenset({"examples"})
+
+
+def _is_exempt(path: Path, root: Path) -> bool:
+    """True when *path* lives inside an ``examples`` folder of *root*."""
+    return any(part in EXEMPT_DIR_NAMES
+               for part in path.relative_to(root).parts[:-1])
 
 
 def _scan_py(directory: Path) -> list[Path]:
     if not directory.is_dir():
         return []
-    return [p for p in directory.rglob("*.py") if p.is_file()]
+    return [p for p in directory.rglob("*.py")
+            if p.is_file() and not _is_exempt(p, directory)]
 
 
 def check(repo: Path = REPO) -> list[str]:

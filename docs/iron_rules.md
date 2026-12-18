@@ -8,6 +8,10 @@ before packaging; a non-zero exit blocks the build.
 2. **No Python source in a deployment directory.** `dist/`, `build/` and
    any `C:\mtk` deployment tree contain executables / data only. A `.py`
    file there is a leak and must be deleted.
+   Exception: the shipped demo tree `dist\<bundle>\examples\` (copied
+   verbatim from the repository's `examples/` by `build_windows.ps1`)
+   may contain its own helper scripts such as `scripts/bt_adv.py` - it
+   is demo data, not bundle source, and the gate skips it.
 3. **No temporary one-off scripts in the repository root.** Names such as
    `tmp_*.py`, `debug_*.py`, `fix_*.py`, `scratch_*.py` are rejected; put
    reusable tools under `tools/` and tests under `tests/`.
