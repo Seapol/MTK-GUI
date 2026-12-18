@@ -293,13 +293,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: positive message answers corrected from PASS to DONE (message rows are structure steps), the OK row no longer called non-modal (only the Console variant is modeless), and the console variants now state the real wait semantics - wait timeout is FAIL, unbound channel is ERROR, close-window answer per MESSAGE_CLOSE_ACTION'
   ref/25_fct_transfer.md:
-    code_ref: "9e37320"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "9e37320"
         summary: 'M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: SFTP failures corrected to platform ERROR (unbound channel, no SFTP endpoint, timeout - the DUT is not judged by a file copy), serial pull no longer claims to delete the source file (only the DUT-side base64 staging file is removed), and the pull protocol text kept in step with serial_transfer.py (PULL_CHUNK requests of 1000 base64 chars, three attempts)'
   ref/26_fct_external_gui.md:
     code_ref: "216dd74"
     updated: 2026-12-14

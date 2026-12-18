@@ -30,7 +30,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/22_fct_operation.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/23_fct_console.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/24_fct_message.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/25_fct_transfer.md | 9e37320 | 2026-12-15 | 2026-12-15 | backfill |
+| ref/25_fct_transfer.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/26_fct_external_gui.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
 | ref/27_fct_wifi.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
 | ref/28_fct_bluetooth.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
@@ -149,6 +149,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/24_fct_message.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | ref/24_fct_message.md | 2026-12-19 | c62f25b | M261: positive message answers corrected from PASS to DONE (message rows are structure steps), the OK row no longer called non-modal (only the Console variant is modeless), and the console variants now state the real wait semantics - wait timeout is FAIL, unbound channel is ERROR, close-window answer per MESSAGE_CLOSE_ACTION |
 | ref/25_fct_transfer.md | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
+| ref/25_fct_transfer.md | 2026-12-19 | c62f25b | M261: SFTP failures corrected to platform ERROR (unbound channel, no SFTP endpoint, timeout - the DUT is not judged by a file copy), serial pull no longer claims to delete the source file (only the DUT-side base64 staging file is removed), and the pull protocol text kept in step with serial_transfer.py (PULL_CHUNK requests of 1000 base64 chars, three attempts) |
 | ref/26_fct_external_gui.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
 | ref/27_fct_wifi.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
 | ref/28_fct_bluetooth.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |

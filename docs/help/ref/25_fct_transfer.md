@@ -19,14 +19,15 @@ settings) the copy uses.
 
 **Pass / Fail / Error**
 
-A completed copy is a PASS. A copy that fails because the remote path
-or DUT is wrong is a FAIL — the DUT is faulty. An SSH or SFTP connection
-that cannot be made is an ERROR on the platform side.
+A completed copy is a PASS. An unbound or unreachable SSH channel, a
+channel without SFTP, or a copy that times out is a platform ERROR — the
+row never falls back to serial. The DUT is not judged by a file copy.
 
 **Failure you will actually see**
 
-The row reports the copy failure; a connection problem is an ERROR, a
-remote-side problem a FAIL.
+`no usable SSH channel — the SFTP step needs '<ssh1>' connected in the
+Console panel`, `channel has no SFTP put_file` / `get_file`, or the SFTP
+client's own error, reported as an ERROR.
 
 **See also**
 
@@ -46,14 +47,15 @@ settings) the copy uses.
 
 **Pass / Fail / Error**
 
-A completed copy is a PASS. A copy that fails because the remote file
-or DUT is wrong is a FAIL — the DUT is faulty. An SSH or SFTP connection
-that cannot be made is an ERROR on the platform side.
+A completed copy is a PASS. An unbound or unreachable SSH channel, a
+channel without SFTP, or a copy that times out is a platform ERROR — the
+row never falls back to serial. The DUT is not judged by a file copy.
 
 **Failure you will actually see**
 
-The row reports the copy failure; a connection problem is an ERROR, a
-remote-side problem a FAIL.
+`no usable SSH channel — the SFTP step needs '<ssh1>' connected in the
+Console panel`, `channel has no SFTP get_file`, or the SFTP client's own
+error, reported as an ERROR.
 
 **See also**
 
@@ -89,8 +91,9 @@ transfer itself does not complete.
 
 **What it does**
 
-Copy a file from the DUT to the host over a serial channel, then delete
-the remote copy.
+Copy a file from the DUT to the host over a serial channel. Only the
+DUT-side base64 staging file is removed; the source file stays on the
+DUT.
 
 **Fields**
 
