@@ -23,7 +23,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 15_example_ict.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 16_example_fct.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 17_tips_and_troubleshooting.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 18_windows_deployment.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
+| 18_windows_deployment.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 19_sharepoint_and_bitbucket.md | 9c28d97 | 2026-12-17 | 2026-12-17 | backfill |
 | ref/20_standard_operations.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
 | ref/21_ict_step_types.md | e3a3e35 | 2026-12-10 | 2026-12-10 | backfill |
@@ -133,6 +133,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 17_tips_and_troubleshooting.md | 2026-12-19 | c62f25b | M261: re-verified all sixteen tips - corrected the station folders (projects root, replaced config dir, logs outside work), the MTK-sheet fingerprint rules, the 10-page / 900-line console appendix and its console.log dump, the fat.log source wording, the Shopfloor busy state, the upload retry moments, the three-second Exit wait, the Statistics path, the Virtual-mode scope, the row comment entry and the Not test vocabulary |
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
+| 18_windows_deployment.md | 2026-12-19 | c62f25b | M261: audited against build_windows.ps1, the Windows spec, app_paths and the version sources - the iron-rule gate and post-build checks, iperf3 and examples bundled by the spec, the fixed dist stamp with the manual restamp after OutDir, the projects report root and the replaced config (station file included), the current smoke plan and Virtual PASS counts, the grey / yellow / green Equipment states, Connect and Test Connection, and the current examples folders |
 | 19_sharepoint_and_bitbucket.md | 2026-12-17 | 9c28d97 | M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request |
 | ref/20_standard_operations.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | ref/21_ict_step_types.md | 2026-12-10 | e3a3e35 | M201: Node 06 FCT sequence audit, Run variables and Help sync |
