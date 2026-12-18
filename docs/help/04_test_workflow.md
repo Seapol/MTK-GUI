@@ -15,18 +15,26 @@ is what makes results comparable across operators, boards and shifts.
 
 ![Test Work Flow page](images/02_test_workflow.png)
 
-The shot is an ICT-only plan after a Virtual run, so the FCT table is still
-empty: each section shows only the stages its plan declares.
+The shot is an ICT-only plan after a Virtual run, so only the `ICT` pane carries
+rows; `DAQ` / `FCT` are empty for this plan and `Console` holds the station
+channels.
 
 ## Page layout
 
 - **Above the tabs** (shared with every page): Product Information, Run
   Control, Overall Flow, Overall Result.
-- **Middle row**: `ICT Test Cases` on the left, `Power Rails Up Sequence` on
-  the right (at most 50 % of the row width).
-- **Bottom row**: `FCT Test Cases` on the left, the embedded `Console` on the
-  right.
-- Splitter handles resize every row; no pane collapses to zero.
+- **Page header**: the `Test Work Flow` title, the `Test Case Viewer` checkbox
+  (default on: each Run auto-opens the read-only viewer and closes it when the
+  Run finishes) and the page `Help` button.
+- **The workspace is one vertical four-tab strip** on the left edge:
+  `ICT | DAQ | FCT | Console`. Each pane gets the full remaining page height
+  and scrolls inside itself; the page itself never scrolls.
+- `Test Case Viewer` opens a detachable, non-modal copy of the same four
+  panels (`ICT`, `DAQ`, `FCT`, `Console`), read-only and refreshed live.
+- Double-clicking anywhere in the ICT or FCT table **floats that table** into
+  its own window (the vacated pane shows a placeholder, `Dock back` returns
+  it). Double-clicking does not edit anything - sequence editing lives in the
+  right-click menu (see the two table sections below).
 - Page-wide messages go to the central Event Log at the bottom of the main
   window - this page has no log pane of its own.
 
@@ -35,15 +43,16 @@ empty: each section shows only the stages its plan declares.
 1. **Load a plan** - `File > Load Yaml…` (Ctrl+O). The page starts empty by
    design; with no plan the run is blocked with `No Test Project ... File >
    Load Yaml`.
-2. **Check which stages are enabled** - `EN` checkboxes in Overall Flow.
-   A disabled stage is reported `Skip` when the run reaches it.
-3. **Enter the serial number** - the only field you type per unit. An empty
-   serial is refused (`Serial Number Required`).
+2. **Read which stages the plan enables** - the `EN` cells of Overall Flow
+   show the plan's own choice (read-only, `✓` when on). A disabled stage is
+   reported `Skip` when the run reaches it.
+3. **Make sure a DUT serial is present** - `Serial Number` is the only field
+   you type per unit.
 4. **Press Run** - the green button in Run Control or F5.
 5. **Watch the run** - the current row is highlighted and scrolled into view,
    `Measured` fills in as values arrive, the phase hint reads `Init...`,
-   `Connecting console...` or `Processing...`, and the status-bar progress bar
-   tracks `(current / total)`.
+   `Connecting console...`, `Processing...` or `Waiting N s ...`, and the
+   status-bar progress bar tracks `current/total (%) · elapsed`.
 6. **Read the verdict** - Overall Result plus the coloured PASS / FAIL /
    Error lines in the Event Log; the PDF and MES CSV land in the DUT Report
    folder ([Reports & Logs](11_reports_logs.md)).
@@ -52,12 +61,11 @@ empty: each section shows only the stages its plan declares.
 
 ![Overall Flow, the project file and the stop policies](images/10_overall_flow.png)
 
-- **Start / Continue Run** (F5) - starts a run, or continues from a paused
-  breakpoint.
-- **Stop Run** (Shift+F5) - interrupts the current run; teardown rows still
-  execute.
+- **Run** (green, F5 = `Start / Continue Run`) starts a run, or continues from
+  a paused breakpoint; **Stop** (red, Shift+F5 = `Stop Run`) interrupts it and
+  the teardown rows still execute.
 - Availability mirrors the engine state: idle = Run enabled / Stop disabled,
-  running = Run disabled / Stop enabled.
+  running = Run disabled / Stop enabled. The Run menu shares the same actions.
 - `Long Run:` repeats the whole cycle 1-999 times and skips the product
   information input between cycles.
 - `Interval (s)` sets the pause between cycles (0.5-99 s, 0.5 s step, default
@@ -70,15 +78,38 @@ completes, at the next safe step boundary.
 
 ### Run gates
 
-Before any test step, pressing Run checks:
+Pressing Run checks the following in order and stops at the first refusal:
 
-1. A project YAML is loaded, otherwise `No Test Project ... File > Load Yaml`.
-2. At least one Overall Flow stage is enabled, otherwise `No Available Tests`.
-3. **Auto-SN** (if on): empty product fields get `VIRTUAL-PART`, `000000`,
-   `freebatch` and the serial auto-increments from `VS0000000001`, +1 per run.
-4. **Pre-test serial format check** (if configured): the serial must be
-   `<prefix>` + `<SN length>` digits. On failure a critical dialog appears,
-   every test item stays blank and the Overall Result becomes `IGNORE`.
+1. **Station requirements** - error-severity lines of the station check block
+   the run (`Station Requirements`); warnings never do.
+2. **Report render** - while the previous DUT report is still rendering the
+   run waits (`DUT Report Still Rendering`).
+3. **A project YAML is loaded**, otherwise `No Test Project ... File > Load
+   Yaml`.
+4. **The plan is a release** - `plan.kind` must be `release` and `locked: true`
+   in the file; a Draft (or a release marked unlocked = damaged) is refused
+   with `Plan Not Released` and the pointer to Yaml Build 07.
+5. **At least one Overall Flow stage is enabled**, otherwise `No Available
+   Tests`.
+6. **At least one usable test item** exists across ICT and FCT, otherwise
+   `No Test Items`. Either stage may legally run empty; both empty may not.
+7. **A COM port for every used serial console tab** - a tab the plan drives
+   without a runtime port raises `Console Port Not Selected`.
+8. **The required console transport is connected** (serial and/or SSH), else
+   `Console Not Connected`.
+9. **The instrument rack opens** (Real mode only). A failing open refuses the
+   whole run with `Instrument Rack`; a run never starts into per-row faults.
+10. **Auto-SN** (if on): empty product fields get `VIRTUAL-PART`, `000000`,
+    `freebatch` and the serial auto-increments from `VS0000000001`, +1 per run.
+11. **A DUT serial is present**: a Supervisor run with an empty field gets a
+    `DUMMY-<YYYYMMDD-HHMMSS>` serial (logged); an Operator gets the modal
+    `Serial Number Required` scan prompt (Enter accepts a valid serial, Esc /
+    close blocks the run).
+12. **The run folder is created**; a failure raises `Run Folder` and the run
+    does not start.
+13. **Pre-test serial format check** (if configured): the serial must be
+    `<prefix>` + `<SN length>` digits. On failure a critical dialog appears,
+    every test item stays blank and the Overall Result becomes `IGNORE`.
 
 The Product Information group is disabled while a run is active.
 
@@ -93,21 +124,21 @@ Every run owns an evidence folder under the project's `runs/` root, named
 Each component goes through the same sanitiser as the project folder
 (whitespace removed, forbidden characters become `-`, empty value becomes
 `NA`); the timestamp is local time. If the id already exists, `_01`, `_02`, …
-is appended, so an earlier run is never overwritten. A run refuses to start
-when its folder cannot be created.
+is appended, so an earlier run is never overwritten. The folder holds the
+captured `power_rails_*.csv` and the DUT report files of that unit.
 
 ### Stopping a run
 
 - **Stop** leaves the not-yet-executed items blank and the Overall Result
   becomes `IGNORE` - but only when no item failed; **FAIL wins over Stop**.
 - An abort at any point still executes the flagged teardown rows
-  (`Power Off DUT`, `Fixture Unlock`, `Fixture Release`, `Reset Instruments`),
-  so the DUT and the station always end in a safe state.
+  (`Power Off DUT`, `Reset Instruments`), so the DUT and the station always end
+  in a safe state.
 
 ### Overall Result
 
 - Big verdict label: `—` (nothing judged), `RUNNING`, `PASS`, `FAIL`,
-  `IGNORE`.
+  `IGNORE` (and `Virtual PASS` / `Virtual FAIL` in Virtual mode).
 - Statistics line, counted **per product** (one complete cycle), not per item:
 
 ```text
@@ -119,13 +150,18 @@ Yield: 92.3 % | Cycle Time (avg): 41.20 s
 
 - `Project File:` the loaded YAML; the full path is the tooltip and the label
   is mouse-selectable. `(none)` when nothing is loaded.
-- Stage table columns `#`, `Stage`, `EN`, `Status`, `Duration (s)`.
+- Stage table columns `#`, `Stage`, `EN`, `Status`, `Duration (s)` - one
+  compact, read-only table; the stage detail (e.g. `In-Circuit Test: 80 power
+  nets R-GND -> voltage -> RTC/CLKOUT1/CLKOUT2 clocks`) is the row tooltip.
   - Row 1 - **ICT**: In-Circuit Test: R-GND shorts -> voltage -> clocks.
   - Row 2 - **FCT**: LED -> serial console (Linux) -> Wi-Fi -> Bluetooth,
     plus the optional FAT / OOBE flash when the board is not pre-flashed.
-- `EN` enables / disables a stage; every toggle is logged
-  (`Overall Flow ICT enabled` / `disabled`).
-- `Status` runs `Pending` -> `Running` -> verdict.
+- `EN` is an **indicator, not a switch**: it carries the plan's own value
+  (`✓` + bold when on) and is read-only for every role. Change the stages in
+  the project YAML / Yaml Build, never on this page. A refresh never writes an
+  Event Log line.
+- `Status` runs `Pending` -> `Running` -> verdict, or `Skip` for a disabled
+  stage; `Duration (s)` fills when the stage ends.
 
 ### Stop policy
 
@@ -133,7 +169,7 @@ Two checkboxes decide when a failing run aborts early. Both ship **enabled**,
 so every loaded plan - the bundled demo plans included - runs with both
 protections until the operator unticks a box or the project YAML overrides it.
 
-- `Stop if failure` - any FAIL aborts the run immediately.
+- `Stop if failure` - any FAIL or Error aborts the run immediately.
 - `Stop if any R-GND short` - applies to every R-GND Shorts test; a short
   under power can damage the board, so the run aborts right there, before
   `Power On DUT`.
@@ -143,15 +179,19 @@ R-GND shorts are intentionally sequenced before the DUT is powered. Keep
 
 ## Product Information
 
-- `Product Part#`, `Core ID` (max 6 digits), `Batch#` and `700 HW Rev` are
+- One compact three-row grid: `Product Part#` | `Core ID`, `Batch#` |
+  `700 HW Rev`, then `Serial Number` across the full width.
+- `Product Part#`, `Core ID` (up to 10 digits), `Batch#` and `700 HW Rev` are
   **YAML-driven and read-only for every role**, Supervisor included - the
   project YAML is the only editing entrance. They start empty and refresh on a
-  YAML load or switch. `700 HW Rev` comes from node 01 Design Input and is
-  shown here read-only; there is no second HW input on this page.
+  YAML load or switch. `700 HW Rev` comes from node 01 Design Input; there is
+  no second HW input on this page.
 - An empty `Batch#` is reported and logged as `freebatch`.
-- `Serial Number` is the single per-unit manual input: 2 letters + digits,
-  e.g. `FS1234567890` (lowercase is forced to uppercase). It is mandatory:
-  pressing Run with it empty is refused.
+- `Serial Number` is the single per-unit manual input (accent border so the
+  scan target is obvious). Allowed alphabet: `A-Z`, `0-9` and `-`, lowercase is
+  forced to uppercase; placeholder `e.g. FS1234567890 or FRDM-IMX93-1104`.
+  It is mandatory - see the serial gate above for the Supervisor / Operator
+  behaviour.
 - `Settings > Auto-SN (virtual serial, +1 per run)` disables all four fields
   and fills them virtually on every Run.
 
@@ -164,29 +204,34 @@ Executes strictly top -> bottom. Columns:
 | `#` | execution order, with the `●` breakpoint marker when set |
 | `Test / Operation` | step name; standard operations are blue and bold, measurements plain |
 | `EN` | single-click to enable / disable the step |
-| `Unit` | `Ω`, `V`, `kHz`, `ch`; `—` for operations |
+| `Unit` | `Ω`, `V`, `Hz`, `ch`; `—` for operations |
 | `Measured` | value captured during the run |
-| `Min` / `Max` | numeric limits; R-GND Shorts has only a Min threshold |
-| `Result` | `PASS` / `FAIL` for measurements, `Done` / `Error` for operations |
+| `Min` / `Max` | numeric limits; either side may stay `—` |
+| `Result` | `PASS` / `FAIL` / `TBD` for measurements, `Done` / `Error` for operations, `Ignore` for a disabled row |
 
-The bundled demo plan (`examples/ict_96624/A-96624_ICT_Demo_v1.0.1.yaml`)
+The bundled demo plan
+(`examples/ict_96624/S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml`)
 carries 34 rows in this order: `Init Instruments`, `Fixture Ready`,
-11 x `R-GND - <net>`, `DAQ AI Start`, `Power On DUT`, `DAQ AI End`,
-10 x `Power Voltage - <net>`, 3 x `Clock Hz - <net>`, `Power Off DUT`,
-`Reset Instruments`.
+12 x `R-GND - <net>`, `DAQ AI Start`, `Power On DUT`, `DAQ AI End`,
+12 x `Power Voltage - <net>`, 3 x `Clock Hz - <net>`, `Power Off DUT`,
+`Reset Instruments`. Three of the twelve `Power Voltage` rows ship disabled
+(no limit in the source spreadsheet), so they report `Ignore`.
 
 Three points about that skeleton:
 
 - The fixture is **one** verdict. `Fixture Ready` covers clamp down, stroke
   end and the E-Stop chain; the five per-signal fixture operations
   (`Fixture Clamp Down`, `Fixture Lock`, `Fixture E-Stop Healthy`,
-  `Fixture Unlock`, `Fixture Release`) were retired and are reported as an
-  ERROR if a legacy plan still carries one - there is no silent conversion.
+  `Fixture Unlock`, `Fixture Release`) were retired and are reported as a
+  blocking error if a legacy plan still carries one - there is no silent
+  conversion. The same applies to the retired network operations
+  (`Wi-Fi: Connect DUT to AP`, `LAN: Setup DUT Ethernet`).
 - The rail capture is a **pair**: `DAQ AI Start` arms the U2355A and returns
   immediately, `Power On DUT` ramps, `DAQ AI End` closes the window and records
-  the waveform. The old single `DAQ AI` row is gone.
+  the waveform (`Result` = `Recorded` in Real mode, folded to `Ignore` in
+  Virtual). The old single `DAQ AI` row is gone.
 - Row thresholds live in `threshold_min` / `threshold_max` and may both be
-  `—`; with both empty the row passes as soon as a reading was taken.
+  `—`.
 
 ### During the run
 
@@ -194,23 +239,24 @@ Three points about that skeleton:
   updates as each value arrives.
 - Judgement uses the row's `Min` / `Max` (`threshold_min` /
   `threshold_max`). Single-sided limits are supported: `Min` only compares the
-  lower side, `Max` only the upper side, and with both empty the row passes as
-  soon as a reading was taken.
-- A row whose plan carries no nominal / limit is therefore a `PASS` once the
-  measurement succeeded - never a `TBD`, and it does not block the run.
+  lower side, `Max` only the upper side.
+- With **both limits empty** the row is measured but has nothing to compare
+  against: it reports `TBD` (amber, not bold) and the board rollup stays
+  `Pending` - a reading without limits is never promoted to `PASS`. Virtual
+  mode folds `TBD` into `Virtual PASS` (the virtual vocabulary knows only
+  PASS / FAIL / Ignore).
 
 ### Real mode and instrument availability
 
-- ICT steps are never simulated in Real mode. Every instrument-touching step
-  needs a connected rack session; the run opens it from the Equipment page
-  configuration when you press Run ([Equipment Page](05_equipment.md)).
-- Without a connection, `R-GND`, `Power Voltage`, `Clock Hz`, the `DAQ AI`
-  capture and the instrument / fixture / power operations report `Error` -
-  never a PASS. `Measured` stays empty and the Event Log carries the reason,
-  e.g. `no instrument gateway connected (Real mode)`.
-- A failing instrument call is also `Error`; the first instrument fault stops
-  the run (equipment RESOURCE stop policy) and the flagged cleanup rows still
-  execute.
+- ICT steps are never simulated in Real mode. When you press Run the page
+  opens the rack from the Equipment configuration; an instrument that cannot
+  be opened refuses the run with the `Instrument Rack` dialog
+  ([Equipment Page](05_equipment.md)).
+- Without a gateway for a measurement, the row reports `Error` - never a PASS.
+  `Measured` stays empty and the Event Log carries the reason, e.g.
+  `no instrument gateway connected (Real mode)`.
+- An `Error` counts as judged-bad: with `Stop if failure` (default on) the run
+  aborts at that row and the flagged cleanup rows still execute.
 
 ### Row context menu
 
@@ -219,20 +265,28 @@ Three points about that skeleton:
   exercise the stop policies.
 - `Edit comment...` - free-text note per node, shown as the row tooltip and
   archived into the project YAML (needs the ICT edit permission).
+- `Edit sequence...` - opens the Build ICT Test Work Flow Sequence dialog
+  (needs the ICT edit permission).
 
 ## FCT Test Cases
 
-Columns: `#`, `Test`, `EN`, `Duration (s)` (filled after execution),
-`Result` (`PASS` / `FAIL` / `Error`).
+Columns: `#`, the expand triangle, `Test`, `What it tests`, `EN`,
+`Duration (s)` (filled after execution), `Result` (`PASS` / `FAIL` / `Error` /
+`Ignore`).
 
-The factory sequence: `Message.yesno: LED Test`,
-`Console.serial: 'Linux version' (expected)`,
-`Console.serial: 'Pass' or 'OK' (expected)`,
-`Console.cli (host): "wifi_test --scan"`,
-`Console.cli (host): "bt_test --scan"` and - only when the board is not
-pre-flashed - `ExternalGui.flash: FAT firmware` /
-`ExternalGui.flash: OOBE firmware`. The FRDM-IMX93 example ships pre-flashed,
-so it has no flash rows.
+The triangle opens a read-only detail block under the case with `kind`,
+`wait_ms`, `timeout_ms`, `enable` and the full `op_params` JSON; every run
+start collapses all blocks again. The right-click menu offers `Breakpoint`,
+`Simulate FAIL on next run`, `Edit comment...` and `Edit sequence...`.
+
+The default page skeleton is `MessageYesNo: LED Test (Power / Reset)`,
+`CapturefromConsole: COM1, 'Linux version' (expected)`,
+`WaitforConsole: COM1, 'Pass' or 'OK' (expected)`,
+`SendtoCLI: "wifi_test --scan", 'Pass'/'Success' (expected)`,
+`SendtoCLI: "bt_test --scan", 'Pass'/'Success' (expected)`,
+`MessageGoStop: Flash FAT Firmware` and `MessageGoStop: Flash OOBE Firmware`;
+a loaded plan replaces it with its own sequence. The FRDM-IMX93 example ships
+pre-flashed, so it carries no flash rows.
 
 ### PASS, FAIL and Error - who owns the row
 
@@ -271,10 +325,11 @@ Method-by-method detail for all twelve FCT methods lives in
 
 ![Power rails waveform](images/11_power_rails.png)
 
-The right half of the middle row draws the ramp-up capture: the critical rails
-from the project YAML are recorded by the U2355A analog inputs between
-`DAQ AI Start` and `DAQ AI End`, saved as a CSV log under `logs/`, and drawn
-here as a waveform. The pane is **record-only** - the plan itself records
+The `DAQ` tab draws the ramp-up capture: the critical rails from the project
+YAML are recorded by the U2355A analog inputs between `DAQ AI Start` and
+`DAQ AI End`, written as `power_rails_<part>_<core>_<batch>_<serial>.csv`
+inside that run's evidence folder, and drawn here as a waveform. The pane is
+**record-only** - the plan itself records
 `judgment: record only - no pass/fail`.
 
 - Legend: one coloured entry per rail with its nominal voltage, e.g.
@@ -295,17 +350,16 @@ here as a waveform. The pane is **record-only** - the plan itself records
 Double-click the waveform to open `Power Rails — Properties`, three pages:
 
 - **Waveform** - the capture enlarged (1300 x 650 base); mouse wheel zooms
-  50 %-300 %, or use `Zoom In` / `Zoom Out` / `Fit 100 %`; scrollbars pan. The
-  dialog clones the capture at open time, so closing it never changes what the
-  run recorded.
-- **Measurement cursors** - a crosshair readout follows the pointer (`t` plus
-  each rail's interpolated voltage). Click to pin cursor `A` (amber), click
-  again to pin `B` (violet); the toolbar reports `dt` and each rail's `dV`
-  between the pins. A third click clears both.
-- **Properties** - `Capture Start` (-10 to 0 s), `Capture End` (0.1-30 s),
-  computed `Duration`, `Sample Rate` (1-250000 Hz, the U2355A aggregate
-  limit), `Record waveform data to DAQ csv file`, plus a read-only rail table
-  (`Rail`, `Color`, `Nominal V`, `Ramp Offset (s)`).
+  50 %-300 %, or use `Zoom In (+)` / `Zoom Out (-)` / `Fit 100 %`; scrollbars
+  pan. Hovering shows the crosshair readout line (`cursor t = … s`); the first
+  click pins cursor `A` (amber), the second `B` (violet) and the readout line
+  turns into `dt` plus each rail's `dV`; a third click clears both and starts a
+  new `A`. The dialog clones the capture at open time, so closing it never
+  changes what the run recorded.
+- **Properties** - `Capture Start:` (-10 to 0 s), `Capture End:` (0.1-30 s),
+  computed `Duration:`, `Sample Rate:` (1-250000 Hz, the U2355A aggregate
+  limit), `Export DAQ CSV:` (`Record waveform data to DAQ csv file`), plus a
+  read-only rail table (`Rail`, `Color`, `Nominal V`, `Ramp Offset (s)`).
 - **AI Review** - rule-based review of the sampled waveform with a
   `Re-analyze` button.
 
@@ -324,16 +378,23 @@ instrument measurements** only:
 - The Overall verdict carries the Virtual prefix only when virtualised ICT
   results contributed - a pure-FCT run reports plain `PASS` / `FAIL`.
 - `Settings > Virtual Fault Injection...` injects failures: `Virtual Test Fail
-  Ratio` 0-100 % and `Virtual Equipment Error` 0-100 %.
+  Ratio:` 0-100 % and `Virtual Equipment Error:` 0-100 %.
 - A notice pops up once per Virtual login.
 
 ## Editing steps
 
-Double-click any cell of the ICT or FCT table to open the sequence editor. It
-works on a **copy** of the step lists; only **Ok** writes the changes back and
-refills the table. `Move Up` / `Move Down`, `Add` (dropdown of every supported
-step type, inserted after the current row), `Remove` (disabled on the last
-remaining step), `Edit`, `Duplicate`, and an enable checkbox on every row.
+The tables are the **result view**; the sequence itself is edited in the Build
+ICT / Build FCT Test Work Flow Sequence dialog, opened from the row context
+menu (`Edit sequence...`) or from Yaml Build.
+
+- **Build ICT Test Work Flow Sequence**: `Add test`, `Delete step`,
+  `Move Up`, `Move Down`, `Reset to generated order`; double-clicking a step
+  opens its `Edit <step name>` window for the parameters.
+- **Build FCT Test Work Flow Sequence**: `Add Step`, `Delete`, `Duplicate`,
+  `Move up`, `Move down`, `Import from Console capture` and `Import Flash`.
+
+The ICT dialog seeds itself from the live table, and `Ok` writes the whole
+editor state (steps, enables, waits, timeouts) back to the page in one go.
 
 The field-level walkthroughs are the node help pages:
 [steps/05 Build ICT Sequence](steps/05_build_ict_sequence.md) and
@@ -345,18 +406,23 @@ node 07 ([steps/07 Apply & Save](steps/07_apply_save.md)).
 
 Run / Stop and console Open / Close stay available for every role; everything
 else follows the supervisor-granted keys (`edit_ict`, `edit_fct`,
-`toggle_stages`, `run_policy_stop_failure`, `run_policy_stop_short`,
-`run_policy_auto_sn`, `edit_run_control`) - see
-[Audit & Security](12_audit_security.md#permission-keys).
+`run_policy_stop_failure`, `run_policy_stop_short`, `run_policy_auto_sn`,
+`edit_run_control`) - see
+[Audit & Security](12_audit_security.md#permission-keys). The `EN` state of
+Overall Flow is not permission-controlled: it is read-only from the YAML for
+every role.
 
 ## Common errors and recovery
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | `No Test Project ... File > Load Yaml` | nothing loaded | load a project; the page is empty by design until then |
+| `Plan Not Released` | the file is a Draft, or `release` without `locked: true` | release it in Yaml Build 07 and load the released file |
 | `Pre-test Failed` (serial) | serial does not match the rule | correct the serial, or relax the rule in Settings |
-| ICT steps all `Error` in Real mode | no rack session, or a failing instrument call | fix the Equipment configuration and run again; the Event Log names each reason |
+| `Instrument Rack` | an instrument of the configured rack did not open | fix port / address / power on the Equipment page and run again |
+| ICT steps all `Error` in Real mode | no gateway for the measurement | fix the Equipment configuration and run again; the Event Log names each reason |
+| `Console Port Not Selected` | a used SER tab has no runtime COM port | pick the port in the Console tab and run again |
 | `Console Connect Failed` popup | the pre-FCT auto-connect could not open every channel | check the console parameters ([Console](10_console.md)) and run again |
-| A stage shows `Skip` | its `EN` box is unticked | re-enable with `toggle_stages` |
+| A stage shows `Skip` | the plan disabled that stage (`EN` off in the YAML) | enable it in the project YAML / Yaml Build |
 | Overall Result `IGNORE` after Stop | manual stop without failed items | expected; FAIL items still report FAIL |
 | The run pauses unexpectedly | a `●` breakpoint sits in the `#` column | F5 to continue, `Ctrl+Shift+F9` to clear all |

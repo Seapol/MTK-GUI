@@ -41,13 +41,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity'
   04_test_workflow.md:
-    code_ref: "636d29d"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "636d29d"
         summary: 'M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: align the page with the M254 UI - vertical ICT/DAQ/FCT/Console tab strip, Test Case Viewer checkbox and page Help, read-only Overall Flow EN indicator (no toggle, no log line on refresh), Core ID up to 10 digits, serial alphabet and placeholder, the full Run gate chain (station requirements, report render, release-only plan, IO port, console transport, instrument rack, dummy serial / scan prompt, run folder), FCT seven columns with detail block, TBD rollup, three-page rails properties dialog with cursors, run-folder CSV path, demo plan 34 rows (12 R-GND, 12 Power Voltage, 3 Clock Hz) and the real file name; power-rails screenshot retaken for the four-tab layout'
   05_equipment.md:
     code_ref: "ca7e722"
     updated: 2026-12-15
@@ -391,12 +394,15 @@ images:
         code_ref: "c59feb4"
         summary: 'M259: Overall Flow retaken showing Project File, stop policies and the read-only EN stage table'
   11_power_rails.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: retaken as the DAQ tab of the four-tab Test Work Flow page (ICT 96624 example, Virtual run): 12-rail legend, VIRTUAL DATA badge, rail visibility checkboxes; the previous shot still showed the retired two-splitter layout'
   11_reports_page.png:
     code_ref: "519f5ea"
     captured: 2026-12-15

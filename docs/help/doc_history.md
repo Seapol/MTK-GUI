@@ -9,7 +9,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 01_overview.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
 | 02_getting_started.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
 | 03_menus.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 04_test_workflow.md | 636d29d | 2026-12-15 | 2026-12-15 | backfill |
+| 04_test_workflow.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 05_equipment.md | ca7e722 | 2026-12-15 | 2026-12-15 | backfill |
 | 06_instruments.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | 07_station_equipment.md | 8adb55b | 2026-12-15 | 2026-12-15 | backfill |
@@ -57,7 +57,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 07_station_equipment.png | 519f5ea | 2026-12-15 |
 | 07_yaml_parse_nets.png | 519f5ea | 2026-12-15 |
 | 10_overall_flow.png | c59feb4 | 2026-12-18 |
-| 11_power_rails.png | 519f5ea | 2026-12-15 |
+| 11_power_rails.png | c62f25b | 2026-12-18 |
 | 11_reports_page.png | 519f5ea | 2026-12-15 |
 | 12_audit_page.png | 519f5ea | 2026-12-15 |
 | 12_console.png | 519f5ea | 2026-12-15 |
@@ -99,6 +99,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 03_menus.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 03_menus.md | 2026-12-18 | c62f25b | M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity |
 | 04_test_workflow.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
+| 04_test_workflow.md | 2026-12-18 | c62f25b | M261: align the page with the M254 UI - vertical ICT/DAQ/FCT/Console tab strip, Test Case Viewer checkbox and page Help, read-only Overall Flow EN indicator (no toggle, no log line on refresh), Core ID up to 10 digits, serial alphabet and placeholder, the full Run gate chain (station requirements, report render, release-only plan, IO port, console transport, instrument rack, dummy serial / scan prompt, run folder), FCT seven columns with detail block, TBD rollup, three-page rails properties dialog with cursors, run-folder CSV path, demo plan 34 rows (12 R-GND, 12 Power Voltage, 3 Clock Hz) and the real file name; power-rails screenshot retaken for the four-tab layout |
 | 05_equipment.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 06_instruments.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | 07_station_equipment.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
@@ -152,6 +153,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 10_overall_flow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 10_overall_flow.png | 2026-12-18 | c59feb4 | M259: Overall Flow retaken showing Project File, stop policies and the read-only EN stage table |
 | 11_power_rails.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 11_power_rails.png | 2026-12-18 | c62f25b | M261: retaken as the DAQ tab of the four-tab Test Work Flow page (ICT 96624 example, Virtual run): 12-rail legend, VIRTUAL DATA badge, rail visibility checkboxes; the previous shot still showed the retired two-splitter layout |
 | 11_reports_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_audit_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_console.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |

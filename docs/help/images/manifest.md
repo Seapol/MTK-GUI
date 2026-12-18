@@ -28,9 +28,10 @@ personal path is in any picture.
 
 The station on that bench was in **Virtual** mode, so the ICT table in
 `02_test_workflow.png` shows real simulated measurements (`59.63 Ω`, `Virtual
-PASS`) and the rails chart shows a real captured waveform watermarked
-`ACTUAL DATA (simulated)`. FCT was not run on hardware for these shots: the FCT
-plans appear loaded and `Pending`, which is what a reviewer sees before a run.
+PASS`) and the rails chart in `11_power_rails.png` shows a real captured
+waveform watermarked `VIRTUAL DATA (simulated)`. FCT was not run on hardware for
+these shots: the FCT plans appear loaded and `Pending`, which is what a reviewer
+sees before a run.
 
 The two `16_02` / `16_03` pictures are the exception: they are the **FCT case
 table of a real run** on a physical FRDM-IMX93 (43 rows, rev 1.3.2, 2026-12-15),
@@ -54,9 +55,9 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | chapter | file | captured from |
 |---|---|---|
 | 2. Getting Started | 01_login.png | login dialog at first start (Cancel button hidden) |
-| 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, four-pane tab strip (ICT shown), ICT 96624 example after a Virtual demo run |
+| 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, vertical ICT / DAQ / FCT / Console tab strip (ICT shown), ICT 96624 example after a Virtual demo run |
 | 4. Test Work Flow Page | 10_overall_flow.png | Overall Flow block: Project File, stop policies and the read-only EN stage table |
-| 4. Test Work Flow Page | 11_power_rails.png | Power rails chart after a Virtual run |
+| 4. Test Work Flow Page | 11_power_rails.png | DAQ tab after a Virtual run: 12-rail legend, captured waveform with the VIRTUAL DATA badge and the rail visibility checkboxes (ICT 96624 example) |
 | 5. Equipment Page | 03_equipment.png | Equipment page: rack diagram, station action bar and Fixture type |
 | 6. Instruments | 13_inst_daq973a.png | DAQ973A configuration dialog |
 | 6. Instruments | 14_inst_daqm908a.png | DAQM908A configuration dialog |
