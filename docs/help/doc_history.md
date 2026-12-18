@@ -24,7 +24,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 16_example_fct.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 17_tips_and_troubleshooting.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 18_windows_deployment.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 19_sharepoint_and_bitbucket.md | 9c28d97 | 2026-12-17 | 2026-12-17 | backfill |
+| 19_sharepoint_and_bitbucket.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/20_standard_operations.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
 | ref/21_ict_step_types.md | e3a3e35 | 2026-12-10 | 2026-12-10 | backfill |
 | ref/22_fct_operation.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
@@ -77,7 +77,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 16_03_fct_case_list_top.png | 9e37320 | 2026-12-15 |
 | 16_inst_u2355a.png | c62f25b | 2026-12-18 |
 | 17_inst_n5747a.png | c62f25b | 2026-12-18 |
-| 20_sharepoint_upload_dialog.png | c781b23 | 2026-11-23 |
+| 20_sharepoint_upload_dialog.png | c62f25b | 2026-12-19 |
 | 21_sharepoint_signin.png | c781b23 | 2026-11-23 |
 | 32_example_fct_plan.png | 519f5ea | 2026-12-15 |
 | DAQ973A.webp | c62f25b | 2026-12-18 |
@@ -135,6 +135,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 18_windows_deployment.md | 2026-12-19 | c62f25b | M261: audited against build_windows.ps1, the Windows spec, app_paths and the version sources - the iron-rule gate and post-build checks, iperf3 and examples bundled by the spec, the fixed dist stamp with the manual restamp after OutDir, the projects report root and the replaced config (station file included), the current smoke plan and Virtual PASS counts, the grey / yellow / green Equipment states, Connect and Test Connection, and the current examples folders |
 | 19_sharepoint_and_bitbucket.md | 2026-12-17 | 9c28d97 | M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request |
+| 19_sharepoint_and_bitbucket.md | 2026-12-19 | c62f25b | M261: audited against the current dialog and uploader - the two-level status / Advanced UI, the project local_folder source, the station sharepoint section and Save to station config, the browser-session import fallback, the current 401/403 wording, the 30 s driver and outbox retry, the sanitised destination, the archived sign-in placeholder, and current example counts in the end-of-day record |
 | ref/20_standard_operations.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | ref/21_ict_step_types.md | 2026-12-10 | e3a3e35 | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | ref/22_fct_operation.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
@@ -210,7 +211,9 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 17_inst_n5747a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 17_inst_n5747a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - LAN (LXI) interface, Voltage set (V) 12.0, Current limit (A) 3.0 from the station file, OVP (V) 15.0 and the Power ON / Power OFF / Read V/I / Self Test buttons still match; image kept unchanged |
 | 20_sharepoint_upload_dialog.png | 2026-11-23 | c781b23 | docs(sp): WebEngine sign-in + periodic re-login; add screenshots |
+| 20_sharepoint_upload_dialog.png | 2026-12-19 | c62f25b | M261: retaken as the Advanced settings page of the current dialog in Ocean theme - site link, sign-in row, local folder, upload mode and a sanitised Virtual destination; the old shot showed the pre-M254 layout and a real host name |
 | 21_sharepoint_signin.png | 2026-11-23 | c781b23 | docs(sp): WebEngine sign-in + periodic re-login; add screenshots |
+| 21_sharepoint_signin.png | 2026-12-19 | c62f25b | M261: kept as an archived placeholder capture - the real corporate sign-in page cannot be reproduced headlessly, so the current chapter no longer shows it |
 | 32_example_fct_plan.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | DAQ973A.webp | 2026-10-14 | 75278911 | feat: FCT message dialogs, console hardening, unified v1.0.0.0 |
 | DAQ973A.webp | 2026-12-18 | c62f25b | M261: datasheet product photo inspected with the instrument chapter - still the correct DAQ973A front panel; kept unchanged |

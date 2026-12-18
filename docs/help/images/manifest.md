@@ -86,8 +86,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | (archived) full-window grab of a real 2026-12-15 bench run on the pre-M254 UI - historical evidence, not the current window |
 | 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | (archived) the same dated bench run, case list scrolled to the top - historical evidence, not the current window |
 | 16. Example Build of FCT Test Case | 32_example_fct_plan.png | (archived) Test Work Flow capture of an older FRDM-IMX93 plan with firmware-flash rows; not the shipped 1.0.0 plan |
-| 19. SharePoint & Bitbucket | 20_sharepoint_upload_dialog.png | SharePoint upload dialog |
-| 19. SharePoint & Bitbucket | 21_sharepoint_signin.png | SharePoint sign-in dialog |
+| 19. SharePoint & Bitbucket | 20_sharepoint_upload_dialog.png | SharePoint Upload dialog, Advanced page: site link, sign-in row, local folder, upload mode and the sanitised Virtual destination (STN-DEMO-01 / Admin) |
+| 19. SharePoint & Bitbucket | 21_sharepoint_signin.png | (archived) placeholder WebEngine sign-in capture; the corporate sign-in page is not reproducible headlessly and the current chapter does not use it |
 | Step 3. Firmware Flash | steps_03_firmware.png | node 03 panel with one flash item |
 | Step 4. Station Resources | steps_04_station_resource.png | node 04 panel |
 | Step 5. Build ICT Sequence | steps_05_build_ict.png | node 05 panel, fresh project |

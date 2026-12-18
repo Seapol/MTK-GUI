@@ -221,13 +221,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against build_windows.ps1, the Windows spec, app_paths and the version sources - the iron-rule gate and post-build checks, iperf3 and examples bundled by the spec, the fixed dist stamp with the manual restamp after OutDir, the projects report root and the replaced config (station file included), the current smoke plan and Virtual PASS counts, the grey / yellow / green Equipment states, Connect and Test Connection, and the current examples folders'
   19_sharepoint_and_bitbucket.md:
-    code_ref: "9c28d97"
-    updated: 2026-12-17
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-17
         code_ref: "9c28d97"
         summary: 'M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: audited against the current dialog and uploader - the two-level status / Advanced UI, the project local_folder source, the station sharepoint section and Save to station config, the browser-session import fallback, the current 401/403 wording, the 30 s driver and outbox retry, the sanitised destination, the archived sign-in placeholder, and current example counts in the end-of-day record'
   ref/20_standard_operations.md:
     code_ref: "52288bb"
     updated: 2026-12-15
@@ -642,12 +645,15 @@ images:
         code_ref: "c62f25b"
         summary: 'M261: inspected against c62f25b - LAN (LXI) interface, Voltage set (V) 12.0, Current limit (A) 3.0 from the station file, OVP (V) 15.0 and the Power ON / Power OFF / Read V/I / Self Test buttons still match; image kept unchanged'
   20_sharepoint_upload_dialog.png:
-    code_ref: "c781b23"
-    captured: 2026-11-23
+    code_ref: "c62f25b"
+    captured: 2026-12-19
     history:
       - date: 2026-11-23
         code_ref: "c781b23"
         summary: 'docs(sp): WebEngine sign-in + periodic re-login; add screenshots'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: retaken as the Advanced settings page of the current dialog in Ocean theme - site link, sign-in row, local folder, upload mode and a sanitised Virtual destination; the old shot showed the pre-M254 layout and a real host name'
   21_sharepoint_signin.png:
     code_ref: "c781b23"
     captured: 2026-11-23
@@ -655,6 +661,9 @@ images:
       - date: 2026-11-23
         code_ref: "c781b23"
         summary: 'docs(sp): WebEngine sign-in + periodic re-login; add screenshots'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: kept as an archived placeholder capture - the real corporate sign-in page cannot be reproduced headlessly, so the current chapter no longer shows it'
   32_example_fct_plan.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
