@@ -63,25 +63,25 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 12_console.png | 519f5ea | 2026-12-15 |
 | 13_case_editor.png | 519f5ea | 2026-12-15 |
 | 13_config_page.png | 519f5ea | 2026-12-15 |
-| 13_inst_daq973a.png | 519f5ea | 2026-12-15 |
-| 14_inst_daqm908a.png | 519f5ea | 2026-12-15 |
+| 13_inst_daq973a.png | c62f25b | 2026-12-18 |
+| 14_inst_daqm908a.png | c62f25b | 2026-12-18 |
 | 15_01_design_input.png | e3a3e35e | 2026-12-10 |
 | 15_02_spf_imported.png | e3a3e35e | 2026-12-10 |
 | 15_03_three_files.png | e3a3e35e | 2026-12-10 |
 | 15_04_parse_result.png | e3a3e35e | 2026-12-10 |
 | 15_05_build_ict.png | e3a3e35e | 2026-12-10 |
-| 15_inst_daqm907a.png | 519f5ea | 2026-12-15 |
+| 15_inst_daqm907a.png | c62f25b | 2026-12-18 |
 | 16_01_fct_sequence.png | e3a3e35e | 2026-12-10 |
 | 16_02_fct_run_finished.png | 9e37320 | 2026-12-15 |
 | 16_03_fct_case_list_top.png | 9e37320 | 2026-12-15 |
-| 16_inst_u2355a.png | 519f5ea | 2026-12-15 |
-| 17_inst_n5747a.png | 519f5ea | 2026-12-15 |
+| 16_inst_u2355a.png | c62f25b | 2026-12-18 |
+| 17_inst_n5747a.png | c62f25b | 2026-12-18 |
 | 20_sharepoint_upload_dialog.png | c781b23 | 2026-11-23 |
 | 21_sharepoint_signin.png | c781b23 | 2026-11-23 |
 | 32_example_fct_plan.png | 519f5ea | 2026-12-15 |
-| DAQ973A.webp | 75278911 | 2026-10-14 |
-| DAQM907A.webp | 75278911 | 2026-10-14 |
-| DAQM908A.png | 75278911 | 2026-10-14 |
+| DAQ973A.webp | c62f25b | 2026-12-18 |
+| DAQM907A.webp | c62f25b | 2026-12-18 |
+| DAQM908A.png | c62f25b | 2026-12-18 |
 | steps_03_firmware.png | 519f5ea | 2026-12-15 |
 | steps_04_station_resource.png | 519f5ea | 2026-12-15 |
 | steps_05_build_ict.png | 519f5ea | 2026-12-15 |
@@ -162,24 +162,32 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 13_case_editor.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 13_config_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 13_inst_daq973a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 13_inst_daq973a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - Connection / Scan speed / Timeout / NPLC and the Measure DCV / Measure Ω (1-wire SE) / Measure Frequency / Self Test buttons still match; image kept unchanged |
 | 14_inst_daqm908a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 14_inst_daqm908a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - via DAQ973A slot 1, Wire mode 1-wire (single-ended), Bias source off and the Scan / Relay Self Test buttons still match; image kept unchanged |
 | 15_01_design_input.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | 15_02_spf_imported.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | 15_03_three_files.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | 15_04_parse_result.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | 15_05_build_ict.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | 15_inst_daqm907a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 15_inst_daqm907a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - via DAQ973A slot 3, Totalizer gate (s) 1, AO0 / AO1 and the DIO Write / DIO Read / Totalizer (CLK1) / AO Output buttons still match; image kept unchanged |
 | 16_01_fct_sequence.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | 16_02_fct_run_finished.png | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
 | 16_03_fct_case_list_top.png | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
 | 16_inst_u2355a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 16_inst_u2355a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - USB interface, Sample rate (kSa/s) 20, Range (V) 10, Averaging 1 and the AI Read / Counter / DIO Loopback / Self Test buttons still match; image kept unchanged |
 | 17_inst_n5747a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
+| 17_inst_n5747a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - LAN (LXI) interface, Voltage set (V) 12.0, Current limit (A) 3.0 from the station file, OVP (V) 15.0 and the Power ON / Power OFF / Read V/I / Self Test buttons still match; image kept unchanged |
 | 20_sharepoint_upload_dialog.png | 2026-11-23 | c781b23 | docs(sp): WebEngine sign-in + periodic re-login; add screenshots |
 | 21_sharepoint_signin.png | 2026-11-23 | c781b23 | docs(sp): WebEngine sign-in + periodic re-login; add screenshots |
 | 32_example_fct_plan.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | DAQ973A.webp | 2026-10-14 | 75278911 | feat: FCT message dialogs, console hardening, unified v1.0.0.0 |
+| DAQ973A.webp | 2026-12-18 | c62f25b | M261: datasheet product photo inspected with the instrument chapter - still the correct DAQ973A front panel; kept unchanged |
 | DAQM907A.webp | 2026-10-14 | 75278911 | feat: FCT message dialogs, console hardening, unified v1.0.0.0 |
+| DAQM907A.webp | 2026-12-18 | c62f25b | M261: datasheet product photo inspected with the instrument chapter - still the correct DAQM907A module; kept unchanged |
 | DAQM908A.png | 2026-10-14 | 75278911 | feat: FCT message dialogs, console hardening, unified v1.0.0.0 |
+| DAQM908A.png | 2026-12-18 | c62f25b | M261: datasheet product photo inspected with the instrument chapter - still the correct DAQM908A module; kept unchanged |
 | steps_03_firmware.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | steps_04_station_resource.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | steps_05_build_ict.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |

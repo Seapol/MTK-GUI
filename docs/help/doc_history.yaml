@@ -445,19 +445,25 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   13_inst_daq973a.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against c62f25b - Connection / Scan speed / Timeout / NPLC and the Measure DCV / Measure Ω (1-wire SE) / Measure Frequency / Self Test buttons still match; image kept unchanged'
   14_inst_daqm908a.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against c62f25b - via DAQ973A slot 1, Wire mode 1-wire (single-ended), Bias source off and the Scan / Relay Self Test buttons still match; image kept unchanged'
   15_01_design_input.png:
     code_ref: "e3a3e35e"
     captured: 2026-12-10
@@ -494,12 +500,15 @@ images:
         code_ref: "e3a3e35e"
         summary: 'M201: Node 06 FCT sequence audit, Run variables and Help sync'
   15_inst_daqm907a.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against c62f25b - via DAQ973A slot 3, Totalizer gate (s) 1, AO0 / AO1 and the DIO Write / DIO Read / Totalizer (CLK1) / AO Output buttons still match; image kept unchanged'
   16_01_fct_sequence.png:
     code_ref: "e3a3e35e"
     captured: 2026-12-10
@@ -522,19 +531,25 @@ images:
         code_ref: "9e37320"
         summary: 'M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence'
   16_inst_u2355a.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against c62f25b - USB interface, Sample rate (kSa/s) 20, Range (V) 10, Averaging 1 and the AI Read / Counter / DIO Loopback / Self Test buttons still match; image kept unchanged'
   17_inst_n5747a.png:
-    code_ref: "519f5ea"
-    captured: 2026-12-15
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: inspected against c62f25b - LAN (LXI) interface, Voltage set (V) 12.0, Current limit (A) 3.0 from the station file, OVP (V) 15.0 and the Power ON / Power OFF / Read V/I / Self Test buttons still match; image kept unchanged'
   20_sharepoint_upload_dialog.png:
     code_ref: "c781b23"
     captured: 2026-11-23
@@ -557,26 +572,35 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   DAQ973A.webp:
-    code_ref: "75278911"
-    captured: 2026-10-14
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-10-14
         code_ref: "75278911"
         summary: 'feat: FCT message dialogs, console hardening, unified v1.0.0.0'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: datasheet product photo inspected with the instrument chapter - still the correct DAQ973A front panel; kept unchanged'
   DAQM907A.webp:
-    code_ref: "75278911"
-    captured: 2026-10-14
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-10-14
         code_ref: "75278911"
         summary: 'feat: FCT message dialogs, console hardening, unified v1.0.0.0'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: datasheet product photo inspected with the instrument chapter - still the correct DAQM907A module; kept unchanged'
   DAQM908A.png:
-    code_ref: "75278911"
-    captured: 2026-10-14
+    code_ref: "c62f25b"
+    captured: 2026-12-18
     history:
       - date: 2026-10-14
         code_ref: "75278911"
         summary: 'feat: FCT message dialogs, console hardening, unified v1.0.0.0'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: datasheet product photo inspected with the instrument chapter - still the correct DAQM908A module; kept unchanged'
   steps_03_firmware.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
