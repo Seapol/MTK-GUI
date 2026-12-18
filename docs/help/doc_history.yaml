@@ -52,13 +52,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: align the page with the M254 UI - vertical ICT/DAQ/FCT/Console tab strip, Test Case Viewer checkbox and page Help, read-only Overall Flow EN indicator (no toggle, no log line on refresh), Core ID up to 10 digits, serial alphabet and placeholder, the full Run gate chain (station requirements, report render, release-only plan, IO port, console transport, instrument rack, dummy serial / scan prompt, run folder), FCT seven columns with detail block, TBD rollup, three-page rails properties dialog with cursors, run-folder CSV path, demo plan 34 rows (12 R-GND, 12 Power Voltage, 3 Clock Hz) and the real file name; power-rails screenshot retaken for the four-tab layout'
   05_equipment.md:
-    code_ref: "ca7e722"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-18
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "ca7e722"
         summary: 'M252: rewrite chapters 1-7 as task-first pages'
+      - date: 2026-12-18
+        code_ref: "c62f25b"
+        summary: 'M261: audited against equipment_page.py - the diagram is read-only and only the left-column Config buttons edit; removed the status-bar Instruments LED row (state lives on the page: window LED plus left-column row LEDs and Refresh / Self-Test All); Parameter Configuration now lists only the three reachable instruments; zoom range 50-300 % with Fit / Reset 100% and auto-fit; Console Configuration framing plus SSH only; Router Wi-Fi AP is a profile manager and RJ45 keeps the route check; read-only blocks described as Hardware Info windows; Real-mode Connect wording and the Manual Fixture notice; screenshot inspected and kept (already current)'
   06_instruments.md:
     code_ref: "4b2f859"
     updated: 2026-12-15
