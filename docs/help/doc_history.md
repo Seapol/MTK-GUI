@@ -21,7 +21,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 13_case_editor_config.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 14_faq.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 15_example_ict.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 16_example_fct.md | 4555d9f | 2026-12-15 | 2026-12-15 | backfill |
+| 16_example_fct.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 17_tips_and_troubleshooting.md | 8adb55b | 2026-12-15 | 2026-12-15 | backfill |
 | 18_windows_deployment.md | 52288bb | 2026-12-15 | 2026-12-15 | backfill |
 | 19_sharepoint_and_bitbucket.md | 9c28d97 | 2026-12-17 | 2026-12-17 | backfill |
@@ -72,7 +72,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 15_05_build_ict.png | c62f25b | 2026-12-19 |
 | 15_06_apply_save.png | c62f25b | 2026-12-19 |
 | 15_inst_daqm907a.png | c62f25b | 2026-12-18 |
-| 16_01_fct_sequence.png | e3a3e35e | 2026-12-10 |
+| 16_01_fct_sequence.png | c62f25b | 2026-12-19 |
 | 16_02_fct_run_finished.png | 9e37320 | 2026-12-15 |
 | 16_03_fct_case_list_top.png | 9e37320 | 2026-12-15 |
 | 16_inst_u2355a.png | c62f25b | 2026-12-18 |
@@ -129,6 +129,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 15_example_ict.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 15_example_ict.md | 2026-12-19 | c62f25b | M261: rebuilt the walkthrough on the shipped 96624 release - real identity and file names, node 02 summary counts, 82 / 20 / 24 station rows with the two unallocated power nets noted, the current node-05 columns and buttons, the row editor fields, 4 / 4 required nodes for an ICT-only plan, RELEASED rev-1.0.0 and a File name from the released file; all five screenshots retaken and a node-07 shot added |
 | 16_example_fct.md | 2026-12-15 | 4555d9f | docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised |
+| 16_example_fct.md | 2026-12-19 | c62f25b | M261: rewrote around the shipped FRDM-IMX93 rev-1.0.0 release - exact file name and 96411 identity, 43 all-enabled rows with the shipped category and type counts, current node-06 columns and editor, 4 / 4 required nodes, the three-entry deploy list with the connect_wifi.sh gap, the 26-row FAT block, the current Run-gate chain, and the pre-M254 bench shots archived as history |
 | 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 19_sharepoint_and_bitbucket.md | 2026-12-17 | 9c28d97 | M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request |
@@ -197,8 +198,11 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 15_inst_daqm907a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 15_inst_daqm907a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - via DAQ973A slot 3, Totalizer gate (s) 1, AO0 / AO1 and the DIO Write / DIO Read / Totalizer (CLK1) / AO Output buttons still match; image kept unchanged |
 | 16_01_fct_sequence.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
+| 16_01_fct_sequence.png | 2026-12-19 | c62f25b | M261: retaken from node 06 of the shipped 1.0.0 plan - 43 rows in the current table and editor; the old shot showed 41 rows of an older plan |
 | 16_02_fct_run_finished.png | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
+| 16_02_fct_run_finished.png | 2026-12-19 | c62f25b | M261: kept as archived historical evidence - the window shows the pre-M254 UI and the old plan, so the current chapter no longer references it |
 | 16_03_fct_case_list_top.png | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
+| 16_03_fct_case_list_top.png | 2026-12-19 | c62f25b | M261: kept as archived historical evidence - the window shows the pre-M254 UI and the old plan, so the current chapter no longer references it |
 | 16_inst_u2355a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 16_inst_u2355a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - USB interface, Sample rate (kSa/s) 20, Range (V) 10, Averaging 1 and the AI Read / Counter / DIO Loopback / Self Test buttons still match; image kept unchanged |
 | 17_inst_n5747a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |

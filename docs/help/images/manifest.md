@@ -33,12 +33,11 @@ waveform watermarked `VIRTUAL DATA (simulated)`. FCT was not run on hardware for
 these shots: the FCT plans appear loaded and `Pending`, which is what a reviewer
 sees before a run.
 
-The two `16_02` / `16_03` pictures are the exception: they are the **FCT case
-table of a real run** on a physical FRDM-IMX93 (43 rows, rev 1.3.2, 2026-12-15),
-grabbed with `QWidget.grab()` on the table itself after the run finished, so no
-Event-Log header, station id, user name or desktop can enter the picture. They
-show the rows and the verdicts the bench produced - three `FAIL` rows included -
-and nothing was retyped or re-coloured.
+The two `16_02` / `16_03` pictures are **archived historical evidence**: they are
+full-window grabs of a real 2026-12-15 FRDM-IMX93 run on the pre-M254 UI (old
+plan identity, horizontal page tabs, editable Overall Flow). They are kept for
+the bench record only, are not referenced by the current chapter, and do not
+show the current four-tab layout.
 
 Regenerate everything (then run `pytest tests/docs`):
 
@@ -83,10 +82,10 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 15. Example Build of ICT Test Case | 15_04_parse_result.png | node 02 of the shipped 96624 plan: Power 82, SE Clock 20, GND 4, Other 2124, 106 warning rows |
 | 15. Example Build of ICT Test Case | 15_05_build_ict.png | node 05 of the shipped plan: the 34-row ICT sequence (27 measurements, 7 operations) with the six block headers |
 | 15. Example Build of ICT Test Case | 15_06_apply_save.png | node 07 of the shipped ICT-only plan: 4 / 4 required nodes valid and locked, plan scope ICT only, RELEASED rev-1.0.0 |
-| 16. Example Build of FCT Test Case | 16_01_fct_sequence.png | node 06 sequence |
-| 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | window right after a real 43-row bench run — Overall Result, stage table, event log |
-| 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | the same run, case list scrolled to the top, rows 4-15 with verdicts |
-| 16. Example Build of FCT Test Case | 32_example_fct_plan.png | FCT plan on the Test Work Flow page |
+| 16. Example Build of FCT Test Case | 16_01_fct_sequence.png | node 06 of the shipped 1.0.0 plan: 43 rows in the current table (Step / Type / Channel / Stop on fail / Not test) with the step editor |
+| 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | (archived) full-window grab of a real 2026-12-15 bench run on the pre-M254 UI - historical evidence, not the current window |
+| 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | (archived) the same dated bench run, case list scrolled to the top - historical evidence, not the current window |
+| 16. Example Build of FCT Test Case | 32_example_fct_plan.png | (archived) Test Work Flow capture of an older FRDM-IMX93 plan with firmware-flash rows; not the shipped 1.0.0 plan |
 | 19. SharePoint & Bitbucket | 20_sharepoint_upload_dialog.png | SharePoint upload dialog |
 | 19. SharePoint & Bitbucket | 21_sharepoint_signin.png | SharePoint sign-in dialog |
 | Step 3. Firmware Flash | steps_03_firmware.png | node 03 panel with one flash item |
