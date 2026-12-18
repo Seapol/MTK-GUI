@@ -69,7 +69,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 6. Instruments | DAQM908A.png | product photo |
 | 7. Station Equipment | 07_station_equipment.png | Equipment page action bar: page status area, Auto Detect Host, Apply Save Station Config and Help |
 | 9. Yaml Build Page | 04_yaml_build.png | Yaml Build page, seven-node flow |
-| 9. Yaml Build Page | 05_channel_allocation.png | Channel Allocation card |
+| 9. Yaml Build Page | 05_channel_allocation.png | (archived) internal Channel Allocation page of the retired v1 Yaml Build page - allocation now lives in node 04 Station Resources, so this shot is not reachable from the seven-step tab |
 | 9. Yaml Build Page | 06_yaml_design_input.png | node 01 Design Input panel |
 | 9. Yaml Build Page | 07_yaml_parse_nets.png | node 02 Parse Nets block |
 | 10. Console | 12_console.png | Console panel |

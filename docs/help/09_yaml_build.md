@@ -26,66 +26,67 @@ produces the project YAML that Test Work Flow later loads and executes.
 | 07 Apply & Save | validation and the YAML write | the release YAML (+ optional ICT workbook) | [steps/07](steps/07_apply_save.md) |
 
 Nodes 02 / 03 are parallel branches after 01; nodes 05 / 06 are parallel after
-04. A project that enables only one branch skips the other - the band is drawn
-left to right, but the real successor depends on the ICT / FCT switches set on
-node 01. Node 07 is the release gate, not a seventh lock.
+04. The bar linearises the two pairs, and `group` decides greying: ICT steps
+are greyed when the ICT block is off, FCT steps when the FCT block is off.
+Node 07 is the release gate, not a seventh lock.
 
 ## Walk a project end to end
 
 1. **Node 01** - fill the five product fields, pick one ICT input route,
-   import its files, enable the FCT types you need. `Lock & Next`.
+   import its files, enable the FCT types you need. Lock the node, then
+   `Lock & Next →`.
 2. **Node 02** - read the classification, confirm test points and nominals,
-   declare `POWER IN`. `Lock & Next` (warnings do not block).
+   declare `POWER IN` (warnings do not block).
 3. **Node 03** - add the firmware items (skippable: an empty list means FCT
-   runs without flashing). `Lock & Next`.
-4. **Node 04** - assign every power and clock net to a station resource and
-   the rail capture channels. `Refresh from Station` first if the rack
-   changed. `Lock & Next`.
-5. **Node 05** - `Import Nets` into the empty table, then adjust limits,
-   timeout and `Not test`. `Lock & Next`.
+   runs without flashing).
+4. **Node 04** - assign every power and clock net to a station resource in its
+   `R-GND` / `Clock` / `Rails` tables, and set the rail capture channels.
+   `Refresh from Station` first if the rack changed.
+5. **Node 05** - import the nets into the empty table, then adjust limits,
+   timeout and `Not test`.
 6. **Node 06** - build the FCT rows; console rows need evidence, firmware rows
-   take the node 03 items. `Lock & Next`.
-7. **Node 07** - check `N / M required nodes valid + locked`, raise the release
-   revision if needed, `Release`. Then `Go to Test Workflow` and run.
+   take the node 03 items.
+7. **Node 07** - check the release state and the `Validation:` line, raise the
+   revision if needed, press `Release`. Then `Go to Test Workflow  →` and run.
 
 ## Node window controls
 
 Every node opens in its own window with the same footer:
 
-- `← Back` - return to the previous node without locking the current one.
-- `Lock & Next →` - validate this node and open the next one.
+- `← Back` - return to the previous node without locking the current one
+  (absent on node 01 and on a skipped branch).
+- The padlock button (icon only) - validate this node and lock it; `Lock &
+  Next →` then opens the next reachable step. On node 07 the padlock reads
+  `Release` and writes the release file instead.
+- `?` - open this node's page under `steps/` in the browser.
 - `Save Draft` - write the current edits to a draft; it neither locks the node
-  nor produces a runnable file.
-- `Exit` - close Yaml Build; unsaved edits raise `Draft NOT saved: <reason>`
-  and the window stays open.
-- No Maximize control - node windows are fixed-size dialogs.
+  nor produces a runnable file. Hidden on node 07.
+- `Exit` - close the node; edits made since the last `Save Draft` raise the
+  discard confirmation (`Discard changes to this node?`).
+- The window uses the native title bar, so it can be minimized and maximized
+  like any dialog.
 
 ## Resume a draft
 
-When the selected project has an unfinished draft, the page shows the strip
-`Draft found for this project` with `Continue draft` and `Start new`. The strip
-is 66 px high so it never pushes the node cards out of the window. Draft state
-lives in `state/yamlbuild_state.json`, not in `config/`.
-
-## Who does what
-
-| Role | On this page |
-|---|---|
-| **Supervisor / test engineer** | opens Yaml Build, edits every node, locks each node, resolves Review findings, writes the YAML on node 07 - only a Supervisor account can enter Yaml Build |
-| **Operator** | no Yaml Build entry; may edit the Equipment page within granted permissions, runs the saved plan, reads the result |
-| **Supervisor at run time** | may change the temporary `Not test` state in Test Work Flow while the run is Idle; that state is never written back to YAML |
+When the selected project has an unfinished draft, the page shows the 66 px
+strip `Draft found for this project` with `Continue draft`, `Open folder`,
+`Start new` and `×` (dismiss). Draft state lives in
+`<work_dir>/state/yamlbuild_state.json` (the station work folder, never the
+package `config` tree), keyed by the project identity.
 
 ## What the page shows besides the nodes
 
-- **The read-only YAML preview** - the model as it will be written, updated as
-  nodes lock. Use it to see the effect of a change before releasing.
-- **The Channel Allocation card** - the console / SSH channel and rail budget
-  the plan will claim, drawn from the station file:
+- **Node 07's read-only YAML preview** - the model as it will be written; it
+  repaints from the model, so it shows the effect of a change before releasing.
+- **Node 07's release controls** - `Release revision:`, `Release file:` with
+  `Browse…`, and the `MTK ICT sheet (after release only)` row with its own
+  `Browse…` + `YAML → MTK Excel`.
+- **The Review findings** - the validation output listed under the preview on
+  node 07 (and in the node that has to fix it).
+- **The resume strip** - only while a draft exists for this project.
 
-![Channel Allocation card](images/05_channel_allocation.png)
-- **The save buttons on node 07** - the only place a release is produced.
-- **The Review findings** - validation output listed under the preview on node
-  07, each naming the node that has to fix it.
+Channel allocation has no separate card any more: it is edited inside node 04's
+resource tables.
 
 ## Releasing and the release file
 
@@ -93,19 +94,21 @@ Node 07 confirms nodes 01-06 read-only, derives the plan scope from node 01 and
 writes the formal release YAML:
 
 ```text
-<Part#>_<CoreID>_<Batch>_HW-<hw>_SW-<sw>_rev-<revision>.yaml
+<Part#>_<CoreID>_<Batch#>_HW-<hw>_SW-<sw>_rev-<plan_version>.yaml
 ```
 
 `EVT (Proto-1)` becomes `EVT-Proto-1` in the file name only - the YAML keeps
-the original batch text. Underscores and spaces become dashes because `_`
-separates the fields. A Draft keeps its `..._rev_1.0.0_Draft.yaml` name.
+the original batch text. Brackets are dropped and underscores / spaces become
+dashes because `_` separates the fields. A Draft keeps its
+`..._rev_1.0.0_Draft.yaml` name.
 
-The document carries `plan.kind: release`, `locked: true`, and the six release
-fields `scope`, `batch`, `hw_version`, `sw_version`, `released_at`,
+The document carries `plan.kind: release`, `plan.locked: true`,
+`plan_version`, `core_id`, `part_number`, `created_at`, `built_with`, and the
+six release fields `scope`, `batch`, `hw_version`, `sw_version`, `released_at`,
 `nodes_locked`; `Draft` never appears in a release file. The revision has a
 single field, `plan_version` - nothing is bumped automatically, so overwriting
-an existing file must be confirmed with `Yes`; `No` writes nothing and you raise
-the revision instead.
+an existing file must be confirmed with `Yes`; `No` writes nothing and you
+raise the revision instead.
 
 Required nodes follow the scope: 01 and 04 always, 02 and 05 for ICT, 03 and 06
 for FCT. A locked node already passed its own checks, so node 07 only checks
@@ -118,10 +121,13 @@ downstream ones: each is locked by hand, and that lock is its check.
 
 ## Export the MTK ICT workbook
 
-A post-release action: it stays disabled until the plan is `RELEASED`, and is
-disabled when the plan has no ICT block. The workbook is
-`MTK_ICT_<CoreID>_<Product#>_<revHW>_rev-<revision>.xlsx` with four sheets:
-`Info`, `R-GND`, `Voltage`, `Clock`.
+A post-release action on node 07: `YAML → MTK Excel` stays disabled until the
+plan is `RELEASED`, and the sheet row is hidden when the plan has no ICT block.
+(The `File > Excel > Export MTK ICT Sheet (Route C)…` entry runs the same
+writer under its own gate - see [Menus Reference](03_menus.md).)
+
+The workbook is `MTK_ICT_<CoreID>_<Part#>_<revHW>_rev-<plan_version>.xlsx` with
+four sheets: `Info`, `R-GND`, `Voltage`, `Clock`.
 
 A net with missing nominal or limits keeps its row with blank cells, and
 missing limits mean one-sided or no-criterion checks on import. The workbook
@@ -140,7 +146,7 @@ are added or removed in Yaml Build and exported again.
   05 or 06 after such a change.
 - Node 04 never stores `Not test`; node 05 does. The runtime `Not test` state in
   Test Work Flow is temporary and never written back.
-- ICT values use Ω, V and kHz everywhere - UI, YAML, thresholds, results.
+- ICT values use Ω, V and Hz everywhere - UI, YAML, thresholds, results.
 - Neither ICT nor FCT generates general-purpose I/O test rows.
 - An Operator cannot open Yaml Build or change a saved plan.
 
@@ -149,8 +155,8 @@ are added or removed in Yaml Build and exported again.
 | Symptom | Cause | Fix |
 |---|---|---|
 | Yaml Build tab is missing | you are an Operator account | ask a supervisor to author the plan |
-| Node refuses to open | the previous node is not locked | lock the previous node, or use `← Back` to inspect it |
+| A node refuses to open | the previous node is not locked | lock the previous node, or use `← Back` to inspect it |
 | `Save Draft` refused | the node has a blocking finding | fix the finding shown in the node window |
 | `Validation: <n> error(s)` on node 07 | the model has findings | fix them in the named node, then re-lock it |
-| Release button grey | not every required node is valid + locked | read the `N / M required nodes valid + locked` line |
+| `Release` grey | not every required node is valid + locked | read the `UNRELEASED` state line and the upstream list |
 | Test Work Flow refuses the file as a Draft | you loaded a draft, not a release | release it on node 07 first |
