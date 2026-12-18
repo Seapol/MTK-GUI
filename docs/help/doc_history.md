@@ -31,7 +31,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/23_fct_console.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/24_fct_message.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/25_fct_transfer.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/26_fct_external_gui.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
+| ref/26_fct_external_gui.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/27_fct_wifi.md | 216dd74 | 2026-12-14 | 2026-12-14 | backfill |
 | ref/28_fct_bluetooth.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
 | steps/01_design_input.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
@@ -151,6 +151,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/25_fct_transfer.md | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
 | ref/25_fct_transfer.md | 2026-12-19 | c62f25b | M261: SFTP failures corrected to platform ERROR (unbound channel, no SFTP endpoint, timeout - the DUT is not judged by a file copy), serial pull no longer claims to delete the source file (only the DUT-side base64 staging file is removed), and the pull protocol text kept in step with serial_transfer.py (PULL_CHUNK requests of 1000 base64 chars, three attempts) |
 | ref/26_fct_external_gui.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
+| ref/26_fct_external_gui.md | 2026-12-19 | c62f25b | M261: flash launch failure corrected from ERROR to FAIL (flash GUI launch failed / Flash Tool Path is not configured), the slot named as stored step data edited in the source plan, and the test row corrected - it does not launch a tool, it only asks the operator for the Yes / No verdict |
 | ref/27_fct_wifi.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
 | ref/28_fct_bluetooth.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | steps/01_design_input.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |

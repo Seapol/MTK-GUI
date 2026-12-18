@@ -304,13 +304,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: SFTP failures corrected to platform ERROR (unbound channel, no SFTP endpoint, timeout - the DUT is not judged by a file copy), serial pull no longer claims to delete the source file (only the DUT-side base64 staging file is removed), and the pull protocol text kept in step with serial_transfer.py (PULL_CHUNK requests of 1000 base64 chars, three attempts)'
   ref/26_fct_external_gui.md:
-    code_ref: "216dd74"
-    updated: 2026-12-14
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-14
         code_ref: "216dd74"
         summary: 'M250: user guide drift fixes, node-page screenshots, image manifest rewritten'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: flash launch failure corrected from ERROR to FAIL (flash GUI launch failed / Flash Tool Path is not configured), the slot named as stored step data edited in the source plan, and the test row corrected - it does not launch a tool, it only asks the operator for the Yes / No verdict'
   ref/27_fct_wifi.md:
     code_ref: "216dd74"
     updated: 2026-12-14
