@@ -23,9 +23,9 @@ node 06 places the items in the FCT sequence and the FCT run executes them.
 1. Fill the right-side template: `Name`, then choose `CLI command` or
    `Flash GUI` (the other block greys out).
 2. CLI: set `Terminal`, `Run as admin`, `Show terminal`,
-   `Working Directory` + `Browse…`, `Command`, `Pass keyword`,
-   `Fail keyword`, `CLI idle timeout`.
-3. GUI: set `Working Directory` + `Browse…`, `Tool path` + `Browse…`,
+   `Working dir:` + `Browse…`, `Command`, `Pass keyword`,
+   `Fail keyword`, `CLI idle timeout:`.
+3. GUI: set `Working dir:` + `Browse…`, `Tool path:` + `Browse…`,
    `Arguments`. There is no timeout field for the third-party GUI.
 4. Optionally fill `Operator message · Go / Stop`. Empty = automatic;
    non-empty = the operator must click `Go` before the flash.
@@ -40,7 +40,7 @@ item for `Edit`, `Duplicate`, `Delete`.
 ```text
 Name              FAT image
 Method            CLI command
-Working Directory C:\MTK\frdm-imx93\flash
+Working dir       C:\MTK\frdm-imx93\flash
 Command           flash_tool.exe --image fat.bin
 Pass keyword      PASS
 Fail keyword      FAIL
@@ -52,7 +52,7 @@ CLI idle timeout  60
 ```text
 Name              OOBE image
 Method            Flash GUI
-Working Directory C:\MTK\frdm-imx93\oobe
+Working dir       C:\MTK\frdm-imx93\oobe
 Tool path         C:\MTK\frdm-imx93\oobe\flash_gui.exe
 Arguments         --image oobe.bin
 Operator message  Connect the DUT, then press Go.
@@ -74,7 +74,7 @@ until the operator clicks `PASS` / `FAIL`.
 
 ### Test this step
 
-- CLI: runs `Command` in `Working Directory`; the pass keyword found =
+- CLI: runs `Command` in `Working dir:`; the pass keyword found =
   PASS, not found = FAIL. The idle timeout above also applies.
 - GUI: only checks that the third-party GUI starts; start = PASS, failure
   = FAIL. It does not wait for a full flash. A formal FCT run waits

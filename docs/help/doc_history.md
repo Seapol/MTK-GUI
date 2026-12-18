@@ -36,7 +36,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/28_fct_bluetooth.md | 9adb6dd | 2026-12-05 | 2026-12-05 | backfill |
 | steps/01_design_input.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/02_parse_nets.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| steps/03_firmware_config.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
+| steps/03_firmware_config.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/04_station_resource.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | steps/05_build_ict_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
 | steps/06_build_fct_sequence.md | 4b2f859 | 2026-12-15 | 2026-12-15 | backfill |
@@ -152,6 +152,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/02_parse_nets.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/02_parse_nets.md | 2026-12-19 | c62f25b | M261: audited against parse_nets_v2_panel.py - current table headers and summary (WARNINGS / skipped), the Auto sort power nets action with manual row moves, the greyed Other table and route notes on Route B and C, and the test-point / POWER IN warning rule |
 | steps/03_firmware_config.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
+| steps/03_firmware_config.md | 2026-12-19 | c62f25b | M261: audited against firmware_panel.py - field labels (Working dir:, CLI idle timeout:), the exact pass / fail keyword presets, the advisory Test this step rule that never blocks Add to list, and the one-item-one-flash-row contract |
 | steps/04_station_resource.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/05_build_ict_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/06_build_fct_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |

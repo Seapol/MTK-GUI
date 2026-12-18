@@ -332,13 +332,16 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against parse_nets_v2_panel.py - current table headers and summary (WARNINGS / skipped), the Auto sort power nets action with manual row moves, the greyed Other table and route notes on Route B and C, and the test-point / POWER IN warning rule'
   steps/03_firmware_config.md:
-    code_ref: "4b2f859"
-    updated: 2026-12-15
-    basis: backfill
+    code_ref: "c62f25b"
+    updated: 2026-12-19
+    basis: audited
     history:
       - date: 2026-12-15
         code_ref: "4b2f859"
         summary: 'M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map'
+      - date: 2026-12-19
+        code_ref: "c62f25b"
+        summary: 'M261: audited against firmware_panel.py - field labels (Working dir:, CLI idle timeout:), the exact pass / fail keyword presets, the advisory Test this step rule that never blocks Add to list, and the one-item-one-flash-row contract'
   steps/04_station_resource.md:
     code_ref: "4b2f859"
     updated: 2026-12-15
