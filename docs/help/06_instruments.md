@@ -15,8 +15,9 @@
   calibration schedule instead of three bench instruments.
 - **Channel density with reuse** - two DAQM908A multiplexers give 80
   single-ended channels (CH101 - CH240); one wire pair per net serves both the
-  2-wire ohm and the DCV screen (`2-wire Ω then DCV`), which halves the fixture
-  harness compared with one channel per measurement.
+  1-wire (single-ended) ohm and the DCV screen (`1-wire Ω then DCV via
+  DAQ973A`), which halves the fixture harness compared with one channel per
+  measurement.
 - **Digital and stimulus on slot 3** - the DAQM907A adds open-drain DIO for the
   fixture actuators, two ±12 V analog outputs for ADC stimulus and a 100 kHz
   totalizer - no separate digital IO instrument.
@@ -170,7 +171,7 @@ their own (see their sections below).
 
 | Resource | Instrument | Pool | Used by |
 |---|---|---|---|
-| 2-wire Ω + DCV sense | DAQM908A #1 / #2 via DAQ973A | CH101 - CH240 (80 ch) | R-GND, Power Voltage |
+| 1-wire Ω + DCV via DAQ973A | DAQM908A #1 / #2 | CH101 - CH240 (80 ch) | R-GND, Power Voltage |
 | Rail capture | U2355A analog inputs | AI01 - AI12 (12 ch) | DAQ AI power-rails capture |
 | Slow-clock frequency | DAQ973A frequency function | 3 Hz - 300 kHz | Clock Hz (RTC crystals) |
 | Fast-clock counters | U2355A counters | CTR0 / CTR1, 0.1 Hz - 6 MHz | Clock Hz above 300 kHz |

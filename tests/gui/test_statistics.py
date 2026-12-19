@@ -329,6 +329,7 @@ def test_dialog_session_view(qapp, page):
         assert dlg.cards["passed"].value.text() == "2"
         assert dlg.cards["failed"].value.text() == "1"
         assert dlg.cards["yield_pct"].value.text() == "66.7"
+        assert "saved runs" in dlg.source_combo.itemText(1)
         assert dlg.history_table.rowCount() == 3
         assert dlg.cpk_table.rowCount() == 2
     finally:

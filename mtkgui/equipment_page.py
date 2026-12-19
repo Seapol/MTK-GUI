@@ -610,7 +610,7 @@ def _mock_configs():
                 ("Slot", "Slot 1"),
                 ("Channels", "CH101 - CH140"),
                 ("Test points", "TP_P1 - TP_P40"),
-                ("Reuse", "2-wire Ω then DCV"),
+                ("Reuse", "1-wire Ω then DCV via DAQ973A"),
                 ("Status", "Available"),
             ],
         },
@@ -621,7 +621,7 @@ def _mock_configs():
                 ("Slot", "Slot 2"),
                 ("Channels", "CH201 - CH240"),
                 ("Test points", "TP_P41 - TP_P80"),
-                ("Reuse", "2-wire Ω then DCV"),
+                ("Reuse", "1-wire Ω then DCV via DAQ973A"),
                 ("Status", "Available"),
             ],
         },
@@ -776,7 +776,7 @@ def _mock_configs():
             "fields": [
                 ("Group", "Power nets TP_P1 - TP_P80"),
                 ("Subset", "12 critical rails for up-sequence"),
-                ("Tests", "2-wire Ω + DCV via DAQ973A"),
+                ("Tests", "1-wire Ω + DCV via DAQ973A"),
                 ("Up-sequence", "12 ch via U2355A -> CSV + waveform"),
                 ("Judgment", "±0.1% via DAQ973A"),
                 ("Ω threshold", "R_min = V_rail / I_allow, 1.5 Ω tol"),
@@ -1265,7 +1265,7 @@ class BlockItem(QGraphicsRectItem):
         self.icon_pos = icon_pos
         self.icon_size = icon_size
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Click to configure")
+        self.setToolTip("Click to open Hardware Info")
 
     def boundingRect(self):
         return QRectF(self.rect())

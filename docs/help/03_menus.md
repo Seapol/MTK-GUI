@@ -115,7 +115,7 @@ are in [Test Work Flow](04_test_workflow.md#run-control).
 |---|---|---|
 | **DUT Report** | Ctrl+Shift+D | opens the folder where the automatic DUT reports (PDF + MES CSV) land - `<reports root>/<PROJECT>/runs`; a saved `DUT Report` value is read as `runs`. The PDF is written by the run, see [Reports & Logs](11_reports_logs.md) |
 | **Event Log Folder…** | Ctrl+Shift+E | opens the folder holding the session `event_*.log` files |
-| **Statistics** | Ctrl+Shift+T | the quality statistics dashboard: Overview cards (Total Units / Passed / Failed / Yield % / Avg Cycle Time / UPH), the yield and cycle-time charts, the failure-classification pie, the Cp / CpK table and the run-history table; the `Data source:` switch picks `Session (current run state)` or `History (runs.json)` |
+| **Statistics** | Ctrl+Shift+T | the quality statistics dashboard: Overview cards (Total Units / Passed / Failed / Yield % / Avg Cycle Time / UPH), the yield and cycle-time charts, the failure-classification pie, the Cp / CpK table and the run-history table; the `Data source:` switch picks `Session (current run state)` or `History (saved runs)` |
 | **SharePoint Upload…** | - | Supervisor only: site link, local folder, real-time sync vs timestamped packaged upload, **Connect & Sign in…** for the real tenant session (embedded login, MFA included, no password stored), Test Connection probing reachability and write permission; Virtual mode uses the fake transport. The upload also runs by itself at three moments - at the end of a run, when the dialog opens, and once at startup for whatever the previous session left pending ([Publishing Results](19_sharepoint_and_bitbucket.md)) |
 
 ## Help

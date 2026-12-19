@@ -96,7 +96,7 @@ while nothing is saved.
 `Report > Statistics` (`Ctrl+Shift+T`) opens one read-only dashboard dialog:
 
 - `Data source:` switches between `Session (current run state)` and
-  `History (runs.json)`.
+  `History (saved runs)`.
 - Overview cards: Total Units, Passed, Failed, Yield %, Avg Cycle Time, UPH.
 - Three charts: yield % and average cycle per run (line), cycle time per unit
   with the slowest highlighted (bar), failure classification share (pie).

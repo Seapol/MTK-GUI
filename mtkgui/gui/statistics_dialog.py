@@ -112,7 +112,7 @@ class StatisticsDialog(QDialog):
         source_row.addWidget(QLabel("Data source:"))
         self.source_combo = QComboBox(self)
         self.source_combo.addItem("Session (current run state)", "session")
-        self.source_combo.addItem("History (runs.json)", "history")
+        self.source_combo.addItem("History (saved runs)", "history")
         self.source_combo.currentIndexChanged.connect(self.refresh)
         source_row.addWidget(self.source_combo)
         self.path_label = QLabel("", self)
