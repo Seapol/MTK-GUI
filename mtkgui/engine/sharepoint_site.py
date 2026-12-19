@@ -13,7 +13,7 @@ The Report > SharePoint Upload dialog runs against the real NXP site
   * :class:`SharePointSession` - the signed-in session captured by the
     embedded login window: session cookies (FedAuth / rtFa) + the
     display name.  Persisted as JSON under
-    ``mtkgui/config/sharepoint_state/session.json``.  No password and
+    ``work/sharepoint_state/session.json``.  No password and
     no application token is ever stored.
 """
 from __future__ import annotations

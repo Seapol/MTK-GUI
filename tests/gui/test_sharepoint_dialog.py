@@ -514,3 +514,18 @@ def test_test_connection_failure_names_stage_and_code(qapp, tmp_path):
         assert "403" in fail_lines[0]
     finally:
         dlg.deleteLater()
+
+
+def test_sharepoint_state_root_under_work_dir(qapp, tmp_path, monkeypatch):
+    """M262: the session store lives in work/, outside _internal."""
+    from mtkgui.gui import shopfloor_worker
+
+    work = tmp_path / "work"
+    monkeypatch.setenv("MTKGUI_WORK_DIR", str(work))
+    assert shopfloor_worker.state_root() == work / "sharepoint_state"
+    dlg = SharePointUploadDialog(virtual=True,
+                                 config_path=tmp_path / "station.yaml")
+    try:
+        assert dlg._state_root == work / "sharepoint_state"
+    finally:
+        dlg.deleteLater()

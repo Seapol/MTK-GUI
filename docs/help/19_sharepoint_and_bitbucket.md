@@ -54,7 +54,9 @@ at least one real report folder, when you validate a station.
    ![SharePoint Upload dialog - advanced settings](images/20_sharepoint_upload_dialog.png)
 
 5. The tool stores no password, only the resulting `FedAuth` / `rtFa` session
-   cookies (the dialog's `sharepoint_state` store and `session.json`).
+   cookies under `work\sharepoint_state\` (the `webprofile\` folder and
+   `session.json`), beside the reports and outside `_internal\`, so a package
+   upgrade keeps the session.
 6. Press **Test Connection**. Expect
    `Signed in as <name> — SharePoint test-data upload ready`.
 

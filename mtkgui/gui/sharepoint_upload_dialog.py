@@ -58,6 +58,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from mtkgui import app_paths
 from mtkgui.engine.browser_session import read_session_cookies
 from mtkgui.engine.sharepoint_site import (
     SharePointSession,
@@ -387,8 +388,7 @@ class SharePointUploadDialog(QDialog):
                                    if project_yaml_path else None)
         self._state_dir = (Path(state_dir) if state_dir else None)
         self._state_root = (self._state_dir or
-                            Path(__file__).resolve().parents[1] / "config"
-                            / "sharepoint_state")
+                            app_paths.work_dir() / "sharepoint_state")
         # M13-FIX F2: one uploader per dialog session (injected instances
         # are never replaced); rebuilt only when the effective section
         # changes, so a successful pack suppresses the 30 s tick.

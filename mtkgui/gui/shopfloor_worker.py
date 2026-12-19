@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
-from mtkgui import report_paths, sharepoint_store
+from mtkgui import app_paths, report_paths, sharepoint_store
 from mtkgui.engine.sharepoint_site import SharePointSession
 from mtkgui.engine.uploader import (
     MANIFEST_PATTERNS,
@@ -40,8 +40,12 @@ def light_ui(state: dict) -> tuple[str, str]:
 
 
 def state_root() -> Path:
-    """Where the dialog persists the signed-in session."""
-    return Path(__file__).resolve().parents[1] / "config" / "sharepoint_state"
+    """Where the dialog persists the signed-in session.
+
+    Lives under the persistent ``work`` dir (outside ``_internal``), so a
+    package upgrade neither hides nor replaces the session.
+    """
+    return app_paths.work_dir() / "sharepoint_state"
 
 
 def build_uploader(section: dict, *, state_dir=None, transport=None):
