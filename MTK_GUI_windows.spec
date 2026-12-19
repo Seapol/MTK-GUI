@@ -155,7 +155,7 @@ _stamp_spec = importlib.util.spec_from_file_location(
     "build_stamp", os.path.join(os.getcwd(), "scripts", "build_stamp.py"))
 _stamp = importlib.util.module_from_spec(_stamp_spec)
 _stamp_spec.loader.exec_module(_stamp)
-_stamp.write_stamp(pathlib.Path("dist") / "MTK_GUI")
+_stamp.write_stamp(pathlib.Path(DISTPATH) / "MTK_GUI")
 
 # ---------------------------------------------------------------------------
 # Examples (M254h): stage `examples/` BESIDE the exe (outside `_internal`),

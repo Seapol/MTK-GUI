@@ -74,14 +74,11 @@ iron-rule gate and the script's post-build checks; the spec still bundles
 iperf3 and stages the examples.
 
 The spec stamps the build: right after `COLLECT` it writes
-`dist\MTK_GUI\_build_version.txt` holding the release version, branch, short
+`<OutDir>\MTK_GUI\_build_version.txt` holding the release version, branch, short
 commit and dirty flag, so the packaged exe can name the commit it was built from
-(a frozen bundle has no git checkout beside it). The stamp path is fixed to
-`dist\MTK_GUI`, so after `-OutDir` restamp the real output:
-
-```powershell
-python scripts\build_stamp.py C:\release\v1.9\MTK_GUI
-```
+(a frozen bundle has no git checkout beside it). The stamp follows PyInstaller's
+`DISTPATH`, so it lands in the real output folder for both the default build
+and `-OutDir`; no manual restamp is needed.
 
 Every new terminal needs `.venv\Scripts\activate` again; the prompt then shows
 `(.venv)`. The spec file is already correct - do not set `upx=True` (Defender
