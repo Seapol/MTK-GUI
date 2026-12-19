@@ -89,7 +89,7 @@ STEP_GUIDE = {
     "parse_ict":    "Review the netlist parsed when node 01 was locked: the left table holds recognized categories (power / clock / ground / other), the right table holds unclassified nets; move nets between tables to adjust, and press Parse nets again only if the NET file changed outside the tool.",
     "firmware":     "Configure optional FAT / OOBE firmware: CLI (command + pass/fail keywords, auto-verdict) or third-party GUI (tool path, runtime dialog for manual Go/Stop).",
     "equipment":    "Assign instrument channels: R-GND / voltage → DAQ, clock → counter / totalizer, DUT → console; then configure production peripherals (Wi-Fi, BT, Router, display, etc.).",
-    "build_ict":    "Author the ICT test sequence: add / edit / delete / move steps, and set limits for numeric tests — R-GND (Ω), voltage (V), clock (Hz); PASS when the measured value is within range.",
+    "build_ict":    "Author the ICT test sequence: add / edit / delete / move steps, and set limits for numeric tests — R-GND (Ω), voltage (V), clock (kHz); PASS when the measured value is within range.",
     "build_fct":    "Author the FCT test sequence: message tests (console Wait → Send → Capture, verdict Pass/Fail), optional firmware flashing, and RF (Wi-Fi / BT) — mostly third-party CLI or manual dialog confirm.",
     "apply_save":   "Final step: preview the generated YAML (read-only), choose the target file, then click the padlock - it validates, writes the Draft, reloads it and only then locks.",
 }

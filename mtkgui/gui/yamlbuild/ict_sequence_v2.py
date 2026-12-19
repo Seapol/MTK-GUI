@@ -88,6 +88,7 @@ class IctStep:
     min_val: str = ""
     max_val: str = ""
     ppm: str = ""
+    unit: str = ""
 
     def is_test(self) -> bool:
         return self.kind in TEST_KINDS
@@ -240,12 +241,15 @@ def generate_sequence(power_nets, clock_nets, rails_enabled: bool,
     steps = [_init_step(instruments)]
     if fixture_type == "ate":
         steps.append(_fixture_ready_step())
-    steps += [IctStep(name=f"R-GND - {n}", kind=KIND_RGND, net=n)
+    steps += [IctStep(name=f"R-GND - {n}", kind=KIND_RGND, net=n,
+                      unit=_ENGINE_UNITS[KIND_RGND])
               for n in power_nets]
     power_steps = [IctStep(name=f"Power Voltage - {n}",
-                           kind=KIND_POWER_VOLTAGE, net=n)
+                           kind=KIND_POWER_VOLTAGE, net=n,
+                           unit=_ENGINE_UNITS[KIND_POWER_VOLTAGE])
                    for n in power_nets]
-    clock_steps = [IctStep(name=f"Clock Hz - {n}", kind=KIND_CLOCK_HZ, net=n)
+    clock_steps = [IctStep(name=f"Clock Hz - {n}", kind=KIND_CLOCK_HZ,
+                           net=n, unit=_ENGINE_UNITS[KIND_CLOCK_HZ])
                    for n in clock_nets]
     if power:
         if rails_enabled:
@@ -400,13 +404,18 @@ def _clock_row(station_resource, net: str):
     return None
 
 
+def unit_of(step: IctStep) -> str:
+    """The active unit of a test step (per-row unit wins over the default)."""
+    return step.unit or _ENGINE_UNITS.get(step.kind, "kHz")
+
+
 def _test_limits(step: IctStep, station_resource=None) -> dict:
     """The engine ``unit`` / ``threshold_min`` / ``threshold_max`` cells.
 
     M197: node 05 is the only limit owner.  A row that did not derive
     limits keeps the missing marker; node 04 is never read for them.
     """
-    unit = _ENGINE_UNITS.get(step.kind, MISSING_LIMIT)
+    unit = unit_of(step) if step.is_test() else MISSING_LIMIT
     return {"unit": unit,
             "threshold_min": step.min_val or MISSING_LIMIT,
             "threshold_max": step.max_val or MISSING_LIMIT}
@@ -445,8 +454,10 @@ def to_engine_cases(steps: list[IctStep], station_resource) -> list[dict]:
             # keep it (one ICT sequence source).
             if step.kind == KIND_CLOCK_HZ:
                 clock_row = _clock_row(station_resource, step.net)
-                if clock_row is not None and str(clock_row.tp or "").strip():
-                    row["name"] = f"{step.name} ({clock_row.tp})"
+                tp = (str(clock_row.tp or "").strip()
+                      if clock_row is not None else "") or step.tp
+                if tp:
+                    row["name"] = f"{step.name} ({tp})"
         cases.append(row)
     return cases
 
@@ -483,11 +494,40 @@ def emit_sequence(steps: list[IctStep]) -> list[dict]:
     return out
 
 
+_NAME_KINDS = (
+    ("R-GND - ", KIND_RGND),
+    ("Power Voltage - ", KIND_POWER_VOLTAGE),
+    ("Clock Hz - ", KIND_CLOCK_HZ),
+)
+
+
+def _clean_limit(value) -> str:
+    """A limit string; the missing marker becomes empty."""
+    if value is None:
+        return ""
+    text = str(value).strip()
+    return "" if text in ("", MISSING_LIMIT) else text
+
+
 def parse_sequence(rows: list[dict]) -> list[IctStep]:
-    """Parse the flat ``ict_test_cases`` list back to steps."""
+    """Parse the flat ``ict_test_cases`` list back to steps.
+
+    Accepts both authoring-shape rows (``emit_sequence``: step kinds,
+    ``min_val/max_val/not_tested``) and released engine-shape rows
+    (``to_engine_cases``: ``kind: test|op``, ``enable``,
+    ``threshold_min/max``, optional ``unit``), so opening a release keeps
+    the authored sequence intact.
+    """
     steps: list[IctStep] = []
     for r in rows:
-        kind = r.get("kind", "")
+        name = str(r.get("name", "") or "")
+        raw_kind = str(r.get("kind", "") or "")
+        kind = raw_kind
+        if raw_kind == "test":
+            for prefix, mapped in _NAME_KINDS:
+                if name.startswith(prefix):
+                    kind = mapped
+                    break
         op_type = ""
         power_state = ""
         params: dict = {}
@@ -497,14 +537,39 @@ def parse_sequence(rows: list[dict]) -> list[IctStep]:
             power_state = op.get("state", "")
             params = {k: v for k, v in op.items()
                       if k not in ("type", "state")}
+        net = str(r.get("net", "") or "")
+        tp = str(r.get("tp", "") or "")
+        if kind in TEST_KINDS and not net:
+            rest = name
+            for prefix, mapped in _NAME_KINDS:
+                if kind == mapped and rest.startswith(prefix):
+                    rest = rest[len(prefix):]
+                    break
+            if kind == KIND_CLOCK_HZ and not tp:
+                match = re.match(r"^(.*) \(([^()]*)\)$", rest)
+                if match:
+                    rest, tp = match.group(1), match.group(2)
+            net = rest
+        if "not_tested" in r:
+            not_tested = bool(r.get("not_tested"))
+        elif "enable" in r:
+            not_tested = not bool(r.get("enable"))
+        else:
+            not_tested = False
+        min_val = (r["min_val"] if "min_val" in r
+                   else r.get("threshold_min"))
+        max_val = (r["max_val"] if "max_val" in r
+                   else r.get("threshold_max"))
+        unit = str(r.get("unit", "") or "")
+        if unit == MISSING_LIMIT:
+            unit = ""
         steps.append(IctStep(
-            name=r.get("name", ""), kind=kind,
-            net=r.get("net", ""), tp=r.get("tp", ""),
+            name=name, kind=kind, net=net, tp=tp,
             op_type=op_type, power_state=power_state, params=params,
-            timeout_ms=r.get("timeout_ms"), not_tested=bool(r.get(
-                "not_tested", False)),
+            timeout_ms=r.get("timeout_ms"), not_tested=not_tested,
             expected=str(r.get("expected", "") or ""),
-            min_val=str(r.get("min_val", "") or ""),
-            max_val=str(r.get("max_val", "") or ""),
-            ppm=str(r.get("ppm", "") or "")))
+            min_val=_clean_limit(min_val),
+            max_val=_clean_limit(max_val),
+            ppm=str(r.get("ppm", "") or ""),
+            unit=unit))
     return steps

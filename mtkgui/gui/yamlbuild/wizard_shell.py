@@ -555,20 +555,24 @@ class YamlBuildWizard(QWidget):
             from mtkgui.gui.yamlbuild.ict_sequence_v2_panel import \
                 BuildIctSequencePanel
             panel = BuildIctSequencePanel()
-            # v2-11: node 05 seeds its flat sequence from node 04's
-            # power / clock nets, rails capture and enabled instruments.
-            self._seed_build_ict(panel)
+            saved = self.model.get_ict_test_cases()
+            # M262: a loaded release carries its authored sequence -
+            # show those exact rows (no regenerate, no content_changed)
+            # instead of re-deriving them from station resources.  Only
+            # a fresh wizard seeds from node 04.
+            if saved:
+                from mtkgui.gui.yamlbuild.ict_sequence_v2 import \
+                    parse_sequence
+                panel.set_sequence(parse_sequence(saved))
+                self._seed_build_ict(panel, generate=False)
+            else:
+                self._seed_build_ict(panel)
             # v2-11b B: node 05 writes the engine-shape sequence back to
             # the model, and seeds it once so a save before any edit
             # already carries the generated sequence.
-            saved = self.model.get_ict_test_cases()
             panel.content_changed.connect(
                 lambda: self.model.set_ict_test_cases(
                     panel.engine_cases(self.model.get_station_resource())))
-            # M254h-fix: a loaded release carries its authored sequence -
-            # rebuilding the panels must not replace those rows with the
-            # sequence re-derived from station resources (an edit inside
-            # node 05 still regenerates, through content_changed above)
             if not saved:
                 self.model.set_ict_test_cases(
                     panel.engine_cases(self.model.get_station_resource()))
@@ -944,8 +948,13 @@ class YamlBuildWizard(QWidget):
             self.model.get_params("fct_build") or {})
         panel.set_deploy_config(enabled, files)
 
-    def _seed_build_ict(self, panel) -> None:
-        """Seed node 05 from the latest node 04 equipment facts."""
+    def _seed_build_ict(self, panel, generate: bool = True) -> None:
+        """Seed node 05 from the latest node 04 equipment facts.
+
+        ``generate=False`` stores the seed only (no regeneration, no
+        ``content_changed``) so a restored release sequence stays intact
+        while Reset to generated order still knows the node 04 inputs.
+        """
         from mtkgui.gui.yamlbuild import power_paths
 
         eq = self.model.get_station_resource()
@@ -959,18 +968,24 @@ class YamlBuildWizard(QWidget):
         from mtkgui.gui.yamlbuild.station_resource import (
             RESOURCE_OUT_OF_RANGE,
         )
-        panel.refresh(
+        args = (
             [r.net for r in eq.power_rows],
             # M213: a clock the rack cannot reach keeps its Clock row in
             # 04 but never enters the ICT sequence
             [r.net for r in eq.clock_rows
              if str(r.resource or "").strip() not in
              ("", RESOURCE_OUT_OF_RANGE)],
+        )
+        kwargs = dict(
             rails_enabled=bool(eq.rails.rows),
             fixture_type=eq.fixture.type,
             instruments=[k for k, on in eq.instruments.items() if on],
             # M179: the prompt lines + whether the PSU owns the DUT supply
             power=power)
+        if generate:
+            panel.refresh(*args, **kwargs)
+        else:
+            panel.set_seed(*args, **kwargs)
 
     def _design_values(self) -> dict:
         """The LIVE node 01 values (fallback: the persisted params).
@@ -1499,7 +1514,10 @@ class YamlBuildWizard(QWidget):
             # M164: opening node 04 re-applies the latest node-02 parse
             self._refresh_equipment_nets()
         elif key == "build_ict":
-            self._seed_build_ict(panel)
+            # M262: only seed when the model has no saved sequence; a
+            # loaded release keeps its authored rows on every visit.
+            if not self.model.get_ict_test_cases():
+                self._seed_build_ict(panel)
         elif key == "build_fct":
             self._seed_build_fct(panel)
             panel.set_firmware_items(
@@ -2354,10 +2372,12 @@ class YamlBuildWizard(QWidget):
                     state = "valid" if ok else "invalid"
             self.flow.set_step_state(key, state)
         self._sync_visuals()
-        # v2-11b C: revisiting node 05 re-seeds from the latest 02/04 facts
+        # v2-11b C: revisiting node 05 re-seeds from the latest 02/04
+        # facts only while no saved sequence exists (M262: never
+        # overwrite a restored release sequence).
         if self.current == "build_ict":
             panel = self._panels.get("build_ict")
-            if panel is not None:
+            if panel is not None and not self.model.get_ict_test_cases():
                 self._seed_build_ict(panel)
         # M179: revisiting node 06 re-derives its node-04 power rows
         if self.current == "build_fct":

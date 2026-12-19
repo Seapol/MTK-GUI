@@ -35,7 +35,7 @@ from mtkgui.gui.yamlbuild.ict_sequence_v2 import (
     BLOCK_LABELS, KIND_CLOCK_HZ, KIND_DELAY, KIND_OP, KIND_POWER_VOLTAGE,
     KIND_RGND, OP_DAQ_AI_END, OP_DAQ_AI_START, OP_INSTRUMENTS, OP_POWER,
     OP_RESET, POWER_OFF, block_of, generate_sequence,
-    to_engine_cases, validate_sequence, IctStep)
+    to_engine_cases, unit_of, validate_sequence, IctStep)
 
 COLUMNS = ("#", "Step", "Type", "Net / TP", "Limits", "Instrument",
            "Timeout", "Not tested")
@@ -105,18 +105,19 @@ def _edit_ict_row(parent: QWidget, step: IctStep) -> bool:
         form.addRow("Max (V)", mx)
         _clamp(exp, mn, mx)
     elif step.kind == KIND_CLOCK_HZ:
-        exp = _spin(0, 0, 1e12)
-        ppm = _spin(0, 0, 1e6)
-        mn = _spin(0, 0, 1e12)
-        mx = _spin(0, 0, 1e12)
+        clock_unit = unit_of(step)
+        exp = _spin(3, 0, 1e12)
+        ppm = _spin(3, 0, 1e6)
+        mn = _spin(3, 0, 1e12)
+        mx = _spin(3, 0, 1e12)
         exp.setValue(float(step.expected or 0))
         ppm.setValue(float(step.ppm or 0))
         mn.setValue(float(step.min_val or 0))
         mx.setValue(float(step.max_val or 0))
-        form.addRow("Expected (Hz)", exp)
+        form.addRow(f"Expected ({clock_unit})", exp)
         form.addRow("ppm", ppm)
-        form.addRow("Min (Hz)", mn)
-        form.addRow("Max (Hz)", mx)
+        form.addRow(f"Min ({clock_unit})", mn)
+        form.addRow(f"Max ({clock_unit})", mx)
         _clamp(exp, mn, mx)
     elif step.kind == KIND_OP and step.op_type == OP_DAQ_AI_START:
         rate = _spin(0, 1, 1e9)
@@ -155,10 +156,10 @@ def _edit_ict_row(parent: QWidget, step: IctStep) -> bool:
         step.min_val = f"{mn.value():.3f}"
         step.max_val = f"{mx.value():.3f}"
     elif step.kind == KIND_CLOCK_HZ:
-        step.expected = f"{int(exp.value())}"
-        step.ppm = f"{int(ppm.value())}"
-        step.min_val = f"{int(mn.value())}"
-        step.max_val = f"{int(mx.value())}"
+        step.expected = f"{exp.value():.3f}"
+        step.ppm = f"{ppm.value():g}"
+        step.min_val = f"{mn.value():.3f}"
+        step.max_val = f"{mx.value():.3f}"
     elif step.kind == KIND_OP and step.op_type == OP_DAQ_AI_START:
         step.params["rate_hz"] = int(rate.value())
         step.params["arm_lead_ms"] = int(lead.value())
@@ -279,6 +280,24 @@ class BuildIctSequencePanel(QWidget):
                       seed["instruments"], seed["power"])
         # keep the model in step with the re-seeded sequence
         self.content_changed.emit()
+
+    def set_seed(self, power_nets, clock_nets, rails_enabled: bool,
+                 fixture_type: str = "ate",
+                 instruments: list[str] | None = None,
+                 power: dict | None = None) -> None:
+        """Store the node 02/04 seed WITHOUT regenerating the sequence.
+
+        Used when a saved release sequence is restored into the panel: the
+        Reset button still needs the seed, but restoring must not emit
+        content_changed or overwrite the saved rows.
+        """
+        self._seed = {"power_nets": list(power_nets),
+                      "clock_nets": list(clock_nets),
+                      "rails_enabled": bool(rails_enabled),
+                      "fixture_type": fixture_type,
+                      "instruments": list(instruments or []),
+                      "power": dict(power) if power else None,
+                      "psu": bool((power or {}).get("psu", True))}
 
     def set_sequence(self, steps: list[IctStep]) -> None:
         self._steps = list(steps)

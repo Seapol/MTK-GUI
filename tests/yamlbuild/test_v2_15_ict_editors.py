@@ -75,21 +75,21 @@ def test_voltage_editor_writes_expected_min_max(qapp, monkeypatch):
 def test_clock_editor_writes_expected_ppm_min_max(qapp, monkeypatch):
     def fake_exec(dlg):
         spins = dlg.findChildren(QDoubleSpinBox)
-        # order: Expected, ppm, Min, Max
-        spins[0].setValue(24000000)
+        # order: Expected, ppm, Min, Max - M262: kHz with 3 decimals
+        spins[0].setValue(24000.000)
         spins[1].setValue(50)
-        spins[2].setValue(23998800)
-        spins[3].setValue(24001200)
+        spins[2].setValue(23998.800)
+        spins[3].setValue(24001.200)
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(QDialog, "exec", fake_exec)
     step = IctStep(name="Clock Hz - CLK_24M", kind=KIND_CLOCK_HZ,
                    net="CLK_24M")
     assert _edit_ict_row(None, step) is True
-    assert step.expected == "24000000"
+    assert step.expected == "24000.000"
     assert step.ppm == "50"
-    assert step.min_val == "23998800"
-    assert step.max_val == "24001200"
+    assert step.min_val == "23998.800"
+    assert step.max_val == "24001.200"
 
 
 def test_double_click_dispatches_to_editor(qapp, monkeypatch):
