@@ -41,6 +41,7 @@ from PySide6.QtGui import (
     QFontMetrics,
     QIcon,
     QPainter,
+    QPalette,
     QPixmap,
     QPen,
     QAction,
@@ -1111,7 +1112,9 @@ class TestWorkFlowPage(QWidget):
 
         self.batch_edit = QLineEdit()
         self.batch_edit.setReadOnly(True)
-        self.batch_edit.setMinimumWidth(108)
+        # M262: 108 px clipped "EVT (Proto-1)" at the default 1900 px
+        # window (the read-only field scrolled the leading "E ").
+        self.batch_edit.setMinimumWidth(150)
 
         # M191 D3: the 700 HW revision comes from Design Input 01 and is
         # shown read-only here (no second HW input on the run page).
@@ -2911,6 +2914,15 @@ class TestWorkFlowPage(QWidget):
             return
         widget = QWidget(self.fct)
         widget.setObjectName("fct_sub_items")
+        # M262: keep the table item intact (sorting/tooltips/tests rely on
+        # it) but paint an opaque base behind the block so the item's own
+        # centred text does not bleed through the sub-item rows.
+        palette = widget.palette()
+        palette.setColor(
+            QPalette.ColorRole.Window,
+            self.fct.palette().color(QPalette.ColorRole.Base))
+        widget.setPalette(palette)
+        widget.setAutoFillBackground(True)
         lay = QVBoxLayout(widget)
         lay.setContentsMargins(6, 0, 0, 0)
         lay.setSpacing(0)

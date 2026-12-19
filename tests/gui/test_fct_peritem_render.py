@@ -6,6 +6,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtGui import QPalette  # noqa: E402
 from PySide6.QtWidgets import QApplication, QLabel  # noqa: E402
 
 ITEMS = [
@@ -46,6 +47,10 @@ def test_render_fct_sub_items_lists_each_item(page):
     assert page.fct.rowCount() == row_count
     assert page._runner._results == results_before
     assert page.fct.item(0, 2).text() == page.fct_rows[0]
+    # M262: opaque block hides the table item's own painted text
+    assert widget.autoFillBackground()
+    assert (widget.palette().color(QPalette.ColorRole.Window)
+            == page.fct.palette().color(QPalette.ColorRole.Base))
 
 
 def test_rerender_replaces_previous_items(page):
