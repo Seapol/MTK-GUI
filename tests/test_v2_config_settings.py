@@ -5,7 +5,7 @@ Four contracts:
   * ``settings.json`` is written once with the factory defaults, unknown
     keys are ignored, known keys round-trip;
   * the event log lives OUTSIDE the work dir (``<station>/logs/event``);
-  * the shipped ``permissions.json`` carries exactly the 13 keys of
+  * the shipped ``permissions.json`` carries exactly the 12 keys of
     ``PERMISSION_LABELS``;
   * the performance timing log is named
     ``_performance_timing_<YYYYMMDDTHHMMSS>.log``.
@@ -57,11 +57,11 @@ def test_event_log_outside_project(tmp_path, monkeypatch):
 
 
 def test_permissions_has_all_keys():
-    """The shipped factory JSON carries exactly the 13 permission keys."""
+    """The shipped factory JSON carries exactly the 12 permission keys."""
     path = app_paths.factory_config_dir() / "permissions.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert set(data) == set(PERMISSION_LABELS)
-    assert len(data) == 13
+    assert len(data) == 12
 
 
 def test_timing_log_name():

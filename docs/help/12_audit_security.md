@@ -57,10 +57,6 @@ Two rules keep the model predictable:
 - **Loaded at login**: a running Operator session keeps its matrix until the
   next login, so a downgrade never changes a run in flight.
 
-`toggle_stages` still appears in the matrix as a legacy label, but **nothing
-consumes it any more**: the Overall Flow `EN` state is read-only from the
-project YAML for every role, so the switch cannot change a stage.
-
 The permission gate is enforced at the entry points - greyed `Config` buttons,
 the `Permission` dialog on `File > Close Yaml`, read-only product fields,
 hidden Yaml Build tab - not in the engine.
