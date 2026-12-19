@@ -45,8 +45,9 @@ driven. Wiring the board to a bench supply is a different plan, not this one.
    carries `COM4` from the authoring bench; on another machine that port is
    usually absent and row 1 fails immediately.
 5. **Equipment → Peripherals → Wi-Fi**: enter your own AP name and password.
-   The SSID in the file is the authoring bench's; the password must be treated
-   as a placeholder.
+   The shipped plan carries the placeholders `YOUR_AP_SSID` /
+   `YOUR_AP_PASSWORD`, and the deploy script asset leaves the `AP_PROFILE_*`
+   values empty; replace them with your site's values before a real Wi-Fi run.
 6. Open **Test Work Flow**, confirm ICT is disabled and FCT is enabled, then
    press **Run**.
 

@@ -36,8 +36,8 @@ PROFILE="${1:-}"
 # HOTSPOT stays the in-file copy (Equipment > Host PC > Wi-Fi).
 # An empty value is deliberate: the script then fails with
 # "profile '<x>' is not configured yet" instead of joining the wrong AP.
-AP_PROFILE_ROUTER_SSID='ChinaNet-4zEc-5G'
-AP_PROFILE_ROUTER_PASSWORD='dgu3vcgs'
+AP_PROFILE_ROUTER_SSID=''
+AP_PROFILE_ROUTER_PASSWORD=''
 AP_PROFILE_HOTSPOT_SSID=''
 AP_PROFILE_HOTSPOT_PASSWORD=''
 

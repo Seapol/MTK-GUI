@@ -164,6 +164,26 @@ def test_fct_plan_carries_the_cases_and_no_ict_payload():
     assert (REPO / "examples" / "fct_frdm_imx93" / "assets").is_dir()
 
 
+def test_fct_deploy_list_is_complete_and_credentials_are_placeholders():
+    """M262: connect_wifi.sh is in serial_deploy_files + row 6, and no
+    authoring-bench AP credentials ship in the example."""
+    doc = _doc(FCT)
+    fct_build = doc["yaml_build"]["modules"]["fct_build"]
+    config = yaml.safe_load(_text(fct_build["fct_test_config_yaml"]))
+    deploy = [f["local"] for f in config["console"]["serial_deploy_files"]]
+    assert "assets_FRDM-IMX93/scripts/connect_wifi.sh" in deploy
+    assert len(deploy) == 4
+    assert config["wifi"]["ap_ssid"] == "YOUR_AP_SSID"
+    assert config["wifi"]["ap_password"] == "YOUR_AP_PASSWORD"
+    raw = FCT.read_text(encoding="utf-8")
+    assert "ChinaNet" not in raw and "dgu3vcgs" not in raw
+    script = (REPO / "examples" / "fct_frdm_imx93" / "assets_FRDM-IMX93"
+              / "scripts" / "connect_wifi.sh").read_text(encoding="utf-8")
+    assert "ChinaNet" not in script and "dgu3vcgs" not in script
+    assert "AP_PROFILE_ROUTER_SSID=''" in script
+    assert "AP_PROFILE_ROUTER_PASSWORD=''" in script
+
+
 def test_design_files_are_staged_and_match_the_project_originals():
     """Item 4/5: all seven projects ship, and every copy is byte-identical
     to the ignored originals when this workspace carries them."""

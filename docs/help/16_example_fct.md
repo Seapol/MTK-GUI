@@ -158,19 +158,22 @@ are **project assets**: they live in the project folder's
 run them. Local paths in the YAML are resolved **relative to the folder holding
 the plan**, so keep the assets folder next to the `.yaml`.
 
-The shipped serial deploy list has three entries:
+The shipped serial deploy list has four entries:
 
 | Host asset | DUT path |
 |---|---|
 | `assets_FRDM-IMX93/drivers/load_rf_drivers.sh` | `/root/fct_assets/drivers/load_rf_drivers.sh` |
+| `assets_FRDM-IMX93/scripts/connect_wifi.sh` | `/root/fct_assets/scripts/connect_wifi.sh` |
 | `assets_FRDM-IMX93/scripts/bt_adv.py` | `/root/fct_assets/scripts/bt_adv.py` |
 | `assets_FRDM-IMX93/frdm_imx93_board_test.zip` | `/root/fct_assets/frdm_imx93_board_test.zip`, unzipped into `/root/fct_assets` |
 
-`assets_FRDM-IMX93/scripts/connect_wifi.sh` is present in the example folder but
-is **not** in that deploy list, while row 8 sends
-`sh /root/fct_assets/scripts/connect_wifi.sh router`. Deploy that file yourself
-(or add it to the list) before the first run, otherwise row 8 fails with
-`No such file or directory`.
+Row 6 (`Deploy test assets to DUT`) pushes the same four files (including
+`connect_wifi.sh`), so row 8's
+`sh /root/fct_assets/scripts/connect_wifi.sh router` finds it on the DUT
+without a manual copy. The shipped plan and script carry the placeholders
+`YOUR_AP_SSID` / `YOUR_AP_PASSWORD` (and empty `AP_PROFILE_*` values in the
+script asset); enter your own AP credentials on the Equipment page and in the
+script asset before a real Wi-Fi run.
 
 Row 5 (`Prepare asset dir`) wipes the target first
 (`rm -rf /root/fct_assets && mkdir -p …`), so a re-run always starts from the
