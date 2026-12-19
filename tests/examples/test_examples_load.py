@@ -120,6 +120,38 @@ def test_fct_row_count_and_closed_rows(fct_cfg):
     assert all(c.get("enable", True) for c in rows)
 
 
+def test_fct_sequence_runs_fat_suite_before_wifi_and_bluetooth(fct_cfg):
+    """Linux FCT order: load RF drivers -> full FAT suite -> Wi-Fi/BT."""
+    rows = yaml.safe_load(_text(
+        fct_cfg["yaml_build"]["modules"]["fct_build"][
+            "fct_sequence_cases_yaml"]))
+    names = [c["name"] for c in rows]
+    assert names[:7] == [
+        "Power On DUT", "Boot wait for prompt", "Acquire root shell",
+        "Kernel check", "Prepare asset dir", "Deploy test assets to DUT",
+        "Load RF drivers",
+    ]
+    fat = names[7:33]
+    assert len(fat) == 26 and all(n.startswith("FAT: ") for n in fat)
+    assert fat[0] == "FAT: Root privilege"
+    assert names[33:40] == [
+        "Wi-Fi connect", "Wi-Fi Scan / RSSI (DUT console)",
+        "Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host)",
+        "Wi-Fi iPerf Throughput (iperf3)", "BT discoverable",
+        "Bluetooth RSSI", "BT L2CAP ping",
+    ]
+    assert names[40:] == ["Pull FAT log", "Cleanup assets",
+                          "Power Off DUT"]
+    cfg = yaml.safe_load(_text(
+        fct_cfg["yaml_build"]["modules"]["fct_build"][
+            "fct_test_config_yaml"]))
+    cmds = [c["name"] for c in cfg["console"]["test_commands"]]
+    assert cmds[4] == "Load RF drivers"
+    assert all(n.startswith("FAT: ") for n in cmds[5:29])
+    assert cmds[29] == "Wi-Fi connect" and cmds[35] == "BT L2CAP ping"
+    assert cmds[-2:] == ["Pull FAT log", "Cleanup assets"]
+
+
 def test_fct_example_carries_the_overall_flow(fct_cfg):
     lines = _text(
         fct_cfg["yaml_build"]["modules"]["fct_build"]["flow_steps"])

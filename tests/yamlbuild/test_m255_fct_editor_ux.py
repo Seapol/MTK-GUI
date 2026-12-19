@@ -219,13 +219,16 @@ def test_editor_fits_minimum_dialog_and_roundtrips_hints(qapp):
             panel.edit_name.setText("Boot wait edited")
             assert panel.sequence().steps[1].params["send"] == "\r"
             # iPerf JSON is a multi-line editor and writes back to its key.
-            panel.table.selectRow(10)
+            iperf_row = next(
+                i for i, step in enumerate(panel.sequence().steps)
+                if step.name == "Wi-Fi iPerf Throughput (iperf3)")
+            panel.table.selectRow(iperf_row)
             qapp.processEvents()
             wifi_box = panel.edit_rf_wifi
             assert "iperf3" in wifi_box.toPlainText()
             assert wifi_box.toolTip().strip()
             wifi_box.setPlainText('{"min_mbps": 50, "duration": 20}')
-            saved = panel.sequence().steps[10].params["fct_wifi_iperf"]
+            saved = panel.sequence().steps[iperf_row].params["fct_wifi_iperf"]
             assert saved["min_mbps"] == 50
             assert saved["duration"] == 20
         finally:
