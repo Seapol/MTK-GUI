@@ -209,7 +209,7 @@ chapters:
         code_ref: "b8a4dbe"
         summary: 'M262: node 05 reopens a saved release sequence unchanged instead of regenerating it; the clock row editor labels kHz rows Expected/Min/Max (kHz) with three decimals, while legacy unit: Hz rows keep (Hz) labels'
   16_example_fct.md:
-    code_ref: "f68dfbd"
+    code_ref: "83bc578"
     updated: 2026-12-19
     basis: audited
     history:
@@ -225,6 +225,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "f68dfbd"
         summary: 'M262: retaken 16_02 / 16_03 on the Windows bench against the post-M254 four-tab UI; the FCT sub-item block now paints an opaque base so the table item text no longer bleeds through the FAT per-item rows'
+      - date: 2026-12-19
+        code_ref: "83bc578"
+        summary: 'M263/M264: reordered the shipped FCT plan to load RF drivers then run the 26-row FAT suite (rows 8-33) before Wi-Fi (rows 34-37) and Bluetooth (rows 38-40); Wi-Fi connect timeout widened to 60 s; chapter 16 row table, row references, bench notes and the three example screenshots synced to the reordered PASS run'
   17_tips_and_troubleshooting.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
@@ -698,7 +701,7 @@ images:
         code_ref: "c62f25b"
         summary: 'M261: inspected against c62f25b - via DAQ973A slot 3, Totalizer gate (s) 1, AO0 / AO1 and the DIO Write / DIO Read / Totalizer (CLK1) / AO Output buttons still match; image kept unchanged'
   16_01_fct_sequence.png:
-    code_ref: "c62f25b"
+    code_ref: "83bc578"
     captured: 2026-12-19
     history:
       - date: 2026-12-10
@@ -707,8 +710,11 @@ images:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: retaken from node 06 of the shipped 1.0.0 plan - 43 rows in the current table and editor; the old shot showed 41 rows of an older plan'
+      - date: 2026-12-19
+        code_ref: "83bc578"
+        summary: 'M263/M264: retaken from node 06 of the reordered shipped 1.0.0 plan - FAT suite rows 8-33 appear before Wi-Fi rows 34-37 and Bluetooth rows 38-40, with the full 43-row table and editor'
   16_02_fct_run_finished.png:
-    code_ref: "f68dfbd"
+    code_ref: "83bc578"
     captured: 2026-12-19
     history:
       - date: 2026-12-15
@@ -720,8 +726,11 @@ images:
       - date: 2026-12-19
         code_ref: "f68dfbd"
         summary: 'M262: retaken on the Windows bench against the post-M254 four-tab UI - real FRDM-IMX93 rev-1.0.0 run (STN-DEMO-01, SN-DEMO-0001, Stop if failure off), Batch field fully visible (EVT (Proto-1)), case list scrolled to the bottom with the clean FAT sub-item block and Event Log tail'
+      - date: 2026-12-19
+        code_ref: "83bc578"
+        summary: 'M263/M264: retaken on the Windows bench from the reordered rev-1.0.0 plan PASS run - Overall Result PASS, 43-row plan finished with FAT suite rows 8-33 before Wi-Fi rows 34-37 and Bluetooth rows 38-40; case list scrolled to the bottom showing FAT tail, Wi-Fi and Bluetooth PASS rows and Event Log tail'
   16_03_fct_case_list_top.png:
-    code_ref: "f68dfbd"
+    code_ref: "83bc578"
     captured: 2026-12-19
     history:
       - date: 2026-12-15
@@ -733,6 +742,9 @@ images:
       - date: 2026-12-19
         code_ref: "f68dfbd"
         summary: 'M262: retaken on the Windows bench against the post-M254 four-tab UI - the same run, case list scrolled to the top with the clean FAT storage sub-item block and Event Log tail'
+      - date: 2026-12-19
+        code_ref: "83bc578"
+        summary: 'M263/M264: retaken on the Windows bench from the same PASS run of the reordered rev-1.0.0 plan - case list scrolled to the top with the boot/preparation rows then the FAT suite rows 8-20, Overall Result PASS and Event Log tail'
   16_inst_u2355a.png:
     code_ref: "c62f25b"
     captured: 2026-12-18
@@ -932,3 +944,9 @@ changelog:
     chapters:
       - "16_example_fct.md"
     summary: "FCT sub-item block paints an opaque base over the step cell (no text bleed-through), Batch field min width widened so EVT (Proto-1) is fully visible; 16_02 / 16_03 retaken on the Windows bench against the post-M254 UI"
+  - hash: "83bc578"
+    date: 2026-12-19
+    milestone: "M263/M264"
+    chapters:
+      - "16_example_fct.md"
+    summary: "Reordered FRDM-IMX93 FCT example: load RF drivers, run the 26-row FAT suite (rows 8-33), then Wi-Fi (rows 34-37) and Bluetooth (rows 38-40); Wi-Fi connect timeout widened to 60 s; ch16 docs, manifest and 16_01/16_02/16_03 screenshots synced to the PASS bench run"

@@ -90,7 +90,9 @@ Serial`, `Serial Push`, `Wi-Fi Scan`, …), while the editor keeps the two-level
 `Category` and `Type` fields (`Console` + `serial`, `Transfer` + `serial_put`,
 `Wifi` + `scan`, …).
 
-The 43 rows in order:
+The 43 rows in order: the board boots, the RF drivers load, the full 26-row
+FAT suite runs, and only then do the Wi-Fi and Bluetooth connection checks
+follow:
 
 | # | Category.type | Name | Channel |
 |---|---|---|---|
@@ -101,39 +103,39 @@ The 43 rows in order:
 | 5 | Console.serial | Prepare asset dir | ser1 |
 | 6 | Transfer.serial_put | Deploy test assets to DUT | ser1 |
 | 7 | Console.serial | Load RF drivers | ser1 |
-| 8 | Console.serial | Wi-Fi connect | ser1 |
-| 9 | Wifi.scan | Wi-Fi Scan / RSSI (DUT console) | ser1 |
-| 10 | Wifi.ping | Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host) | — |
-| 11 | Wifi.iperf | Wi-Fi iPerf Throughput (iperf3) | ser1 |
-| 12 | Console.serial | BT discoverable | ser1 |
-| 13 | Bluetooth.rssi | Bluetooth RSSI | — |
-| 14 | Console.serial | BT L2CAP ping | ser1 |
-| 15 | Console.serial | FAT: Root privilege (runs the suite) | ser1 |
-| 16 | Console.serial | FAT: Board/SoC detection | ser1 |
-| 17 | Console.serial | FAT: Memory | ser1 |
-| 18 | Console.serial | FAT: memtester DDR | ser1 |
-| 19 | Console.serial | FAT: Storage (MMC/SD) | ser1 |
-| 20 | Console.serial | FAT: Network interfaces | ser1 |
-| 21 | Console.serial | FAT: Ethernet ports | ser1 |
-| 22 | Console.serial | FAT: Ethernet throughput | ser1 |
-| 23 | Console.serial | FAT: USB sysfs | ser1 |
-| 24 | Console.serial | FAT: USB U-disk presence | ser1 |
-| 25 | Console.serial | FAT: USB U-disk speed | ser1 |
-| 26 | Console.serial | FAT: ALSA devices | ser1 |
-| 27 | Console.serial | FAT: MQS playback | ser1 |
-| 28 | Console.serial | FAT: PDM capture | ser1 |
-| 29 | Console.serial | FAT: HDMI connector | ser1 |
-| 30 | Console.serial | FAT: HDMI visual | ser1 |
-| 31 | Console.serial | FAT: Wi-Fi | ser1 |
-| 32 | Console.serial | FAT: Bluetooth | ser1 |
-| 33 | Console.serial | FAT: I2C bus | ser1 |
-| 34 | Console.serial | FAT: GPIO chips | ser1 |
-| 35 | Console.serial | FAT: CAN | ser1 |
-| 36 | Console.serial | FAT: UART | ser1 |
-| 37 | Console.serial | FAT: Thermal | ser1 |
-| 38 | Console.serial | FAT: LEDs | ser1 |
-| 39 | Console.serial | FAT: diagnostics | ser1 |
-| 40 | Console.serial | FAT: dmesg warning scan | ser1 |
+| 8 | Console.serial | FAT: Root privilege | ser1 |
+| 9 | Console.serial | FAT: Board/SoC detection | ser1 |
+| 10 | Console.serial | FAT: Memory | ser1 |
+| 11 | Console.serial | FAT: memtester DDR | ser1 |
+| 12 | Console.serial | FAT: Storage (MMC/SD) | ser1 |
+| 13 | Console.serial | FAT: Network interfaces | ser1 |
+| 14 | Console.serial | FAT: Ethernet ports | ser1 |
+| 15 | Console.serial | FAT: Ethernet throughput | ser1 |
+| 16 | Console.serial | FAT: USB sysfs | ser1 |
+| 17 | Console.serial | FAT: USB U-disk presence | ser1 |
+| 18 | Console.serial | FAT: USB U-disk speed | ser1 |
+| 19 | Console.serial | FAT: ALSA devices | ser1 |
+| 20 | Console.serial | FAT: MQS playback | ser1 |
+| 21 | Console.serial | FAT: PDM capture | ser1 |
+| 22 | Console.serial | FAT: HDMI connector | ser1 |
+| 23 | Console.serial | FAT: HDMI visual | ser1 |
+| 24 | Console.serial | FAT: Wi-Fi | ser1 |
+| 25 | Console.serial | FAT: Bluetooth | ser1 |
+| 26 | Console.serial | FAT: I2C bus | ser1 |
+| 27 | Console.serial | FAT: GPIO chips | ser1 |
+| 28 | Console.serial | FAT: CAN | ser1 |
+| 29 | Console.serial | FAT: UART | ser1 |
+| 30 | Console.serial | FAT: Thermal | ser1 |
+| 31 | Console.serial | FAT: LEDs | ser1 |
+| 32 | Console.serial | FAT: diagnostics | ser1 |
+| 33 | Console.serial | FAT: dmesg warning scan | ser1 |
+| 34 | Console.serial | Wi-Fi connect | ser1 |
+| 35 | Wifi.scan | Wi-Fi Scan / RSSI (DUT console) | ser1 |
+| 36 | Wifi.ping | Wi-Fi Ping (Host->AP / DUT->AP / DUT->Host) | — |
+| 37 | Wifi.iperf | Wi-Fi iPerf Throughput (iperf3) | ser1 |
+| 38 | Console.serial | BT discoverable | ser1 |
+| 39 | Bluetooth.rssi | Bluetooth RSSI | — |
+| 40 | Console.serial | BT L2CAP ping | ser1 |
 | 41 | Transfer.serial_pull | Pull FAT log | ser1 |
 | 42 | Console.serial | Cleanup assets | ser1 |
 | 43 | Operation.power_off | Power Off DUT | — |
@@ -168,7 +170,7 @@ The shipped serial deploy list has four entries:
 | `assets_FRDM-IMX93/frdm_imx93_board_test.zip` | `/root/fct_assets/frdm_imx93_board_test.zip`, unzipped into `/root/fct_assets` |
 
 Row 6 (`Deploy test assets to DUT`) pushes the same four files (including
-`connect_wifi.sh`), so row 8's
+`connect_wifi.sh`), so row 34's
 `sh /root/fct_assets/scripts/connect_wifi.sh router` finds it on the DUT
 without a manual copy. The shipped plan and script carry the placeholders
 `YOUR_AP_SSID` / `YOUR_AP_PASSWORD` (and empty `AP_PROFILE_*` values in the
@@ -195,7 +197,7 @@ marker in sync with that row's capture pattern.
 
 ### The FAT block: one suite run, then 25 read-out rows
 
-Rows 15–40 look like 26 test rows, but only **row 15 talks to the DUT**:
+Rows 8–33 look like 26 test rows, but only **row 8 talks to the DUT**:
 
 ```text
 cd /root/fct_assets/frdm_imx93_board_test &&
@@ -203,7 +205,7 @@ python3 -u fat.py --mqs-no-user-confirm --no-progress 2>&1 | tee -a /root/fat.lo
 ```
 
 Its `parse_summary` flag makes the executor parse the `Summary:` table the suite
-prints at the end and cache it on the run context. Rows 16–40 have **no wait /
+prints at the end and cache it on the run context. Rows 9–33 have **no wait /
 send / capture stage at all**: each carries a `fat_item` name (for example
 `Board / SoC detection`, `memtester`, `MMC/eMMC/SD presence`) and picks its own
 verdict out of that cached table.
@@ -276,7 +278,7 @@ Do what the operator does on the bench:
    confirmation; answer **GO**. Row 2 then sees the real `imx93frdm login:` line
    at the end of the boot log and passes.
 
-### 3. Host iperf3 server (row 11)
+### 3. Host iperf3 server (row 37)
 
 The throughput test needs an iperf3 server on the Host PC. The plan leaves the
 server address empty, so the host IP comes from the station; start the server
@@ -330,9 +332,10 @@ load — check the *Event Log* for the load error before re-loading.
 
 ## Summary — the FCT build loop
 
-- Load the YAML → review the 7 wizard nodes → check the 43-row FCT sequence →
-  let row 6 deploy the DUT assets → rebuild the DUT state (reboot) → run → read
-  the Summary verdicts.
+- Load the YAML → review the 7 wizard nodes → check the 43-row FCT sequence
+  (prepare → FAT suite → Wi-Fi / Bluetooth → pull log and clean up) → let row 6
+  deploy the DUT assets → rebuild the DUT state (reboot) → run → read the
+  Summary verdicts.
 - FCT passes on **message evidence**: every row needs its capture pattern
   (`RF drivers loaded OK`, `WIFI_CONNECTED_OK`, `Overall result: PASS`). Keep the
   DUT scripts and their output markers in sync with the YAML captures.
@@ -341,8 +344,10 @@ load — check the *Event Log* for the load error before re-loading.
   flash row.
 - The two dated bench screenshots `16_02_fct_run_finished.png` and
   `16_03_fct_case_list_top.png` were retaken on the Windows bench on
-  2026-12-19 against the current four-tab UI (M254+): they show a real run of
-  this rev-1.0.0 plan on FRDM-IMX93 (`STN-DEMO-01`, `SN-DEMO-0001`,
+  2026-12-19 against the current four-tab UI (M254+) and the reordered
+  rev-1.0.0 plan: rows 8–33 run the FAT suite, rows 34–40 run the Wi-Fi and
+  Bluetooth checks, and the run finishes with **Overall Result PASS**. The
+  screenshots show this real run on FRDM-IMX93 (`STN-DEMO-01`, `SN-DEMO-0001`,
   *Stop if failure* off, so peripheral-related failures do not halt the
-  remaining rows). They are kept as bench evidence in the image manifest
-  rather than embedded here.
+  remaining rows) and are kept as bench evidence in the image manifest rather
+  than embedded here.

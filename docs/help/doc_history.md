@@ -21,7 +21,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 13_case_editor_config.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 14_faq.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 15_example_ict.md | b8a4dbe | 2026-12-19 | 2026-12-19 | audited |
-| 16_example_fct.md | f68dfbd | 2026-12-19 | 2026-12-19 | audited |
+| 16_example_fct.md | 83bc578 | 2026-12-19 | 2026-12-19 | audited |
 | 17_tips_and_troubleshooting.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | 18_windows_deployment.md | 26660cb | 2026-12-19 | 2026-12-19 | audited |
 | 19_sharepoint_and_bitbucket.md | d3231c6 | 2026-12-19 | 2026-12-19 | audited |
@@ -72,9 +72,9 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 15_05_build_ict.png | c62f25b | 2026-12-19 |
 | 15_06_apply_save.png | c62f25b | 2026-12-19 |
 | 15_inst_daqm907a.png | c62f25b | 2026-12-18 |
-| 16_01_fct_sequence.png | c62f25b | 2026-12-19 |
-| 16_02_fct_run_finished.png | f68dfbd | 2026-12-19 |
-| 16_03_fct_case_list_top.png | f68dfbd | 2026-12-19 |
+| 16_01_fct_sequence.png | 83bc578 | 2026-12-19 |
+| 16_02_fct_run_finished.png | 83bc578 | 2026-12-19 |
+| 16_03_fct_case_list_top.png | 83bc578 | 2026-12-19 |
 | 16_inst_u2355a.png | c62f25b | 2026-12-18 |
 | 17_inst_n5747a.png | c62f25b | 2026-12-18 |
 | 20_sharepoint_upload_dialog.png | c62f25b | 2026-12-19 |
@@ -139,6 +139,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 16_example_fct.md | 2026-12-19 | c62f25b | M261: rewrote around the shipped FRDM-IMX93 rev-1.0.0 release - exact file name and 96411 identity, 43 all-enabled rows with the shipped category and type counts, current node-06 columns and editor, 4 / 4 required nodes, the three-entry deploy list with the connect_wifi.sh gap, the 26-row FAT block, the current Run-gate chain, and the pre-M254 bench shots archived as history |
 | 16_example_fct.md | 2026-12-19 | c107f3d | M262: the shipped rev-1.0.0 FCT example now lists all four serial_deploy_files (connect_wifi.sh included) and uses YOUR_AP_SSID / YOUR_AP_PASSWORD placeholders instead of authoring-bench credentials; the deploy table and warning were updated accordingly |
 | 16_example_fct.md | 2026-12-19 | f68dfbd | M262: retaken 16_02 / 16_03 on the Windows bench against the post-M254 four-tab UI; the FCT sub-item block now paints an opaque base so the table item text no longer bleeds through the FAT per-item rows |
+| 16_example_fct.md | 2026-12-19 | 83bc578 | M263/M264: reordered the shipped FCT plan to load RF drivers then run the 26-row FAT suite (rows 8-33) before Wi-Fi (rows 34-37) and Bluetooth (rows 38-40); Wi-Fi connect timeout widened to 60 s; chapter 16 row table, row references, bench notes and the three example screenshots synced to the reordered PASS run |
 | 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 17_tips_and_troubleshooting.md | 2026-12-19 | c62f25b | M261: re-verified all sixteen tips - corrected the station folders (projects root, replaced config dir, logs outside work), the MTK-sheet fingerprint rules, the 10-page / 900-line console appendix and its console.log dump, the fat.log source wording, the Shopfloor busy state, the upload retry moments, the three-second Exit wait, the Statistics path, the Virtual-mode scope, the row comment entry and the Not test vocabulary |
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
@@ -236,12 +237,15 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 15_inst_daqm907a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - via DAQ973A slot 3, Totalizer gate (s) 1, AO0 / AO1 and the DIO Write / DIO Read / Totalizer (CLK1) / AO Output buttons still match; image kept unchanged |
 | 16_01_fct_sequence.png | 2026-12-10 | e3a3e35e | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | 16_01_fct_sequence.png | 2026-12-19 | c62f25b | M261: retaken from node 06 of the shipped 1.0.0 plan - 43 rows in the current table and editor; the old shot showed 41 rows of an older plan |
+| 16_01_fct_sequence.png | 2026-12-19 | 83bc578 | M263/M264: retaken from node 06 of the reordered shipped 1.0.0 plan - FAT suite rows 8-33 appear before Wi-Fi rows 34-37 and Bluetooth rows 38-40, with the full 43-row table and editor |
 | 16_02_fct_run_finished.png | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
 | 16_02_fct_run_finished.png | 2026-12-19 | c62f25b | M261: kept as archived historical evidence - the window shows the pre-M254 UI and the old plan, so the current chapter no longer references it |
 | 16_02_fct_run_finished.png | 2026-12-19 | f68dfbd | M262: retaken on the Windows bench against the post-M254 four-tab UI - real FRDM-IMX93 rev-1.0.0 run (STN-DEMO-01, SN-DEMO-0001, Stop if failure off), Batch field fully visible (EVT (Proto-1)), case list scrolled to the bottom with the clean FAT sub-item block and Event Log tail |
+| 16_02_fct_run_finished.png | 2026-12-19 | 83bc578 | M263/M264: retaken on the Windows bench from the reordered rev-1.0.0 plan PASS run - Overall Result PASS, 43-row plan finished with FAT suite rows 8-33 before Wi-Fi rows 34-37 and Bluetooth rows 38-40; case list scrolled to the bottom showing FAT tail, Wi-Fi and Bluetooth PASS rows and Event Log tail |
 | 16_03_fct_case_list_top.png | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
 | 16_03_fct_case_list_top.png | 2026-12-19 | c62f25b | M261: kept as archived historical evidence - the window shows the pre-M254 UI and the old plan, so the current chapter no longer references it |
 | 16_03_fct_case_list_top.png | 2026-12-19 | f68dfbd | M262: retaken on the Windows bench against the post-M254 four-tab UI - the same run, case list scrolled to the top with the clean FAT storage sub-item block and Event Log tail |
+| 16_03_fct_case_list_top.png | 2026-12-19 | 83bc578 | M263/M264: retaken on the Windows bench from the same PASS run of the reordered rev-1.0.0 plan - case list scrolled to the top with the boot/preparation rows then the FAT suite rows 8-20, Overall Result PASS and Event Log tail |
 | 16_inst_u2355a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 16_inst_u2355a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - USB interface, Sample rate (kSa/s) 20, Range (V) 10, Averaging 1 and the AI Read / Counter / DIO Loopback / Self Test buttons still match; image kept unchanged |
 | 17_inst_n5747a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
@@ -283,3 +287,4 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | c857cc2 | 2026-12-19 | M262 | 12_audit_security.md | Removed dead toggle_stages permission key (12 keys remain) |
 | 26cdc1e | 2026-12-19 | M262 | 03_menus.md, 06_instruments.md, 11_reports_logs.md | Aligned Equipment tooltip / 1-wire wording and Statistics History (saved runs) labels with actual behavior |
 | f68dfbd | 2026-12-19 | M262 | 16_example_fct.md | FCT sub-item block paints an opaque base over the step cell (no text bleed-through), Batch field min width widened so EVT (Proto-1) is fully visible; 16_02 / 16_03 retaken on the Windows bench against the post-M254 UI |
+| 83bc578 | 2026-12-19 | M263/M264 | 16_example_fct.md | Reordered FRDM-IMX93 FCT example: load RF drivers, run the 26-row FAT suite (rows 8-33), then Wi-Fi (rows 34-37) and Bluetooth (rows 38-40); Wi-Fi connect timeout widened to 60 s; ch16 docs, manifest and 16_01/16_02/16_03 screenshots synced to the PASS bench run |
