@@ -33,11 +33,12 @@ waveform watermarked `VIRTUAL DATA (simulated)`. FCT was not run on hardware for
 these shots: the FCT plans appear loaded and `Pending`, which is what a reviewer
 sees before a run.
 
-The two `16_02` / `16_03` pictures are **archived historical evidence**: they are
-full-window grabs of a real 2026-12-15 FRDM-IMX93 run on the pre-M254 UI (old
-plan identity, horizontal page tabs, editable Overall Flow). They are kept for
-the bench record only, are not referenced by the current chapter, and do not
-show the current four-tab layout.
+The two `16_02` / `16_03` pictures are **real Windows bench captures**
+retaken on 2026-12-19 on the current four-tab UI (post-M254): full-window
+`QWidget.grab()` shots of a real FRDM-IMX93 FCT run of the shipped rev-1.0.0
+plan (station `STN-DEMO-01`, serial `SN-DEMO-0001`, *Stop if failure* off,
+status bar showing the live git build). They are kept as bench evidence in
+this manifest and are not embedded in the chapter.
 
 Regenerate everything (then run `pytest tests/docs`):
 
@@ -83,8 +84,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 15. Example Build of ICT Test Case | 15_05_build_ict.png | node 05 of the shipped plan: the 34-row ICT sequence (27 measurements, 7 operations) with the six block headers |
 | 15. Example Build of ICT Test Case | 15_06_apply_save.png | node 07 of the shipped ICT-only plan: 4 / 4 required nodes valid and locked, plan scope ICT only, RELEASED rev-1.0.0 |
 | 16. Example Build of FCT Test Case | 16_01_fct_sequence.png | node 06 of the shipped 1.0.0 plan: 43 rows in the current table (Step / Type / Channel / Stop on fail / Not test) with the step editor |
-| 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | (archived) full-window grab of a real 2026-12-15 bench run on the pre-M254 UI - historical evidence, not the current window |
-| 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | (archived) the same dated bench run, case list scrolled to the top - historical evidence, not the current window |
+| 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | real 2026-12-19 Windows bench run on the current four-tab UI: 43-row FCT plan finished, case list scrolled to the bottom with the FAT sub-items visible and the Event Log tail (STN-DEMO-01, SN-DEMO-0001) |
+| 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | the same 2026-12-19 bench run, case list scrolled to the top (rows 1-20, including the FAT storage sub-items) and the Event Log tail |
 | 16. Example Build of FCT Test Case | 32_example_fct_plan.png | (archived) Test Work Flow capture of an older FRDM-IMX93 plan with firmware-flash rows; not the shipped 1.0.0 plan |
 | 19. SharePoint & Bitbucket | 20_sharepoint_upload_dialog.png | SharePoint Upload dialog, Advanced page: site link, sign-in row, local folder, upload mode and the sanitised Virtual destination (STN-DEMO-01 / Admin) |
 | 19. SharePoint & Bitbucket | 21_sharepoint_signin.png | (archived) placeholder WebEngine sign-in capture; the corporate sign-in page is not reproducible headlessly and the current chapter does not use it |

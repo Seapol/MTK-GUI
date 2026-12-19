@@ -340,6 +340,9 @@ load — check the *Event Log* for the load error before re-loading.
   pre-flashed, so node 03 locks with an empty item list and the sequence has no
   flash row.
 - The two dated bench screenshots `16_02_fct_run_finished.png` and
-  `16_03_fct_case_list_top.png` are archived in the image manifest: they show a
-  real 2026-12-15 run on the pre-M254 UI and are kept as historical evidence,
-  not as the current window.
+  `16_03_fct_case_list_top.png` were retaken on the Windows bench on
+  2026-12-19 against the current four-tab UI (M254+): they show a real run of
+  this rev-1.0.0 plan on FRDM-IMX93 (`STN-DEMO-01`, `SN-DEMO-0001`,
+  *Stop if failure* off, so peripheral-related failures do not halt the
+  remaining rows). They are kept as bench evidence in the image manifest
+  rather than embedded here.

@@ -209,7 +209,7 @@ chapters:
         code_ref: "b8a4dbe"
         summary: 'M262: node 05 reopens a saved release sequence unchanged instead of regenerating it; the clock row editor labels kHz rows Expected/Min/Max (kHz) with three decimals, while legacy unit: Hz rows keep (Hz) labels'
   16_example_fct.md:
-    code_ref: "c107f3d"
+    code_ref: "f68dfbd"
     updated: 2026-12-19
     basis: audited
     history:
@@ -222,6 +222,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c107f3d"
         summary: 'M262: the shipped rev-1.0.0 FCT example now lists all four serial_deploy_files (connect_wifi.sh included) and uses YOUR_AP_SSID / YOUR_AP_PASSWORD placeholders instead of authoring-bench credentials; the deploy table and warning were updated accordingly'
+      - date: 2026-12-19
+        code_ref: "f68dfbd"
+        summary: 'M262: retaken 16_02 / 16_03 on the Windows bench against the post-M254 four-tab UI; the FCT sub-item block now paints an opaque base so the table item text no longer bleeds through the FAT per-item rows'
   17_tips_and_troubleshooting.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
@@ -705,8 +708,8 @@ images:
         code_ref: "c62f25b"
         summary: 'M261: retaken from node 06 of the shipped 1.0.0 plan - 43 rows in the current table and editor; the old shot showed 41 rows of an older plan'
   16_02_fct_run_finished.png:
-    code_ref: "9e37320"
-    captured: 2026-12-15
+    code_ref: "f68dfbd"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "9e37320"
@@ -714,9 +717,12 @@ images:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: kept as archived historical evidence - the window shows the pre-M254 UI and the old plan, so the current chapter no longer references it'
+      - date: 2026-12-19
+        code_ref: "f68dfbd"
+        summary: 'M262: retaken on the Windows bench against the post-M254 four-tab UI - real FRDM-IMX93 rev-1.0.0 run (STN-DEMO-01, SN-DEMO-0001, Stop if failure off), Batch field fully visible (EVT (Proto-1)), case list scrolled to the bottom with the clean FAT sub-item block and Event Log tail'
   16_03_fct_case_list_top.png:
-    code_ref: "9e37320"
-    captured: 2026-12-15
+    code_ref: "f68dfbd"
+    captured: 2026-12-19
     history:
       - date: 2026-12-15
         code_ref: "9e37320"
@@ -724,6 +730,9 @@ images:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: kept as archived historical evidence - the window shows the pre-M254 UI and the old plan, so the current chapter no longer references it'
+      - date: 2026-12-19
+        code_ref: "f68dfbd"
+        summary: 'M262: retaken on the Windows bench against the post-M254 four-tab UI - the same run, case list scrolled to the top with the clean FAT storage sub-item block and Event Log tail'
   16_inst_u2355a.png:
     code_ref: "c62f25b"
     captured: 2026-12-18
@@ -917,3 +926,9 @@ changelog:
       - "06_instruments.md"
       - "11_reports_logs.md"
     summary: "Aligned Equipment tooltip / 1-wire wording and Statistics History (saved runs) labels with actual behavior"
+  - hash: "f68dfbd"
+    date: 2026-12-19
+    milestone: "M262"
+    chapters:
+      - "16_example_fct.md"
+    summary: "FCT sub-item block paints an opaque base over the step cell (no text bleed-through), Batch field min width widened so EVT (Proto-1) is fully visible; 16_02 / 16_03 retaken on the Windows bench against the post-M254 UI"
