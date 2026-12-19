@@ -71,8 +71,9 @@ Measure a clock frequency and compare it to the row's limits.
 
 **Fields**
 
-The clock net, `Expected (Hz)` / `ppm` / `Min (Hz)` / `Max (Hz)` as the
-current editor labels them (the released YAML stores `unit: kHz`), the
+The clock net, `Expected (kHz)` / `ppm` / `Min (kHz)` / `Max (kHz)` as the
+current editor labels them (the released YAML stores `unit: kHz`; a legacy
+row carrying `unit: Hz` shows `(Hz)` instead), the
 timeout, and the instrument resource (the totalizer for slow clocks, the
 counter for fast ones). A fresh row defaults to ±50 ppm.
 

@@ -8,25 +8,25 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 |---|---|---|---|---|
 | 01_overview.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
 | 02_getting_started.md | c59feb4 | 2026-12-18 | 2026-12-18 | audited |
-| 03_menus.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
+| 03_menus.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
 | 04_test_workflow.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 05_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 06_instruments.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
+| 06_instruments.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
 | 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 08_hardware_bom.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 09_yaml_build.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 10_console.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 11_reports_logs.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 12_audit_security.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
+| 11_reports_logs.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
+| 12_audit_security.md | c857cc2 | 2026-12-19 | 2026-12-19 | audited |
 | 13_case_editor_config.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 14_faq.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 15_example_ict.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 16_example_fct.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
+| 15_example_ict.md | b8a4dbe | 2026-12-19 | 2026-12-19 | audited |
+| 16_example_fct.md | c107f3d | 2026-12-19 | 2026-12-19 | audited |
 | 17_tips_and_troubleshooting.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 18_windows_deployment.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| 19_sharepoint_and_bitbucket.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/20_standard_operations.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/21_ict_step_types.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
+| 18_windows_deployment.md | 26660cb | 2026-12-19 | 2026-12-19 | audited |
+| 19_sharepoint_and_bitbucket.md | d3231c6 | 2026-12-19 | 2026-12-19 | audited |
+| ref/20_standard_operations.md | b8a4dbe | 2026-12-19 | 2026-12-19 | audited |
+| ref/21_ict_step_types.md | b8a4dbe | 2026-12-19 | 2026-12-19 | audited |
 | ref/22_fct_operation.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/23_fct_console.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | ref/24_fct_message.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
@@ -38,7 +38,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/02_parse_nets.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/03_firmware_config.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/04_station_resource.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| steps/05_build_ict_sequence.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
+| steps/05_build_ict_sequence.md | b8a4dbe | 2026-12-19 | 2026-12-19 | audited |
 | steps/06_build_fct_sequence.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/07_apply_save.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | version_history.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
@@ -100,6 +100,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 03_menus.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 03_menus.md | 2026-12-18 | c62f25b | M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity |
 | 03_menus.md | 2026-12-18 | c62f25b | M261 fix: permission quick map now matches the real gate - an Operator sees Close Yaml and the Excel submenu title still enabled, Close Yaml answers with a Permission dialog and all four Excel entries are greyed out; the Excel paragraph states that the submenu title always opens |
+| 03_menus.md | 2026-12-19 | 26cdc1e | M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json) |
 | 04_test_workflow.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 04_test_workflow.md | 2026-12-18 | c62f25b | M261: align the page with the M254 UI - vertical ICT/DAQ/FCT/Console tab strip, Test Case Viewer checkbox and page Help, read-only Overall Flow EN indicator (no toggle, no log line on refresh), Core ID up to 10 digits, serial alphabet and placeholder, the full Run gate chain (station requirements, report render, release-only plan, IO port, console transport, instrument rack, dummy serial / scan prompt, run folder), FCT seven columns with detail block, TBD rollup, three-page rails properties dialog with cursors, run-folder CSV path, demo plan 34 rows (12 R-GND, 12 Power Voltage, 3 Clock Hz) and the real file name; power-rails screenshot retaken for the four-tab layout |
 | 04_test_workflow.md | 2026-12-19 | c62f25b | M261 fix: the ICT Unit column vocabulary is ohm, volt, kHz and channel - clock rows are kHz end to end in the current builder and MTK workbook; the bundled 96624 plan is marked as a pre-kHz example whose three Clock Hz rows still store unit: Hz with limits in Hz until the plan is rebuilt |
@@ -108,6 +109,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 06_instruments.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | 06_instruments.md | 2026-12-18 | c62f25b | M261: verified the five instrument classes against drivers/ and equipment_page.py - DAQM908A wire mode is 1-wire (single-ended) as the dialog shows, the DAQ973A bench button is Measure Ω (1-wire SE), the resource map names the real AO Output / DIO Loopback buttons, the module blocks are read-only Hardware Info while the parameter set is saved with the mainframe, R-GND limits are optional, and the Real-mode rack refusal wording matches the Run gate; all eight images inspected and kept (labels already match) |
 | 06_instruments.md | 2026-12-18 | c62f25b | M261 fix: only the three reachable instrument windows (DAQ973A Mainframe, U2355A, N5747A) are presented as configuration entries; the DAQM908A / DAQM907A module captures are labelled as reference captures of the internal dialog class and not reachable from the Equipment page, and the text no longer claims their parameters are persisted (the station save carries only their specification fields) |
+| 06_instruments.md | 2026-12-19 | 26cdc1e | M262: corrected the DAQM908A reuse wording to 1-wire Ω then DCV via DAQ973A and the harness / resource-map wording to 1-wire (single-ended); read-only block tooltip now says Click to open Hardware Info |
 | 07_station_equipment.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 07_station_equipment.md | 2026-12-18 | c62f25b | M261: audited against station_config.py and the main_window startup - the file also carries the recomputed sections block and the optional sharepoint section, edits enter through the left-column Config buttons (diagram clicks are read-only), the action bar lists status + Auto Detect Host + Apply Save Station Config + Help, the project YAML does carry the instrument interface/address snapshot but no COM port or credential, the fixture type is station-owned, and the instrument probe is the manual Refresh / Self-Test All VISA query that only drives the LEDs; action-bar screenshot retaken with Auto Detect Host |
 | 07_station_equipment.md | 2026-12-19 | c62f25b | M261 fix: the screenshot is retaken as the whole Equipment page (Hardware Configuration column, rack diagram, action bar) after a real Apply Save Station Config press, so the page status line reads Saved: Station_Equipment_config.yaml; the previous strip crop was empty and had no page context |
@@ -121,8 +123,10 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 11_reports_logs.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 11_reports_logs.md | 2026-12-18 | c62f25b | M261: rewritten around what the main window reaches - the Report menu items, the per-run evidence folder (dut.json, console.log, rails CSV, certificate PDF, ASCII dump, MES CSV), the real Statistics dialog (data source switch, overview cards, charts, Cp and CpK, run history) with its month shard under work/statistics, and the current Event Log pane (one stamp per line, Simplified and Detailed levels, right-click copy, clear and save, session file under logs/event); the retired ReportPage dashboard and its audit-log claims are gone and its screenshot is archived in the manifest |
 | 11_reports_logs.md | 2026-12-19 | c62f25b | M261 fix: the console appendix cap is 10 pages x 90 lines = 900 wrapped lines (report_console.APPENDIX_MAX_LINES), not 1000 |
+| 11_reports_logs.md | 2026-12-19 | 26cdc1e | M262: Statistics history source label is History (saved runs), matching the dialog |
 | 12_audit_security.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 12_audit_security.md | 2026-12-18 | c62f25b | M261: rewritten around the reachable security surface - Supervisor and Operator login, Supervisor-only Virtual mode, account switching, the permission matrix and its keys (with the dead toggle_stages label explained), the real session record (event log file, release header, permissions.json), the OS keyring credential layer with its MTK_CRED fallback and CredentialUnavailable, and the Virtual fault-injection reachability; the retired AuditPage ledger and its CSV and JSON exports are gone and the screenshot is archived in the manifest |
+| 12_audit_security.md | 2026-12-19 | c857cc2 | M262: removed the dead toggle_stages key from permissions.json, PERMISSION_LABELS and the matrix (12 keys), and deleted the legacy-label paragraph |
 | 13_case_editor_config.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 13_case_editor_config.md | 2026-12-18 | c62f25b | M261: rewritten as the editing and configuration map of the current GUI - test cases in Yaml Build nodes 05 and 06 plus the Test Work Flow context menu (edit sequence, comment, breakpoint, simulated fail), configuration in the station file, the Settings dialogs, permissions.json and the released project YAML; the unreachable cases, case_io and config editors are gone and both screenshots are archived in the manifest |
 | 14_faq.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
@@ -130,18 +134,24 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 14_faq.md | 2026-12-19 | c62f25b | M261 fix: Q2 names the real File menu entry (Save Yaml (current file), not Apply and Save Yaml) and the run evidence path everywhere is <reports root>/<PROJECT>/runs/<run-id>, default projects/<PROJECT>/runs/<run-id> (Q3, Q14 and Still stuck) |
 | 15_example_ict.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 15_example_ict.md | 2026-12-19 | c62f25b | M261: rebuilt the walkthrough on the shipped 96624 release - real identity and file names, node 02 summary counts, 82 / 20 / 24 station rows with the two unallocated power nets noted, the current node-05 columns and buttons, the row editor fields, 4 / 4 required nodes for an ICT-only plan, RELEASED rev-1.0.0 and a File name from the released file; all five screenshots retaken and a node-07 shot added |
+| 15_example_ict.md | 2026-12-19 | b8a4dbe | M262: node 05 reopens a saved release sequence unchanged instead of regenerating it; the clock row editor labels kHz rows Expected/Min/Max (kHz) with three decimals, while legacy unit: Hz rows keep (Hz) labels |
 | 16_example_fct.md | 2026-12-15 | 4555d9f | docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised |
 | 16_example_fct.md | 2026-12-19 | c62f25b | M261: rewrote around the shipped FRDM-IMX93 rev-1.0.0 release - exact file name and 96411 identity, 43 all-enabled rows with the shipped category and type counts, current node-06 columns and editor, 4 / 4 required nodes, the three-entry deploy list with the connect_wifi.sh gap, the 26-row FAT block, the current Run-gate chain, and the pre-M254 bench shots archived as history |
+| 16_example_fct.md | 2026-12-19 | c107f3d | M262: the shipped rev-1.0.0 FCT example now lists all four serial_deploy_files (connect_wifi.sh included) and uses YOUR_AP_SSID / YOUR_AP_PASSWORD placeholders instead of authoring-bench credentials; the deploy table and warning were updated accordingly |
 | 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 17_tips_and_troubleshooting.md | 2026-12-19 | c62f25b | M261: re-verified all sixteen tips - corrected the station folders (projects root, replaced config dir, logs outside work), the MTK-sheet fingerprint rules, the 10-page / 900-line console appendix and its console.log dump, the fat.log source wording, the Shopfloor busy state, the upload retry moments, the three-second Exit wait, the Statistics path, the Virtual-mode scope, the row comment entry and the Not test vocabulary |
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 18_windows_deployment.md | 2026-12-19 | c62f25b | M261: audited against build_windows.ps1, the Windows spec, app_paths and the version sources - the iron-rule gate and post-build checks, iperf3 and examples bundled by the spec, the fixed dist stamp with the manual restamp after OutDir, the projects report root and the replaced config (station file included), the current smoke plan and Virtual PASS counts, the grey / yellow / green Equipment states, Connect and Test Connection, and the current examples folders |
+| 18_windows_deployment.md | 2026-12-19 | 26660cb | M262: the spec writes _build_version.txt into PyInstaller DISTPATH so -OutDir builds are stamped automatically; removed the manual restamp step |
 | 19_sharepoint_and_bitbucket.md | 2026-12-17 | 9c28d97 | M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request |
 | 19_sharepoint_and_bitbucket.md | 2026-12-19 | c62f25b | M261: audited against the current dialog and uploader - the two-level status / Advanced UI, the project local_folder source, the station sharepoint section and Save to station config, the browser-session import fallback, the current 401/403 wording, the 30 s driver and outbox retry, the sanitised destination, the archived sign-in placeholder, and current example counts in the end-of-day record |
+| 19_sharepoint_and_bitbucket.md | 2026-12-19 | d3231c6 | M262: SharePoint session state now persists under work\sharepoint_state\ (outside _internal), surviving a package upgrade |
 | ref/20_standard_operations.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | ref/20_standard_operations.md | 2026-12-19 | c62f25b | M261: audited every procedure against the current UI - login has no fixture switch, node 04 uses Check availability / Refresh from Station (no no-reply row text), OP-05 rewritten to the v2 ICT table (no Import Nets / Clear Sequence, Not tested = IGNORE, frame rows undeletable, block-local moves), OP-06 rewritten to the six-column FCT table and its editors, OP-07 Target file -> Release file and the real Writing / Loading messages, OP-09 serial parameters live under Equipment > Host PC, OP-12 Save as... |
+| ref/20_standard_operations.md | 2026-12-19 | b8a4dbe | M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz) |
 | ref/21_ict_step_types.md | 2026-12-10 | e3a3e35 | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | ref/21_ict_step_types.md | 2026-12-19 | c62f25b | M261: rewritten to the current v2 vocabulary - three test kinds (R-GND / Power Voltage / Clock Hz) with their row-editor fields and defaults, the six operation sub-types, the four neutral kinds, the six blocks and their order rules, and the DONE / PASS / FAIL / ERROR verdicts with Ignore at run time |
+| ref/21_ict_step_types.md | 2026-12-19 | b8a4dbe | M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz) |
 | ref/22_fct_operation.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
 | ref/22_fct_operation.md | 2026-12-19 | c62f25b | M261: verdicts corrected to the real op semantics (DONE on success, ERROR on a platform failure - never PASS/FAIL), Fixture Ready described with its debounce and its three Error texts, DAQ AI Start / End marked ICT-only with rate_hz / arm_lead_ms / window_ms, Delay has no timeout field, and adapter power noted as the seeded MessageGoStop rows |
 | ref/23_fct_console.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
@@ -166,6 +176,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/04_station_resource.md | 2026-12-19 | c62f25b | M261: audited against station_resource.py and station_panel.py - the scrollable layout, one row per parsed net (82 in the example, not an 80-row cap), the real channel spellings and example values, the relay-or-prompts rule and the full validate() message set including power-input ways and clock resource fit |
 | steps/05_build_ict_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/05_build_ict_sequence.md | 2026-12-19 | c62f25b | M261: rewrote to the current v2 panel - no Import Nets or Clear Sequence, the real block names and columns (# / Step / Type / Net / TP / Limits / Instrument / Timeout / Not tested), inline timeout and skip, block-local moves, frame rows that cannot be deleted, generated prompt rows, the full validate_sequence message set, and the kHz note for the clock editor |
+| steps/05_build_ict_sequence.md | 2026-12-19 | b8a4dbe | M262: node 05 reopens the saved release sequence unchanged; the clock editor labels kHz with three decimals and keeps legacy Hz rows in Hz |
 | steps/06_build_fct_sequence.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/06_build_fct_sequence.md | 2026-12-19 | c62f25b | M261: audited against the current node 06 panel - dropped the non-existent Advanced... button, flow restated as ICT sequence -> FCT sequence (firmware rows optional) -> report, Step data (read-only, all fields), Import from Console capture append/insert, six-column table, 27 FCT atoms, eight editor templates, the 24-token Run variables table and the full validate message set |
 | steps/07_apply_save.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
@@ -262,3 +273,9 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 80b442a | 2026-12-15 | M251 | 01_overview.md | Page Help buttons on Test Work Flow and Yaml Build (console pane and Equipment action bar included) |
 | a82fb64 | 2026-12-16 | M254a | 01_overview.md | Overall Flow is one compact table with read-only EN; refreshing EN writes no Event Log line |
 | bc0be30 | 2026-12-16 | M254c | 01_overview.md | Four-tab Test Work Flow (ICT/DAQ/FCT/Console), new Product Information fields, Test Case Viewer and serial gate |
+| b8a4dbe | 2026-12-19 | M262 | 15_example_ict.md, steps/05_build_ict_sequence.md, ref/20_standard_operations.md, ref/21_ict_step_types.md | Node 05 keeps saved release sequences on reopen; clock editor uses kHz labels and three-decimal precision for kHz rows |
+| c107f3d | 2026-12-19 | M262 | 16_example_fct.md | FCT example rev-1.0.0: placeholder AP credentials and complete four-file deploy list including connect_wifi.sh |
+| 26660cb | 2026-12-19 | M262 | 18_windows_deployment.md | Windows build spec writes the build stamp into PyInstaller DISTPATH so -OutDir is stamped automatically |
+| d3231c6 | 2026-12-19 | M262 | 19_sharepoint_and_bitbucket.md | SharePoint session state moved to work\sharepoint_state outside _internal |
+| c857cc2 | 2026-12-19 | M262 | 12_audit_security.md | Removed dead toggle_stages permission key (12 keys remain) |
+| 26cdc1e | 2026-12-19 | M262 | 03_menus.md, 06_instruments.md, 11_reports_logs.md | Aligned Equipment tooltip / 1-wire wording and Statistics History (saved runs) labels with actual behavior |

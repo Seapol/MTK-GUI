@@ -30,8 +30,8 @@ chapters:
         code_ref: "c59feb4"
         summary: 'M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken'
   03_menus.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "26cdc1e"
+    updated: 2026-12-19
     basis: audited
     history:
       - date: 2026-12-15
@@ -43,6 +43,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261 fix: permission quick map now matches the real gate - an Operator sees Close Yaml and the Excel submenu title still enabled, Close Yaml answers with a Permission dialog and all four Excel entries are greyed out; the Excel paragraph states that the submenu title always opens'
+      - date: 2026-12-19
+        code_ref: "26cdc1e"
+        summary: 'M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json)'
   04_test_workflow.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -69,8 +72,8 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against equipment_page.py - the diagram is read-only and only the left-column Config buttons edit; removed the status-bar Instruments LED row (state lives on the page: window LED plus left-column row LEDs and Refresh / Self-Test All); Parameter Configuration now lists only the three reachable instruments; zoom range 50-300 % with Fit / Reset 100% and auto-fit; Console Configuration framing plus SSH only; Router Wi-Fi AP is a profile manager and RJ45 keeps the route check; read-only blocks described as Hardware Info windows; Real-mode Connect wording and the Manual Fixture notice; screenshot inspected and kept (already current)'
   06_instruments.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "26cdc1e"
+    updated: 2026-12-19
     basis: audited
     history:
       - date: 2026-12-15
@@ -82,6 +85,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261 fix: only the three reachable instrument windows (DAQ973A Mainframe, U2355A, N5747A) are presented as configuration entries; the DAQM908A / DAQM907A module captures are labelled as reference captures of the internal dialog class and not reachable from the Equipment page, and the text no longer claims their parameters are persisted (the station save carries only their specification fields)'
+      - date: 2026-12-19
+        code_ref: "26cdc1e"
+        summary: 'M262: corrected the DAQM908A reuse wording to 1-wire Ω then DCV via DAQ973A and the harness / resource-map wording to 1-wire (single-ended); read-only block tooltip now says Click to open Hardware Info'
   07_station_equipment.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -133,8 +139,8 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: the console is the fourth tab of the Test Work Flow page (not a bottom-right splitter pane), the Help button stays disabled for the render itself, and the status-bar console lights claim is gone - each tab shows its state through Open and Close and its log; SER tab colors, port refresh, log options, send panel, command helper and capture flow verified against the widgets; screenshot inspected and kept'
   11_reports_logs.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "26cdc1e"
+    updated: 2026-12-19
     basis: audited
     history:
       - date: 2026-12-15
@@ -146,9 +152,12 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261 fix: the console appendix cap is 10 pages x 90 lines = 900 wrapped lines (report_console.APPENDIX_MAX_LINES), not 1000'
+      - date: 2026-12-19
+        code_ref: "26cdc1e"
+        summary: 'M262: Statistics history source label is History (saved runs), matching the dialog'
   12_audit_security.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "c857cc2"
+    updated: 2026-12-19
     basis: audited
     history:
       - date: 2026-12-15
@@ -157,6 +166,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: rewritten around the reachable security surface - Supervisor and Operator login, Supervisor-only Virtual mode, account switching, the permission matrix and its keys (with the dead toggle_stages label explained), the real session record (event log file, release header, permissions.json), the OS keyring credential layer with its MTK_CRED fallback and CredentialUnavailable, and the Virtual fault-injection reachability; the retired AuditPage ledger and its CSV and JSON exports are gone and the screenshot is archived in the manifest'
+      - date: 2026-12-19
+        code_ref: "c857cc2"
+        summary: 'M262: removed the dead toggle_stages key from permissions.json, PERMISSION_LABELS and the matrix (12 keys), and deleted the legacy-label paragraph'
   13_case_editor_config.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -183,7 +195,7 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261 fix: Q2 names the real File menu entry (Save Yaml (current file), not Apply and Save Yaml) and the run evidence path everywhere is <reports root>/<PROJECT>/runs/<run-id>, default projects/<PROJECT>/runs/<run-id> (Q3, Q14 and Still stuck)'
   15_example_ict.md:
-    code_ref: "c62f25b"
+    code_ref: "b8a4dbe"
     updated: 2026-12-19
     basis: audited
     history:
@@ -193,8 +205,11 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: rebuilt the walkthrough on the shipped 96624 release - real identity and file names, node 02 summary counts, 82 / 20 / 24 station rows with the two unallocated power nets noted, the current node-05 columns and buttons, the row editor fields, 4 / 4 required nodes for an ICT-only plan, RELEASED rev-1.0.0 and a File name from the released file; all five screenshots retaken and a node-07 shot added'
+      - date: 2026-12-19
+        code_ref: "b8a4dbe"
+        summary: 'M262: node 05 reopens a saved release sequence unchanged instead of regenerating it; the clock row editor labels kHz rows Expected/Min/Max (kHz) with three decimals, while legacy unit: Hz rows keep (Hz) labels'
   16_example_fct.md:
-    code_ref: "c62f25b"
+    code_ref: "c107f3d"
     updated: 2026-12-19
     basis: audited
     history:
@@ -204,6 +219,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: rewrote around the shipped FRDM-IMX93 rev-1.0.0 release - exact file name and 96411 identity, 43 all-enabled rows with the shipped category and type counts, current node-06 columns and editor, 4 / 4 required nodes, the three-entry deploy list with the connect_wifi.sh gap, the 26-row FAT block, the current Run-gate chain, and the pre-M254 bench shots archived as history'
+      - date: 2026-12-19
+        code_ref: "c107f3d"
+        summary: 'M262: the shipped rev-1.0.0 FCT example now lists all four serial_deploy_files (connect_wifi.sh included) and uses YOUR_AP_SSID / YOUR_AP_PASSWORD placeholders instead of authoring-bench credentials; the deploy table and warning were updated accordingly'
   17_tips_and_troubleshooting.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
@@ -216,7 +234,7 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: re-verified all sixteen tips - corrected the station folders (projects root, replaced config dir, logs outside work), the MTK-sheet fingerprint rules, the 10-page / 900-line console appendix and its console.log dump, the fat.log source wording, the Shopfloor busy state, the upload retry moments, the three-second Exit wait, the Statistics path, the Virtual-mode scope, the row comment entry and the Not test vocabulary'
   18_windows_deployment.md:
-    code_ref: "c62f25b"
+    code_ref: "26660cb"
     updated: 2026-12-19
     basis: audited
     history:
@@ -226,8 +244,11 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: audited against build_windows.ps1, the Windows spec, app_paths and the version sources - the iron-rule gate and post-build checks, iperf3 and examples bundled by the spec, the fixed dist stamp with the manual restamp after OutDir, the projects report root and the replaced config (station file included), the current smoke plan and Virtual PASS counts, the grey / yellow / green Equipment states, Connect and Test Connection, and the current examples folders'
+      - date: 2026-12-19
+        code_ref: "26660cb"
+        summary: 'M262: the spec writes _build_version.txt into PyInstaller DISTPATH so -OutDir builds are stamped automatically; removed the manual restamp step'
   19_sharepoint_and_bitbucket.md:
-    code_ref: "c62f25b"
+    code_ref: "d3231c6"
     updated: 2026-12-19
     basis: audited
     history:
@@ -237,8 +258,11 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: audited against the current dialog and uploader - the two-level status / Advanced UI, the project local_folder source, the station sharepoint section and Save to station config, the browser-session import fallback, the current 401/403 wording, the 30 s driver and outbox retry, the sanitised destination, the archived sign-in placeholder, and current example counts in the end-of-day record'
+      - date: 2026-12-19
+        code_ref: "d3231c6"
+        summary: 'M262: SharePoint session state now persists under work\sharepoint_state\ (outside _internal), surviving a package upgrade'
   ref/20_standard_operations.md:
-    code_ref: "c62f25b"
+    code_ref: "b8a4dbe"
     updated: 2026-12-19
     basis: audited
     history:
@@ -248,8 +272,11 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: audited every procedure against the current UI - login has no fixture switch, node 04 uses Check availability / Refresh from Station (no no-reply row text), OP-05 rewritten to the v2 ICT table (no Import Nets / Clear Sequence, Not tested = IGNORE, frame rows undeletable, block-local moves), OP-06 rewritten to the six-column FCT table and its editors, OP-07 Target file -> Release file and the real Writing / Loading messages, OP-09 serial parameters live under Equipment > Host PC, OP-12 Save as...'
+      - date: 2026-12-19
+        code_ref: "b8a4dbe"
+        summary: 'M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz)'
   ref/21_ict_step_types.md:
-    code_ref: "c62f25b"
+    code_ref: "b8a4dbe"
     updated: 2026-12-19
     basis: audited
     history:
@@ -259,6 +286,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: rewritten to the current v2 vocabulary - three test kinds (R-GND / Power Voltage / Clock Hz) with their row-editor fields and defaults, the six operation sub-types, the four neutral kinds, the six blocks and their order rules, and the DONE / PASS / FAIL / ERROR verdicts with Ignore at run time'
+      - date: 2026-12-19
+        code_ref: "b8a4dbe"
+        summary: 'M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz)'
   ref/22_fct_operation.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
@@ -381,7 +411,7 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against station_resource.py and station_panel.py - the scrollable layout, one row per parsed net (82 in the example, not an 80-row cap), the real channel spellings and example values, the relay-or-prompts rule and the full validate() message set including power-input ways and clock resource fit'
   steps/05_build_ict_sequence.md:
-    code_ref: "c62f25b"
+    code_ref: "b8a4dbe"
     updated: 2026-12-19
     basis: audited
     history:
@@ -391,6 +421,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: rewrote to the current v2 panel - no Import Nets or Clear Sequence, the real block names and columns (# / Step / Type / Net / TP / Limits / Instrument / Timeout / Not tested), inline timeout and skip, block-local moves, frame rows that cannot be deleted, generated prompt rows, the full validate_sequence message set, and the kHz note for the clock editor'
+      - date: 2026-12-19
+        code_ref: "b8a4dbe"
+        summary: 'M262: node 05 reopens the saved release sequence unchanged; the clock editor labels kHz with three decimals and keeps legacy Hz rows in Hz'
   steps/06_build_fct_sequence.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
@@ -843,3 +876,44 @@ changelog:
     chapters:
       - "01_overview.md"
     summary: "Four-tab Test Work Flow (ICT/DAQ/FCT/Console), new Product Information fields, Test Case Viewer and serial gate"
+  - hash: "b8a4dbe"
+    date: 2026-12-19
+    milestone: "M262"
+    chapters:
+      - "15_example_ict.md"
+      - "steps/05_build_ict_sequence.md"
+      - "ref/20_standard_operations.md"
+      - "ref/21_ict_step_types.md"
+    summary: "Node 05 keeps saved release sequences on reopen; clock editor uses kHz labels and three-decimal precision for kHz rows"
+  - hash: "c107f3d"
+    date: 2026-12-19
+    milestone: "M262"
+    chapters:
+      - "16_example_fct.md"
+    summary: "FCT example rev-1.0.0: placeholder AP credentials and complete four-file deploy list including connect_wifi.sh"
+  - hash: "26660cb"
+    date: 2026-12-19
+    milestone: "M262"
+    chapters:
+      - "18_windows_deployment.md"
+    summary: "Windows build spec writes the build stamp into PyInstaller DISTPATH so -OutDir is stamped automatically"
+  - hash: "d3231c6"
+    date: 2026-12-19
+    milestone: "M262"
+    chapters:
+      - "19_sharepoint_and_bitbucket.md"
+    summary: "SharePoint session state moved to work\\sharepoint_state outside _internal"
+  - hash: "c857cc2"
+    date: 2026-12-19
+    milestone: "M262"
+    chapters:
+      - "12_audit_security.md"
+    summary: "Removed dead toggle_stages permission key (12 keys remain)"
+  - hash: "26cdc1e"
+    date: 2026-12-19
+    milestone: "M262"
+    chapters:
+      - "03_menus.md"
+      - "06_instruments.md"
+      - "11_reports_logs.md"
+    summary: "Aligned Equipment tooltip / 1-wire wording and Statistics History (saved runs) labels with actual behavior"

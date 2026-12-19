@@ -29,8 +29,9 @@ measurement blocks stay empty until node 04 has power / clock rows to seed.
 2. Double-click a row to edit its per-type fields:
    - `R-GND`: `Min (ohm)` / `Max (ohm)`;
    - `Power Voltage`: `Expected (V)` / `Min (V)` / `Max (V)`;
-   - `Clock Hz`: `Expected (Hz)` / `ppm` / `Min (Hz)` / `Max (Hz)` as the
-     current editor labels them (the released YAML uses `unit: kHz`);
+   - `Clock Hz`: `Expected (kHz)` / `ppm` / `Min (kHz)` / `Max (kHz)` as
+     the current editor labels them for a kHz row (the released YAML uses
+     `unit: kHz`); a legacy row carrying `unit: Hz` shows `(Hz)` instead;
    - `DAQ AI Start` / `DAQ AI End`: `rate_hz` / `arm_lead_ms` and
      `window_ms`.
 3. Edit `Timeout` inline; leave it blank to wait indefinitely.
@@ -92,9 +93,10 @@ control rows, not created here.
   ±50 ppm. A manual limit is kept as entered - there is no `Review` flag.
 - A row may have a lower limit only, an upper limit only, or neither. With
   neither side set, a successful reading is PASS.
-- Clock values are stored in **kHz** by the builder (`_ENGINE_UNITS`); the
-  row editor currently labels its clock fields in Hz, and the shipped 1.0.0
-  example predates the kHz switch (`unit: Hz`). Rebuild a plan to get kHz.
+- Clock values are stored in **kHz** by the builder (`_ENGINE_UNITS`) and
+  edited in kHz with three decimals. A legacy row that still stores
+  `unit: Hz` keeps its numbers and shows `(Hz)` in the editor; rebuild a
+  plan to get kHz.
 
 ### Example
 

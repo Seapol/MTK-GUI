@@ -140,9 +140,11 @@ The table columns are `#`, `Step`, `Type`, `Net / TP`, `Limits`, `Instrument`,
 
 - `R-GND`: `Min (ohm)` and `Max (ohm)`.
 - `Power Voltage`: `Expected (V)`, `Min (V)` and `Max (V)`.
-- `Clock Hz`: `Expected (Hz)`, `ppm`, `Min (Hz)` and `Max (Hz)` as the current
-  editor labels them. The shipped 1.0.0 example predates the kHz builder and
-  still carries `unit: Hz`; a rebuilt plan writes `unit: kHz`.
+- `Clock Hz`: the editor labels follow the row's unit: `Expected (kHz)`,
+  `ppm`, `Min (kHz)` and `Max (kHz)` for current rows. The shipped 1.0.0
+  example predates the kHz builder and still carries `unit: Hz` (the table
+  above shows those three rows as `5000` Hz), so their editor labels read
+  `(Hz)` until the plan is rebuilt.
 - `DAQ AI Start` / `DAQ AI End`: `rate_hz` / `arm_lead_ms` and `window_ms`.
 - A delay row: `wait_ms`.
 

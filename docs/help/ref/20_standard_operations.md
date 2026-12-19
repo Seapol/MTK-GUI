@@ -135,7 +135,8 @@ once, then adjust limits, nominal, timeout, order and Not test as needed.
 
 Node 05 rows: `Timeout` and `Not tested` are edited inline; per-type
 limits are edited in the row editor (`Min / Max (ohm)`, `Expected / Min /
-Max (V)`, `Expected (Hz) / ppm / Min / Max (Hz)`). The test point and
+Max (V)`, `Expected (kHz) / ppm / Min / Max (kHz)`; a legacy clock row that
+stores `unit: Hz` shows `(Hz)` instead). The test point and
 instrument channel are read-only from node 04. Frame rows (`Init
 Instruments`, the power-on / power-off, `Reset Instruments`) cannot be
 deleted, and moves are block-local.
