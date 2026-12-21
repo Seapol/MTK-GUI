@@ -56,7 +56,7 @@ chapters:
         code_ref: "26cdc1e"
         summary: 'M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json)'
   04_test_workflow.md:
-    code_ref: "16bdfc7"
+    code_ref: "40925e6"
     updated: 2026-12-21
     basis: audited
     history:
@@ -78,6 +78,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "16bdfc7"
         summary: 'M269: long fixed light-blue ICT/FCT tabs with a running sweep highlight, left-aligned fixed-width Open DAQ Power Rails / Open Console buttons, and Go to Console now opens the FCT Console popup on the missing channel; 02 screenshot retaken in commit 38b791e'
+      - date: 2026-12-21
+        code_ref: "40925e6"
+        summary: 'M270: DAQ AI Start and DAQ AI End are unjudged operations reported as Done on completion and Error when they cannot run, in both Real and Virtual mode and never folded to Virtual PASS or IGNORE; 02 screenshot retaken in commit 86d8c22'
   05_equipment.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -160,7 +163,7 @@ chapters:
         code_ref: "0f1ca74"
         summary: 'M267: Console chapter locates the pane in the Console popup opened from the FCT tab'
   11_reports_logs.md:
-    code_ref: "0f1ca74"
+    code_ref: "40925e6"
     updated: 2026-12-21
     basis: audited
     history:
@@ -179,6 +182,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "0f1ca74"
         summary: 'M267: report ink/verdict vocabulary drops WARN (FAT advisory rows report IGNORE) and Virtual uses upper-case IGNORE'
+      - date: 2026-12-21
+        code_ref: "40925e6"
+        summary: 'M270: DAQ AI Start / End operation rows report plain Done / Error in both modes, outside the Virtual PASS / FAIL / IGNORE vocabulary'
   12_audit_security.md:
     code_ref: "c857cc2"
     updated: 2026-12-19
@@ -279,7 +285,7 @@ chapters:
         code_ref: "0f1ca74"
         summary: 'M267: disabled rows report upper-case IGNORE'
   18_windows_deployment.md:
-    code_ref: "0f1ca74"
+    code_ref: "40925e6"
     updated: 2026-12-21
     basis: audited
     history:
@@ -295,6 +301,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "0f1ca74"
         summary: 'M267: smoke expectation uses Virtual IGNORE for disabled rows and DAQ capture'
+      - date: 2026-12-21
+        code_ref: "40925e6"
+        summary: 'M270: smoke expectation keeps Virtual IGNORE for disabled Power Voltage rows and expects Done for DAQ AI Start / End'
   19_sharepoint_and_bitbucket.md:
     code_ref: "d3231c6"
     updated: 2026-12-19
@@ -526,7 +535,7 @@ images:
         code_ref: "c59feb4"
         summary: 'M260: login dialog retaken on first start (Cancel button hidden, Station ID STN-DEMO-01, User Admin, Ocean theme)'
   02_test_workflow.png:
-    code_ref: "38b791e"
+    code_ref: "86d8c22"
     captured: 2026-12-21
     history:
       - date: 2026-12-15
@@ -541,6 +550,9 @@ images:
       - date: 2026-12-21
         code_ref: "38b791e"
         summary: 'M269: retaken on the Windows bench with the ICT 96624 example after a Virtual demo run - long fixed light-blue ICT | FCT tabs (54 x 220 px) and the left-aligned fixed-width Open DAQ Power Rails button'
+      - date: 2026-12-21
+        code_ref: "86d8c22"
+        summary: 'M270: retaken offscreen with the ICT 96624 example after a Virtual demo run - DAQ AI Start / End report Done; long fixed light-blue ICT | FCT tabs and left-aligned Open DAQ Power Rails button preserved'
   03_equipment.png:
     code_ref: "c59feb4"
     captured: 2026-12-18
