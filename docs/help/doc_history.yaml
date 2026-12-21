@@ -8,7 +8,7 @@ code_paths:
   - mtkgui
 chapters:
   01_overview.md:
-    code_ref: "0f1ca74"
+    code_ref: "c858316"
     updated: 2026-12-21
     basis: audited
     history:
@@ -21,8 +21,11 @@ chapters:
       - date: 2026-12-21
         code_ref: "0f1ca74"
         summary: 'M267: Test Work Flow shows only ICT and FCT tabs; DAQ popup opens from ICT and Console popup opens from FCT; Result uses upper-case IGNORE and never WARN'
+      - date: 2026-12-21
+        code_ref: "c858316"
+        summary: 'M271: the three workspace tabs Test Work Flow, Equipment and Yaml Build use the stage-tab light-blue palette and a fixed 220 x 40 px width'
   02_getting_started.md:
-    code_ref: "16bdfc7"
+    code_ref: "c858316"
     updated: 2026-12-21
     basis: audited
     history:
@@ -38,6 +41,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "16bdfc7"
         summary: 'M269: Getting Started describes the long light-blue stage tabs with a moving running light band and the fixed-width Open DAQ Power Rails / Open Console buttons'
+      - date: 2026-12-21
+        code_ref: "c858316"
+        summary: 'M271: Getting Started notes the three top workspace tabs share the light-blue palette and fixed 220 px width'
   03_menus.md:
     code_ref: "26cdc1e"
     updated: 2026-12-19
@@ -56,7 +62,7 @@ chapters:
         code_ref: "26cdc1e"
         summary: 'M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json)'
   04_test_workflow.md:
-    code_ref: "40925e6"
+    code_ref: "c858316"
     updated: 2026-12-21
     basis: audited
     history:
@@ -81,6 +87,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "40925e6"
         summary: 'M270: DAQ AI Start and DAQ AI End are unjudged operations reported as Done on completion and Error when they cannot run, in both Real and Virtual mode and never folded to Virtual PASS or IGNORE; 02 screenshot retaken in commit 86d8c22'
+      - date: 2026-12-21
+        code_ref: "c858316"
+        summary: 'M271: page layout describes the fixed 220 x 40 px light-blue workspace tabs with accent top border and blue selected label'
   05_equipment.md:
     code_ref: "c62f25b"
     updated: 2026-12-18

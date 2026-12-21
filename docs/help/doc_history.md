@@ -6,10 +6,10 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 
 | Chapter | Code baseline | Baseline date | Updated | Basis |
 |---|---|---|---|---|
-| 01_overview.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
-| 02_getting_started.md | 16bdfc7 | 2026-12-21 | 2026-12-21 | audited |
+| 01_overview.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
+| 02_getting_started.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
 | 03_menus.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
-| 04_test_workflow.md | 40925e6 | 2026-12-21 | 2026-12-21 | audited |
+| 04_test_workflow.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
 | 05_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 06_instruments.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
 | 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
@@ -96,10 +96,12 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 01_overview.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 01_overview.md | 2026-12-18 | c59feb4 | refresh chapter 01 to the M251-M258 UI: read-only Overall Flow EN, four-tab Test Work Flow, status bar without instrument LEDs, page Help entries, Fixture type on Equipment; four screenshots retaken |
 | 01_overview.md | 2026-12-21 | 0f1ca74 | M267: Test Work Flow shows only ICT and FCT tabs; DAQ popup opens from ICT and Console popup opens from FCT; Result uses upper-case IGNORE and never WARN |
+| 01_overview.md | 2026-12-21 | c858316 | M271: the three workspace tabs Test Work Flow, Equipment and Yaml Build use the stage-tab light-blue palette and a fixed 220 x 40 px width |
 | 02_getting_started.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 02_getting_started.md | 2026-12-18 | c59feb4 | M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken |
 | 02_getting_started.md | 2026-12-21 | 0f1ca74 | M267: Getting Started describes two stage tabs (ICT/FCT) and the DAQ / Console popup buttons |
 | 02_getting_started.md | 2026-12-21 | 16bdfc7 | M269: Getting Started describes the long light-blue stage tabs with a moving running light band and the fixed-width Open DAQ Power Rails / Open Console buttons |
+| 02_getting_started.md | 2026-12-21 | c858316 | M271: Getting Started notes the three top workspace tabs share the light-blue palette and fixed 220 px width |
 | 03_menus.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 03_menus.md | 2026-12-18 | c62f25b | M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity |
 | 03_menus.md | 2026-12-18 | c62f25b | M261 fix: permission quick map now matches the real gate - an Operator sees Close Yaml and the Excel submenu title still enabled, Close Yaml answers with a Permission dialog and all four Excel entries are greyed out; the Excel paragraph states that the submenu title always opens |
@@ -111,6 +113,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 04_test_workflow.md | 2026-12-21 | 522bc29 | M268: retake 02_test_workflow.png on the Windows bench against the M267 two-tab layout (ICT \| FCT, DAQ button in ICT); replace the outdated screenshot note and refer to the Console popup instead of a Console tab |
 | 04_test_workflow.md | 2026-12-21 | 16bdfc7 | M269: long fixed light-blue ICT/FCT tabs with a running sweep highlight, left-aligned fixed-width Open DAQ Power Rails / Open Console buttons, and Go to Console now opens the FCT Console popup on the missing channel; 02 screenshot retaken in commit 38b791e |
 | 04_test_workflow.md | 2026-12-21 | 40925e6 | M270: DAQ AI Start and DAQ AI End are unjudged operations reported as Done on completion and Error when they cannot run, in both Real and Virtual mode and never folded to Virtual PASS or IGNORE; 02 screenshot retaken in commit 86d8c22 |
+| 04_test_workflow.md | 2026-12-21 | c858316 | M271: page layout describes the fixed 220 x 40 px light-blue workspace tabs with accent top border and blue selected label |
 | 05_equipment.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 05_equipment.md | 2026-12-18 | c62f25b | M261: audited against equipment_page.py - the diagram is read-only and only the left-column Config buttons edit; removed the status-bar Instruments LED row (state lives on the page: window LED plus left-column row LEDs and Refresh / Self-Test All); Parameter Configuration now lists only the three reachable instruments; zoom range 50-300 % with Fit / Reset 100% and auto-fit; Console Configuration framing plus SSH only; Router Wi-Fi AP is a profile manager and RJ45 keeps the route check; read-only blocks described as Hardware Info windows; Real-mode Connect wording and the Manual Fixture notice; screenshot inspected and kept (already current) |
 | 06_instruments.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
