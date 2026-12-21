@@ -521,12 +521,13 @@ def _fat_summary_outcome(text: str, ctx=None, step=None) -> FctOutcome:
 def _regex_capture(channel, step: FctStep, ctx: FctContext) -> FctOutcome:
     """Console / host capture stage (M201 Node 06 semantics).
 
-    * ``expect_fail`` wins immediately when it appears.
-    * A single ``expect_pass`` with no ``expect_fail`` returns PASS on
-      the first hit.
-    * When BOTH are configured, a PASS hit is held until the capture
-      timeout expires; a later fail turns the row into FAIL.  At the
-      timeout the held PASS is returned.
+    * ``expect_fail`` wins immediately when it appears, including in
+      the same output batch as a pass hit.
+    * A hit in ``expect_pass`` returns PASS immediately, whether or not
+      an ``expect_fail`` list is also configured.  Set
+      ``params.hold_pass_until_timeout = True`` to keep watching for a
+      later fail until the capture timeout (an opt-in observation
+      window); an absent fail then returns the held PASS.
     * A fail-only capture returns PASS at the timeout when the unwanted
       message never appeared (no End Line is required any more).
     * An empty capture timeout (0 / blank) means wait forever; the
@@ -579,6 +580,7 @@ def _regex_capture(channel, step: FctStep, ctx: FctContext) -> FctOutcome:
     last_data = time.monotonic()
     marker = _activity_marker(channel)
     held_pass: str | None = None
+    hold_pass = bool(p.get("hold_pass_until_timeout", False))
 
     def _hit(patterns: list, is_re: bool, text: str) -> str | None:
         for pattern in patterns:
@@ -620,14 +622,14 @@ def _regex_capture(channel, step: FctStep, ctx: FctContext) -> FctOutcome:
             # never "End Line reached without ...".
             hit = _hit(pass_list, pass_is_re, text)
             if hit and not held_pass:
-                held_pass = hit
                 if p.get("parse_summary"):
                     return _fat_summary_outcome(text, ctx, step)
-                if not fail_list:
+                if not fail_list or not hold_pass:
                     return FctOutcome(VERDICT_PASS,
                                       f"matched '{hit}'",
                                       list(collected))
-                # Both expected: keep listening for a later fail.
+                held_pass = hit
+                # Opt-in observation window: keep listening for a later fail.
                 ctx.log(f"{step.name}: PASS '{hit}' held; watching for "
                         "an unwanted message until the capture timeout")
             if end_line and _pattern_hit(end_line, end_is_re, case, text):
@@ -755,6 +757,65 @@ def _judge_text(collected, step) -> str:
     if getattr(step, "command", ""):
         sent.append(step.command)
     return strip_sent_echo("\n".join(collected), sent)
+
+
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_PROMPT_ONLY_RE = re.compile(r"^\S+@\S+[#$]\s*$")
+_FAIL_SUMMARY_LINE_MAX = 240
+
+
+def _failure_log_summary(step: FctStep, outcome: FctOutcome) -> str:
+    """One compact Event Log line for a FAIL with captured output.
+
+    A matched fail keyword contributes the full matched line (so the
+    reason text, e.g. ``WIFI_CONNECT_FAIL (profile 'router' is not
+    configured yet)``, is visible without opening the DUT report).  A
+    timeout / watchdog failure contributes the last three meaningful
+    output lines instead.  Returns an empty string when there is no
+    output to summarise.
+    """
+    if str((step.params or {}).get("fct_host_cmd") or "") != "":
+        return ""            # host CLI path already logs its output tail
+    if step.category == CATEGORY_CONSOLE and step.type == "cli":
+        return ""            # same host CLI path under the Console.cli role
+    raw = [str(line) for line in (outcome.lines or []) if str(line)]
+    if not raw:
+        return ""
+    from .fct_test_runner import _pattern_hit, normalize_console_text
+    if step.category == CATEGORY_CONSOLE and str(
+            (step.params or {}).get("send") or "").strip():
+        text = _judge_text(raw, step)
+    else:
+        text = "\n".join(raw)
+    lines: list = []
+    for item in normalize_console_text(text).splitlines():
+        line = _ANSI_ESCAPE_RE.sub("", item)
+        line = "".join(" " if ord(ch) < 32 and ch != "\t" else ch
+                       for ch in line)
+        line = re.sub(r"\s+", " ", line).strip()
+        if not line or _PROMPT_ONLY_RE.match(line):
+            continue
+        if len(line) > _FAIL_SUMMARY_LINE_MAX:
+            line = line[:_FAIL_SUMMARY_LINE_MAX - 3] + "..."
+        if not lines or lines[-1] != line:
+            lines.append(line)
+    if not lines:
+        return ""
+    p = dict(step.params or {})
+    fail_list = [str(k) for k in (step.expect_fail or []) if str(k)]
+    fail_re = str(p.get("expect_fail_re", "") or "")
+    if not fail_list and fail_re:
+        fail_list = [fail_re]
+    is_re = bool(p.get("expect_fail_is_regex", False))
+    case = bool(p.get("case_sensitive", True))
+    matched: list = []
+    for line in lines:
+        if any(_pattern_hit(pat, is_re, case, line) for pat in fail_list):
+            if line not in matched:
+                matched.append(line)
+    if matched:
+        return "FAIL log | " + " | ".join(matched[-2:])
+    return "output tail | " + " | ".join(lines[-3:])
 
 
 def _mark_channel(channel) -> None:
@@ -1405,6 +1466,10 @@ def execute_fct_step(step: FctStep, ctx: FctContext) -> FctOutcome:
                     "(no verdict)",
                     list(getattr(outcome, "lines", []) or []))
         ctx.log(f"{step.name}: verdict {outcome.verdict} ({outcome.reason})")
+        if outcome.verdict == VERDICT_FAIL:
+            summary = _failure_log_summary(step, outcome)
+            if summary:
+                ctx.log(f"{step.name}: {summary}")
         return outcome
     finally:
         _span_end(_label)

@@ -107,17 +107,22 @@ stages, in order. Each stage has its own enable flag and timeout.
    Stop to end it.
 2. **Send** — send the text to the console. A send timeout is a FAIL.
 3. **Capture** — judge the console output:
-   - `Expect fail` wins immediately. Once it appears, the row is FAIL
-     and the runner does not wait for `Expect pass`.
-   - `Expect pass` alone returns PASS on the first hit.
+   - `Expect fail` wins immediately, including when it appears in the
+     same output batch as an `Expect pass` hit.
+   - `Expect pass` returns PASS on the first hit, whether or not
+     `Expect fail` is also configured. A row that must keep watching
+     for a later unwanted message can opt in with
+     `params.hold_pass_until_timeout: true`; at the capture timeout the
+     held PASS is returned if no fail appeared.
    - `Expect fail` alone returns PASS when the timeout expires and the
      unwanted message never appeared.
-   - Both configured: after a Pass hit the row keeps watching until the
-     capture timeout; a later Fail turns the row into FAIL. At the
-     timeout the held PASS is returned.
    - Neither configured: the row is a setup row (`DONE`), not a test.
    - Capture enabled with no `Expect pass` / `Expect fail` is refused
      by `Lock & Next`; disable Capture for a setup row instead.
+   - When a capture row fails, Event Log also prints one compact FAIL
+     summary line: the full matched fail line for an unwanted message,
+     or the last output lines for a timeout. The DUT report still
+     keeps the complete log.
 `Expect pass` / `Expect fail` accept one keyword per line or a
 comma-separated list. Capture needs at least one of the two before the
 node can lock; Capture-disabled rows remain structure steps. `Regex keywords` applies the same mode to both

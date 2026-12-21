@@ -1125,27 +1125,88 @@ def test_fct_console_expected_no_timeout_without_endline_passes():
     assert "no unwanted message" in out.reason
 
 
-def test_capture_both_holds_pass_until_timeout():
-    """Pass + Fail: a Pass hit is held until the capture timeout; an
-    absent Fail then returns the held PASS."""
+def test_capture_both_pass_returns_on_first_hit():
+    """Pass + Fail: a Pass hit returns PASS immediately, without waiting
+    for the capture timeout (e.g. Load RF drivers / Wi-Fi connect)."""
     import time
 
     ctx, _ = make_virtual_context({"ser1": ["READY"]})
     step = _console_step(expect_pass_re="READY", expect_fail_re="ERROR",
-                         capture_is_expected=True, capture_timeout=0.4)
+                         capture_is_expected=True, capture_timeout=5.0)
+    started = time.monotonic()
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_PASS
+    assert "matched 'READY'" in out.reason
+    assert time.monotonic() - started < 1.0
+
+
+def test_capture_hold_pass_until_timeout_is_opt_in():
+    """Pass + Fail + hold_pass_until_timeout: keep the historic watch
+    window until the capture timeout when a row explicitly asks for it."""
+    import time
+
+    ctx, _ = make_virtual_context({"ser1": ["READY"]})
+    step = _console_step(expect_pass_re="READY", expect_fail_re="ERROR",
+                         capture_is_expected=True, capture_timeout=0.4,
+                         hold_pass_until_timeout=True)
     started = time.monotonic()
     out = execute_fct_step(step, ctx)
     assert out.verdict == VERDICT_PASS
     assert time.monotonic() - started >= 0.3
 
 
-def test_capture_both_late_fail_turns_pass_into_fail():
+def test_capture_both_same_batch_fail_still_wins():
+    """A fail keyword in the same captured batch wins over a pass hit."""
     ctx, _ = make_virtual_context({"ser1": ["READY", "ERROR boom"]})
     step = _console_step(expect_pass_re="READY", expect_fail_re="ERROR",
                          capture_is_expected=True, capture_timeout=0.4)
     out = execute_fct_step(step, ctx)
     assert out.verdict == VERDICT_FAIL
     assert "ERROR" in out.reason
+
+
+def test_failure_event_log_summary_shows_full_matched_line():
+    """Event Log shows the full fail line (not just the keyword) so the
+    operator does not need the DUT report for the reason."""
+    logs: list = []
+    ctx, _ = make_virtual_context({"ser1": [
+        "sh /root/fct_assets/scripts/connect_wifi.sh router",
+        "WIFI_CONNECT_FAIL (profile 'router' is not configured yet)",
+    ]})
+    ctx.log_sink = logs.append
+    step = _console_step(
+        expect_pass_re="WIFI_CONNECTED_OK",
+        expect_fail_re="WIFI_CONNECT_FAIL",
+        capture_is_expected=True, capture_timeout=1.0,
+        send="sh /root/fct_assets/scripts/connect_wifi.sh router")
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_FAIL
+    summary = [line for line in logs if "FAIL log |" in line]
+    assert summary == [
+        "[STATION-A] [op] m: FAIL log | WIFI_CONNECT_FAIL (profile "
+        "'router' is not configured yet)"]
+
+
+def test_failure_event_log_summary_shows_output_tail_on_timeout():
+    """Timeout FAIL summarises the last few captured output lines."""
+    logs: list = []
+    ctx, _ = make_virtual_context({"ser1": [
+        "Loading Wi-Fi...",
+        "Wi-Fi mlan0 ready",
+        "Loading Bluetooth...",
+        "BT_AUDIO_READY",
+    ]})
+    ctx.log_sink = logs.append
+    step = _console_step(
+        expect_pass_re="RF drivers loaded OK",
+        expect_fail_re="No such file or directory",
+        capture_is_expected=True, capture_timeout=0.2)
+    out = execute_fct_step(step, ctx)
+    assert out.verdict == VERDICT_FAIL
+    summary = [line for line in logs if "output tail |" in line]
+    assert summary == [
+        "[STATION-A] [op] m: output tail | Wi-Fi mlan0 ready | "
+        "Loading Bluetooth... | BT_AUDIO_READY"]
 
 
 def test_deploy_local_resolves_next_to_loaded_plan(tmp_path):
