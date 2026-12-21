@@ -628,7 +628,7 @@ class TestRunner(QObject):
         env.cap_start = -(lead_ms / 1000.0)
         env.cap_end = (window_ms - lead_ms) / 1000.0
         self._rails_armed = True
-        self._put("ict", r, StepStatus.PASS)
+        self._put("ict", r, StepStatus.DONE)
         env._log(f"ICT {name}: rails capture armed ({rate} Hz, "
                  f"{window_ms:g} ms window) -> Done")
 
@@ -636,8 +636,9 @@ class TestRunner(QObject):
         """v2-9b: close the rails capture and RECORD it.
 
         This is not a test: the CSV / AI review / plot are information
-        for the design engineer, so the row reports ``Recorded`` and the
-        rollup never counts it."""
+        for the design engineer, so a completed start/end operation
+        reports Done (and an unarmed/failed acquisition reports Error);
+        the rollup never counts either as PASS/FAIL."""
         env = self.env
         name = env.ict_steps[r][1]
         if not self._rails_armed:
@@ -716,14 +717,14 @@ class TestRunner(QObject):
         n = len(env.rails)
         # the Measured cell shows the capture summary (was blank)
         measured_text = f"{n} rails{tag}"
-        self._put("ict", r, "Recorded", measured_text)
+        self._put("ict", r, StepStatus.DONE, measured_text)
         if anomaly:
             env._log(f"ICT {name}: {n} rails captured{tag}, {saved}; "
                      f"AI review flags '{anomaly}' (abnormal waveform) "
-                     f"-> Recorded")
+                     f"-> Done")
         else:
             env._log(f"ICT {name}: {n} rails captured{tag}, {saved} "
-                     f"-> Recorded")
+                     f"-> Done")
 
     # ------------------------------------------------------ FCT staging
     def _exec_fct_row(self, r: int, interactive: bool = True) -> None:

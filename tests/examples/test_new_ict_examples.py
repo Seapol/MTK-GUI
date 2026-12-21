@@ -175,8 +175,14 @@ def test_example_loads_and_runs_virtual_clean(key, monkeypatch):
         assert words.get("Virtual FAIL", 0) == 0, words
         assert words.get("Virtual Error", 0) == 0, words
         assert words.get("Virtual PASS", 0) > 0, words
+        daq_done = sum(
+            1 for i, step in enumerate(page.ict_steps)
+            if step[1] in ("DAQ AI Start", "DAQ AI End")
+            and page.ict_enables[i])
+        assert daq_done >= 2, page.ict_steps
+        assert words.get("Done", 0) == daq_done, words
         assert words.get("Virtual PASS", 0) + words.get(
-            "Virtual IGNORE", 0) == spec["rows"]
+            "Virtual IGNORE", 0) + words.get("Done", 0) == spec["rows"]
         assert page.result_label.text() == "Virtual PASS"
     finally:
         window.close()

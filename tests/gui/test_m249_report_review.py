@@ -10,10 +10,12 @@
    FAT transcript, ``WARN`` amber, ``DONE`` dark grey, ``IGNORE`` light
    grey, and none of those four is bold.
 3. **Virtual three values** - a Virtual ICT run reports only
-   ``Virtual PASS`` / ``Virtual FAIL`` / ``Ignore``.  A virtual reading
-   without limits is a PASS, a completed operation row is a PASS and the
-   rails capture is an IGNORE; there is no ``Virtual TBD`` and no
-   ``Virtual Done``.  Real mode keeps the richer vocabulary.
+   ``Virtual PASS`` / ``Virtual FAIL`` / ``Ignore`` for judged rows.  A
+   virtual reading without limits is a PASS and a completed operation
+   row is a PASS; the DAQ AI Start / End rows are plain unjudged
+   operations and show Done / Error in both modes; there is no
+   ``Virtual TBD`` and no ``Virtual Done``.  Real mode keeps the richer
+   vocabulary.
 """
 from __future__ import annotations
 
@@ -217,8 +219,10 @@ def test_real_ict_keeps_done_tbd_recorded():
     assert display_text(StepStatus.PASS, "op") == "Done"
 
 
-def test_virtual_run_never_shows_a_fourth_word(tmp_path, monkeypatch):
-    """End to end: the Virtual ICT cells speak PASS / FAIL / Ignore only."""
+def test_virtual_run_daq_ops_are_done_and_other_cells_stay_virtual(
+        tmp_path, monkeypatch):
+    """M270: DAQ AI Start / End report Done in Virtual mode; every other
+    ICT row keeps the Virtual PASS / FAIL / IGNORE vocabulary."""
     import os
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -227,15 +231,11 @@ def test_virtual_run_never_shows_a_fourth_word(tmp_path, monkeypatch):
     monkeypatch.setenv("MTK_SMOKE_NO_REPORT", "1")
     from PySide6.QtWidgets import QApplication
 
-    from mtkgui import project_config
     from mtkgui.main_window import MainWindow
 
     app = QApplication.instance() or QApplication([])
     window = MainWindow()
     page = window.workflow_page
-    # a TRACKED plan (projects/ is local station data, absent on the
-    # Windows line machine): op rows + the DAQ rails pair are enough to
-    # produce the Done / Recorded words this test forbids
     plan = ("examples/ict_96624/"
             "S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml")
     # M254h: a release plan loads through the real staged path (it has no
@@ -245,12 +245,26 @@ def test_virtual_run_never_shows_a_fourth_word(tmp_path, monkeypatch):
         app.processEvents()
     page.set_mode("Virtual")
     page.run_demo()
+    daq_rows = {
+        i for i, step in enumerate(page.ict_steps)
+        if step[1] in ("DAQ AI Start", "DAQ AI End")
+    }
+    assert len(daq_rows) == 2, page.ict_steps
     words = set()
     for r in range(page.ict.rowCount()):
         item = page.ict.item(r, 7)
-        if item is not None and item.text():
-            words.add(item.text())
+        text = item.text() if item is not None else ""
+        if r in daq_rows:
+            assert text == "Done", (r, text)
+        elif text:
+            words.add(text)
     assert words <= {"Virtual PASS", "Virtual FAIL", "Virtual IGNORE",
-                     "Virtual Error", ""}, words
+                     "Virtual Error"}, words
     assert "Virtual PASS" in words
+    # a failed DAQ operation is also plain Error in Virtual mode
+    from mtkgui.engine.results import StepStatus
+    row = sorted(daq_rows)[0]
+    page._render_step("ict", row, StepStatus.ERROR,
+                      "Rails capture already armed", None)
+    assert page.ict.item(row, 7).text() == "Error"
     window.close()

@@ -65,8 +65,8 @@ class TestFullPass:
 
     def test_daq_ai_builder_row_triggers_capture(self, env):
         """v2-9b: the rails capture is a Start/End op pair around the
-        power step.  Start arms and reports Done; End closes the window
-        and RECORDS the waveform - it is never a PASS / FAIL."""
+        power step.  Both are unjudged operations: Start arms -> Done,
+        End closes and records the waveform -> Done; never PASS / FAIL."""
         runner = TestRunner(env)
         env.runner = runner
         names = [s[1] for s in env.ict_steps]
@@ -76,7 +76,7 @@ class TestFullPass:
         assert start_idx < end_idx
         runner.run_demo()
         assert env.rows[("ict", start_idx)] == "Done"
-        assert env.rows[("ict", end_idx)] == "Recorded"
+        assert env.rows[("ict", end_idx)] == "Done"
         assert "rails" in env.measured[("ict", end_idx)]
         assert env.rail_samples is not None
 

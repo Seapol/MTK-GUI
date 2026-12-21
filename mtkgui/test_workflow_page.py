@@ -2951,15 +2951,34 @@ class TestWorkFlowPage(QWidget):
         return "", False
 
     @staticmethod
+    def _is_daq_ai_op_row(step) -> bool:
+        """True for the ICT ``DAQ AI Start`` / ``DAQ AI End`` rows.
+
+        They are pure operations (arm / close the rails capture) with no
+        DUT judgement, so their Result cell is Done / Error in both Real
+        and Virtual mode and never joins the Virtual PASS / IGNORE words.
+        """
+        if not step or len(step) < 2 or step[0] != "op":
+            return False
+        if str(step[1] or "") in ("DAQ AI Start", "DAQ AI End"):
+            return True
+        params = step[6] if len(step) > 6 and isinstance(step[6], dict) \
+            else {}
+        return str(params.get("type") or "") in (
+            "daq_ai_start", "daq_ai_end")
+
+    @staticmethod
     def _virtual_ict_text(text):
         """Fold one ICT row status into the Virtual vocabulary.
 
         2026-12-14 user rule: a Virtual ICT report knows only
         ``Virtual PASS`` / ``Virtual FAIL`` / ``IGNORE``.  A completed
         operation row ("Done") and a reading without limits ("TBD") are
-        PASS, and the rails capture ("Recorded") - recorded but never
-        judged - is IGNORE.  Real mode keeps all four words, because a
-        real reading without limits must stay visibly unjudged.
+        PASS, and a rails capture ("Recorded", legacy) - recorded but
+        never judged - is IGNORE.  The DAQ AI Start / End rows bypass
+        this fold and report plain Done / Error (_is_daq_ai_op_row).
+        Real mode keeps all four words, because a real reading without
+        a limit must stay visibly unjudged.
         """
         if text in ("Done", "TBD"):
             return "PASS"
@@ -3064,10 +3083,12 @@ class TestWorkFlowPage(QWidget):
                     item.setText(str(measured))
             text = display_text(status,
                                 "op" if step_kind == "op" else "")
-            if self.virtual_mode:
+            is_daq_op = self._is_daq_ai_op_row(
+                self.ict_steps[row] if row < len(self.ict_steps) else None)
+            if self.virtual_mode and not is_daq_op:
                 text = self._virtual_ict_text(text)
             self._set_status(self.ict, row, 7, text,
-                             virtual=self.virtual_mode)
+                             virtual=self.virtual_mode and not is_daq_op)
         elif kind == "fct":
             step_kind = (self.fct_kinds[row]
                          if row < len(self.fct_kinds) else "")

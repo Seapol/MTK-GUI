@@ -85,13 +85,15 @@ while nothing is saved.
   grey, `IGNORE` light grey - none of the five is bold, because none of them
   is a verdict. The Result column never shows `WARN`: advisory FAT `WARN` rows
   are reported as `IGNORE`.
-- **Virtual mode has exactly three verdicts**: `Virtual PASS`, `Virtual FAIL`,
-  `IGNORE` (upper-case; `Virtual IGNORE` when the virtualised ICT cell is
-  neutral). A virtual reading without limits is a PASS, a completed operation
-  row (Init Instruments, Power On DUT, ...) is a PASS, and a rails capture -
-  recorded but never judged - is `IGNORE`. There is no `Virtual TBD` and no
-  `Virtual Done`. Real mode keeps the richer `Done` / `Recorded` / `TBD`
-  wording, because a real reading without limits must stay visibly unjudged.
+- **Virtual mode uses three verdicts** for judged rows: `Virtual PASS`,
+  `Virtual FAIL`, `IGNORE` (upper-case; `Virtual IGNORE` when the virtualised
+  ICT cell is neutral). A virtual reading without limits is a PASS and a
+  completed operation row (Init Instruments, Power On DUT, ...) is a PASS.
+  The unjudged `DAQ AI Start` / `DAQ AI End` operation rows are the exception:
+  they read plain `Done` / `Error` in both modes, never a Virtual PASS or
+  IGNORE. There is no `Virtual TBD` and no `Virtual Done`. Real mode keeps the
+  richer `Done` / `TBD` wording, because a real reading without limits must
+  stay visibly unjudged.
 
 ## Statistics
 

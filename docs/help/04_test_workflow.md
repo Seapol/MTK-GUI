@@ -246,8 +246,10 @@ Three points about that skeleton:
   (`Wi-Fi: Connect DUT to AP`, `LAN: Setup DUT Ethernet`).
 - The rail capture is a **pair**: `DAQ AI Start` arms the U2355A and returns
   immediately, `Power On DUT` ramps, `DAQ AI End` closes the window and records
-  the waveform (`Result` = `Recorded` in Real mode, folded to `IGNORE` in
-  Virtual). The old single `DAQ AI` row is gone.
+  the waveform. Both rows are unjudged operations: `Result` reads `Done` when
+  the operation completes and `Error` when it cannot run (for example a capture
+  that was never armed or an acquisition failure), in both Real and Virtual
+  mode; they never report `PASS` / `FAIL`. The old single `DAQ AI` row is gone.
 - Row thresholds live in `threshold_min` / `threshold_max` and may both be
   `—`.
 
@@ -395,7 +397,8 @@ instrument measurements** only:
 
 - ICT results read `Virtual PASS` (yellow-green) / `Virtual FAIL`
   (orange-red); FCT always runs on real hardware and keeps plain `PASS` /
-  `FAIL`.
+  `FAIL`. The `DAQ AI Start` / `DAQ AI End` operation rows are unjudged and
+  read plain `Done` / `Error` in both modes.
 - The Overall verdict carries the Virtual prefix only when virtualised ICT
   results contributed - a pure-FCT run reports plain `PASS` / `FAIL`.
 - `Settings > Virtual Fault Injection...` injects failures: `Virtual Test Fail

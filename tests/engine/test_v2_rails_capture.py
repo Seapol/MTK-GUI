@@ -2,9 +2,10 @@
 """v2-9b: the power-rails capture is a DAQ AI Start / End op pair.
 
 Start arms the capture and returns immediately (Done, no measurement).
-End closes the window and only RECORDS the waveform (CSV + AI review +
-plot) - it is never a PASS / FAIL, so a capture can never decide the
-board verdict.  The retired single ``kind: DAQ AI`` row is refused at
+End closes the window and records the waveform (CSV + AI review + plot);
+both rows are plain operations that report Done on completion and Error
+when they cannot run - never PASS / FAIL, so a capture can never decide
+the board verdict.  The retired single ``kind: DAQ AI`` row is refused at
 load with a message that names the pair to use instead.
 """
 from __future__ import annotations
@@ -40,7 +41,7 @@ def test_rails_end_records_and_plots(env):
     end_idx = _idx(env, "DAQ AI End")
     runner._exec_ict_row(start_idx)
     runner._exec_ict_row(end_idx)
-    assert env.rows[("ict", end_idx)] == "Recorded"
+    assert env.rows[("ict", end_idx)] == "Done"
     assert env.rail_csv_path is not None and env.rail_csv_path.exists()
     review = env.rail_csv_path.with_name(
         env.rail_csv_path.stem + "_ai_review.txt")
@@ -68,23 +69,24 @@ def test_second_rails_start_is_refused(env):
     assert env.measured[("ict", idx)] == "Rails capture already armed"
 
 
-def test_recorded_never_decides_the_board(env, tmp_path):
+def test_daq_ops_never_decide_the_board(env, tmp_path):
     end_idx = _idx(env, "DAQ AI End")
 
     # (a) a healthy capture + passing measurements -> board PASS
     runner = TestRunner(env)
     env.runner = runner
     runner.run_demo()
-    assert env.rows[("ict", end_idx)] == "Recorded"
+    assert env.rows[("ict", end_idx)] == "Done"
     assert runner.verdict() == "PASS"
 
-    # (b) a corrupt waveform stays Recorded and cannot turn the board red
+    # (b) an abnormal waveform still completes as Done and cannot turn
+    # the board red
     e2, _ = make_env(tmp_path=tmp_path / "b")
     r2 = TestRunner(e2)
     e2.runner = r2
     e2.ict_sim_fail.add(_idx(e2, "DAQ AI End"))
     r2.run_demo()
-    assert e2.rows[("ict", _idx(e2, "DAQ AI End"))] == "Recorded"
+    assert e2.rows[("ict", _idx(e2, "DAQ AI End"))] == "Done"
     assert r2.verdict() == "PASS"
 
 
