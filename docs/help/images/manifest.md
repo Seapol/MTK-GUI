@@ -55,7 +55,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | chapter | file | captured from |
 |---|---|---|
 | 2. Getting Started | 01_login.png | login dialog at first start (Cancel button hidden) |
-| 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, current two-tab layout (`ICT` \| `FCT`) with long light-blue fixed stage tabs and the `Open DAQ Power Rails` button left-aligned in the ICT pane (ICT shown), ICT 96624 example after a Virtual demo run |
+| 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, current two-tab layout (`ICT` \| `FCT`) with long light-blue fixed stage tabs and the `Open DAQ Power Rails` button left-aligned in the ICT pane (ICT shown), ICT 96624 example after a Virtual demo run; `DAQ AI Start` / `DAQ AI End` report `Done` |
 | 4. Test Work Flow Page | 10_overall_flow.png | Overall Flow block: Project File, stop policies and the read-only EN stage table |
 | 4. Test Work Flow Page | 11_power_rails.png | DAQ popup opened from the ICT tab after a Virtual run: 12-rail legend, captured waveform with the full VIRTUAL DATA (simulated) badge and the rail visibility checkboxes (ICT 96624 example) |
 | 5. Equipment Page | 03_equipment.png | Equipment page: rack diagram, station action bar and Fixture type |
