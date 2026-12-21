@@ -22,7 +22,7 @@ chapters:
         code_ref: "0f1ca74"
         summary: 'M267: Test Work Flow shows only ICT and FCT tabs; DAQ popup opens from ICT and Console popup opens from FCT; Result uses upper-case IGNORE and never WARN'
   02_getting_started.md:
-    code_ref: "0f1ca74"
+    code_ref: "16bdfc7"
     updated: 2026-12-21
     basis: audited
     history:
@@ -35,6 +35,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "0f1ca74"
         summary: 'M267: Getting Started describes two stage tabs (ICT/FCT) and the DAQ / Console popup buttons'
+      - date: 2026-12-21
+        code_ref: "16bdfc7"
+        summary: 'M269: Getting Started describes the long light-blue stage tabs with a moving running light band and the fixed-width Open DAQ Power Rails / Open Console buttons'
   03_menus.md:
     code_ref: "26cdc1e"
     updated: 2026-12-19
@@ -53,7 +56,7 @@ chapters:
         code_ref: "26cdc1e"
         summary: 'M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json)'
   04_test_workflow.md:
-    code_ref: "522bc29"
+    code_ref: "16bdfc7"
     updated: 2026-12-21
     basis: audited
     history:
@@ -72,6 +75,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "522bc29"
         summary: 'M268: retake 02_test_workflow.png on the Windows bench against the M267 two-tab layout (ICT | FCT, DAQ button in ICT); replace the outdated screenshot note and refer to the Console popup instead of a Console tab'
+      - date: 2026-12-21
+        code_ref: "16bdfc7"
+        summary: 'M269: long fixed light-blue ICT/FCT tabs with a running sweep highlight, left-aligned fixed-width Open DAQ Power Rails / Open Console buttons, and Go to Console now opens the FCT Console popup on the missing channel; 02 screenshot retaken in commit 38b791e'
   05_equipment.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -520,7 +526,7 @@ images:
         code_ref: "c59feb4"
         summary: 'M260: login dialog retaken on first start (Cancel button hidden, Station ID STN-DEMO-01, User Admin, Ocean theme)'
   02_test_workflow.png:
-    code_ref: "522bc29"
+    code_ref: "38b791e"
     captured: 2026-12-21
     history:
       - date: 2026-12-15
@@ -532,6 +538,9 @@ images:
       - date: 2026-12-21
         code_ref: "522bc29"
         summary: 'M268: retaken on the Windows bench for the M267 two-tab layout - vertical ICT | FCT strip with the DAQ button at the top right of ICT; ICT 96624 example after a Virtual demo run'
+      - date: 2026-12-21
+        code_ref: "38b791e"
+        summary: 'M269: retaken on the Windows bench with the ICT 96624 example after a Virtual demo run - long fixed light-blue ICT | FCT tabs (54 x 220 px) and the left-aligned fixed-width Open DAQ Power Rails button'
   03_equipment.png:
     code_ref: "c59feb4"
     captured: 2026-12-18

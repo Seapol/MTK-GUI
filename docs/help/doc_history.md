@@ -7,9 +7,9 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | Chapter | Code baseline | Baseline date | Updated | Basis |
 |---|---|---|---|---|
 | 01_overview.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
-| 02_getting_started.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
+| 02_getting_started.md | 16bdfc7 | 2026-12-21 | 2026-12-21 | audited |
 | 03_menus.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
-| 04_test_workflow.md | 522bc29 | 2026-12-21 | 2026-12-21 | audited |
+| 04_test_workflow.md | 16bdfc7 | 2026-12-21 | 2026-12-21 | audited |
 | 05_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 06_instruments.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
 | 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
@@ -48,7 +48,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | Image | Code baseline | Captured |
 |---|---|---|
 | 01_login.png | c59feb4 | 2026-12-18 |
-| 02_test_workflow.png | 522bc29 | 2026-12-21 |
+| 02_test_workflow.png | 38b791e | 2026-12-21 |
 | 03_equipment.png | c59feb4 | 2026-12-18 |
 | 04_yaml_build.png | c59feb4 | 2026-12-18 |
 | 05_channel_allocation.png | 519f5ea | 2026-12-15 |
@@ -99,6 +99,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 02_getting_started.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 02_getting_started.md | 2026-12-18 | c59feb4 | M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken |
 | 02_getting_started.md | 2026-12-21 | 0f1ca74 | M267: Getting Started describes two stage tabs (ICT/FCT) and the DAQ / Console popup buttons |
+| 02_getting_started.md | 2026-12-21 | 16bdfc7 | M269: Getting Started describes the long light-blue stage tabs with a moving running light band and the fixed-width Open DAQ Power Rails / Open Console buttons |
 | 03_menus.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 03_menus.md | 2026-12-18 | c62f25b | M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity |
 | 03_menus.md | 2026-12-18 | c62f25b | M261 fix: permission quick map now matches the real gate - an Operator sees Close Yaml and the Excel submenu title still enabled, Close Yaml answers with a Permission dialog and all four Excel entries are greyed out; the Excel paragraph states that the submenu title always opens |
@@ -108,6 +109,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 04_test_workflow.md | 2026-12-19 | c62f25b | M261 fix: the ICT Unit column vocabulary is ohm, volt, kHz and channel - clock rows are kHz end to end in the current builder and MTK workbook; the bundled 96624 plan is marked as a pre-kHz example whose three Clock Hz rows still store unit: Hz with limits in Hz until the plan is rebuilt |
 | 04_test_workflow.md | 2026-12-21 | 0f1ca74 | M267: two-tab workspace (ICT/FCT) with DAQ/Console buttons opening reusable non-modal popups; FAT WARN/SKIP/INFO map to IGNORE and Result labels are upper-case IGNORE; note the embedded workflow screenshot predates the two-tab layout |
 | 04_test_workflow.md | 2026-12-21 | 522bc29 | M268: retake 02_test_workflow.png on the Windows bench against the M267 two-tab layout (ICT \| FCT, DAQ button in ICT); replace the outdated screenshot note and refer to the Console popup instead of a Console tab |
+| 04_test_workflow.md | 2026-12-21 | 16bdfc7 | M269: long fixed light-blue ICT/FCT tabs with a running sweep highlight, left-aligned fixed-width Open DAQ Power Rails / Open Console buttons, and Go to Console now opens the FCT Console popup on the missing channel; 02 screenshot retaken in commit 38b791e |
 | 05_equipment.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 05_equipment.md | 2026-12-18 | c62f25b | M261: audited against equipment_page.py - the diagram is read-only and only the left-column Config buttons edit; removed the status-bar Instruments LED row (state lives on the page: window LED plus left-column row LEDs and Refresh / Self-Test All); Parameter Configuration now lists only the three reachable instruments; zoom range 50-300 % with Fit / Reset 100% and auto-fit; Console Configuration framing plus SSH only; Router Wi-Fi AP is a profile manager and RJ45 keeps the route check; read-only blocks described as Hardware Info windows; Real-mode Connect wording and the Manual Fixture notice; screenshot inspected and kept (already current) |
 | 06_instruments.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
@@ -210,6 +212,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 02_test_workflow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 02_test_workflow.png | 2026-12-18 | c59feb4 | M259: Test Work Flow retaken with the ICT 96624 example after a Virtual run, four-pane tab strip and populated rows |
 | 02_test_workflow.png | 2026-12-21 | 522bc29 | M268: retaken on the Windows bench for the M267 two-tab layout - vertical ICT \| FCT strip with the DAQ button at the top right of ICT; ICT 96624 example after a Virtual demo run |
+| 02_test_workflow.png | 2026-12-21 | 38b791e | M269: retaken on the Windows bench with the ICT 96624 example after a Virtual demo run - long fixed light-blue ICT \| FCT tabs (54 x 220 px) and the left-aligned fixed-width Open DAQ Power Rails button |
 | 03_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 03_equipment.png | 2026-12-18 | c59feb4 | M259: Equipment page retaken showing the rack diagram, station action bar and Fixture type |
 | 04_yaml_build.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
