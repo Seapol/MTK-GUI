@@ -8,8 +8,8 @@ code_paths:
   - mtkgui
 chapters:
   01_overview.md:
-    code_ref: "c59feb4"
-    updated: 2026-12-18
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -18,9 +18,12 @@ chapters:
       - date: 2026-12-18
         code_ref: "c59feb4"
         summary: 'refresh chapter 01 to the M251-M258 UI: read-only Overall Flow EN, four-tab Test Work Flow, status bar without instrument LEDs, page Help entries, Fixture type on Equipment; four screenshots retaken'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: Test Work Flow shows only ICT and FCT tabs; DAQ popup opens from ICT and Console popup opens from FCT; Result uses upper-case IGNORE and never WARN'
   02_getting_started.md:
-    code_ref: "c59feb4"
-    updated: 2026-12-18
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -29,6 +32,9 @@ chapters:
       - date: 2026-12-18
         code_ref: "c59feb4"
         summary: 'M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: Getting Started describes two stage tabs (ICT/FCT) and the DAQ / Console popup buttons'
   03_menus.md:
     code_ref: "26cdc1e"
     updated: 2026-12-19
@@ -47,8 +53,8 @@ chapters:
         code_ref: "26cdc1e"
         summary: 'M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json)'
   04_test_workflow.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -60,6 +66,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261 fix: the ICT Unit column vocabulary is ohm, volt, kHz and channel - clock rows are kHz end to end in the current builder and MTK workbook; the bundled 96624 plan is marked as a pre-kHz example whose three Clock Hz rows still store unit: Hz with limits in Hz until the plan is rebuilt'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: two-tab workspace (ICT/FCT) with DAQ/Console buttons opening reusable non-modal popups; FAT WARN/SKIP/INFO map to IGNORE and Result labels are upper-case IGNORE; note the embedded workflow screenshot predates the two-tab layout'
   05_equipment.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -128,8 +137,8 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261 fix: ICT values are ohm, volt and kHz everywhere - clock values are kHz in the UI, the YAML, the thresholds and the results, matching the builder and the MTK workbook header; Hz remains only in instrument bandwidth and sample-rate specifications'
   10_console.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -138,9 +147,12 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: the console is the fourth tab of the Test Work Flow page (not a bottom-right splitter pane), the Help button stays disabled for the render itself, and the status-bar console lights claim is gone - each tab shows its state through Open and Close and its log; SER tab colors, port refresh, log options, send panel, command helper and capture flow verified against the widgets; screenshot inspected and kept'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: Console chapter locates the pane in the Console popup opened from the FCT tab'
   11_reports_logs.md:
-    code_ref: "26cdc1e"
-    updated: 2026-12-19
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -155,6 +167,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "26cdc1e"
         summary: 'M262: Statistics history source label is History (saved runs), matching the dialog'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: report ink/verdict vocabulary drops WARN (FAT advisory rows report IGNORE) and Virtual uses upper-case IGNORE'
   12_audit_security.md:
     code_ref: "c857cc2"
     updated: 2026-12-19
@@ -170,8 +185,8 @@ chapters:
         code_ref: "c857cc2"
         summary: 'M262: removed the dead toggle_stages key from permissions.json, PERMISSION_LABELS and the matrix (12 keys), and deleted the legacy-label paragraph'
   13_case_editor_config.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -180,9 +195,12 @@ chapters:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: rewritten as the editing and configuration map of the current GUI - test cases in Yaml Build nodes 05 and 06 plus the Test Work Flow context menu (edit sequence, comment, breakpoint, simulated fail), configuration in the station file, the Settings dialogs, permissions.json and the released project YAML; the unreachable cases, case_io and config editors are gone and both screenshots are archived in the manifest'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: Console capture batches come from the Console popup (FCT tab > Console)'
   14_faq.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-19
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -194,9 +212,12 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261 fix: Q2 names the real File menu entry (Save Yaml (current file), not Apply and Save Yaml) and the run evidence path everywhere is <reports root>/<PROJECT>/runs/<run-id>, default projects/<PROJECT>/runs/<run-id> (Q3, Q14 and Still stuck)'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: DAQ references point to the DAQ popup (ICT tab > DAQ)'
   15_example_ict.md:
-    code_ref: "b8a4dbe"
-    updated: 2026-12-19
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -208,9 +229,12 @@ chapters:
       - date: 2026-12-19
         code_ref: "b8a4dbe"
         summary: 'M262: node 05 reopens a saved release sequence unchanged instead of regenerating it; the clock row editor labels kHz rows Expected/Min/Max (kHz) with three decimals, while legacy unit: Hz rows keep (Hz) labels'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: Not tested / runtime skip rows report IGNORE (upper-case)'
   16_example_fct.md:
-    code_ref: "83bc578"
-    updated: 2026-12-19
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -228,9 +252,12 @@ chapters:
       - date: 2026-12-19
         code_ref: "83bc578"
         summary: 'M263/M264: reordered the shipped FCT plan to load RF drivers then run the 26-row FAT suite (rows 8-33) before Wi-Fi (rows 34-37) and Bluetooth (rows 38-40); Wi-Fi connect timeout widened to 60 s; chapter 16 row table, row references, bench notes and the three example screenshots synced to the reordered PASS run'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: FAT read-out Result maps WARN/SKIP/INFO to IGNORE (never WARN); expanded sub-items keep INFO and fold WARN/SKIP to IGNORE; bench screenshot note retains earlier four-tab date'
   17_tips_and_troubleshooting.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-19
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -239,9 +266,12 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: re-verified all sixteen tips - corrected the station folders (projects root, replaced config dir, logs outside work), the MTK-sheet fingerprint rules, the 10-page / 900-line console appendix and its console.log dump, the fat.log source wording, the Shopfloor busy state, the upload retry moments, the three-second Exit wait, the Statistics path, the Virtual-mode scope, the row comment entry and the Not test vocabulary'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: disabled rows report upper-case IGNORE'
   18_windows_deployment.md:
-    code_ref: "26660cb"
-    updated: 2026-12-19
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -253,6 +283,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "26660cb"
         summary: 'M262: the spec writes _build_version.txt into PyInstaller DISTPATH so -OutDir builds are stamped automatically; removed the manual restamp step'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: smoke expectation uses Virtual IGNORE for disabled rows and DAQ capture'
   19_sharepoint_and_bitbucket.md:
     code_ref: "d3231c6"
     updated: 2026-12-19
@@ -282,8 +315,8 @@ chapters:
         code_ref: "b8a4dbe"
         summary: 'M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz)'
   ref/21_ict_step_types.md:
-    code_ref: "b8a4dbe"
-    updated: 2026-12-19
+    code_ref: "0f1ca74"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-10
@@ -295,6 +328,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "b8a4dbe"
         summary: 'M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz)'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: Not tested rows report upper-case IGNORE'
   ref/22_fct_operation.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
@@ -431,7 +467,7 @@ chapters:
         code_ref: "b8a4dbe"
         summary: 'M262: node 05 reopens the saved release sequence unchanged; the clock editor labels kHz with three decimals and keeps legacy Hz rows in Hz'
   steps/06_build_fct_sequence.md:
-    code_ref: "b8d7790"
+    code_ref: "0f1ca74"
     updated: 2026-12-21
     basis: audited
     history:
@@ -444,6 +480,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "b8d7790"
         summary: 'M266: capture with both pass and fail keywords returns PASS on the first pass hit (hold_pass_until_timeout opt-in restores the watch window); Event Log prints a compact FAIL summary line with the matched fail line or last output lines'
+      - date: 2026-12-21
+        code_ref: "0f1ca74"
+        summary: 'M267: SER1-SER4 runtime ports are selected in the Console popup (FCT tab > Console)'
   steps/07_apply_save.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
