@@ -431,8 +431,8 @@ chapters:
         code_ref: "b8a4dbe"
         summary: 'M262: node 05 reopens the saved release sequence unchanged; the clock editor labels kHz with three decimals and keeps legacy Hz rows in Hz'
   steps/06_build_fct_sequence.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-19
+    code_ref: "b8d7790"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -441,6 +441,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: audited against the current node 06 panel - dropped the non-existent Advanced... button, flow restated as ICT sequence -> FCT sequence (firmware rows optional) -> report, Step data (read-only, all fields), Import from Console capture append/insert, six-column table, 27 FCT atoms, eight editor templates, the 24-token Run variables table and the full validate message set'
+      - date: 2026-12-21
+        code_ref: "b8d7790"
+        summary: 'M266: capture with both pass and fail keywords returns PASS on the first pass hit (hold_pass_until_timeout opt-in restores the watch window); Event Log prints a compact FAIL summary line with the matched fail line or last output lines'
   steps/07_apply_save.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
