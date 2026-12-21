@@ -17,7 +17,7 @@ import socket
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import (QEvent, QObject, QSettings, Qt, QThread,
+from PySide6.QtCore import (QEvent, QObject, QSettings, QSize, Qt, QThread,
                             QTimer, Signal)
 from PySide6.QtGui import (QAction, QActionGroup, QColor, QFontMetrics,
                            QKeySequence)
@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSplitter,
+    QTabBar,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
@@ -249,6 +250,35 @@ def save_fct_watchdog_s(value, settings=None) -> float:
     settings.setValue(FCT_WATCHDOG_KEY, value)
     settings.sync()
     return value
+
+
+#: M271: the three top-level workspace tabs share the stage-tab
+#: treatment - one fixed size for every label and the same light-blue
+#: theme fill exposed by ``@tab_bg`` / ``@tab_bg_sel``.
+MAIN_TAB_WIDTH = 220
+MAIN_TAB_HEIGHT = 40
+
+
+class MainTabBar(QTabBar):
+    """North workspace tabs with a fixed width and height.
+
+    The default QTabBar sizes each tab from its label, so ``Equipment``
+    and ``Yaml Build`` ended up narrower than ``Test Work Flow``.  A
+    fixed hint keeps the three buttons equal and stable across fonts
+    and themes.
+    """
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setExpanding(False)
+
+    def tabSizeHint(self, index: int) -> QSize:
+        """Every workspace tab occupies the same fixed cell."""
+        return QSize(MAIN_TAB_WIDTH, MAIN_TAB_HEIGHT)
+
+    def minimumTabSizeHint(self, index: int) -> QSize:
+        """Prevent the layout from squeezing a tab below its fixed cell."""
+        return QSize(MAIN_TAB_WIDTH, MAIN_TAB_HEIGHT)
 
 
 class FctWatchdogDialog(QDialog):
@@ -831,6 +861,8 @@ class MainWindow(QMainWindow):
         # --- tabs (built first so the common groups can be pulled out of
         #     the Test Work Flow page into the top area) -------------------
         self.tabs = QTabWidget()
+        self.tabs.setObjectName("mainTabs")
+        self.tabs.setTabBar(MainTabBar(self.tabs))
         self.tabs.setDocumentMode(True)
         self.tabs.currentChanged.connect(self._on_page_switched)
 

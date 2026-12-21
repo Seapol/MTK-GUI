@@ -27,8 +27,9 @@ splitter with three regions:
 
 - **Top** - the common area, identical on every tab: Product Information,
   Run Control, Overall Flow, Overall Result.
-- **Middle** - the tabbed workspace: `Test Work Flow`, `Equipment`,
-  `Yaml Build`.
+- **Middle** - the tabbed workspace: three fixed-width (220 px) light-blue
+  tabs `Test Work Flow`, `Equipment`, `Yaml Build`, using the same palette
+  as the ICT / FCT stage tabs.
 - **Bottom** - the Event Log pane (four text rows; the header toggle expands
   or collapses it).
 

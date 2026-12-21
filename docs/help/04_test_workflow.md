@@ -23,6 +23,10 @@ Rails` from ICT, `Open Console` from FCT) open on demand.
 
 ## Page layout
 
+- **Workspace tabs**: `Test Work Flow` | `Equipment` | `Yaml Build` are three
+  fixed 220 x 40 px buttons filled with the same light-blue palette as the
+  `ICT` / `FCT` stage tabs; the selected page keeps the accent top border and
+  blue label.
 - **Above the tabs** (shared with every page): Product Information, Run
   Control, Overall Flow, Overall Result.
 - **Page header**: the `Test Work Flow` title, the `Test Case Viewer` checkbox

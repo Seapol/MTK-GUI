@@ -94,7 +94,9 @@ own chapter, the chapter is the authority - this list only keeps the order.
    blocked on purpose - that is a guard, not a bug.
 4. **Read the plan you just loaded.** `Test Work Flow` tab: the long
    light-blue vertical tabs are `ICT` and `FCT`, and the active stage tab
-   shows a moving light band while its sequence runs. `Open DAQ Power Rails`
+   shows a moving light band while its sequence runs. The three top workspace
+   tabs (`Test Work Flow`, `Equipment`, `Yaml Build`) share that light-blue
+   palette and a fixed 220 px width. `Open DAQ Power Rails`
    inside ICT opens the power-rail waveform and `Open Console` inside FCT
    opens the serial / SSH consoles. The ICT table lists the steps and their
    limits, the FCT table the message checks, and `Overall Flow` shows which

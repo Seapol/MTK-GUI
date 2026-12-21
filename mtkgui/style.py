@@ -507,6 +507,36 @@ QTabWidget#workflowTabs QTabBar::tab:hover:!selected {
     background-color: @border;
 }
 
+/* M271: top-level workspace tabs share the light-blue stage palette and
+   a fixed, wider call size so Test Work Flow, Equipment and Yaml Build
+   read as one coherent page switcher. */
+QTabWidget#mainTabs QTabBar::tab {
+    background-color: @tab_bg;
+    color: @text;
+    min-width: 220px;
+    max-width: 220px;
+    min-height: 40px;
+    max-height: 40px;
+    padding: 8px 0px;
+    border: 1px solid @border;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    margin-right: 4px;
+    font-size: 15px;
+    font-weight: bold;
+}
+QTabWidget#mainTabs QTabBar::tab:selected {
+    background-color: @tab_bg_sel;
+    color: @tab_sel_text;
+    border: 1px solid @border;
+    border-bottom: none;
+    border-top: 3px solid @accent;
+}
+QTabWidget#mainTabs QTabBar::tab:hover:!selected {
+    background-color: @border;
+}
+
 /* ------------------------------------------------------------- table */
 QHeaderView::section {
     background-color: @alt;
