@@ -1,9 +1,8 @@
 # Console
 
-> **Where this chapter sits:** the `Console` tab of
-> [Test Work Flow](04_test_workflow.md) - the fourth pane of the vertical
-> `ICT | DAQ | FCT | Console` strip. The pane's own **Help** button opens this
-> chapter.
+> **Where this chapter sits:** the `Console` popup opened by the `Console`
+> button inside the `FCT` tab of [Test Work Flow](04_test_workflow.md). The
+> pane's own **Help** button opens this chapter.
 > **Read next:** [FCT Console](ref/23_fct_console.md) for the console step
 > family, [FCT Message](ref/24_fct_message.md) for the console message dialogs.
 

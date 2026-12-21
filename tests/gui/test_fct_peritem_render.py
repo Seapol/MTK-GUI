@@ -42,7 +42,7 @@ def test_render_fct_sub_items_lists_each_item(page):
     assert labels == [item["label"] for item in ITEMS]
     statuses = [label.text() for label in
                 widget.findChildren(QLabel, "fct_sub_item_status")]
-    assert statuses == ["PASS", "FAIL", "WARN"]
+    assert statuses == ["PASS", "FAIL", "IGNORE"]
     # display-only: no row inserted, no runner key, step name intact
     assert page.fct.rowCount() == row_count
     assert page._runner._results == results_before
@@ -59,7 +59,7 @@ def test_rerender_replaces_previous_items(page):
     widget = page.fct.cellWidget(0, 2)
     statuses = [label.text() for label in
                 widget.findChildren(QLabel, "fct_sub_item_status")]
-    assert statuses == ["FAIL", "WARN"]
+    assert statuses == ["FAIL", "IGNORE"]
 
 
 def test_clear_results_drops_the_per_item_block(page):

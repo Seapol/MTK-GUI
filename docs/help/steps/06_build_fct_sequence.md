@@ -250,9 +250,10 @@ or a Windows `%VAR%`.
 | `{{ser3_port}}` | SER3 local COM port | Test Work Flow Console SER3 runtime port |
 | `{{ser4_port}}` | SER4 local COM port | Test Work Flow Console SER4 runtime port |
 `ser1_port` ... `ser4_port` come from the Port combo on the Test Work Flow
-Console tab (`SER1` ... `SER4`). They are runtime-only: the selected COM
+Console popup (`SER1` ... `SER4`, opened from the `Console` button inside the
+`FCT` tab). They are runtime-only: the selected COM
 port is not saved in the station file or project YAML. Select the port on
-the Console tab before starting the run. `password` and
+the Console popup before starting the run. `password` and
 `router_ap_password` are shown as `••••••`. A value with no configured
 source shows `<not configured>`; fill Node 04 or select the Console port
 and reopen Node 06 if a required value is blank. The table contains only

@@ -203,8 +203,8 @@ def test_virtual_ict_folds_done_tbd_recorded():
     assert fold("PASS") == "PASS"
     assert fold("FAIL") == "FAIL"
     assert fold("Error") == "Error"
-    assert fold("Recorded") == "Ignore"
-    assert fold("Ignore") == "Ignore"
+    assert fold("Recorded") == "IGNORE"
+    assert fold("Ignore") == "IGNORE"
 
 
 def test_real_ict_keeps_done_tbd_recorded():
@@ -250,7 +250,7 @@ def test_virtual_run_never_shows_a_fourth_word(tmp_path, monkeypatch):
         item = page.ict.item(r, 7)
         if item is not None and item.text():
             words.add(item.text())
-    assert words <= {"Virtual PASS", "Virtual FAIL", "Virtual Ignore",
+    assert words <= {"Virtual PASS", "Virtual FAIL", "Virtual IGNORE",
                      "Virtual Error", ""}, words
     assert "Virtual PASS" in words
     window.close()

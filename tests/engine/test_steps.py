@@ -161,7 +161,7 @@ class TestDisplayText:
         assert display_text(StepStatus.FAIL) == "FAIL"
         assert display_text(StepStatus.ERROR) == "Error"
         assert display_text(StepStatus.RUNNING) == "RUNNING"
-        assert display_text(StepStatus.IGNORED) == "Ignore"
+        assert display_text(StepStatus.IGNORED) == "IGNORE"
 
     def test_legacy_strings_pass_through(self):
         assert display_text("Pending") == "Pending"

@@ -176,7 +176,7 @@ def test_example_loads_and_runs_virtual_clean(key, monkeypatch):
         assert words.get("Virtual Error", 0) == 0, words
         assert words.get("Virtual PASS", 0) > 0, words
         assert words.get("Virtual PASS", 0) + words.get(
-            "Virtual Ignore", 0) == spec["rows"]
+            "Virtual IGNORE", 0) == spec["rows"]
         assert page.result_label.text() == "Virtual PASS"
     finally:
         window.close()

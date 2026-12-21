@@ -93,9 +93,11 @@ own chapter, the chapter is the authority - this list only keeps the order.
    Draft plan that has not been released in `Yaml Build` node 07, the run is
    blocked on purpose - that is a guard, not a bug.
 4. **Read the plan you just loaded.** `Test Work Flow` tab: the vertical tabs
-   are `ICT`, `DAQ`, `FCT` and `Console`; the ICT table lists the steps and
-   their limits, the FCT table the message checks, and `Overall Flow` shows
-   which stages are enabled (`EN`, read-only from the YAML).
+   are `ICT` and `FCT`; the `DAQ` button inside ICT opens the power-rail
+   waveform and the `Console` button inside FCT opens the serial / SSH
+   consoles. The ICT table lists the steps and their limits, the FCT table the
+   message checks, and `Overall Flow` shows which stages are enabled (`EN`,
+   read-only from the YAML).
 5. **Enter the serial number** in Product Information. `Serial Number` is the
    only field you type per unit (uppercase letters, digits and `-`);
    `Product Part#`, `Core ID`, `Batch#` and `700 HW Rev` come from the YAML

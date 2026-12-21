@@ -16,7 +16,6 @@ from mtkgui.engine.fct_exec import (
     VERDICT_FAIL,
     VERDICT_PASS,
     VERDICT_SKIP,
-    VERDICT_WARN,
     FctStep,
     execute_fct_step,
     make_virtual_context,
@@ -153,7 +152,7 @@ def test_pdm_skip_maps_to_mtk_ignore():
     out = execute_fct_step(
         _item_step("FAT: PDM capture", "PDM audio capture"), ctx)
     assert out.verdict == VERDICT_SKIP
-    assert display_text(StepStatus.IGNORED) == "Ignore"
+    assert display_text(StepStatus.IGNORED) == "IGNORE"
 
 
 def test_info_block_collapses_into_one_ignore_row():
@@ -165,12 +164,13 @@ def test_info_block_collapses_into_one_ignore_row():
     assert len(out.sub_items) == 11
 
 
-def test_warn_item_maps_to_amber_warn():
+def test_warn_item_maps_to_mtk_ignore():
+    """M267: fat.py WARN is advisory only -> MTK IGNORE, never WARN."""
     ctx, _ = _ctx_with_suite()
     out = execute_fct_step(
         _item_step("FAT: dmesg warning scan", "dmesg warning scan"), ctx)
-    assert out.verdict == VERDICT_WARN
-    assert display_text(StepStatus.WARN) == "WARN"
+    assert out.verdict == VERDICT_SKIP
+    assert display_text(StepStatus.WARN) == "IGNORE"
 
 
 def test_storage_row_aggregates_two_items():

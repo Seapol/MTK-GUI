@@ -15,9 +15,10 @@ is what makes results comparable across operators, boards and shifts.
 
 ![Test Work Flow page](images/02_test_workflow.png)
 
-The shot is an ICT-only plan after a Virtual run, so only the `ICT` pane carries
-rows; `DAQ` / `FCT` are empty for this plan and `Console` holds the station
-channels.
+The shot predates the M267 two-tab layout and still shows the older four-tab
+strip; the text below describes the current layout. An ICT-only plan after a
+Virtual run shows rows in `ICT`, an empty `FCT` tab, and its supporting popups
+(`DAQ` from ICT, `Console` from FCT) open on demand.
 
 ## Page layout
 
@@ -26,11 +27,16 @@ channels.
 - **Page header**: the `Test Work Flow` title, the `Test Case Viewer` checkbox
   (default on: each Run auto-opens the read-only viewer and closes it when the
   Run finishes) and the page `Help` button.
-- **The workspace is one vertical four-tab strip** on the left edge:
-  `ICT | DAQ | FCT | Console`. Each pane gets the full remaining page height
-  and scrolls inside itself; the page itself never scrolls.
-- `Test Case Viewer` opens a detachable, non-modal copy of the same four
-  panels (`ICT`, `DAQ`, `FCT`, `Console`), read-only and refreshed live.
+- **The workspace is one vertical two-tab strip** on the left edge:
+  `ICT | FCT`. Each stage gets the full remaining page height and scrolls
+  inside itself; the page itself never scrolls.
+- **Supporting panes open from buttons** at the top of their stage:
+  `DAQ` (inside ICT) opens the power-rail waveform in a non-modal popup;
+  `Console` (inside FCT) opens the serial / SSH consoles in a non-modal popup.
+  Each popup reuses the same live pane on every click, stays open while the
+  run continues in the main window, and never opens automatically.
+- `Test Case Viewer` opens a detachable, non-modal read-only copy of all four
+  panels (`ICT`, `DAQ`, `FCT`, `Console`), refreshed live.
 - Double-clicking anywhere in the ICT or FCT table **floats that table** into
   its own window (the vacated pane shows a placeholder, `Dock back` returns
   it). Double-clicking does not edit anything - sequence editing lives in the
@@ -207,7 +213,7 @@ Executes strictly top -> bottom. Columns:
 | `Unit` | `Ω`, `V`, `kHz`, `ch`; `—` for operations; clock values are kHz |
 | `Measured` | value captured during the run |
 | `Min` / `Max` | numeric limits; either side may stay `—` |
-| `Result` | `PASS` / `FAIL` / `TBD` for measurements, `Done` / `Error` for operations, `Ignore` for a disabled row |
+| `Result` | `PASS` / `FAIL` / `TBD` for measurements, `Done` / `Error` for operations, `IGNORE` for a disabled row |
 
 The bundled demo plan
 (`examples/ict_96624/S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml`)
@@ -215,7 +221,7 @@ carries 34 rows in this order: `Init Instruments`, `Fixture Ready`,
 12 x `R-GND - <net>`, `DAQ AI Start`, `Power On DUT`, `DAQ AI End`,
 12 x `Power Voltage - <net>`, 3 x `Clock Hz - <net>`, `Power Off DUT`,
 `Reset Instruments`. Three of the twelve `Power Voltage` rows ship disabled
-(no limit in the source spreadsheet), so they report `Ignore`.
+(no limit in the source spreadsheet), so they report `IGNORE`.
 
 That bundled plan predates the kHz switch: its three `Clock Hz` rows still
 carry `unit: Hz` with their limits in Hz (`32766.4` - `32769.6`), which is why
@@ -234,7 +240,7 @@ Three points about that skeleton:
   (`Wi-Fi: Connect DUT to AP`, `LAN: Setup DUT Ethernet`).
 - The rail capture is a **pair**: `DAQ AI Start` arms the U2355A and returns
   immediately, `Power On DUT` ramps, `DAQ AI End` closes the window and records
-  the waveform (`Result` = `Recorded` in Real mode, folded to `Ignore` in
+  the waveform (`Result` = `Recorded` in Real mode, folded to `IGNORE` in
   Virtual). The old single `DAQ AI` row is gone.
 - Row thresholds live in `threshold_min` / `threshold_max` and may both be
   `—`.
@@ -250,7 +256,7 @@ Three points about that skeleton:
   against: it reports `TBD` (amber, not bold) and the board rollup stays
   `Pending` - a reading without limits is never promoted to `PASS`. Virtual
   mode folds `TBD` into `Virtual PASS` (the virtual vocabulary knows only
-  PASS / FAIL / Ignore).
+  PASS / FAIL / IGNORE).
 
 ### Real mode and instrument availability
 
@@ -278,7 +284,9 @@ Three points about that skeleton:
 
 Columns: `#`, the expand triangle, `Test`, `What it tests`, `EN`,
 `Duration (s)` (filled after execution), `Result` (`PASS` / `FAIL` / `Error` /
-`Ignore`).
+`IGNORE`). The Result column never shows `WARN`: a `fat.py` advisory `WARN`,
+and its `SKIP` / `INFO` rows, map to `IGNORE`; expanded FAT sub-items keep
+`INFO` as information and fold `WARN` / `SKIP` to `IGNORE`.
 
 The triangle opens a read-only detail block under the case with `kind`,
 `wait_ms`, `timeout_ms`, `enable` and the full `op_params` JSON; every run
@@ -301,7 +309,7 @@ pre-flashed, so it carries no flash rows.
 | `PASS` | - | the row met its criteria with real data | - |
 | `FAIL` | the DUT | the DUT answered and the answer was wrong | a FAT case reporting `Overall result: FAIL`, RSSI below limit, throughput below minimum |
 | `Error` | the station | the row could not be judged at all | console still busy, an instrument or backend exception, the row budget elapsed with no output |
-| `Ignore` | the plan | the row is disabled (`EN` unticked) - no opinion, no coverage | see below |
+| `IGNORE` | the plan | the row is disabled (`EN` unticked) or an advisory FAT item (`WARN` / `SKIP` / `INFO`) - no opinion, no coverage | see below |
 
 - A row that produced **no output at all** before its budget ran out is an
   `Error`, never a `FAIL`: a silent console is a bench problem. If the DUT
@@ -316,7 +324,7 @@ pre-flashed, so it carries no flash rows.
 
 Do not delete the row and never fake a verdict:
 
-1. Untick `EN` - the run logs `FCT <row name> -> Ignore (disabled)` and
+1. Untick `EN` - the run logs `FCT <row name> -> IGNORE (disabled)` and
    continues.
 2. Write the reason next to the row in the YAML as a comment: what blocks it,
    what was measured instead, what would allow re-enabling it.
@@ -331,7 +339,8 @@ Method-by-method detail for all twelve FCT methods lives in
 
 ![Power rails waveform](images/11_power_rails.png)
 
-The `DAQ` tab draws the ramp-up capture: the critical rails from the project
+The `DAQ` popup (opened by the `DAQ` button inside the `ICT` tab) draws the
+ramp-up capture: the critical rails from the project
 YAML are recorded by the U2355A analog inputs between `DAQ AI Start` and
 `DAQ AI End`, written as `power_rails_<part>_<core>_<batch>_<serial>.csv`
 inside that run's evidence folder, and drawn here as a waveform. The pane is

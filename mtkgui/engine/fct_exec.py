@@ -382,13 +382,14 @@ def _capture_loop(channel, pass_kw: list, fail_kw: list,
             time.sleep(0.02)            # engines may poll real channels
 
 
-#: M238: fat.py item status -> MTK row verdict.  A third-party SKIP
-#: (or an INFO bookkeeping line) means "not executed / not a judgement"
-#: and lands on MTK Ignore, exactly as the operator reads it.
+#: M238 / M267: fat.py item status -> MTK row verdict.  A third-party
+#: SKIP, WARN (advisory-only line such as a boot-log probe) or INFO
+#: means "not a hard pass/fail judgement" and lands on MTK IGNORE, so
+#: the Result column never shows WARN.
 _FAT_STATUS_VERDICT = {
     "PASS": VERDICT_PASS,
     "FAIL": VERDICT_FAIL,
-    "WARN": VERDICT_WARN,
+    "WARN": VERDICT_SKIP,
     "INFO": VERDICT_SKIP,
     "SKIP": VERDICT_SKIP,
 }

@@ -139,7 +139,7 @@ recovery*.
 When the rack cannot perform a test (an AP that isolates clients, no paired
 Bluetooth peer, no loopback jumper), tick `Not test` / `Not tested`, keep the
 row, and write the reason in the row's comment (right-click the row,
-`Edit comment...`). The run reports the row as `Ignore` and the gap stays visible
+`Edit comment...`). The run reports the row as `IGNORE` and the gap stays visible
 in the table and the report. Coverage you cannot see is coverage you do not
 have.
 

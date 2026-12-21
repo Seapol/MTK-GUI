@@ -114,7 +114,7 @@ Then launch it once:
 3. `File → Load Yaml…` → `examples\ict_96624\S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml`.
 4. **Test Work Flow → Run**. Expect `Virtual PASS` with 34 rows and 31 enabled;
    the three disabled `Power Voltage` rows and the `DAQ AI End` capture report
-   `Ignore`.
+   `Virtual IGNORE`.
 5. Close through the application's own close path; the event log ends with
    `session ended`.
 

@@ -12,7 +12,7 @@
 |---|---|
 | ICT rows: add, delete, reorder, per-row `Timeout`, `Not tested`, limits | Yaml Build node 05 `Build ICT Test Sequence` → `Build ICT Test Work Flow Sequence` |
 | FCT rows: add, delete, reorder, duplicate, flash rows | Yaml Build node 06 `Build FCT Test Sequence` |
-| FCT rows from an observed console session | node 06 → `Import from Console capture` (batches created on the Console tab) |
+| FCT rows from an observed console session | node 06 → `Import from Console capture` (batches created in the Console popup, FCT tab > Console) |
 | One ICT / FCT step's parameters | open the sequence dialog, double-click the step (`Edit <step name>`) |
 | Enable / disable a row | the `EN` checkbox in the Test Work Flow table (ICT / FCT) |
 | Node comment, breakpoint, forced-FAIL bench check | right-click a row in the Test Work Flow table |

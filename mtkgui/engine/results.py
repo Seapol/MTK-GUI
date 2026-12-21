@@ -22,13 +22,12 @@ class StepStatus(str, Enum):
              never contributes PASS to the overall result.
     FAIL:    step judged out of limit / unexpected reply.
     ERROR:   instrument or equipment fault (not a DUT verdict).
-    IGNORED: rendered as "Ignore" (gray) in the UI; excluded from the
+    IGNORED: rendered as "IGNORE" (gray) in the UI; excluded from the
              overall result rollup.
     TBD:     measured, but no limit to compare against - yellow, never
              a verdict.
-    WARN:    the source report flagged something worth a look (fat.py
-             WARN: a boot-log probe failure) - amber, never a verdict,
-             never blocks the run (M238).
+    WARN:    legacy source-report advisory status; folded to IGNORE in
+             the Result column (M267), never blocks the run.
     """
 
     RUNNING = "RUNNING"

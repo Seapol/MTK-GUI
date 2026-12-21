@@ -55,11 +55,11 @@ shows in dialogs, the Event Log or a page status line.
 - **Symptom:** a finished run has the PDF and the MES CSV but no
   `power_rails_*.csv`.
 - **Cause:** there was nothing to capture - `power_rails_up_sequence` is empty
-  (no rails allocated on node 04 / the DAQ tab lists no rails), or the run
+  (no rails allocated on node 04 / the DAQ popup lists no rails), or the run
   stopped before `DAQ AI End` closed the capture window.
 - **Fix:**
   1. Open node 04 `Station Resources` and assign the rails to U2355A AI
-     channels; the rail set feeds the DAQ tab.
+     channels; the rail set feeds the DAQ popup (`ICT` tab > `DAQ`).
   2. Check that the ICT sequence still contains the `DAQ AI Start` /
      `DAQ AI End` pair around `Power On DUT`.
   3. Run again and look in the run's own evidence folder

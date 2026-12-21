@@ -191,7 +191,7 @@ written on a failed check.
 
 Open **Test Work Flow** and let an Operator run the released plan. The Yaml Build
 page is no longer involved. A `Not tested` row and a runtime skip both report
-`Ignore`; there is no separate `SKIPPED` result in the run tables. A Virtual ICT
+`IGNORE`; there is no separate `SKIPPED` result in the run tables. A Virtual ICT
 run prefixes the verdicts with `Virtual`.
 
 ## What this example shows

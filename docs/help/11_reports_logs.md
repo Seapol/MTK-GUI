@@ -80,14 +80,16 @@ while nothing is saved.
   `1 h 04 m 09 s`. A run that never started prints `—`: the value is read from
   the engine's cycle timer and is never estimated from file timestamps.
 - **Only `ERROR` and `FAIL` / `TIMEOUT` may be red.** `ERROR` is deep red,
-  `FAIL` red, `PASS` green (these three are bold). `WARN` is amber, `INFO` uses
-  the same console blue as the FAT transcript, `TBD` / `Pending` amber, `Done`
-  dark grey, `Ignore` light grey - none of the five is bold, because none of
-  them is a verdict.
+  `FAIL` red, `PASS` green (these three are bold). `INFO` uses the same
+  console blue as the FAT transcript, `TBD` / `Pending` amber, `Done` dark
+  grey, `IGNORE` light grey - none of the five is bold, because none of them
+  is a verdict. The Result column never shows `WARN`: advisory FAT `WARN` rows
+  are reported as `IGNORE`.
 - **Virtual mode has exactly three verdicts**: `Virtual PASS`, `Virtual FAIL`,
-  `Ignore`. A virtual reading without limits is a PASS, a completed operation
+  `IGNORE` (upper-case; `Virtual IGNORE` when the virtualised ICT cell is
+  neutral). A virtual reading without limits is a PASS, a completed operation
   row (Init Instruments, Power On DUT, ...) is a PASS, and a rails capture -
-  recorded but never judged - is `Ignore`. There is no `Virtual TBD` and no
+  recorded but never judged - is `IGNORE`. There is no `Virtual TBD` and no
   `Virtual Done`. Real mode keeps the richer `Done` / `Recorded` / `TBD`
   wording, because a real reading without limits must stay visibly unjudged.
 

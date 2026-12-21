@@ -32,8 +32,9 @@ def test_fct_default_rows_drop_flash_gui_suffix(page):
     assert not any("(3rd-party GUI)" in n for n in names)
 
 
-def test_body_is_four_vertical_tabs(page, qapp):
-    """M254e: the two stage splitters became one West tab strip."""
+def test_body_is_two_vertical_tabs(page, qapp):
+    """M267: only the two judged stages stay in the West tab strip;
+    DAQ and Console open from buttons inside ICT and FCT."""
     from PySide6.QtWidgets import QTabWidget
     page.resize(1200, 900)
     page.show()
@@ -42,12 +43,12 @@ def test_body_is_four_vertical_tabs(page, qapp):
     assert isinstance(tabs, QTabWidget)
     assert tabs.tabPosition() == QTabWidget.TabPosition.West
     assert [tabs.tabText(i) for i in range(tabs.count())] == \
-        ["ICT", "DAQ", "FCT", "Console"]
+        ["ICT", "FCT"]
     assert tabs.currentWidget() is page._ict_tab
     assert tabs.widget(0) is page._ict_tab
-    assert tabs.widget(1) is page._daq_tab
-    assert tabs.widget(2) is page._fct_tab
-    assert tabs.widget(3) is page.multi_console
+    assert tabs.widget(1) is page._fct_tab
+    assert page.btn_daq.text() == "DAQ"
+    assert page.btn_console.text() == "Console"
 
 
 def test_chevron_collapse_widgets_are_gone(page):

@@ -180,13 +180,13 @@ class TestDisabledSteps:
     def test_disabled_ict_row_is_ignored(self, env):
         env.ict_enables[1] = False   # the impedance row
         runner = run_demo(env)
-        assert env.rows[("ict", 1)] == "Ignore"
+        assert env.rows[("ict", 1)] == "IGNORE"
         assert runner.verdict() == "PASS"   # Ignore never judges FAIL
 
     def test_disabled_fct_row_is_ignored(self, env):
         env.fct_enables[0] = False
         runner = run_demo(env)
-        assert env.rows[("fct", 0)] == "Ignore"
+        assert env.rows[("fct", 0)] == "IGNORE"
 
 
 class TestVirtualConsoleSteps:

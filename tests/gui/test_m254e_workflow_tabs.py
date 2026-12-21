@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""M254e (ISSUE-15): the Test Work Flow body is one vertical tab strip.
+"""M254e / M267: the Test Work Flow body is one vertical tab strip.
 
-ICT / DAQ / FCT / Console replace the two stacked stage splitters, and
-the run brings the matching tab forward without ever selecting DAQ or
-Console on its own.
+ICT / FCT are the only stage tabs.  DAQ belongs to ICT and Console
+belongs to FCT; each opens as a non-modal popup from a button inside its
+stage, using the same live pane instance.  The run brings the matching
+stage tab forward and never opens either popup on its own.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QTabWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QTabWidget  # noqa: E402
 
 from mtkgui.test_workflow_page import TestWorkFlowPage  # noqa: E402
 
@@ -28,6 +29,10 @@ def page(qapp):
     w.show()
     qapp.processEvents()
     yield w
+    for attr in ("_daq_dialog", "_console_dialog"):
+        dlg = getattr(w, attr, None)
+        if dlg is not None:
+            dlg.close()
     w.close()
     w.deleteLater()
     qapp.processEvents()
@@ -43,8 +48,8 @@ def test_tab_strip_is_west_and_in_order(page):
     assert isinstance(tabs, QTabWidget)
     assert tabs.tabPosition() == QTabWidget.TabPosition.West
     assert [tabs.tabText(i) for i in range(tabs.count())] == \
-        ["ICT", "DAQ", "FCT", "Console"]
-    assert tabs.count() == 4
+        ["ICT", "FCT"]
+    assert tabs.count() == 2
 
 
 def test_current_tab_starts_on_ict(page):
@@ -53,6 +58,10 @@ def test_current_tab_starts_on_ict(page):
     assert page._daq_tab is page.rails_group
     assert page._fct_tab is page._fct_pane
     assert page._console_tab is page.multi_console
+    assert page.btn_daq.text() == "DAQ"
+    assert page.btn_console.text() == "Console"
+    assert page._daq_dialog is None
+    assert page._console_dialog is None
 
 
 def test_fct_step_brings_the_fct_tab_forward(page):
@@ -66,21 +75,61 @@ def test_ict_step_brings_the_ict_tab_back(page):
     assert page.workflow_tabs.currentWidget() is page._ict_tab
 
 
-def test_daq_and_console_are_never_auto_selected(page):
+def test_daq_button_opens_a_reusable_non_modal_popup(page, qapp):
+    page.btn_daq.click()
+    qapp.processEvents()
+    dlg = page._daq_dialog
+    assert isinstance(dlg, QDialog)
+    assert dlg.isVisible()
+    assert dlg.isModal() is False
+    assert page._daq_tab.parentWidget() is dlg
+    assert page._daq_tab.isVisible()
+    first = dlg
+    dlg.close()
+    page.btn_daq.click()
+    qapp.processEvents()
+    assert page._daq_dialog is first
+    assert dlg.isVisible()
+
+
+def test_console_button_opens_a_reusable_non_modal_popup(page, qapp):
+    page.btn_console.click()
+    qapp.processEvents()
+    dlg = page._console_dialog
+    assert isinstance(dlg, QDialog)
+    assert dlg.isVisible()
+    assert dlg.isModal() is False
+    assert page._console_tab.parentWidget() is dlg
+    assert page.multi_console.parentWidget() is dlg
+    first = dlg
+    dlg.close()
+    page.btn_console.click()
+    qapp.processEvents()
+    assert page._console_dialog is first
+    assert dlg.isVisible()
+
+
+def test_runs_never_open_support_popups_and_keep_the_stage_tab(page):
     for kind in ("ict", "fct", "ict", "fct"):
         _emit_step(page, kind, 0)
-        assert page.workflow_tabs.currentWidget() not in (
-            page._daq_tab, page._console_tab)
-    # a manual click inside the same stage is not overridden
-    page.workflow_tabs.setCurrentWidget(page._daq_tab)
-    _emit_step(page, "fct", 0)          # same stage as before -> no switch
-    assert page.workflow_tabs.currentWidget() is page._daq_tab
+        assert page.workflow_tabs.currentWidget() in (
+            page._ict_tab, page._fct_tab)
+    assert page._daq_dialog is None
+    assert page._console_dialog is None
+
+
+def test_manual_popup_stays_open_across_a_stage_change(page, qapp):
+    page.btn_daq.click()
+    qapp.processEvents()
+    _emit_step(page, "fct", 0)
+    assert page.workflow_tabs.currentWidget() is page._fct_tab
+    assert page._daq_dialog is not None and page._daq_dialog.isVisible()
 
 
 def test_stage_change_switches_again(page):
-    _emit_step(page, "ict", 0)
-    page.workflow_tabs.setCurrentWidget(page._console_tab)
-    _emit_step(page, "fct", 0)          # stage changed -> follow it
+    page._auto_tab_kind = "ict"
+    page.workflow_tabs.setCurrentWidget(page._ict_tab)
+    page._auto_switch_tab("fct")
     assert page.workflow_tabs.currentWidget() is page._fct_tab
 
 
@@ -111,7 +160,8 @@ def test_start_run_collapses_the_fct_details(page, qapp, tmp_path,
     started = []
     monkeypatch.setattr(page._runner, "start",
                         lambda *a, **k: started.append(True))
-    page.workflow_tabs.setCurrentWidget(page._daq_tab)
+    page.btn_console.click()
+    qapp.processEvents()
     page.start_run()
     qapp.processEvents()
     assert started, "the run body was reached"

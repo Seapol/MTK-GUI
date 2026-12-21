@@ -212,9 +212,11 @@ verdict out of that cached table.
 
 Consequences worth knowing before you edit this block:
 
-- A read-out row's `Result` is the status the suite printed for that item
-  (`PASS` / `FAIL` / `WARN` / `INFO` / `SKIP`), and its cell shows the item's own
-  duration — not the time the row took.
+- A read-out row's `Result` uses the MTK vocabulary: `PASS`, `FAIL` or
+  `IGNORE` (advisory `WARN`, `SKIP` and `INFO` items map to `IGNORE`; the
+  Result column never shows `WARN`), and its cell shows the item's own duration
+  — not the time the row took. Expanded FAT sub-items keep `INFO` as an
+  informational row and fold `WARN` / `SKIP` to `IGNORE`.
 - Names are compared **whitespace- and case-insensitively**
   (`Board/SoC detection` matches `Board / SoC detection`), and a row may carry
   several comma-separated names when one row covers several items
@@ -344,7 +346,7 @@ load — check the *Event Log* for the load error before re-loading.
   flash row.
 - The two dated bench screenshots `16_02_fct_run_finished.png` and
   `16_03_fct_case_list_top.png` were retaken on the Windows bench on
-  2026-12-19 against the current four-tab UI (M254+) and the reordered
+  2026-12-19 against the earlier four-tab UI (M254-M266) and the reordered
   rev-1.0.0 plan: rows 8–33 run the FAT suite, rows 34–40 run the Wi-Fi and
   Bluetooth checks, and the run finishes with **Overall Result PASS**. The
   screenshots show this real run on FRDM-IMX93 (`STN-DEMO-01`, `SN-DEMO-0001`,

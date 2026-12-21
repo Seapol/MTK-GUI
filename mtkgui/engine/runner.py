@@ -57,8 +57,9 @@ def _env_plan_dir(env) -> str:
 _STATUS_TO_ENUM = {
     "PASS": StepStatus.PASS, "Done": StepStatus.DONE,
     "FAIL": StepStatus.FAIL, "Error": StepStatus.ERROR,
-    "Ignore": StepStatus.IGNORED, "RUNNING": StepStatus.RUNNING,
-    "TBD": StepStatus.TBD, "WARN": StepStatus.WARN,
+    "IGNORE": StepStatus.IGNORED, "Ignore": StepStatus.IGNORED,
+    "RUNNING": StepStatus.RUNNING, "TBD": StepStatus.TBD,
+    "WARN": StepStatus.IGNORED,
 }
 
 #: _run_op verdict string -> row status.  Op steps report "Done" /
@@ -2081,13 +2082,13 @@ class TestRunner(QObject):
         if kind == "ict" and not env.ict_enables[args[0]]:
             self._put("ict", args[0], StepStatus.IGNORED)
             env._log(f"ICT {env.ict_steps[args[0]][1]} "
-                     f"-> Ignore (disabled)")
+                     f"-> IGNORE (disabled)")
             self._run_index += 1
             self._wait_done = False
             return
         if kind == "fct" and not env.fct_enables[args[0]]:
             self._put("fct", args[0], StepStatus.IGNORED)
-            env._log(f"FCT {env.fct_rows[args[0]]} -> Ignore (disabled)")
+            env._log(f"FCT {env.fct_rows[args[0]]} -> IGNORE (disabled)")
             self._run_index += 1
             self._wait_done = False
             return
@@ -2418,7 +2419,7 @@ class TestRunner(QObject):
                     env._fill_ict_row(r, placeholder=False)
                     self._put("ict", r, StepStatus.IGNORED)
                     env._log(f"ICT {env.ict_steps[r][1]} "
-                             f"-> Ignore (disabled)")
+                             f"-> IGNORE (disabled)")
             self._complete_stage(0)
         else:
             self.stage_skipped.emit(0, "Overall flow: ICT -> Skip "
@@ -2434,7 +2435,7 @@ class TestRunner(QObject):
                 else:
                     self._put("fct", r, StepStatus.IGNORED)
                     env._log(f"FCT {env.fct_rows[r]} "
-                             f"-> Ignore (disabled)")
+                             f"-> IGNORE (disabled)")
             self._complete_stage(1)
         else:
             self.stage_skipped.emit(1, "Overall flow: FCT -> Skip "

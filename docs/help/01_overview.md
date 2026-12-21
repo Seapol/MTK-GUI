@@ -59,9 +59,11 @@ the Event Log and the status bar are permanent and keep a hard vertical floor.
 ### Tabs
 
 - **Test Work Flow** - the run page. A vertical tab strip on the left holds
-  four panes: `ICT` (ICT test cases), `DAQ` (Power Rails capture), `FCT`
-  (FCT test cases) and `Console` (serial / SSH consoles). The page header
-  carries the `Test Case Viewer` checkbox and `Help`.
+  the two judged stages: `ICT` (ICT test cases) and `FCT` (FCT test cases).
+  The supporting panes open from buttons inside their stage as non-modal
+  popups: `DAQ` (Power Rails capture) in ICT and `Console` (serial / SSH
+  consoles) in FCT. The page header carries the `Test Case Viewer` checkbox
+  and `Help`.
 - **Equipment** - the rack editor: host PC, instruments, fixture and DUT
   blocks. Click a block to configure or connect it; the `Fixture type:`
   dropdown chooses `ATE` or `Manual` for the station.

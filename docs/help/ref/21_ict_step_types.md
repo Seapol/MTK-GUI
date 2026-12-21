@@ -23,7 +23,7 @@ timeout, and the DAQ 2-wire channel that drives the reading.
 
 A reading inside the limit is a PASS. A reading outside it is a FAIL —
 the board under test is faulty. A missing or unreadable channel is an
-ERROR on the platform side. A `Not tested` row reports `Ignore` at run
+ERROR on the platform side. A `Not tested` row reports `IGNORE` at run
 time.
 
 **Failure you will actually see**
@@ -51,7 +51,7 @@ A fresh row defaults to ±0.1 % of the nominal.
 
 A reading inside the limit is a PASS. A reading outside it is a FAIL —
 the board under test is faulty. A missing or unreadable channel is an
-ERROR on the platform side. A `Not tested` row reports `Ignore` at run
+ERROR on the platform side. A `Not tested` row reports `IGNORE` at run
 time.
 
 **Failure you will actually see**
@@ -81,7 +81,7 @@ counter for fast ones). A fresh row defaults to ±50 ppm.
 
 A frequency inside the limit is a PASS. A frequency outside it is a
 FAIL — the board under test is faulty. A missing or unreadable channel
-is an ERROR on the platform side. A `Not tested` row reports `Ignore` at
+is an ERROR on the platform side. A `Not tested` row reports `IGNORE` at
 run time.
 
 **Failure you will actually see**
@@ -145,5 +145,5 @@ Teardown
 | `FAIL` | A judged measurement landed outside its limits, or a required wait timed out. |
 | `ERROR` | The platform could not drive the row (missing channel, missing hook, invalid configuration). |
 
-A `Not tested` row is published disabled: the run table shows `Ignore`
+A `Not tested` row is published disabled: the run table shows `IGNORE`
 and the report counts it as IGNORE. Any FAIL / ERROR makes the plan FAIL.

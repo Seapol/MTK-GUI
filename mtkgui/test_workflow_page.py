@@ -945,10 +945,11 @@ class TestWorkFlowPage(QWidget):
             self._mirror_console_channels)
         _startup_mark("twf: fct + console built")
 
-        # M254e (ISSUE-15): one vertical tab strip instead of the two
-        # stacked stage splitters inside a page scroll area.  Every pane
-        # now gets the FULL remaining page height and scrolls internally;
-        # the page itself no longer scrolls the four panes.
+        # M254e / M267: the stage strip now carries only the two judged
+        # stages, ICT and FCT.  The supporting panes belong with their
+        # stage and open from a button as a non-modal popup: DAQ inside
+        # ICT, Console inside FCT.  Both panes keep the FULL remaining
+        # area of their popup and stay the same live widget instances.
         self.workflow_tabs = QTabWidget()
         self.workflow_tabs.setObjectName("workflowTabs")
         self.workflow_tabs.setTabPosition(QTabWidget.TabPosition.West)
@@ -957,16 +958,65 @@ class TestWorkFlowPage(QWidget):
         self._daq_tab = self._build_rails()
         self._fct_tab = self._build_fct()
         self._console_tab = self.multi_console
-        for page, label in ((self._ict_tab, "ICT"),
-                            (self._daq_tab, "DAQ"),
-                            (self._fct_tab, "FCT"),
-                            (self._console_tab, "Console")):
-            self.workflow_tabs.addTab(page, label)
+        self.btn_daq = QPushButton("DAQ")
+        self.btn_daq.setObjectName("openDaqButton")
+        self.btn_daq.setToolTip("Open the DAQ power-rail waveform window")
+        self.btn_daq.clicked.connect(self.open_daq_popup)
+        self.btn_console = QPushButton("Console")
+        self.btn_console.setObjectName("openConsoleButton")
+        self.btn_console.setToolTip("Open the Console window")
+        self.btn_console.clicked.connect(self.open_console_popup)
+        for pane, button in ((self._ict_tab, self.btn_daq),
+                             (self._fct_tab, self.btn_console)):
+            bar = QHBoxLayout()
+            bar.setContentsMargins(4, 4, 4, 0)
+            bar.addStretch(1)
+            bar.addWidget(button)
+            pane.layout().insertLayout(0, bar)
+        self.workflow_tabs.addTab(self._ict_tab, "ICT")
+        self.workflow_tabs.addTab(self._fct_tab, "FCT")
         self.workflow_tabs.setCurrentWidget(self._ict_tab)
+        self._daq_dialog = None
+        self._console_dialog = None
         # no page-level scroll area any more: the panes own their scroll
         self.scroll = None
         root.addWidget(self.workflow_tabs, 1)
         _startup_mark("twf: page layout done")
+
+    def _show_pane_popup(self, attr: str, title: str, pane: QWidget,
+                         width: int, height: int) -> QDialog:
+        """Show one supporting stage pane in a reusable non-modal popup.
+
+        The pane is reparented into the dialog only once and kept alive
+        while the dialog is hidden, so runs keep updating the same live
+        widgets and reopening simply raises the existing window.
+        """
+        dlg = getattr(self, attr, None)
+        if dlg is None:
+            dlg = QDialog(self)
+            dlg.setObjectName(attr.lstrip("_"))
+            dlg.setWindowTitle(title)
+            dlg.setModal(False)
+            dlg.setSizeGripEnabled(True)
+            fit_dialog(dlg, width, height)
+            lay = QVBoxLayout(dlg)
+            lay.setContentsMargins(0, 0, 0, 0)
+            lay.addWidget(pane)
+            setattr(self, attr, dlg)
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+        return dlg
+
+    def open_daq_popup(self) -> QDialog:
+        """Open the DAQ power-rail waveform in a popup from the ICT tab."""
+        return self._show_pane_popup(
+            "_daq_dialog", "DAQ — Power Rails", self._daq_tab, 1100, 720)
+
+    def open_console_popup(self) -> QDialog:
+        """Open the Console in a popup from the FCT tab."""
+        return self._show_pane_popup(
+            "_console_dialog", "Console", self._console_tab, 1150, 720)
 
     def open_test_case_viewer(self):
         """M12: open the detachable viewer (four read-only tabs, M254e)."""
@@ -1470,7 +1520,7 @@ class TestWorkFlowPage(QWidget):
                 verdict, key = "IGNORE", "warn"
             elif judged == "PASS":
                 verdict, key = "PASS", "ok"
-            elif any(str(text) in ("Done", "Ignore")
+            elif any(str(text) in ("Done", "IGNORE", "Ignore")
                      for text in self._runner._results.values()):
                 # M201: a run that only completed structure steps (or
                 # only skipped Not test rows) judged no product test.
@@ -2756,17 +2806,13 @@ class TestWorkFlowPage(QWidget):
         if status in ("FAIL", "Error"):
             return gui_theme_color(
                 "virtual_bad" if virtual else "bad"), True
-        if status in ("Ignore", "Recorded"):
+        if status in ("IGNORE", "Ignore", "Recorded"):
             # v2-9b: a rails capture is RECORDED, never judged - neutral
             # colour, no bold, and the rollup ignores it
-            return gui_theme_color("neutral"), status == "Ignore"
+            return gui_theme_color("neutral"), status in ("IGNORE", "Ignore")
         if status == "TBD":
             # v2-9c: measured but no limit to compare against - yellow,
             # no bold, and the rollup reports the board Pending
-            return gui_theme_color("warn"), False
-        if status == "WARN":
-            # M238: the source report flagged something worth a look
-            # (fat.py WARN) - amber, no bold, and it is NOT a verdict
             return gui_theme_color("warn"), False
         if status == "INFO":
             # M249: INFO is informational, never a failure - it borrows
@@ -2779,16 +2825,16 @@ class TestWorkFlowPage(QWidget):
         """Fold one ICT row status into the Virtual vocabulary.
 
         2026-12-14 user rule: a Virtual ICT report knows only
-        ``Virtual PASS`` / ``Virtual FAIL`` / ``Ignore``.  A completed
+        ``Virtual PASS`` / ``Virtual FAIL`` / ``IGNORE``.  A completed
         operation row ("Done") and a reading without limits ("TBD") are
         PASS, and the rails capture ("Recorded") - recorded but never
-        judged - is Ignore.  Real mode keeps all four words, because a
+        judged - is IGNORE.  Real mode keeps all four words, because a
         real reading without limits must stay visibly unjudged.
         """
         if text in ("Done", "TBD"):
             return "PASS"
-        if text == "Recorded":
-            return "Ignore"
+        if text in ("Recorded", "Ignore", "IGNORE"):
+            return "IGNORE"
         return text
 
     def _set_status(self, table, row, col, status, virtual=False):
@@ -2797,6 +2843,11 @@ class TestWorkFlowPage(QWidget):
         verdict palette (yellow-green PASS / orange-red FAIL); FCT
         always runs on real hardware and is never prefixed."""
         virtual = virtual and self.virtual_mode
+        # M267: the Result column speaks only the MTK vocabulary, and
+        # IGNORE is always upper-case (no WARN, no mixed-case Ignore).
+        status_text = str(status)
+        if status_text.upper() == "IGNORE":
+            status = "IGNORE"
         text = f"Virtual {status}" if virtual else status
         item = table.item(row, col)
         if item is None:
@@ -2934,7 +2985,14 @@ class TestWorkFlowPage(QWidget):
             header.setToolTip(item.toolTip())
         lay.addWidget(header)
         for sub in sub_items:
-            status_text = str(sub.get("status") or "")
+            # M267: FAT Summary WARN/SKIP map to the MTK IGNORE result;
+            # INFO stays an informational row.
+            try:
+                status_text = str(sub.get("status") or "").upper()
+                if status_text in ("WARN", "SKIP", "SKIPPED"):
+                    status_text = "IGNORE"
+            except Exception:        # noqa: BLE001
+                pass
             line = QWidget(widget)
             line_lay = QHBoxLayout(line)
             line_lay.setContentsMargins(14, 0, 0, 0)
