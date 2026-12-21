@@ -12,9 +12,20 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QDialog, QTabWidget  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication,
+    QDialog,
+    QMessageBox,
+    QTabWidget,
+)
 
-from mtkgui.test_workflow_page import TestWorkFlowPage  # noqa: E402
+from mtkgui.test_workflow_page import (  # noqa: E402
+    WORKFLOW_BUTTON_HEIGHT,
+    WORKFLOW_BUTTON_WIDTH,
+    WORKFLOW_TAB_LENGTH,
+    WORKFLOW_TAB_WIDTH,
+    TestWorkFlowPage,
+)
 
 
 @pytest.fixture(scope="module")
@@ -58,10 +69,54 @@ def test_current_tab_starts_on_ict(page):
     assert page._daq_tab is page.rails_group
     assert page._fct_tab is page._fct_pane
     assert page._console_tab is page.multi_console
-    assert page.btn_daq.text() == "DAQ"
-    assert page.btn_console.text() == "Console"
+    assert page.btn_daq.text() == "Open DAQ Power Rails"
+    assert page.btn_console.text() == "Open Console"
+    assert page.btn_daq.size().width() == WORKFLOW_BUTTON_WIDTH
+    assert page.btn_console.size().width() == WORKFLOW_BUTTON_WIDTH
+    assert page.btn_daq.size().height() == WORKFLOW_BUTTON_HEIGHT
+    assert page.btn_console.size().height() == WORKFLOW_BUTTON_HEIGHT
     assert page._daq_dialog is None
     assert page._console_dialog is None
+
+
+def test_stage_tabs_are_fixed_and_long(page, qapp):
+    bar = page.workflow_tab_bar
+    assert bar is page.workflow_tabs.tabBar()
+    assert bar.width() == WORKFLOW_TAB_WIDTH
+    for i in range(page.workflow_tabs.count()):
+        assert bar.tabRect(i).width() == WORKFLOW_TAB_WIDTH
+        assert bar.tabRect(i).height() == WORKFLOW_TAB_LENGTH
+
+
+def test_stage_buttons_are_left_aligned(page):
+    from PySide6.QtCore import Qt
+    for pane, button in ((page._ict_tab, page.btn_daq),
+                         (page._fct_tab, page.btn_console)):
+        row = pane.layout().itemAt(0).layout()
+        assert row.itemAt(0).widget() is button
+        assert row.itemAt(0).alignment() & Qt.AlignmentFlag.AlignLeft
+        assert row.itemAt(row.count() - 1).spacerItem() is not None
+
+
+def test_running_tab_animates_and_clears_on_finish(page, qapp):
+    bar = page.workflow_tab_bar
+    assert bar.running_index() == -1
+    assert not bar._timer.isActive()
+    _emit_step(page, "fct", 0)
+    assert bar.running_index() == 1
+    assert bar._timer.isActive()
+    before = bar._phase
+    bar._advance_sweep()
+    assert bar._phase != before
+    _emit_step(page, "ict", 0)
+    assert bar.running_index() == 0
+    page._on_run_finished({
+        "reason": "complete", "progress": 0, "total": 0,
+        "reset_phase": True, "remaining": [], "counted": False,
+        "cycle_s": 0.0,
+    })
+    assert bar.running_index() == -1
+    assert not bar._timer.isActive()
 
 
 def test_fct_step_brings_the_fct_tab_forward(page):
@@ -168,3 +223,43 @@ def test_start_run_collapses_the_fct_details(page, qapp, tmp_path,
     assert page._fct_expanded == set()
     assert page.fct.rowCount() == len(page.fct_rows)
     assert page._auto_tab_kind is None
+
+
+def test_console_jump_opens_fct_popup_and_focuses_channel(page, qapp):
+    page.workflow_tabs.setCurrentWidget(page._ict_tab)
+    mc = page.multi_console
+    dlg = page.open_console_channel("ser1")
+    qapp.processEvents()
+    assert page.workflow_tabs.currentWidget() is page._fct_tab
+    assert page._console_dialog is dlg
+    assert dlg.isVisible()
+    assert mc.parentWidget() is dlg
+    assert mc._tabs.currentWidget() is mc.channels["ser1"]["tab_page"]
+
+
+def test_console_port_preflight_go_opens_console_popup(
+        page, qapp, monkeypatch):
+    page.fct_op_params = [{"fct_step": {"channel": "ser1"}}]
+    mc = page.multi_console
+    mc.channels["ser1"]["runtime_port"] = ""
+    seen: dict = {}
+
+    def fake_exec(box):
+        seen["box"] = box
+        return 0
+
+    def fake_clicked(box):
+        return next(b for b in box.buttons()
+                    if b.text() == "Go to Console")
+
+    monkeypatch.setattr(QMessageBox, "exec", fake_exec)
+    monkeypatch.setattr(QMessageBox, "clickedButton", fake_clicked)
+    assert page._console_port_preflight() is False
+    qapp.processEvents()
+    assert "box" in seen
+    assert page.workflow_tabs.currentWidget() is page._fct_tab
+    dlg = page._console_dialog
+    assert isinstance(dlg, QDialog)
+    assert dlg.isVisible()
+    assert mc.parentWidget() is dlg
+    assert mc._tabs.currentWidget() is mc.channels["ser1"]["tab_page"]

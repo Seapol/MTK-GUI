@@ -47,8 +47,8 @@ def test_body_is_two_vertical_tabs(page, qapp):
     assert tabs.currentWidget() is page._ict_tab
     assert tabs.widget(0) is page._ict_tab
     assert tabs.widget(1) is page._fct_tab
-    assert page.btn_daq.text() == "DAQ"
-    assert page.btn_console.text() == "Console"
+    assert page.btn_daq.text() == "Open DAQ Power Rails"
+    assert page.btn_console.text() == "Open Console"
 
 
 def test_chevron_collapse_widgets_are_gone(page):

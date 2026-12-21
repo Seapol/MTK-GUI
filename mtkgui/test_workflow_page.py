@@ -40,7 +40,9 @@ from PySide6.QtGui import (
     QFont,
     QFontMetrics,
     QIcon,
+    QLinearGradient,
     QPainter,
+    QPainterPath,
     QPalette,
     QPixmap,
     QPen,
@@ -74,6 +76,7 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
+    QTabBar,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
@@ -135,6 +138,12 @@ _FCT_COL_DURATION = 5
 _FCT_COL_RESULT = 6
 #: width of the expand-triangle column (a flat 22 px tool button + margin)
 _FCT_TOGGLE_W = 26
+
+#: M269: fixed geometry of the two stage tabs and their pane buttons.
+WORKFLOW_TAB_WIDTH = 54
+WORKFLOW_TAB_LENGTH = 220
+WORKFLOW_BUTTON_WIDTH = 220
+WORKFLOW_BUTTON_HEIGHT = 40
 
 #: human label of an FCT case kind (the "What it tests" prefix)
 _FCT_KIND_LABELS = {
@@ -301,6 +310,87 @@ def paint_waveform_plot(painter, width: float, height: float, data,
                          Qt.AlignmentFlag.AlignRight
                          | Qt.AlignmentFlag.AlignVCenter,
                          badge)
+
+
+class WorkflowTabBar(QTabBar):
+    """West stage-tab strip with a running-sequence sweep highlight.
+
+    The two stage tabs have a fixed size (set by tabSizeHint and the
+    Ocean/theme stylesheet).  While a stage is running, a translucent
+    light band repeatedly sweeps down the running tab so the operator
+    can see at a glance which sequence is active.
+    """
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._running_index = -1
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(45)
+        self._timer.timeout.connect(self._advance_sweep)
+        self.setExpanding(False)
+        self.setDrawBase(False)
+
+    def tabSizeHint(self, index: int) -> QSize:
+        """Fixed tab geometry so both labels stay equally visible."""
+        return QSize(WORKFLOW_TAB_WIDTH, WORKFLOW_TAB_LENGTH)
+
+    def minimumTabSizeHint(self, index: int) -> QSize:
+        """Keep the fixed geometry as the minimum size too."""
+        return QSize(WORKFLOW_TAB_WIDTH, WORKFLOW_TAB_LENGTH)
+
+    def running_index(self) -> int:
+        """Tab index currently animating, or -1 when idle."""
+        return self._running_index
+
+    def set_running_index(self, index: int) -> None:
+        """Start or stop the running sweep on one tab index."""
+        if not isinstance(index, int) or index < 0 or index >= self.count():
+            index = -1
+        if index == self._running_index:
+            return
+        self._running_index = index
+        self._phase = 0.0
+        if index >= 0:
+            self._timer.start()
+        else:
+            self._timer.stop()
+        self.update()
+
+    def _advance_sweep(self) -> None:
+        """Advance the moving band one step (slot for the 45 ms timer)."""
+        if self._running_index < 0:
+            self._timer.stop()
+            return
+        self._phase = (self._phase + 0.045) % 1.0
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        """Paint normal tabs, then overlay the running sweep band."""
+        super().paintEvent(event)
+        idx = self._running_index
+        if idx < 0 or idx >= self.count():
+            return
+        rect = self.tabRect(idx)
+        if rect.isEmpty():
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        clip = QPainterPath()
+        clip.addRoundedRect(
+            QRectF(rect).adjusted(1.5, 1.5, -1.5, -1.5), 5.0, 5.0)
+        painter.setClipPath(clip)
+        band = max(56.0, rect.height() * 0.36)
+        travel = rect.height() + band * 2.0
+        head = rect.top() - band + travel * self._phase
+        gradient = QLinearGradient(0.0, head, 0.0, head + band)
+        gradient.setColorAt(0.0, QColor(255, 255, 255, 0))
+        gradient.setColorAt(0.30, QColor(255, 255, 255, 95))
+        gradient.setColorAt(0.50, QColor(56, 189, 248, 115))
+        gradient.setColorAt(0.70, QColor(255, 255, 255, 95))
+        gradient.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.fillRect(rect, QBrush(gradient))
+        painter.end()
 
 
 class WaveformWidget(QWidget):
@@ -954,32 +1044,39 @@ class TestWorkFlowPage(QWidget):
         # area of their popup and stay the same live widget instances.
         self.workflow_tabs = QTabWidget()
         self.workflow_tabs.setObjectName("workflowTabs")
-        self.workflow_tabs.setTabPosition(QTabWidget.TabPosition.West)
         self.workflow_tabs.setDocumentMode(True)
+        self.workflow_tab_bar = WorkflowTabBar(self.workflow_tabs)
+        self.workflow_tabs.setTabBar(self.workflow_tab_bar)
+        # setTabBar() resets the orientation in Qt, so set West after it
+        self.workflow_tabs.setTabPosition(QTabWidget.TabPosition.West)
+        self.workflow_tab_bar.setFixedWidth(WORKFLOW_TAB_WIDTH)
         self._ict_tab = self._build_ict()
         self._daq_tab = self._build_rails()
         self._fct_tab = self._build_fct()
         self._console_tab = self.multi_console
-        self.btn_daq = QPushButton("DAQ")
+        self.btn_daq = QPushButton("Open DAQ Power Rails")
         self.btn_daq.setObjectName("openDaqButton")
         self.btn_daq.setToolTip("Open the DAQ power-rail waveform window")
         self.btn_daq.clicked.connect(self.open_daq_popup)
-        self.btn_console = QPushButton("Console")
+        self.btn_console = QPushButton("Open Console")
         self.btn_console.setObjectName("openConsoleButton")
         self.btn_console.setToolTip("Open the Console window")
         self.btn_console.clicked.connect(self.open_console_popup)
         for pane, button in ((self._ict_tab, self.btn_daq),
                              (self._fct_tab, self.btn_console)):
+            button.setFixedSize(WORKFLOW_BUTTON_WIDTH,
+                                WORKFLOW_BUTTON_HEIGHT)
             bar = QHBoxLayout()
-            bar.setContentsMargins(4, 4, 4, 0)
+            bar.setContentsMargins(4, 6, 4, 0)
+            bar.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
             bar.addStretch(1)
-            bar.addWidget(button)
             pane.layout().insertLayout(0, bar)
         self.workflow_tabs.addTab(self._ict_tab, "ICT")
         self.workflow_tabs.addTab(self._fct_tab, "FCT")
         self.workflow_tabs.setCurrentWidget(self._ict_tab)
         self._daq_dialog = None
         self._console_dialog = None
+        self._running_stage_kind = None
         # no page-level scroll area any more: the panes own their scroll
         self.scroll = None
         root.addWidget(self.workflow_tabs, 1)
@@ -1019,6 +1116,22 @@ class TestWorkFlowPage(QWidget):
         """Open the Console in a popup from the FCT tab."""
         return self._show_pane_popup(
             "_console_dialog", "Console", self._console_tab, 1150, 720)
+
+    def open_console_channel(self, key: str | None = None) -> QDialog:
+        """Bring FCT forward, open the Console popup and focus one tab.
+
+        M269: used by every "Go to Console" jump after M267 moved the
+        Console pane into the FCT-owned popup.  Showing the bare
+        multi_console widget is no longer enough: the popup must exist
+        and be raised so the operator sees the requested channel.
+        """
+        self.workflow_tabs.setCurrentWidget(self._fct_tab)
+        dlg = self.open_console_popup()
+        if key:
+            self.multi_console.focus_channel(key)
+        dlg.raise_()
+        dlg.activateWindow()
+        return dlg
 
     def open_test_case_viewer(self):
         """M12: open the detachable viewer (four read-only tabs, M254e)."""
@@ -1655,6 +1768,7 @@ class TestWorkFlowPage(QWidget):
         Power Rails Up Sequence waveform.  The five station console
         tabs stay present (the Equipment page owns them); their logs and
         project channel selection are cleared."""
+        self._set_workflow_tab_running(None)
         self.ict_steps = []
         self.ict_enables = []
         self.ict_waits = []
@@ -2114,6 +2228,7 @@ class TestWorkFlowPage(QWidget):
         kind, *args = steps[index]
         if kind not in ("ict", "fct"):
             return
+        self._set_workflow_tab_running(kind)
         self._auto_switch_tab(kind)
         bps = self.ict_breakpoints if kind == "ict" \
             else self.fct_breakpoints
@@ -2129,6 +2244,19 @@ class TestWorkFlowPage(QWidget):
         self._auto_tab_kind = kind
         if self.workflow_tabs.currentWidget() is not page:
             self.workflow_tabs.setCurrentWidget(page)
+
+    def _set_workflow_tab_running(self, kind: str | None) -> None:
+        """Mark one stage tab as running, or clear when the run ends.
+
+        M269: drives the WorkflowTabBar moving-band highlight so the
+        operator can see which sequence is currently executing.
+        """
+        self._running_stage_kind = kind
+        bar = getattr(self, "workflow_tab_bar", None)
+        if bar is None:
+            return
+        index = {"ict": 0, "fct": 1}.get(kind or "", -1)
+        bar.set_running_index(index)
 
     def _on_debug_step_finished(self, index, result):
         """Runner signal: the step finished. A breakpoint hit or the
@@ -3410,7 +3538,7 @@ class TestWorkFlowPage(QWidget):
         box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
         box.exec()
         if box.clickedButton() is go:
-            mc.focus_channel(missing[0])
+            self.open_console_channel(missing[0])
         self._log(f"Run blocked: missing runtime COM port for {labels}")
         return False
 
@@ -3595,6 +3723,7 @@ class TestWorkFlowPage(QWidget):
         # with no tab-switch memory (the first step decides the tab)
         self._collapse_fct_details()
         self._auto_tab_kind = None
+        self._set_workflow_tab_running(None)
         # long run skips product information input
         self.product_group.setEnabled(False)
         # M19f: auto-open the case viewer when the checkbox is on
@@ -3805,6 +3934,7 @@ class TestWorkFlowPage(QWidget):
         if summary["reset_phase"]:
             self._clear_highlight()
             self._set_phase("")
+        self._set_workflow_tab_running(None)
         self.btn_run.setEnabled(True)
         self.btn_stop.setEnabled(False)
         # debug session over (P3-B2 / item 15)

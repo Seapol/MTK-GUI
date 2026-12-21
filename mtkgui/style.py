@@ -113,6 +113,17 @@ GUI_THEMES = {
     },
 }
 
+#: M269: light-blue fill for the two stage tabs on the Test Work Flow
+#: page.  Kept outside GUI_THEMES so the approved palette token table
+#: stays byte-identical; build_qss() adds these two local tokens.
+_WORKFLOW_TAB_BG = {
+    "Light": ("#dbeafe", "#eff6ff"),
+    "Dark": ("#2c4a66", "#3a5f82"),
+    "Ocean": ("#cfe4f5", "#e8f4fd"),
+    "Forest": ("#d6e8dd", "#eaf4ee"),
+    "High Contrast": ("#cfe2f8", "#e6f0fc"),
+}
+
 #: M67: every theme gets a `placeholder` token derived from `muted` and
 #: tuned with the contrast helpers (>= 4.5:1 on that theme's card).  Qt
 #: otherwise uses the Fusion palette placeholder color, which does NOT
@@ -467,6 +478,35 @@ QTabBar::tab:selected {
 }
 QTabBar::tab:hover:!selected { background-color: @border; }
 
+/* M269: Test Work Flow stage strip - long fixed tabs with a light-blue
+   fill and a clear selected accent on the left edge. */
+QTabWidget#workflowTabs QTabBar::tab {
+    background-color: @tab_bg;
+    color: @text;
+    min-width: 54px;
+    max-width: 54px;
+    min-height: 220px;
+    max-height: 220px;
+    padding: 8px 12px;
+    border: 1px solid @border;
+    border-right: none;
+    border-radius: 6px 0 0 6px;
+    margin-right: 0px;
+    margin-bottom: 3px;
+    font-size: 14px;
+    font-weight: bold;
+}
+QTabWidget#workflowTabs QTabBar::tab:selected {
+    background-color: @tab_bg_sel;
+    color: @tab_sel_text;
+    border: 1px solid @border;
+    border-right: none;
+    border-left: 4px solid @accent;
+}
+QTabWidget#workflowTabs QTabBar::tab:hover:!selected {
+    background-color: @border;
+}
+
 /* ------------------------------------------------------------- table */
 QHeaderView::section {
     background-color: @alt;
@@ -615,6 +655,10 @@ def build_qss(name="Light"):
     t = GUI_THEMES.get(name, GUI_THEMES["Light"])
     t = dict(t, accent_hover=t.get("accent_hover", _hover(t["accent"])))
     t["check_icon"] = _tick_icon(t["accent_text"])
+    tab_bg, tab_bg_sel = _WORKFLOW_TAB_BG.get(
+        name, _WORKFLOW_TAB_BG["Light"])
+    t["tab_bg"] = tab_bg
+    t["tab_bg_sel"] = tab_bg_sel
     qss = _TEMPLATE
     # longest token first: "@accent_text" / "@accent_press" must be
     # replaced before "@accent", or their leftovers become invalid

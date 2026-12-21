@@ -3013,14 +3013,17 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentWidget(self._equipment_page)
 
     def _goto_console(self):
-        """M81/C4: switch to the Test Work Flow page and focus the DUT
-        console panel (Add Serial / Add SSH).  Navigation only."""
+        """M81/C4: switch to the Test Work Flow page and open the FCT
+        Console popup (M269: no longer a bare child-widget show).
+        Navigation only."""
         _startup_mark("page switch -> Console", category="page")
         self.tabs.setCurrentWidget(self.workflow_page)
-        mc = self.workflow_page.multi_console
-        mc.show()
-        target = getattr(mc, "btn_add_serial", None)
-        (target or mc).setFocus()
+        dlg = self.workflow_page.open_console_channel()
+        dlg.raise_()
+        dlg.activateWindow()
+        target = getattr(self.workflow_page.multi_console,
+                         "btn_add_serial", None)
+        (target or dlg).setFocus()
         self._append_event_log(
             "Console: configure the DUT serial/SSH channel here "
             "(Add Serial / Add SSH)")

@@ -16,9 +16,10 @@ is what makes results comparable across operators, boards and shifts.
 ![Test Work Flow page](images/02_test_workflow.png)
 
 The shot shows an ICT-only plan after a Virtual run: the current two-tab
-layout (`ICT` | `FCT`), with rows in `ICT` and its `DAQ` button above the
-table. The `FCT` tab is empty for this plan; its supporting popups (`DAQ`
-from ICT, `Console` from FCT) open on demand.
+layout (`ICT` | `FCT`) with long fixed light-blue stage tabs, rows in `ICT`
+and the `Open DAQ Power Rails` button at the top left of the table. The
+`FCT` tab is empty for this plan; its supporting popups (`Open DAQ Power
+Rails` from ICT, `Open Console` from FCT) open on demand.
 
 ## Page layout
 
@@ -28,13 +29,18 @@ from ICT, `Console` from FCT) open on demand.
   (default on: each Run auto-opens the read-only viewer and closes it when the
   Run finishes) and the page `Help` button.
 - **The workspace is one vertical two-tab strip** on the left edge:
-  `ICT | FCT`. Each stage gets the full remaining page height and scrolls
+  `ICT | FCT`. Each stage tab has a fixed long shape (54 x 220 px) with a
+  light-blue fill so both stages stand out on the left; while a stage is
+  executing, a moving light band sweeps down its tab to show which sequence
+  is running. Each stage gets the full remaining page height and scrolls
   inside itself; the page itself never scrolls.
-- **Supporting panes open from buttons** at the top of their stage:
-  `DAQ` (inside ICT) opens the power-rail waveform in a non-modal popup;
-  `Console` (inside FCT) opens the serial / SSH consoles in a non-modal popup.
-  Each popup reuses the same live pane on every click, stays open while the
-  run continues in the main window, and never opens automatically.
+- **Supporting panes open from buttons** at the top left of their stage:
+  `Open DAQ Power Rails` (inside ICT) opens the power-rail waveform in a
+  non-modal popup; `Open Console` (inside FCT) opens the serial / SSH
+  consoles in a non-modal popup. Each button has a fixed width so it stays
+  easy to hit, and each popup reuses the same live pane on every click,
+  stays open while the run continues in the main window, and never opens
+  automatically.
 - `Test Case Viewer` opens a detachable, non-modal read-only copy of all four
   panels (`ICT`, `DAQ`, `FCT`, `Console`), refreshed live.
 - Double-clicking anywhere in the ICT or FCT table **floats that table** into
@@ -339,7 +345,7 @@ Method-by-method detail for all twelve FCT methods lives in
 
 ![Power rails waveform](images/11_power_rails.png)
 
-The `DAQ` popup (opened by the `DAQ` button inside the `ICT` tab) draws the
+The `Open DAQ Power Rails` popup (opened from the `ICT` tab) draws the
 ramp-up capture: the critical rails from the project
 YAML are recorded by the U2355A analog inputs between `DAQ AI Start` and
 `DAQ AI End`, written as `power_rails_<part>_<core>_<batch>_<serial>.csv`
@@ -436,7 +442,7 @@ every role.
 | `Pre-test Failed` (serial) | serial does not match the rule | correct the serial, or relax the rule in Settings |
 | `Instrument Rack` | an instrument of the configured rack did not open | fix port / address / power on the Equipment page and run again |
 | ICT steps all `Error` in Real mode | no gateway for the measurement | fix the Equipment configuration and run again; the Event Log names each reason |
-| `Console Port Not Selected` | a used SER tab has no runtime COM port | pick the port in the Console popup and run again |
+| `Console Port Not Selected` | a used SER tab has no runtime COM port | click `Go to Console` to open the FCT `Console` popup on that SER tab, pick the port and run again |
 | `Console Connect Failed` popup | the pre-FCT auto-connect could not open every channel | check the console parameters ([Console](10_console.md)) and run again |
 | A stage shows `Skip` | the plan disabled that stage (`EN` off in the YAML) | enable it in the project YAML / Yaml Build |
 | Overall Result `IGNORE` after Stop | manual stop without failed items | expected; FAIL items still report FAIL |
