@@ -9,7 +9,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 01_overview.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
 | 02_getting_started.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
 | 03_menus.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
-| 04_test_workflow.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
+| 04_test_workflow.md | 522bc29 | 2026-12-21 | 2026-12-21 | audited |
 | 05_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 06_instruments.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
 | 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
@@ -48,7 +48,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | Image | Code baseline | Captured |
 |---|---|---|
 | 01_login.png | c59feb4 | 2026-12-18 |
-| 02_test_workflow.png | c59feb4 | 2026-12-18 |
+| 02_test_workflow.png | 522bc29 | 2026-12-21 |
 | 03_equipment.png | c59feb4 | 2026-12-18 |
 | 04_yaml_build.png | c59feb4 | 2026-12-18 |
 | 05_channel_allocation.png | 519f5ea | 2026-12-15 |
@@ -57,10 +57,10 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 07_station_equipment.png | c62f25b | 2026-12-19 |
 | 07_yaml_parse_nets.png | c62f25b | 2026-12-19 |
 | 10_overall_flow.png | c59feb4 | 2026-12-18 |
-| 11_power_rails.png | c62f25b | 2026-12-18 |
+| 11_power_rails.png | 522bc29 | 2026-12-21 |
 | 11_reports_page.png | 519f5ea | 2026-12-15 |
 | 12_audit_page.png | 519f5ea | 2026-12-15 |
-| 12_console.png | c62f25b | 2026-12-18 |
+| 12_console.png | 522bc29 | 2026-12-21 |
 | 13_case_editor.png | 519f5ea | 2026-12-15 |
 | 13_config_page.png | 519f5ea | 2026-12-15 |
 | 13_inst_daq973a.png | c62f25b | 2026-12-18 |
@@ -107,6 +107,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 04_test_workflow.md | 2026-12-18 | c62f25b | M261: align the page with the M254 UI - vertical ICT/DAQ/FCT/Console tab strip, Test Case Viewer checkbox and page Help, read-only Overall Flow EN indicator (no toggle, no log line on refresh), Core ID up to 10 digits, serial alphabet and placeholder, the full Run gate chain (station requirements, report render, release-only plan, IO port, console transport, instrument rack, dummy serial / scan prompt, run folder), FCT seven columns with detail block, TBD rollup, three-page rails properties dialog with cursors, run-folder CSV path, demo plan 34 rows (12 R-GND, 12 Power Voltage, 3 Clock Hz) and the real file name; power-rails screenshot retaken for the four-tab layout |
 | 04_test_workflow.md | 2026-12-19 | c62f25b | M261 fix: the ICT Unit column vocabulary is ohm, volt, kHz and channel - clock rows are kHz end to end in the current builder and MTK workbook; the bundled 96624 plan is marked as a pre-kHz example whose three Clock Hz rows still store unit: Hz with limits in Hz until the plan is rebuilt |
 | 04_test_workflow.md | 2026-12-21 | 0f1ca74 | M267: two-tab workspace (ICT/FCT) with DAQ/Console buttons opening reusable non-modal popups; FAT WARN/SKIP/INFO map to IGNORE and Result labels are upper-case IGNORE; note the embedded workflow screenshot predates the two-tab layout |
+| 04_test_workflow.md | 2026-12-21 | 522bc29 | M268: retake 02_test_workflow.png on the Windows bench against the M267 two-tab layout (ICT \| FCT, DAQ button in ICT); replace the outdated screenshot note and refer to the Console popup instead of a Console tab |
 | 05_equipment.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 05_equipment.md | 2026-12-18 | c62f25b | M261: audited against equipment_page.py - the diagram is read-only and only the left-column Config buttons edit; removed the status-bar Instruments LED row (state lives on the page: window LED plus left-column row LEDs and Refresh / Self-Test All); Parameter Configuration now lists only the three reachable instruments; zoom range 50-300 % with Fit / Reset 100% and auto-fit; Console Configuration framing plus SSH only; Router Wi-Fi AP is a profile manager and RJ45 keeps the route check; read-only blocks described as Hardware Info windows; Real-mode Connect wording and the Manual Fixture notice; screenshot inspected and kept (already current) |
 | 06_instruments.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
@@ -208,6 +209,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 01_login.png | 2026-12-18 | c59feb4 | M260: login dialog retaken on first start (Cancel button hidden, Station ID STN-DEMO-01, User Admin, Ocean theme) |
 | 02_test_workflow.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 02_test_workflow.png | 2026-12-18 | c59feb4 | M259: Test Work Flow retaken with the ICT 96624 example after a Virtual run, four-pane tab strip and populated rows |
+| 02_test_workflow.png | 2026-12-21 | 522bc29 | M268: retaken on the Windows bench for the M267 two-tab layout - vertical ICT \| FCT strip with the DAQ button at the top right of ICT; ICT 96624 example after a Virtual demo run |
 | 03_equipment.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 03_equipment.png | 2026-12-18 | c59feb4 | M259: Equipment page retaken showing the rack diagram, station action bar and Fixture type |
 | 04_yaml_build.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
@@ -226,10 +228,12 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 10_overall_flow.png | 2026-12-18 | c59feb4 | M259: Overall Flow retaken showing Project File, stop policies and the read-only EN stage table |
 | 11_power_rails.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 11_power_rails.png | 2026-12-18 | c62f25b | M261: retaken as the DAQ tab of the four-tab Test Work Flow page (ICT 96624 example, Virtual run): 12-rail legend, VIRTUAL DATA badge, rail visibility checkboxes; the previous shot still showed the retired two-splitter layout |
+| 11_power_rails.png | 2026-12-21 | 522bc29 | M268: retaken as the DAQ popup opened from the ICT tab (ICT 96624 example, Virtual run): 12-rail legend, captured waveform, full VIRTUAL DATA (simulated) badge (badge width now follows font metrics on Windows), rail visibility checkboxes |
 | 11_reports_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_audit_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_console.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_console.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - SER1-SER4 plus SSH1 tabs, Port + Refresh, Config / Open / Close / Float, Timestamp / HEX / Auto scroll / Filter, Annotate / Record / Cmd Helper / Clear / Save and the Send row still match; image kept unchanged |
+| 12_console.png | 2026-12-21 | 522bc29 | M268: retaken as the Console popup opened from the FCT tab after M267 moved multi_console into a reusable non-modal dialog; SER1 selected with Port + Refresh, Config / Open / Close / Float, log options and Send row |
 | 13_case_editor.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 13_config_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 13_inst_daq973a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |

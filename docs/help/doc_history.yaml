@@ -53,7 +53,7 @@ chapters:
         code_ref: "26cdc1e"
         summary: 'M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json)'
   04_test_workflow.md:
-    code_ref: "0f1ca74"
+    code_ref: "522bc29"
     updated: 2026-12-21
     basis: audited
     history:
@@ -69,6 +69,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "0f1ca74"
         summary: 'M267: two-tab workspace (ICT/FCT) with DAQ/Console buttons opening reusable non-modal popups; FAT WARN/SKIP/INFO map to IGNORE and Result labels are upper-case IGNORE; note the embedded workflow screenshot predates the two-tab layout'
+      - date: 2026-12-21
+        code_ref: "522bc29"
+        summary: 'M268: retake 02_test_workflow.png on the Windows bench against the M267 two-tab layout (ICT | FCT, DAQ button in ICT); replace the outdated screenshot note and refer to the Console popup instead of a Console tab'
   05_equipment.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -517,8 +520,8 @@ images:
         code_ref: "c59feb4"
         summary: 'M260: login dialog retaken on first start (Cancel button hidden, Station ID STN-DEMO-01, User Admin, Ocean theme)'
   02_test_workflow.png:
-    code_ref: "c59feb4"
-    captured: 2026-12-18
+    code_ref: "522bc29"
+    captured: 2026-12-21
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
@@ -526,6 +529,9 @@ images:
       - date: 2026-12-18
         code_ref: "c59feb4"
         summary: 'M259: Test Work Flow retaken with the ICT 96624 example after a Virtual run, four-pane tab strip and populated rows'
+      - date: 2026-12-21
+        code_ref: "522bc29"
+        summary: 'M268: retaken on the Windows bench for the M267 two-tab layout - vertical ICT | FCT strip with the DAQ button at the top right of ICT; ICT 96624 example after a Virtual demo run'
   03_equipment.png:
     code_ref: "c59feb4"
     captured: 2026-12-18
@@ -608,8 +614,8 @@ images:
         code_ref: "c59feb4"
         summary: 'M259: Overall Flow retaken showing Project File, stop policies and the read-only EN stage table'
   11_power_rails.png:
-    code_ref: "c62f25b"
-    captured: 2026-12-18
+    code_ref: "522bc29"
+    captured: 2026-12-21
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
@@ -617,6 +623,9 @@ images:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: retaken as the DAQ tab of the four-tab Test Work Flow page (ICT 96624 example, Virtual run): 12-rail legend, VIRTUAL DATA badge, rail visibility checkboxes; the previous shot still showed the retired two-splitter layout'
+      - date: 2026-12-21
+        code_ref: "522bc29"
+        summary: 'M268: retaken as the DAQ popup opened from the ICT tab (ICT 96624 example, Virtual run): 12-rail legend, captured waveform, full VIRTUAL DATA (simulated) badge (badge width now follows font metrics on Windows), rail visibility checkboxes'
   11_reports_page.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
@@ -632,8 +641,8 @@ images:
         code_ref: "519f5ea"
         summary: 'M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01'
   12_console.png:
-    code_ref: "c62f25b"
-    captured: 2026-12-18
+    code_ref: "522bc29"
+    captured: 2026-12-21
     history:
       - date: 2026-12-15
         code_ref: "519f5ea"
@@ -641,6 +650,9 @@ images:
       - date: 2026-12-18
         code_ref: "c62f25b"
         summary: 'M261: inspected against c62f25b - SER1-SER4 plus SSH1 tabs, Port + Refresh, Config / Open / Close / Float, Timestamp / HEX / Auto scroll / Filter, Annotate / Record / Cmd Helper / Clear / Save and the Send row still match; image kept unchanged'
+      - date: 2026-12-21
+        code_ref: "522bc29"
+        summary: 'M268: retaken as the Console popup opened from the FCT tab after M267 moved multi_console into a reusable non-modal dialog; SER1 selected with Port + Refresh, Config / Open / Close / Float, log options and Send row'
   13_case_editor.png:
     code_ref: "519f5ea"
     captured: 2026-12-15
