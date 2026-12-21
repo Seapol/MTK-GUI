@@ -294,11 +294,13 @@ def paint_waveform_plot(painter, width: float, height: float, data,
         f.setBold(True)
         painter.setFont(f)
         painter.setPen(QPen(QColor("#f5b83d"), 2))
-        painter.drawText(QRectF(plot.right() - 130, plot.top() + 2,
-                                126, 16),
+        badge = "VIRTUAL DATA (simulated)"
+        badge_w = max(126, painter.fontMetrics().horizontalAdvance(badge) + 4)
+        painter.drawText(QRectF(plot.right() - badge_w - 4, plot.top() + 2,
+                                badge_w, 16),
                          Qt.AlignmentFlag.AlignRight
                          | Qt.AlignmentFlag.AlignVCenter,
-                         "VIRTUAL DATA (simulated)")
+                         badge)
 
 
 class WaveformWidget(QWidget):

@@ -5,7 +5,7 @@
 > **Read next:** [Standard Operations](ref/20_standard_operations.md) and
 > [ICT Step Types](ref/21_ict_step_types.md) for the step vocabulary,
 > [FCT Operation](ref/22_fct_operation.md) for the FCT side,
-> [Console](10_console.md) for the embedded console panel.
+> [Console](10_console.md) for the console popup.
 
 The Test Work Flow page is the operator's workspace: run control, the stage
 overview, product identity, the ICT and FCT step tables, the power-rail capture
@@ -15,10 +15,10 @@ is what makes results comparable across operators, boards and shifts.
 
 ![Test Work Flow page](images/02_test_workflow.png)
 
-The shot predates the M267 two-tab layout and still shows the older four-tab
-strip; the text below describes the current layout. An ICT-only plan after a
-Virtual run shows rows in `ICT`, an empty `FCT` tab, and its supporting popups
-(`DAQ` from ICT, `Console` from FCT) open on demand.
+The shot shows an ICT-only plan after a Virtual run: the current two-tab
+layout (`ICT` | `FCT`), with rows in `ICT` and its `DAQ` button above the
+table. The `FCT` tab is empty for this plan; its supporting popups (`DAQ`
+from ICT, `Console` from FCT) open on demand.
 
 ## Page layout
 
@@ -436,7 +436,7 @@ every role.
 | `Pre-test Failed` (serial) | serial does not match the rule | correct the serial, or relax the rule in Settings |
 | `Instrument Rack` | an instrument of the configured rack did not open | fix port / address / power on the Equipment page and run again |
 | ICT steps all `Error` in Real mode | no gateway for the measurement | fix the Equipment configuration and run again; the Event Log names each reason |
-| `Console Port Not Selected` | a used SER tab has no runtime COM port | pick the port in the Console tab and run again |
+| `Console Port Not Selected` | a used SER tab has no runtime COM port | pick the port in the Console popup and run again |
 | `Console Connect Failed` popup | the pre-FCT auto-connect could not open every channel | check the console parameters ([Console](10_console.md)) and run again |
 | A stage shows `Skip` | the plan disabled that stage (`EN` off in the YAML) | enable it in the project YAML / Yaml Build |
 | Overall Result `IGNORE` after Stop | manual stop without failed items | expected; FAIL items still report FAIL |

@@ -4019,6 +4019,10 @@ class MainWindow(QMainWindow):
             if answer != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
+        # disconnect every serial / SSH console channel BEFORE child-dialog
+        # cleanup: the M267 Console popup hosts multi_console, so deleting
+        # the dialog first would invalidate its port combos.
+        self.workflow_page.multi_console.close_all_channels()
         # M0 ordered cleanup: tear down child-dialog bindings and
         # instances, flush the Qt event queue (mitigates the harmless
         # macOS IMKCFRunLoopWakeUpReliable mach-port noise on exit)
@@ -4044,8 +4048,6 @@ class MainWindow(QMainWindow):
         if self._restart_requested:
             self._restart_requested = False
             self._spawn_new_instance()
-        # disconnect every serial / SSH console channel
-        self.workflow_page.multi_console.close_all_channels()
         if self._event_log_file is not None:
             try:
                 self._event_log_file.write(

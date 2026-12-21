@@ -80,6 +80,36 @@ def _before_workflow_shot(app, window):
         app.processEvents()
 
 
+def _grab_popup(app, window, which: str):
+    """Open one supporting workflow pane in its popup and grab the dialog.
+
+    M267 moved DAQ into an ICT-tab popup and Console into an FCT-tab
+    popup; the guide shows the popup window itself, not a tab page.
+    """
+    page = window.workflow_page
+    if which == "daq":
+        page.workflow_tabs.setCurrentIndex(0)
+        if not getattr(page, "_demo_shot_ready", False):
+            page.run_demo()
+            page._demo_shot_ready = True
+            for _ in range(10):
+                app.processEvents()
+        dlg = page.open_daq_popup()
+        dlg.resize(2400, 950)
+    else:
+        page.workflow_tabs.setCurrentIndex(1)
+        dlg = page.open_console_popup()
+        dlg.resize(1423, 678)
+    for _ in range(15):
+        app.processEvents()
+    if which == "daq":
+        from PySide6.QtCore import QCoreApplication, QEvent
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        for _ in range(3):
+            app.processEvents()
+    return dlg.grab()
+
+
 def _before_yaml_build_shot(app, window):
     """The visible Yaml Build page is the wizard, not the hidden v1 page."""
     wizard = window._yaml_wizard
@@ -104,10 +134,8 @@ SCREENS = {
     # / Long Run and is visible in 02_test_workflow.png)
     "10_overall_flow":
         lambda app, w: _grab_natural(app, w, w.workflow_page.overall_group),
-    "11_power_rails":
-        lambda app, w: _grab(app, w, _find(w.workflow_page, "Rail")),
-    "12_console":
-        lambda app, w: _grab(app, w, _find(w.workflow_page, "Console")),
+    "11_power_rails": lambda app, w: _grab_popup(app, w, "daq"),
+    "12_console": lambda app, w: _grab_popup(app, w, "console"),
     # instrument configuration windows (real dialogs, equipment ch.) --
     "13_inst_daq973a": lambda app, w: _instrument(app, w, "daq973a"),
     "14_inst_daqm908a": lambda app, w: _instrument(app, w, "m908a_1"),
@@ -321,7 +349,7 @@ def _capture_examples(app, window) -> list[tuple[str, str]]:
     except Exception:                        # noqa: BLE001 - cosmetic
         pass
     shot("02_test_workflow", window.workflow_page)
-    shot("11_power_rails", _find(window.workflow_page, "Rail"))
+    shot("11_power_rails", window.workflow_page.open_daq_popup())
     shot("04_yaml_build", window._yaml_wizard, full_page=True)
     shot("05_channel_allocation", window.yaml_build_page.channel_alloc)
     return failures
@@ -587,6 +615,10 @@ def main() -> int:
         except Exception as exc:                 # noqa: BLE001
             failures.append((name, repr(exc)))
 
+    for attr in ("_daq_dialog", "_console_dialog"):
+        dlg = getattr(window.workflow_page, attr, None)
+        if dlg is not None:
+            dlg.close()
     while _DIALOGS:                          # close the last grabbed dialog
         _DIALOGS.pop().close()
     tabs.setCurrentIndex(saved)

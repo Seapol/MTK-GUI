@@ -52,10 +52,13 @@ def _run_close(window, monkeypatch, order):
 
 
 def test_cleanup_runs_before_original_workflow(window, monkeypatch):
-    """Step order: cleanup -> geometry -> channels, then accept."""
+    """Step order: channels -> cleanup -> geometry, then accept.
+
+    M267 moved multi_console into the Console popup: closing its channels
+    must happen before child-dialog cleanup deletes that dialog."""
     order: list[str] = []
     event = _run_close(window, monkeypatch, order)
-    assert order == ["cleanup", "geometry", "channels"]
+    assert order == ["channels", "cleanup", "geometry"]
     assert event.accepted is True
 
 

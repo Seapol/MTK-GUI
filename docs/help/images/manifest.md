@@ -33,12 +33,12 @@ waveform watermarked `VIRTUAL DATA (simulated)`. FCT was not run on hardware for
 these shots: the FCT plans appear loaded and `Pending`, which is what a reviewer
 sees before a run.
 
-The two `16_02` / `16_03` pictures are **real Windows bench captures**
-retaken on 2026-12-19 on the current four-tab UI (post-M254): full-window
-`QWidget.grab()` shots of a real FRDM-IMX93 FCT run of the shipped rev-1.0.0
-plan (station `STN-DEMO-01`, serial `SN-DEMO-0001`, *Stop if failure* off,
-status bar showing the live git build). They are kept as bench evidence in
-this manifest and are not embedded in the chapter.
+The two `16_02` / `16_03` pictures are **historical Windows bench captures**
+retained from 2026-12-19 (pre-M267 four-tab UI): full-window `QWidget.grab()`
+shots of a real FRDM-IMX93 FCT run of the shipped rev-1.0.0 plan (station
+`STN-DEMO-01`, serial `SN-DEMO-0001`, *Stop if failure* off). They are kept
+as dated bench evidence in this manifest, are not embedded in the chapter,
+and do not depict the current two-tab layout.
 
 Regenerate everything (then run `pytest tests/docs`):
 
@@ -55,9 +55,9 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | chapter | file | captured from |
 |---|---|---|
 | 2. Getting Started | 01_login.png | login dialog at first start (Cancel button hidden) |
-| 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, vertical ICT / DAQ / FCT / Console tab strip (ICT shown), ICT 96624 example after a Virtual demo run |
+| 4. Test Work Flow Page | 02_test_workflow.png | Test Work Flow page, current two-tab layout (`ICT` \| `FCT`) with the `DAQ` button in the ICT pane (ICT shown), ICT 96624 example after a Virtual demo run |
 | 4. Test Work Flow Page | 10_overall_flow.png | Overall Flow block: Project File, stop policies and the read-only EN stage table |
-| 4. Test Work Flow Page | 11_power_rails.png | DAQ tab after a Virtual run: 12-rail legend, captured waveform with the VIRTUAL DATA badge and the rail visibility checkboxes (ICT 96624 example) |
+| 4. Test Work Flow Page | 11_power_rails.png | DAQ popup opened from the ICT tab after a Virtual run: 12-rail legend, captured waveform with the full VIRTUAL DATA (simulated) badge and the rail visibility checkboxes (ICT 96624 example) |
 | 5. Equipment Page | 03_equipment.png | Equipment page: rack diagram, station action bar and Fixture type |
 | 6. Instruments | 13_inst_daq973a.png | DAQ973A configuration dialog |
 | 6. Instruments | 14_inst_daqm908a.png | reference capture of the internal DAQM908A module dialog class - not reachable from the current Equipment page (the module block opens read-only Hardware Info) |
@@ -72,7 +72,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 9. Yaml Build Page | 05_channel_allocation.png | (archived) internal Channel Allocation page of the retired v1 Yaml Build page - allocation now lives in node 04 Station Resources, so this shot is not reachable from the seven-step tab |
 | 9. Yaml Build Page | 06_yaml_design_input.png | full node 01 Design Input panel of the shipped 96624 plan: identity, the three ICT routes and the FCT test-type list |
 | 9. Yaml Build Page | 07_yaml_parse_nets.png | node 02 of the shipped 96624 plan: Parse nets and Auto sort, the Power / Clock & GND / Other tables and the current summary line |
-| 10. Console | 12_console.png | Console pane of the Test Work Flow page: SER1 selected, Port + Refresh, Config / Open / Close / Float, log options and the Send row |
+| 10. Console | 12_console.png | Console popup opened from the FCT tab: SER1 selected, Port + Refresh, Config / Open / Close / Float, log options and the Send row |
 | 11. Reports & Logs | 11_reports_page.png | (archived) internal ReportPage of the retired `reports` route - not reachable from the main window; the chapter documents the Report menu, the run folders and the Statistics dialog instead |
 | 12. Audit & Security | 12_audit_page.png | (archived) internal AuditPage of the retired `audit` route - not reachable from the main window; the chapter documents the login roles, the permission matrix, the session record and the credential keyring instead |
 | 13. Case Editor & Config | 13_case_editor.png | (archived) internal CaseEditorPage of the retired `cases` route - not reachable from the main window; test cases are edited in Yaml Build nodes 05 and 06 and on the Test Work Flow page |
@@ -84,8 +84,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/capture_screens.py --examples
 | 15. Example Build of ICT Test Case | 15_05_build_ict.png | node 05 of the shipped plan: the 34-row ICT sequence (27 measurements, 7 operations) with the six block headers |
 | 15. Example Build of ICT Test Case | 15_06_apply_save.png | node 07 of the shipped ICT-only plan: 4 / 4 required nodes valid and locked, plan scope ICT only, RELEASED rev-1.0.0 |
 | 16. Example Build of FCT Test Case | 16_01_fct_sequence.png | node 06 of the shipped 1.0.0 plan after the M263 reorder: 43 rows in the current table (Step / Type / Channel / Stop on fail / Not test) with the FAT suite as rows 8-33 before Wi-Fi rows 34-37 and Bluetooth rows 38-40 |
-| 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | real 2026-12-19 Windows bench PASS run of the reordered 43-row FCT plan on the current four-tab UI: Overall Result PASS, case list scrolled to the bottom showing the FAT tail plus Wi-Fi and Bluetooth PASS rows, and the Event Log tail (STN-DEMO-01, SN-DEMO-0001) |
-| 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | the same 2026-12-19 PASS run, case list scrolled to the top (rows 1-20: boot and preparation rows then the FAT suite rows) with the Event Log tail |
+| 16. Example Build of FCT Test Case | 16_02_fct_run_finished.png | historical 2026-12-19 Windows bench PASS run of the reordered 43-row FCT plan on the pre-M267 four-tab UI: Overall Result PASS, case list scrolled to the bottom showing the FAT tail plus Wi-Fi and Bluetooth PASS rows, and the Event Log tail (STN-DEMO-01, SN-DEMO-0001) |
+| 16. Example Build of FCT Test Case | 16_03_fct_case_list_top.png | the same 2026-12-19 PASS run on the pre-M267 four-tab UI, case list scrolled to the top (rows 1-20: boot and preparation rows then the FAT suite rows) with the Event Log tail |
 | 16. Example Build of FCT Test Case | 32_example_fct_plan.png | (archived) Test Work Flow capture of an older FRDM-IMX93 plan with firmware-flash rows; not the shipped 1.0.0 plan |
 | 19. SharePoint & Bitbucket | 20_sharepoint_upload_dialog.png | SharePoint Upload dialog, Advanced page: site link, sign-in row, local folder, upload mode and the sanitised Virtual destination (STN-DEMO-01 / Admin) |
 | 19. SharePoint & Bitbucket | 21_sharepoint_signin.png | (archived) placeholder WebEngine sign-in capture; the corporate sign-in page is not reproducible headlessly and the current chapter does not use it |
