@@ -6,7 +6,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 
 | Chapter | Code baseline | Baseline date | Updated | Basis |
 |---|---|---|---|---|
-| 01_overview.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
+| 01_overview.md | 3ac9a0d | 2026-12-21 | 2026-12-21 | audited |
 | 02_getting_started.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
 | 03_menus.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
 | 04_test_workflow.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
@@ -14,7 +14,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 06_instruments.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
 | 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 08_hardware_bom.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
-| 09_yaml_build.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
+| 09_yaml_build.md | 3ac9a0d | 2026-12-21 | 2026-12-21 | audited |
 | 10_console.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
 | 11_reports_logs.md | 40925e6 | 2026-12-21 | 2026-12-21 | audited |
 | 12_audit_security.md | c857cc2 | 2026-12-19 | 2026-12-19 | audited |
@@ -97,6 +97,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 01_overview.md | 2026-12-18 | c59feb4 | refresh chapter 01 to the M251-M258 UI: read-only Overall Flow EN, four-tab Test Work Flow, status bar without instrument LEDs, page Help entries, Fixture type on Equipment; four screenshots retaken |
 | 01_overview.md | 2026-12-21 | 0f1ca74 | M267: Test Work Flow shows only ICT and FCT tabs; DAQ popup opens from ICT and Console popup opens from FCT; Result uses upper-case IGNORE and never WARN |
 | 01_overview.md | 2026-12-21 | c858316 | M271: the three workspace tabs Test Work Flow, Equipment and Yaml Build use the stage-tab light-blue palette and a fixed 220 x 40 px width |
+| 01_overview.md | 2026-12-21 | 3ac9a0d | M272: Yaml Build page header now carries the fixed-width Handle Draft menu button right of Help (grey when no YAML or a Release is loaded, highlighted for a Draft; Continue Draft / Discard Draft / Open Folder / Dismiss), replacing the old resume strip mention |
 | 02_getting_started.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 02_getting_started.md | 2026-12-18 | c59feb4 | M260: align Getting Started with current UI and behaviour (Python 3.12-3.14 and full requirements, login without fixture field and station-owned fixture type, first-start Cancel hidden, Equipment instrument status, released example path and read-only Product Information fields, four Test Work Flow tabs, fixed Event Log colours and role-based log level, dialog centring, credential fallback details); login screenshot retaken |
 | 02_getting_started.md | 2026-12-21 | 0f1ca74 | M267: Getting Started describes two stage tabs (ICT/FCT) and the DAQ / Console popup buttons |
@@ -128,6 +129,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 09_yaml_build.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 09_yaml_build.md | 2026-12-18 | c62f25b | M261: audited the seven-step wizard (steps_v2) - node titles and order, the footer set (back, padlock that turns into Release on node 07, node help, Save Draft hidden on 07, Lock and Next, Exit), native title-bar minimize and maximize, the resume strip buttons and its state file under the work folder, node 07 release fields and file naming, the post-release YAML to MTK Excel button, and ICT units as ohm, volt and hertz; the retired Channel Allocation card is gone (allocation lives in node 04 tables) and its screenshot is archived in the manifest |
 | 09_yaml_build.md | 2026-12-19 | c62f25b | M261 fix: ICT values are ohm, volt and kHz everywhere - clock values are kHz in the UI, the YAML, the thresholds and the results, matching the builder and the MTK workbook header; Hz remains only in instrument bandwidth and sample-rate specifications |
+| 09_yaml_build.md | 2026-12-21 | 3ac9a0d | M272: replaced the resume strip section with Handle a draft - the fixed 168 px Handle Draft menu right of Help is disabled for no YAML or a Release, highlighted for a loaded Draft, and offers Continue Draft, Discard Draft (confirmed delete of draft YAML + state, reset to Node 01), Open Folder and Dismiss (highlight only); removed the auto-scan resume-strip claims while keeping state/yamlbuild_state.json |
 | 10_console.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 10_console.md | 2026-12-18 | c62f25b | M261: the console is the fourth tab of the Test Work Flow page (not a bottom-right splitter pane), the Help button stays disabled for the render itself, and the status-bar console lights claim is gone - each tab shows its state through Open and Close and its log; SER tab colors, port refresh, log options, send panel, command helper and capture flow verified against the widgets; screenshot inspected and kept |
 | 10_console.md | 2026-12-21 | 0f1ca74 | M267: Console chapter locates the pane in the Console popup opened from the FCT tab |

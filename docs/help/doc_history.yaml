@@ -8,7 +8,7 @@ code_paths:
   - mtkgui
 chapters:
   01_overview.md:
-    code_ref: "c858316"
+    code_ref: "3ac9a0d"
     updated: 2026-12-21
     basis: audited
     history:
@@ -24,6 +24,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "c858316"
         summary: 'M271: the three workspace tabs Test Work Flow, Equipment and Yaml Build use the stage-tab light-blue palette and a fixed 220 x 40 px width'
+      - date: 2026-12-21
+        code_ref: "3ac9a0d"
+        summary: 'M272: Yaml Build page header now carries the fixed-width Handle Draft menu button right of Help (grey when no YAML or a Release is loaded, highlighted for a Draft; Continue Draft / Discard Draft / Open Folder / Dismiss), replacing the old resume strip mention'
   02_getting_started.md:
     code_ref: "c858316"
     updated: 2026-12-21
@@ -144,8 +147,8 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: verified quantities and capacities against the equipment config and station capability derivation - 80 voltage and resistance points (CH101-CH240), fixture probe board 80 pinholes (not 128), peripherals named like the Test Peripherals table, FCT rows named after the current type labels (Wi-Fi scan, ping, iPerf; Bluetooth RSSI, pair, tone; Console Serial and Console SSH; Firmware Flash), and the host software list limited to what the package actually ships (iperf3)'
   09_yaml_build.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "3ac9a0d"
+    updated: 2026-12-21
     basis: audited
     history:
       - date: 2026-12-15
@@ -157,6 +160,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261 fix: ICT values are ohm, volt and kHz everywhere - clock values are kHz in the UI, the YAML, the thresholds and the results, matching the builder and the MTK workbook header; Hz remains only in instrument bandwidth and sample-rate specifications'
+      - date: 2026-12-21
+        code_ref: "3ac9a0d"
+        summary: 'M272: replaced the resume strip section with Handle a draft - the fixed 168 px Handle Draft menu right of Help is disabled for no YAML or a Release, highlighted for a loaded Draft, and offers Continue Draft, Discard Draft (confirmed delete of draft YAML + state, reset to Node 01), Open Folder and Dismiss (highlight only); removed the auto-scan resume-strip claims while keeping state/yamlbuild_state.json'
   10_console.md:
     code_ref: "0f1ca74"
     updated: 2026-12-21
