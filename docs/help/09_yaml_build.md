@@ -66,13 +66,28 @@ Every node opens in its own window with the same footer:
 - The window uses the native title bar, so it can be minimized and maximized
   like any dialog.
 
-## Resume a draft
+## Handle a draft
 
-When the selected project has an unfinished draft, the page shows the 66 px
-strip `Draft found for this project` with `Continue draft`, `Open folder`,
-`Start new` and `×` (dismiss). Draft state lives in
-`<work_dir>/state/yamlbuild_state.json` (the station work folder, never the
-package `config` tree), keyed by the project identity.
+A fixed-width `Handle Draft` menu button sits immediately to the right of the
+page-header `Help` button. It replaces the old draft banner: there is no
+automatic scan for another draft file, and loading a Release never shows a
+draft alert.
+
+- **No YAML loaded, or a Release YAML loaded** - `Handle Draft` is grey and
+  disabled. A Release is a finished plan, not a draft.
+- **A Draft YAML loaded** - `Handle Draft` is highlighted and its drop-down
+  menu offers four actions:
+  - `Continue Draft` - dismiss the alert and move to the first unfinished
+    node of the loaded draft.
+  - `Discard Draft` - ask for confirmation, then delete the loaded draft YAML
+    and its saved build state and reset Yaml Build to Node 01, starting a
+    fresh draft.
+  - `Open Folder` - open the folder that contains the loaded draft.
+  - `Dismiss` - hide the highlight only; the draft stays loaded and the
+    `Handle Draft` button remains in the page header for later use.
+
+Draft state lives in `<work_dir>/state/yamlbuild_state.json` (the station
+work folder, never the package `config` tree), keyed by the project identity.
 
 ## What the page shows besides the nodes
 
@@ -83,7 +98,8 @@ package `config` tree), keyed by the project identity.
   `Browse…` + `YAML → MTK Excel`.
 - **The Review findings** - the validation output listed under the preview on
   node 07 (and in the node that has to fix it).
-- **The resume strip** - only while a draft exists for this project.
+- **The Handle Draft button** - right of the page Help button; enabled and
+  highlighted only while a Draft YAML is loaded (see [Handle a draft](#handle-a-draft)).
 
 Channel allocation has no separate card any more: it is edited inside node 04's
 resource tables.

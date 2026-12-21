@@ -70,8 +70,10 @@ the Event Log and the status bar are permanent and keep a hard vertical floor.
   dropdown chooses `ATE` or `Manual` for the station.
 - **Yaml Build** - the authoring page: a seven-node flow (01 Design Input to
   07 Apply & Save); each node opens its own dialog, and the read-only
-  release YAML preview lives on node 07. A resume strip and the page `Help`
-  sit above the flow.
+  release YAML preview lives on node 07. The page `Help` button and a
+  fixed-width `Handle Draft` menu button sit above the flow (the draft menu
+  is grey while no YAML or a Release YAML is loaded, and highlighted for a
+  loaded Draft).
 
 ![Equipment page](images/03_equipment.png)
 

@@ -244,6 +244,32 @@ QPushButton#flat {
 QPushButton#flat:hover { background-color: @border; }
 QPushButton#flat:pressed { background-color: @scroll; }
 QPushButton#flat:disabled { background-color: @disabled_bg; color: @disabled_text; }
+/* M272: Handle Draft menu button right of Yaml Build Help.  It is grey
+   while disabled (no YAML / Release loaded) and turns amber only while a
+   Draft YAML is loaded and its alert has not been dismissed. */
+QPushButton#HandleDraftButton {
+    padding: 7px 30px 7px 14px;
+    font-weight: bold;
+}
+QPushButton#HandleDraftButton[draftAttention="true"] {
+    background-color: @warn;
+    color: @accent_text;
+    border: 1px solid @warn;
+}
+QPushButton#HandleDraftButton[draftAttention="true"]:hover {
+    background-color: @warn;
+}
+QPushButton#HandleDraftButton[draftAttention="true"]:pressed {
+    background-color: @accent_press;
+    border: 1px solid @accent_press;
+}
+QPushButton#HandleDraftButton[draftAttention="true"]:focus {
+    border: 1px solid @text;
+}
+QPushButton#HandleDraftButton:disabled {
+    background-color: @disabled_bg;
+    color: @disabled_text;
+}
 
 /* ------------------------------------------------------------ inputs */
 QPlainTextEdit, QTextEdit, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox,

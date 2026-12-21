@@ -596,7 +596,6 @@ class MainWindow(QMainWindow):
         self._station_config = None
         self._station_readonly = False
         self._yaml_station_issues: list = []
-        self._resume_after_load = False
         self._load_station_config()
 
         self._build_ui()
@@ -1394,7 +1393,7 @@ class MainWindow(QMainWindow):
         self._yaml_wizard.station_provider = lambda: self._station_config
         self._yaml_wizard.set_virtual_mode(
             self.role == ROLE_SUPERVISOR and self.mode == "Virtual")
-        self._yaml_wizard.refresh_resume_strip()
+        self._yaml_wizard.refresh_draft_actions()
         # M159: node 06 imports the steps captured in the console
         self._yaml_wizard.capture_buffer = self.capture_buffer
         # M83: node 06 picks the same console channels the Console panel owns
@@ -1429,10 +1428,10 @@ class MainWindow(QMainWindow):
 
         # the FCT launcher node opens the v1 page's dialog owner
         self._yaml_wizard.build_fct_requested.connect(yb.open_fct_sequence)
-        # M187: continuing a saved draft reloads it and jumps to the next
-        # unlocked node once the load finishes.
-        self._yaml_wizard.resume_continue_requested.connect(
-            self._resume_yaml_draft)
+        # M272: Discard Draft asks the main window to delete the loaded draft
+        # and reset the whole GUI to Node 01.
+        self._yaml_wizard.discard_draft_requested.connect(
+            self._discard_yaml_draft)
 
         # M103: mounting the wizard seeds derived sequences into the
         # model - that is initialisation, not a user edit
@@ -2486,16 +2485,7 @@ class MainWindow(QMainWindow):
             self._append_event_log(issue.as_line())
         self._begin_yaml_load(path, prompt_product_info=True)
 
-    def _resume_yaml_draft(self, path: str) -> None:
-        """Continue a saved draft: reload it and jump to the next unlocked
-        node once the load finishes (M187)."""
-        if getattr(self, "_yaml_loading", False):
-            self._resume_after_load = False
-            return
-        self._resume_after_load = True
-        self._begin_yaml_load(path)
-
-    # ------------------------------------------------- staged yaml load
+    # ----------------------------------------------------- staged yaml load
     def _begin_yaml_load(self, path: str,
                          prompt_product_info: bool = False) -> None:
         """Non-blocking YAML load (user direction 2026-10-15):
@@ -2643,21 +2633,20 @@ class MainWindow(QMainWindow):
     def _yaml_finish(self, path: str) -> None:
         self._sync_rails_to_workflow()
         self.yaml_build_page.refresh_all()
+        # M272: record the loaded path before the wizard repaints so the
+        # Handle Draft button sees Draft / Release / none in the same frame.
+        self._project_path = path
+        wizard = getattr(self, "_yaml_wizard", None)
+        if wizard is not None:
+            wizard.set_project_path(path)
         # M128: the wizard reloads its own node panels from the model and
         # picks up the file's lock state (yaml_build.locks)
-        wizard = getattr(self, "_yaml_wizard", None)
         if wizard is not None:
             self._refresh_yaml_build()
         # M45b: modules re-validate sequentially 01 -> 04 - passing
         # levels get their star (and unlock the next one), the first
         # failing level stops the chain
         self.yaml_build_page.apply_load_gating()
-        # M187: continuing a saved draft lands on the next unlocked node.
-        if getattr(self, "_resume_after_load", False):
-            self._resume_after_load = False
-            if wizard is not None:
-                wizard.goto_next_unlocked()
-        self._project_path = path
         from mtkgui import report_paths
         report_paths.set_current_project(
             report_paths.project_label_for(path))
@@ -2875,6 +2864,39 @@ class MainWindow(QMainWindow):
         self.yaml_build_page._open_block("design_input")
         self.apply_and_save_yaml()
 
+    def _discard_yaml_draft(self, path: str) -> None:
+        """M272: Discard Draft - delete the loaded draft YAML, forget its
+        saved state and reset every page so the build restarts at node 01."""
+        if self._run_active:
+            QMessageBox.information(
+                self, "Discard Draft",
+                "A test run is active - stop it before discarding the "
+                "draft.")
+            return
+        if not self._can_yaml_build:
+            QMessageBox.information(
+                self, "Permission",
+                "Operator account cannot modify the YAML configuration.")
+            return
+        from .gui.yamlbuild.draft_actions import delete_draft_file
+        model = self.yaml_build_page.model
+        ok, message = delete_draft_file(
+            path, str(getattr(model, "plan_kind", "") or ""))
+        if not ok:
+            QMessageBox.critical(
+                self, "Discard Draft",
+                f"Could not delete the draft file:\n{path}\n\n{message}")
+            self._append_event_log(
+                f"[{datetime.now():%H:%M:%S}] Draft discard failed: {message}")
+            return
+        from .gui.progress_dialog import busy_progress
+        with busy_progress(self, "Discarding draft…", delay=0.3,
+                           maximum=100) as stage:
+            self._reset_to_factory(progress=stage)
+        self._append_event_log(
+            f"[{datetime.now():%H:%M:%S}] Draft discarded - restarted at "
+            f"Node 01: {path}")
+
     def close_yaml(self):
         """File ▸ Close Yaml: drop the current project and reset the
         GUI to the factory no-yaml state (blank product info, default
@@ -3002,6 +3024,7 @@ class MainWindow(QMainWindow):
             # M128: Close Yaml unlocks and empties every node of the wizard
             wizard = getattr(self, "_yaml_wizard", None)
             if wizard is not None:
+                wizard.set_project_path(None)
                 wizard.refresh_from_model()
             # the node reload must not leave the factory state dirty
             yaml_page.model.changed = False
@@ -3705,6 +3728,9 @@ class MainWindow(QMainWindow):
                 QMessageBox.critical(self, "Save Failed", str(exc))
                 return False
             self._project_path = path
+            wizard = getattr(self, "_yaml_wizard", None)
+            if wizard is not None:
+                wizard.set_project_path(path)
             self.workflow_page.set_project_file(path)
             self.capture_buffer.bind_project(path)
             # M103: the file now equals the model - the dirty flag clears

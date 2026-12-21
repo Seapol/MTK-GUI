@@ -262,8 +262,9 @@ class YamlBuildWizard(QWidget):
     equipment_page_requested = Signal()
     #: M172: (level, message) Event-Log mirror for the node panels
     task_log = Signal(str, str)
-    #: M187: the operator chose to continue a saved draft (carries its path)
-    resume_continue_requested = Signal(str)
+    #: M272: the operator confirmed Discard Draft for the loaded draft
+    #: (carries the draft file path; MainWindow deletes it and resets)
+    discard_draft_requested = Signal(str)
     #: Node 07: the operator released and asked to run it (carries the
     #: release file path)
     test_workflow_requested = Signal(str)
@@ -375,7 +376,11 @@ class YamlBuildWizard(QWidget):
         #: M83: the Console panel's channel list for node 06's Channel
         #: combo (``None`` = standalone / tests: free-text channel).
         self.console_channels_provider = None
-        self._resume_suppressed: bool = False
+        #: M272: path of the YAML currently loaded (None/"" = no YAML).
+        #: MainWindow calls ``set_project_path`` on load / close / save.
+        self._loaded_project_path: str = ""
+        self._draft_path_seen: str = ""
+        self._draft_dismissed: bool = False
         #: M159: console capture buffer (None until the main window wires it)
         self._capture_buffer = None
         #: M175: the node-01 BOM library cache for the slot suggestions
@@ -392,23 +397,23 @@ class YamlBuildWizard(QWidget):
         self._panel_host_lay = QVBoxLayout(self._panel_host)
         self._panel_host_lay.setContentsMargins(0, 0, 0, 0)
 
-        # ------------------------------------------------ resume strip
-        from mtkgui.gui.yamlbuild.resume_strip import ResumeStrip
-        self.resume_strip = ResumeStrip()
-        self.resume_strip.continue_requested.connect(self._resume_continue)
-        self.resume_strip.start_new_requested.connect(self._ignore_resume)
-        self.resume_strip.dismissed.connect(self._ignore_resume)
-        root.addWidget(self.resume_strip, 0)
-
         # M251: page-level Help for the whole Yaml Build chapter; each node
         # window keeps its own ``?`` for the step page.
+        # M272: the Handle Draft drop-down sits immediately right of Help.
         from mtkgui.gui.help_entry import help_entry
+        from mtkgui.gui.yamlbuild.draft_actions import DraftActionsButton
         page_head = QHBoxLayout()
         page_head.setContentsMargins(0, 0, 0, 0)
+        page_head.setSpacing(8)
         page_head.addStretch(1)
         (self.btn_help, self.help_progress,
          self._help_launcher) = help_entry(self, "yaml_build")
         page_head.addWidget(self.btn_help)
+        self.draft_actions = DraftActionsButton(self)
+        self.draft_actions.continue_requested.connect(self._continue_draft)
+        self.draft_actions.discard_requested.connect(self._discard_draft)
+        self.draft_actions.dismiss_requested.connect(self._dismiss_draft)
+        page_head.addWidget(self.draft_actions)
         page_head.addWidget(self.help_progress)
         root.addLayout(page_head)
 
@@ -1476,6 +1481,7 @@ class YamlBuildWizard(QWidget):
     def set_run_active(self, active: bool) -> None:
         """M103: lock / unlock every node for the active-run window."""
         self._run_active = bool(active)
+        self.refresh_draft_actions()
 
     def _is_editable(self, key: str) -> bool:
         """Editable when enabled, not skipped, not running and every
@@ -2275,6 +2281,9 @@ class YamlBuildWizard(QWidget):
                         or self._panel_has_content(key)),
                 missing=self._equipment_missing_count() if key == "equipment"
                 else 0)
+        # M272: a node-07 release flips the loaded plan out of Draft state
+        # immediately; keep the Handle Draft button in sync.
+        self.refresh_draft_actions()
 
     def _apply_save_released(self) -> bool:
         """True when node 07 currently shows the RELEASED state."""
@@ -2321,7 +2330,6 @@ class YamlBuildWizard(QWidget):
         project clears the previous values, fills the nodes from the
         file and restores the file's lock state.
         """
-        self._resume_suppressed = False
         self.rebuild_panels()
         design = self.model.get_params("design_input") or {}
         design_panel = self._panels.get("design_input")
@@ -2348,7 +2356,7 @@ class YamlBuildWizard(QWidget):
         self.tree_created = False
         self._refresh()
         self._sync_visuals()
-        self.refresh_resume_strip()
+        self.refresh_draft_actions()
 
     def _refresh(self) -> None:
         """Paint the flowchart state."""
@@ -2392,8 +2400,8 @@ class YamlBuildWizard(QWidget):
             panel = self._panels.get("apply_save")
             if panel is not None:
                 panel.refresh()
-        # M187: the resume strip follows the current model / store state.
-        self.refresh_resume_strip()
+        # M272: the Handle Draft button follows the loaded project state.
+        self.refresh_draft_actions()
 
     # --------------------------------------------------------- test hook
     def _mark_visited(self, key: str) -> None:
@@ -2427,45 +2435,75 @@ class YamlBuildWizard(QWidget):
             self._refresh_equipment_nets()
         self._refresh()
 
-    # ------------------------------------------------- M187 resume strip
-    def _resume_continue(self, path: str) -> None:
-        """Continue a saved draft: ignore it, then ask the owner to load."""
-        self._resume_suppressed = True
-        self.resume_strip.set_candidate(None)
-        try:
-            from mtkgui.gui.yamlbuild import store
-            store.set_resume_ignored(
-                self.model.project_key(), path, Path(path).stat().st_mtime)
-        except (OSError, ValueError):
-            pass
-        self.resume_continue_requested.emit(path)
+    # -------------------------------------------------- M272 Handle Draft
+    def set_project_path(self, path: str | Path | None) -> None:
+        """Record the YAML currently loaded (None = no YAML loaded)."""
+        text = str(path or "").strip()
+        if text != self._loaded_project_path:
+            self._loaded_project_path = text
+            self._draft_path_seen = ""
+            self._draft_dismissed = False
+        self.refresh_draft_actions()
 
-    def _ignore_resume(self) -> None:
-        """Start new / dismiss: hide the strip and ignore the draft."""
-        self._resume_suppressed = True
-        candidate = self.resume_strip.candidate()
-        if candidate:
-            path = str(candidate.get("path") or "")
-            if path:
-                try:
-                    from mtkgui.gui.yamlbuild import store
-                    store.set_resume_ignored(
-                        self.model.project_key(), path,
-                        Path(path).stat().st_mtime)
-                except (OSError, ValueError):
-                    pass
-        self.resume_strip.set_candidate(None)
+    def loaded_project_path(self) -> str:
+        return self._loaded_project_path
 
-    def refresh_resume_strip(self) -> None:
-        """Re-evaluate the resume candidate and repaint the strip."""
-        from mtkgui.gui.yamlbuild import store
-        from mtkgui.gui.yamlbuild.resume import find_newer_draft
-        state = store.load_project_state(self.model.project_key())
-        station = self.station_provider() \
-            if callable(self.station_provider) else None
-        candidate = find_newer_draft(self.model, state, station)
-        self.resume_strip.set_candidate(
-            None if self._resume_suppressed else candidate)
+    def draft_state(self) -> str:
+        """``none`` / ``release`` / ``draft`` for the loaded YAML."""
+        from mtkgui.gui.yamlbuild.draft_actions import draft_state_for
+        return draft_state_for(self.model, self._loaded_project_path)
+
+    def refresh_draft_actions(self) -> None:
+        """Repaint the Handle Draft button from the loaded project state."""
+        path = self._loaded_project_path
+        state = self.draft_state()
+        if state != "draft":
+            self._draft_path_seen = ""
+            self._draft_dismissed = False
+        elif path and path != self._draft_path_seen:
+            self._draft_path_seen = path
+            self._draft_dismissed = False
+        self.draft_actions.set_state(
+            state, path, dismissed=self._draft_dismissed,
+            locked=self._run_active)
+
+    def _continue_draft(self) -> None:
+        """Continue Draft: dismiss the alert and land on the first
+        unfinished node of the loaded draft."""
+        if self.draft_state() != "draft" or self._run_active:
+            return
+        self._draft_dismissed = True
+        self.refresh_draft_actions()
+        name = Path(self._loaded_project_path).name
+        self.task_log.emit("INFO", f"Continue draft: {name}")
+        self.goto_next_unlocked()
+
+    def _dismiss_draft(self) -> None:
+        """Dismiss: hide the highlight only; the draft stays loaded."""
+        if self.draft_state() != "draft" or self._run_active:
+            return
+        self._draft_dismissed = True
+        self.refresh_draft_actions()
+
+    def _discard_draft(self) -> None:
+        """Discard Draft: confirm, then ask the owner to delete the draft
+        file and reset the GUI to Node 01."""
+        if self.draft_state() != "draft" or self._run_active:
+            return
+        path = self._loaded_project_path
+        if not path:
+            return
+        answer = QMessageBox.question(
+            self, "Discard Draft",
+            "Discard the loaded draft and restart from Node 01?\n\n"
+            f"Draft: {Path(path).name}\n\n"
+            "This deletes the draft file and its saved build state. "
+            "It cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self.discard_draft_requested.emit(path)
 
     def goto_next_unlocked(self):
         """Select the first enabled-but-unlocked node (no modal)."""
