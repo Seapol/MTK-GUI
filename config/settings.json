@@ -2,5 +2,7 @@
   "theme": "Light",
   "performance_timing": true,
   "slow_span_threshold_s": 0.35,
-  "event_log_level": "detailed"
+  "event_log_level": "detailed",
+  "console_auto_open_close": false,
+  "console_selected_ports": {}
 }

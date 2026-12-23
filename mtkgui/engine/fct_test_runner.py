@@ -771,13 +771,22 @@ def dut_wifi_iperf(serial, tool: str, server_ip: str, min_mbps: float,
     mbps = _parse_iperf_mbps(text)
     if mbps is None:
         return "ERROR", (f"no iperf measurement (server {server_ip}:5201 "
-                         "unreachable?)")
+                         "unreachable) - Check: host iperf3 server is "
+                         "running/allowed through Windows firewall, host "
+                         "LAN IP is on the router subnet, and DUT Wi-Fi "
+                         "is connected")
     if mbps <= 0.0:
         return "ERROR", (f"iperf measured {mbps:.1f} Mbps - the server "
-                         "moved no bytes (wedged server or dead link)")
+                         "moved no bytes (wedged server or dead link) - "
+                         "Check: restart iperf3 server, ping gateway from "
+                         "DUT, and confirm host firewall allows TCP 5201")
     ok = mbps >= min_mbps
-    return ("PASS" if ok else "FAIL",
-            f"{mbps:.1f} Mbps vs min {min_mbps} Mbps")
+    detail = f"{mbps:.1f} Mbps vs min {min_mbps} Mbps"
+    if not ok:
+        detail += (" - Check: DUT is close to the AP with good RSSI, no "
+                   "other heavy Wi-Fi traffic on the same channel, and "
+                   "iperf3 runs on host LAN/Wi-Fi adapter")
+    return ("PASS" if ok else "FAIL", detail)
 
 
 def _interrupt_console(serial, settle_s: float = 0.6) -> None:
@@ -875,8 +884,12 @@ def dut_bt_l2ping(serial, host_runner, count: int) -> tuple:
     sent, received, loss = (int(m.group(1)), int(m.group(2)),
                             float(m.group(3)))
     ok = received == sent == count and loss == 0.0
-    return ("PASS" if ok else "FAIL",
-            f"l2ping {addr}: {received}/{sent}, {loss}% loss")
+    detail = f"l2ping {addr}: {received}/{sent}, {loss}% loss"
+    if not ok:
+        detail += (" - Check: host Bluetooth adapter address is correct "
+                   "(Host PC Bluetooth), DUT Bluetooth is powered and "
+                   "pairable/connectable, and devices are within range")
+    return ("PASS" if ok else "FAIL", detail)
 
 
 class ConsoleSerialShim:

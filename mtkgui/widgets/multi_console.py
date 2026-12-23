@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 from serial.tools import list_ports
 
 from ..at_commands import AT_COMMANDS
+from ..app_paths import get_setting, set_setting
 from ..command_library import load_command_library
 from ..serial_params import BAUDRATES, BYTESIZE_MAP, STOPBITS_MAP, PARITY_MAP
 from ..serial_worker import SerialWorker
@@ -991,6 +992,17 @@ class MultiConsoleWidget(QGroupBox):
         # it still performs one enumeration shared by all four tabs.
         page_header = QHBoxLayout()
         page_header.setContentsMargins(2, 0, 2, 0)
+        self.chk_auto_port = QCheckBox("Auto open/close Selected port")
+        self.chk_auto_port.setToolTip(
+            "Remember the selected COM port across restarts.\n"
+            "Run: auto-open the selected port for the run.\n"
+            "End of run: auto-close it after logs/reports are saved so "
+            "the board can be swapped. If the COM number changed, MTK "
+            "asks you to pick/confirm it on the Console tab.")
+        self.chk_auto_port.setChecked(
+            bool(get_setting("console_auto_open_close", False)))
+        self.chk_auto_port.toggled.connect(self._on_auto_port_toggled)
+        page_header.addWidget(self.chk_auto_port)
         page_header.addStretch(1)
         self.btn_help = QPushButton("Help")
         self.btn_help.setObjectName("flat")
@@ -1019,6 +1031,149 @@ class MultiConsoleWidget(QGroupBox):
 
         # the station owns five fixed channel tabs ser1-ser4 + ssh1
         self.ensure_station_channels()
+
+    # ---------------------------------------------- persistent COM port
+    def _on_auto_port_toggled(self, checked):
+        set_setting("console_auto_open_close", bool(checked))
+
+    def _saved_selected_ports(self) -> dict:
+        raw = get_setting("console_selected_ports", {})
+        if not isinstance(raw, dict):
+            return {}
+        return {str(k): str(v) for k, v in raw.items()
+                if str(k).startswith("ser") and str(v)}
+
+    def _save_selected_port(self, key, device):
+        if not str(key).startswith("ser"):
+            return
+        data = self._saved_selected_ports()
+        if device:
+            data[str(key)] = str(device)
+        else:
+            data.pop(str(key), None)
+        set_setting("console_selected_ports", data)
+
+    def _restore_saved_port(self, key, channel):
+        device = self._saved_selected_ports().get(str(key), "")
+        if device and not channel.get("runtime_port"):
+            channel["runtime_port"] = device
+
+    def auto_open_close_enabled(self) -> bool:
+        return bool(self.chk_auto_port.isChecked())
+
+    def auto_open_selected_ports(self, keys=None, parent=None):
+        """Open the remembered COM port(s) for the run when the global
+        Auto open/close checkbox is on.
+
+        Returns ``(True, "")`` when every selected port is present and
+        opened, or ``(False, reason)`` when a remembered port is no
+        longer enumerated (the caller must stop the run).  A dialog
+        titled 'Selected COM Port Not Available' offers Go to Console.
+        """
+        if not self.auto_open_close_enabled():
+            return True, ""
+        if keys is None:
+            keys = [k for k, ch in self.channels.items()
+                    if ch.get("kind") == "serial"]
+        keys = [k for k in keys if k in self.channels
+                and self.channels[k].get("kind") == "serial"]
+        selected = {}
+        for key in keys:
+            ch = self.channels[key]
+            dev = str(ch.get("runtime_port") or "").strip()
+            if not dev:
+                dev = self._saved_selected_ports().get(key, "")
+                if dev:
+                    ch["runtime_port"] = dev
+            if dev:
+                selected[key] = dev
+        if not selected:
+            return True, ""
+
+        present = {p.device for p in list_ports.comports() if p.device}
+        missing = [(k, dev) for k, dev in selected.items()
+                   if dev not in present]
+        if missing:
+            text = "\n".join(
+                f"  {dev}  ({self.channels[k].get('label') or k.upper()})"
+                for k, dev in missing)
+            note = (
+                "Selected COM Port Not Available",
+                "Selected port "
+                + ", ".join(dev for _k, dev in missing)
+                + " was not found on this computer.\n\n"
+                + text
+                + "\n\nCheck the COM port number (Windows Device Manager "
+                "> Ports) after reconnecting the DUT. Re-select the port "
+                "on the Console tab, then click Open or Run again.")
+            self._show_port_missing_dialog(*note, key=missing[0][0],
+                                           parent=parent)
+            return False, (f"Selected port(s) not found: "
+                           + ", ".join(dev for _k, dev in missing))
+
+        from PySide6.QtCore import QCoreApplication
+        import time
+        for key, dev in selected.items():
+            ch = self.channels[key]
+            ch["runtime_port"] = dev
+            worker = ch.get("worker")
+            if worker is not None and worker.isRunning():
+                continue
+            self.open_channel(key)
+            deadline = time.monotonic() + 4.0
+            while time.monotonic() < deadline:
+                QCoreApplication.processEvents()
+                worker = ch.get("worker")
+                if ch.get("connected"):
+                    break
+                if worker is None or not worker.isRunning():
+                    break
+                time.sleep(0.02)
+            if not ch.get("connected"):
+                return False, (f"Could not open selected port {dev} "
+                               f"({ch.get('label') or key.upper()})")
+        return True, ""
+
+    def _show_port_missing_dialog(self, title, text, key="", parent=None):
+        box = QMessageBox(parent or self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(title)
+        box.setText(text)
+        go = box.addButton("Go to Console", QMessageBox.ButtonRole
+                           .AcceptRole)
+        box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is go and key:
+            self.focus_channel(key)
+        return box.clickedButton() is go
+
+    def auto_close_selected_ports(self, keys=None):
+        """Close the selected serial port(s) after a finished run so
+        the operator can swap the DUT board without touching Console."""
+        if not self.auto_open_close_enabled():
+            return []
+        if keys is None:
+            keys = [k for k, ch in self.channels.items()
+                    if ch.get("kind") == "serial"]
+        closed = []
+        for key in list(keys):
+            ch = self.channels.get(key)
+            if (not ch or ch.get("kind") != "serial"
+                    or not str(ch.get("runtime_port") or "")):
+                continue
+            worker = ch.get("worker")
+            if worker is None:
+                continue
+            port = str(ch.get("runtime_port") or "")
+            self.close_channel(key)
+            console = ch.get("console")
+            if _console_alive(console):
+                console.append_message(
+                    "SYS", f"Auto-closed {port} after run - swap the DUT "
+                    f"board, then press Run to reopen it.",
+                    color=self.theme["sys"])
+            closed.append(key)
+        return closed
 
     # ------------------------------------------------------- permissions
     def apply_permissions(self, perm, supervisor):
@@ -1253,6 +1408,7 @@ class MultiConsoleWidget(QGroupBox):
             color=self.theme["sys"])
         self._refresh_actions()
         if kind == "serial":
+            self._restore_saved_port(key, channel)
             self.refresh_ports()
         self.connection_changed.emit()
         self.channels_changed.emit()
@@ -1630,6 +1786,8 @@ class MultiConsoleWidget(QGroupBox):
             return
         device = str(combo.currentData() or "")
         channel["runtime_port"] = device
+        if device:
+            self._save_selected_port(key, device)
         self._refresh_actions()
 
     def focus_channel(self, key):

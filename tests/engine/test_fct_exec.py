@@ -668,7 +668,8 @@ def test_wifi_dut_console_not_connected_stays_fail():
     ctx, _ = make_virtual_context({"ser1": ["Not connected."]})
     out = execute_fct_step(_dut_console_wifi_step(), ctx)
     assert out.verdict == VERDICT_FAIL
-    assert out.reason == "DUT Wi-Fi not connected"
+    assert out.reason.startswith("DUT Wi-Fi not connected")
+    assert "Check:" in out.reason
 
 
 def test_wifi_dut_console_rssi_pass_unchanged():

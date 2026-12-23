@@ -44,13 +44,14 @@ DEFAULT_PROMPT = re.compile(r"[#\$](\x1b\[[0-9;]*[A-Za-z])*\s*$")
 HIGH_BAUD = 921600
 #: production console rate (restored after the transfer)
 DEFAULT_BAUD = 115200
-#: base64 bytes per streamed block.  Halved from 2048: at 921600 the tty
-#: input queue is still overrun when the GUI thread is busy, and a smaller
-#: block bounds the damage of a single lost write.
-STREAM_BLOCK = 1024
-#: inter-block delay (s) for the FIRST attempt.  Measured on the bench: the
-#: GUI stream averaged ~36 KB/s with a fixed 0.03 s and still dropped
-#: characters, so the first attempt starts slower and the caller escalates.
+#: base64 bytes per streamed block.  With the tty in non-canonical mode
+#: (``stty -icanon min 1``) the line discipline no longer caps a line at
+#: 4 KB, so larger blocks keep the 921600-baud link busy without bursts
+#: that overrun the DUT input queue.
+STREAM_BLOCK = 4096
+#: inter-block delay (s) for the FIRST attempt.  The first attempt still
+#: starts conservatively; the escalation ladder below slows it down when
+#: the staging byte count does not match.
 STREAM_DELAY_S = 0.05
 #: escalation ladder: the same file is re-streamed at DELAY * scale while the
 #: staging byte count does not match.  Never a fixed retry count of one.
@@ -319,7 +320,11 @@ def push_bundle(channel, files: list, *, log=None, progress=None,
         _log(f"baud switch unavailable; streaming at current rate")
     results: list = []
     try:
-        _send("stty -echo", "stty -echo")
+        # Non-canonical tty mode: a base64 body has no newline until the
+        # end of the file, and the canonical line discipline caps/drops a
+        # line at 4 KB.  `min 1 time 0` lets `cat` drain bytes as they
+        # arrive; echo/flow-control are disabled for the binary stream.
+        _send("stty -icanon -echo -ixon -ixoff min 1 time 0", "stty stream-mode")
         for spec in files:
             # M78-2: never START another file after the row budget is
             # spent (the in-flight file finishes so the DUT console stays
@@ -341,8 +346,12 @@ def push_bundle(channel, files: list, *, log=None, progress=None,
                 _log(f"unzipped {os.path.basename(spec['remote'])} -> "
                      f"{target}")
             results.append(res)
-        _send("stty echo", "stty echo")
     finally:
+        # Restore the interactive tty settings even after a failed stream.
+        try:
+            _send("stty icanon echo ixon ixoff", "stty restore")
+        except Exception:             # noqa: BLE001 - keep original error
+            pass
         if high:
             if not _switch_baud(channel, default_baud, prompt_re, _log):
                 _log(f"WARNING: could not restore {default_baud}; the "

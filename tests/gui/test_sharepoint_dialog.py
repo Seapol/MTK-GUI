@@ -529,3 +529,36 @@ def test_sharepoint_state_root_under_work_dir(qapp, tmp_path, monkeypatch):
         assert dlg._state_root == work / "sharepoint_state"
     finally:
         dlg.deleteLater()
+
+
+def test_site_combo_is_editable_and_keeps_url_history(qapp, tmp_path):
+    project = _project_yaml(tmp_path)
+    dlg = make_dialog(qapp, tmp_path, project_yaml=project)
+    try:
+        assert dlg.site_combo.isEditable() is True
+        assert dlg.site_edit is dlg.site_combo.lineEdit()
+        dlg.site_edit.setText("https://corp.sharepoint.com/a")
+        dlg.save_config()
+        dlg.site_edit.setText("https://corp.sharepoint.com/b")
+        dlg.save_config()
+        section = dlg.current_section()
+        assert section["site_url"] == "https://corp.sharepoint.com/b"
+        assert section["site_urls"][:2] == [
+            "https://corp.sharepoint.com/b",
+            "https://corp.sharepoint.com/a"]
+    finally:
+        dlg.deleteLater()
+
+
+def test_local_folder_and_upload_mode_share_one_row(qapp, tmp_path):
+    dlg = make_dialog(qapp, tmp_path)
+    try:
+        assert dlg.upload_row.count() == 2
+        first = dlg.upload_row.itemAt(0).widget()
+        second = dlg.upload_row.itemAt(1).widget()
+        assert first is not None and second is not None
+        assert first is not second
+        assert first.title() == "Local Folder"
+        assert second.title() == "Upload Mode"
+    finally:
+        dlg.deleteLater()

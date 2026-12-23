@@ -48,6 +48,10 @@ SETTINGS_DEFAULTS = {
     "performance_timing": True,
     "slow_span_threshold_s": 0.35,
     "event_log_level": "detailed",
+    # Console station convenience: remember the selected COM port per
+    # SER tab and auto-open it before a run / auto-close after the run.
+    "console_auto_open_close": False,
+    "console_selected_ports": {},
 }
 
 

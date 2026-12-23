@@ -120,9 +120,22 @@ class WifiAdapter:
         for block in blocks[1:]:         # first occurrence after name
             m = re.search(pattern, block)
             if m:
-                rssi = int(m.group(1))
+                rssi = self._normalize_rssi(m.group(1), pattern)
                 break
         return rssi, res.lines
+
+    def _normalize_rssi(self, raw, pattern: str = ""):
+        """Return RSSI in dBm.  Windows netsh reports signal as 0-100%
+        while the configured threshold is dBm; convert with the shared
+        documented approximation (pct // 2 - 100)."""
+        try:
+            value = int(float(raw))
+        except (TypeError, ValueError):
+            return None
+        if "%" in str(pattern) or self.cmds.get("rssi_is_percent"):
+            from .host_platform import percent_to_rssi_dbm
+            return int(percent_to_rssi_dbm(value))
+        return value
 
     # ------------------------------------------------------------- full_stack
     def _record_competing(self):
@@ -288,10 +301,11 @@ class WifiAdapter:
         m = re.search(pattern, text, re.M)
         ssid = m.group(1).strip() if m else ""
         rssi = None
-        rm = re.search(self.cmds.get("rssi_parse", r"Signal\s*:\s*(\d+)%"),
-                       text)
+        rssi_pattern = self.cmds.get("rssi_parse",
+                                     r"Signal\s*:\s*(\d+)%")
+        rm = re.search(rssi_pattern, text)
         if rm:
-            rssi = int(rm.group(1))
+            rssi = self._normalize_rssi(rm.group(1), rssi_pattern)
         return ssid, rssi, res.lines
 
     def _connected_ssid(self) -> str | None:

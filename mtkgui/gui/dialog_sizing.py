@@ -65,55 +65,73 @@ def fit_dialog(dlg: QWidget, width: int, height: int,
     return dlg
 
 
-#: M124: the widest a single-line form field may grow.  A wide dialog
-#: used to stretch a 4-character field to the full row (the "too wide"
-#: input the operator kept reporting) - a cap keeps the field near its
-#: content while the window can still be resized freely.
-_INPUT_CAPS = (
-    ("QLineEdit", 420, 320),
-    ("QComboBox", 360, 260),
-    ("QSpinBox", 200, 180),
-    ("QDoubleSpinBox", 200, 180),
-    ("QPlainTextEdit", 560, 480),
-    ("QTextEdit", 560, 480),
+#:: form input classes that share the full row width (stretch = 1).
+_FORM_INPUT_TYPES = (
+    "QLineEdit", "QComboBox", "QSpinBox", "QDoubleSpinBox",
+    "QPlainTextEdit", "QTextEdit",
 )
 
 
 def cap_form_inputs(root: QWidget) -> int:
-    """Stop a form input from stretching across a wide dialog.
+    """Apply the shared form layout policy to ``root``.
 
-    Walks every input of ``root`` (dialog, panel or page body) and
-    lowers only the ones whose ``maximumWidth`` is still unbounded;
-    widgets with their own bounded width (a 120 px numeric entry, a
-    channel row capped at 280 px) are left exactly as designed.  Inputs
-    living inside an item view (cell editors of a table) are skipped -
-    those must follow the cell, not the form.  Returns the count capped.
+    User direction 2026-12-23: editable inputs take the remaining row
+    width (horizontal stretch = 1, Expanding) while push buttons keep
+    their natural width (Fixed).  A field with a deliberately bounded
+    maximum width (a 120 px port spin, a 280 px channel combo) is left
+    untouched.  Stretchable card buttons (``moduleTile`` / buttons
+    already set to Expanding by their owner) stay flexible.
+    Returns the number of widgets whose policy was adjusted.
     """
-    from PySide6.QtWidgets import QAbstractItemView
-    capped = 0
-    for type_name, cap, floor in _INPUT_CAPS:
-        for widget in root.findChildren(QWidget):
-            if type(widget).__name__ != type_name:
-                continue
-            if widget.minimumWidth() == widget.maximumWidth():
-                # the caller deliberately fixed this width (a 120 px
-                # numeric entry, a 480 px path field + Browse...)
-                continue
-            # the cap follows the field's own content hint as well: a
-            # 99 px combo must not become 360 px just because the tier
-            # cap allows it (still "2.5x the hint" oversized)
-            limit = max(floor, min(cap, widget.sizeHint().width() * 2 + 50))
-            if widget.maximumWidth() <= limit:
-                continue
-            ancestor = widget.parentWidget()
-            while ancestor is not None:
-                if isinstance(ancestor, QAbstractItemView):
-                    break
-                ancestor = ancestor.parentWidget()
-            else:
-                widget.setMaximumWidth(limit)
-                capped += 1
-    return capped
+    from PySide6.QtWidgets import (
+        QAbstractItemView, QBoxLayout, QFormLayout, QPushButton,
+        QSizePolicy,
+    )
+    adjusted = 0
+    inputs = set()
+    for widget in root.findChildren(QWidget):
+        if type(widget).__name__ not in _FORM_INPUT_TYPES:
+            continue
+        if widget.maximumWidth() != 16777215:   # QWIDGETSIZE_MAX
+            continue                            # owner fixed this width
+        ancestor = widget.parentWidget()
+        inside_item_view = False
+        while ancestor is not None:
+            if isinstance(ancestor, QAbstractItemView):
+                inside_item_view = True
+                break
+            ancestor = ancestor.parentWidget()
+        if inside_item_view:
+            continue
+        sp = widget.sizePolicy()
+        widget.setSizePolicy(
+            QSizePolicy.Policy.Expanding, sp.verticalPolicy())
+        widget.setMinimumWidth(0)
+        inputs.add(widget)
+        adjusted += 1
+    for button in root.findChildren(QPushButton):
+        if button.objectName() == "moduleTile":
+            continue
+        sp = button.sizePolicy()
+        if sp.horizontalPolicy() in (QSizePolicy.Policy.Fixed,
+                                     QSizePolicy.Policy.Expanding):
+            continue
+        button.setSizePolicy(
+            QSizePolicy.Policy.Fixed, sp.verticalPolicy())
+        adjusted += 1
+    for layout in root.findChildren(QFormLayout):
+        layout.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    for layout in root.findChildren(QBoxLayout):
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            widget = item.widget() if item is not None else None
+            if widget in inputs:
+                layout.setStretch(index, 1)
+            elif isinstance(widget, QPushButton) and \
+                    widget.objectName() != "moduleTile":
+                layout.setStretch(index, 0)
+    return adjusted
 
 
 # --------------------------------------------------------------- M34 scroll

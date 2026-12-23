@@ -416,7 +416,7 @@ class SharePointUploadDialog(QDialog):
         # clamps the height to the screen and lets the user maximize
         # (2026-10-26) - the hard maximum size is gone, the bottom
         # button row stays reachable in every state.
-        fit_dialog(self, 720, 560)
+        fit_dialog(self, 960, 620)
 
         root = QVBoxLayout(self)
         self._stack = QStackedWidget()
@@ -478,13 +478,25 @@ class SharePointUploadDialog(QDialog):
         # ---------------------------------------------- connection box
         conn = QGroupBox("SharePoint Connection")
         form = QFormLayout(conn)
-        self.site_edit = QLineEdit()
+        # Editable URL combo: type/paste a new link or pick a saved site.
+        # ``site_edit`` stays the inner QLineEdit for existing callers.
+        self.site_combo = QComboBox()
+        self.site_combo.setEditable(True)
+        self.site_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.site_combo.setMaxVisibleItems(8)
+        self.site_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.site_combo.setMinimumContentsLength(24)
+        self.site_combo.setToolTip(
+            "SharePoint site link. Pick a previously saved URL from the "
+            "list or type/paste a new one, then Save to station config.")
+        self.site_edit = self.site_combo.lineEdit()
         self.site_edit.setPlaceholderText(
             "https://corp.sharepoint.com/sites/ict-reports")
         # M254d (ISSUE-10): one click saves the whole section (site,
         # token, mode, period, saved session) into the station config
         site_row = QHBoxLayout()
-        site_row.addWidget(self.site_edit, 1)
+        site_row.addWidget(self.site_combo, 1)
         self.btn_save_station = QPushButton("Save to station config")
         self.btn_save_station.setObjectName("btn_save_station")
         self.btn_save_station.setToolTip(
@@ -582,7 +594,6 @@ class SharePointUploadDialog(QDialog):
                 "Open a project YAML to set its local folder.")
         else:
             self.folder_hint.hide()
-        body_lay.addWidget(src)
 
         # ------------------------------------------------------- mode box
         mode = QGroupBox("Upload Mode")
@@ -601,7 +612,12 @@ class SharePointUploadDialog(QDialog):
         mform.addRow("Period:", self.period_combo)
         self.rb_sync.toggled.connect(self._sync_mode_widgets)
         self.rb_packaged.toggled.connect(self._sync_mode_widgets)
-        body_lay.addWidget(mode)
+        # Two-column compact layout: Local Folder | Upload Mode
+        self.upload_row = QHBoxLayout()
+        self.upload_row.setSpacing(10)
+        self.upload_row.addWidget(src, 1)
+        self.upload_row.addWidget(mode, 1)
+        body_lay.addLayout(self.upload_row)
 
         # ------------------------------------------------- where things live
         info = QFormLayout()
@@ -692,8 +708,44 @@ class SharePointUploadDialog(QDialog):
         self.btn_sync.setEnabled(not packaged)
         self.btn_pack.setEnabled(packaged)
 
+    def _remember_site_url(self, link: str) -> None:
+        """Put the saved URL first in the editable Site link dropdown."""
+        history = []
+        for url in self._site_url_history(link):
+            if url not in history:
+                history.append(url)
+        self.site_combo.blockSignals(True)
+        self.site_combo.clear()
+        self.site_combo.addItems(history)
+        self.site_combo.setEditText(link)
+        self.site_combo.blockSignals(False)
+
+    def _site_url_history(self, current: str = "") -> list:
+        """Deduplicated saved site URLs, current first."""
+        urls = []
+        for raw in [current] + [
+                self.site_combo.itemText(i)
+                for i in range(self.site_combo.count())]:
+            url = str(raw or "").strip()
+            if url and url not in urls:
+                urls.append(url)
+        return urls
+
     def _apply_section(self, section: dict) -> None:
-        self.site_edit.setText(str(section.get("site_url") or ""))
+        saved_urls = section.get("site_urls") or []
+        if not isinstance(saved_urls, (list, tuple)):
+            saved_urls = []
+        current_url = str(section.get("site_url") or "").strip()
+        history = []
+        for raw in [current_url] + list(saved_urls):
+            url = str(raw or "").strip()
+            if url and url not in history:
+                history.append(url)
+        self.site_combo.blockSignals(True)
+        self.site_combo.clear()
+        self.site_combo.addItems(history)
+        self.site_combo.blockSignals(False)
+        self.site_edit.setText(current_url)
         self.token_edit.setText(str(section.get("token") or ""))
         # M254c: the folder comes from the project YAML when one is open
         if self._project_yaml_path is not None:
@@ -753,9 +805,11 @@ class SharePointUploadDialog(QDialog):
 
     def current_section(self) -> dict:
         """The ``sharepoint`` section built from the current fields."""
+        link = self.site_edit.text().strip()
         return {
             "enabled": True,
-            "site_url": self.site_edit.text().strip(),
+            "site_url": link,
+            "site_urls": self._site_url_history(link),
             "token": self.token_edit.text().strip(),
             "local_folder": self.folder_edit.text().strip(),
             "upload_mode": (MODE_PACKAGED if self.rb_packaged.isChecked()
@@ -1164,6 +1218,7 @@ class SharePointUploadDialog(QDialog):
         except (OSError, ValueError) as exc:
             self._warn(f"SharePoint config NOT saved: {exc}")
             return
+        self._remember_site_url(link)
         self._persist_local_folder()
         self._log("sharepoint config saved to station config")
         if str(path) not in self.config_label.text():
@@ -1179,6 +1234,8 @@ class SharePointUploadDialog(QDialog):
         except (OSError, ValueError) as exc:
             self._warn(f"SharePoint config NOT saved: {exc}")
             return self._config_target()
+        self._remember_site_url(
+            str(section.get("site_url") or "").strip())
         self._persist_local_folder()
         self._log(f"sharepoint config saved: {path}")
         self.config_saved.emit(section)

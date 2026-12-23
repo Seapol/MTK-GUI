@@ -148,3 +148,48 @@ def test_reload_and_reset_keep_everything_collapsed(page):
     page._reset_fct_results()
     assert page.fct.item(0, 5).text() == "--"
     assert page.fct.item(0, 6).text() == "Pending"
+
+
+def test_result_column_stays_wide_enough_for_virtual_fail(page):
+    """Result column is Fixed and wide enough for the longest verdict."""
+    from PySide6.QtWidgets import QHeaderView
+    assert page.fct.horizontalHeader().sectionResizeMode(6) == \
+        QHeaderView.ResizeMode.Fixed
+    metrics = page.fct.fontMetrics()
+    needed = metrics.horizontalAdvance("VIRTUAL FAIL") + 44
+    assert page.fct.columnWidth(6) >= max(132, needed)
+
+
+def test_what_it_tests_is_derived_from_source_step_fields(page):
+    """The summary comes from Node 6 fields, not a hard-coded label."""
+    step = {
+        "name": "Wi-Fi Ping", "category": "Wi-Fi", "type": "fct_rf",
+        "channel": "", "command": "", "expect_pass": [],
+        "params": {"tool_family": "wifi", "fct_rf": {
+            "mode": "full_stack", "ssid": "Lab-5G",
+            "ap_ip": "10.0.0.1", "ping_count": 7, "any_reply": True}},
+    }
+    page.load_fct_cases([{
+        "name": "Ping case", "kind": "op", "enable": True,
+        "op_params": {"fct_step": step},
+    }])
+    text = page._fct_what_it_tests(0)
+    assert "Lab-5G" in text and "10.0.0.1" in text
+    assert "7 pings" in text and ">=1 reply" in text
+
+
+def test_what_it_tests_summarizes_serial_console_script(page):
+    step = {
+        "name": "FAT Memory", "category": "Console", "type": "serial",
+        "channel": "ser1", "command": "", "expect_pass": [],
+        "params": {"fct_console": True, "kind": "send",
+                   "send": "cd /root/fct_assets && python3 fat.py --only-tests memory",
+                   "expect_pass_re": "Overall result: PASS"},
+    }
+    page.load_fct_cases([{
+        "name": "Memory", "kind": "op", "enable": True,
+        "op_params": {"fct_step": step},
+    }])
+    text = page._fct_what_it_tests(0)
+    assert "fat.py --only-tests memory" in text
+    assert "Overall result: PASS" in text

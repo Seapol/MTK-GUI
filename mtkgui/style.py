@@ -509,17 +509,17 @@ QTabBar::tab:hover:!selected { background-color: @border; }
 QTabWidget#workflowTabs QTabBar::tab {
     background-color: @tab_bg;
     color: @text;
-    min-width: 54px;
-    max-width: 54px;
-    min-height: 220px;
-    max-height: 220px;
-    padding: 8px 12px;
+    min-width: 44px;
+    max-width: 44px;
+    min-height: 150px;
+    max-height: 150px;
+    padding: 2px;
     border: 1px solid @border;
     border-right: none;
     border-radius: 6px 0 0 6px;
     margin-right: 0px;
     margin-bottom: 3px;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: bold;
 }
 QTabWidget#workflowTabs QTabBar::tab:selected {

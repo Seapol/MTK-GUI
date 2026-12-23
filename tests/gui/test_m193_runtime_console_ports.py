@@ -152,3 +152,55 @@ def test_run_preflight_blocks_missing_serial_port(qapp, monkeypatch):
         assert page._console_port_preflight() is True
     finally:
         page.deleteLater()
+
+
+def test_auto_open_close_setting_and_selected_port_persist(console, qapp):
+    """Checkbox + selected COM port survive creating a fresh Console."""
+    from mtkgui.app_paths import get_setting
+    combo = console.channels["ser1"]["port_combo"]
+    idx = combo.findData("COM7")
+    assert idx >= 0
+    combo.setCurrentIndex(idx)
+    console.chk_auto_port.setChecked(True)
+    assert console.auto_open_close_enabled() is True
+    assert get_setting("console_auto_open_close", False) is True
+    assert get_setting("console_selected_ports", {}).get("ser1") == "COM7"
+    console.close()
+    console.deleteLater()
+    qapp.processEvents()
+    fresh = MultiConsoleWidget()
+    try:
+        assert fresh.auto_open_close_enabled() is True
+        assert fresh.channels["ser1"]["runtime_port"] == "COM7"
+    finally:
+        fresh.deleteLater()
+
+
+def test_auto_close_selected_ports_stops_worker_and_releases_port(console):
+    """End-of-run auto-close stops the channel so the DUT can be swapped."""
+    class _Worker:
+        stopped = False
+
+        def isRunning(self):
+            return True
+
+        def stop(self):
+            self.stopped = True
+
+    console.chk_auto_port.setChecked(True)
+    ch = console.channels["ser1"]
+    worker = _Worker()
+    ch["runtime_port"] = "COM3"
+    ch["worker"] = worker
+    console._open_ports["COM3"] = "ser1"
+    closed = console.auto_close_selected_ports(["ser1"])
+    assert closed == ["ser1"]
+    assert worker.stopped is True
+    assert "COM3" not in console._open_ports
+
+    # With the checkbox off, nothing is closed behind the operator's back.
+    ch["runtime_port"] = "COM3"
+    ch["worker"] = _Worker()
+    console.chk_auto_port.setChecked(False)
+    assert console.auto_close_selected_ports(["ser1"]) == []
+    assert ch["worker"].stopped is False

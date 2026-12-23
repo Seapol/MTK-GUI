@@ -30,6 +30,7 @@ a full pass run and writes a real CSV log.
 
 import json
 import random
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -140,8 +141,8 @@ _FCT_COL_RESULT = 6
 _FCT_TOGGLE_W = 26
 
 #: M269: fixed geometry of the two stage tabs and their pane buttons.
-WORKFLOW_TAB_WIDTH = 54
-WORKFLOW_TAB_LENGTH = 220
+WORKFLOW_TAB_WIDTH = 44
+WORKFLOW_TAB_LENGTH = 150
 WORKFLOW_BUTTON_WIDTH = 220
 WORKFLOW_BUTTON_HEIGHT = 40
 
@@ -174,6 +175,206 @@ _FCT_KIND_LABELS = {
 _FCT_TARGET_KEYS = ("command", "cmd", "send", "channel", "expect_pass",
                     "expected", "tool", "tool_path", "item", "host", "ip",
                     "interface", "path", "net", "measured")
+
+
+def _fct_one_line(text, limit=300) -> str:
+    """Collapse whitespace and cap a derived description for the table."""
+    flat = " ".join(str(text or "").split())
+    if len(flat) <= limit:
+        return flat
+    return flat[:limit - 3].rstrip() + "..."
+
+
+def _fct_command_summary(command: str) -> str:
+    """Short, truthful summary of a serial console command.
+
+    A script path (``*.sh`` / ``*.py``) is named with its salient
+    argument (``--only-tests <name>`` or a simple word argument); a long
+    compound shell command without a script is represented by its
+    expected marker instead of dumping shell glue into the table.
+    """
+    clean = " ".join(str(command or "").split())
+    if not clean:
+        return ""
+    match = re.search(r"([A-Za-z0-9_.-]+\.(?:sh|py))\b(.*)", clean)
+    if match:
+        script, tail = match.group(1), match.group(2).strip()
+        only = re.search(r"--only-tests\s+([^\s;&|'\"\\]+)", tail)
+        if only:
+            return f"{script} --only-tests {only.group(1)}"
+        first = tail.split(";", 1)[0].strip()
+        if first and re.fullmatch(r"[A-Za-z0-9_./-]+", first):
+            return f"{script} {first}"
+        return script
+    if len(clean) <= 64:
+        return clean
+    return ""
+
+
+def _fct_step_description(step: dict, kind_label: str) -> str:
+    """Derive the one-line 'What it tests' text from a Node 6 step.
+
+    Every fragment comes from the step definition itself (category /
+    type / params), so user-authored YAMLs are described without any
+    per-project hardcoding.  Long shell commands are summarized by the
+    script they invoke and the PASS marker they require.
+    """
+    if not isinstance(step, dict) or not step:
+        return ""
+    params = step.get("params")
+    if not isinstance(params, dict):
+        params = {}
+    category = str(step.get("category") or "").strip().lower()
+    stype = str(step.get("type") or "").strip()
+    channel = str(step.get("channel") or "").strip()
+    ch = channel or "serial"
+    expect = str(params.get("expect_pass_re") or "").strip()
+    if not expect:
+        top_expect = step.get("expect_pass")
+        if isinstance(top_expect, (list, tuple)):
+            expect = str(top_expect[0]).strip() if top_expect else ""
+        else:
+            expect = str(top_expect or "").strip()
+
+    # --- transfers -----------------------------------------------------
+    push = params.get("fct_serial_push")
+    if isinstance(push, dict) and push.get("files"):
+        files = [f for f in push.get("files") or [] if isinstance(f, dict)]
+        names = []
+        remote_dirs = []
+        unzips = []
+        for entry in files:
+            remote = str(entry.get("remote") or "").strip()
+            if remote:
+                names.append(remote.rstrip("/").split("/")[-1])
+                if "/" in remote:
+                    remote_dirs.append(remote.rsplit("/", 1)[0])
+            target = str(entry.get("unzip") or "").strip()
+            if target:
+                unzips.append(target)
+        dest = ""
+        if remote_dirs and len(set(remote_dirs)) == 1:
+            dest = remote_dirs[0]
+        text = f"serial push ({ch}): {len(files)} file(s)"
+        if dest:
+            text += f" -> {dest}"
+        if names:
+            text += ": " + ", ".join(names)
+        if unzips:
+            text += f"; unzip to {', '.join(dict.fromkeys(unzips))}"
+        return _fct_one_line(text)
+    pull = params.get("fct_serial_transfer")
+    if isinstance(pull, dict):
+        remote = str(pull.get("remote") or "").strip()
+        local = str(pull.get("local") or "").strip()
+        if str(pull.get("direction") or "pull").lower() == "pull":
+            return _fct_one_line(
+                f"serial pull ({ch}): {remote} -> {local}")
+        return _fct_one_line(f"serial push ({ch}): {local} -> {remote}")
+
+    # --- RF / network --------------------------------------------------
+    rf = params.get("fct_rf")
+    if isinstance(rf, dict):
+        tool = str(params.get("tool_family")
+                   or ("bluetooth" if category.startswith("blue") else ""))
+        mode = str(rf.get("mode") or "").strip().lower()
+        rmin = rf.get("rssi_min", -70)
+        is_bt = (tool == "bluetooth" or category.startswith("blue"))
+        if is_bt:
+            name = str(rf.get("expected_name") or rf.get("target")
+                       or rf.get("device_name") or "").strip()
+            text = "Bluetooth RSSI"
+            if name:
+                text += f": '{name}'"
+            return _fct_one_line(f"{text}, RSSI >= {rmin} dBm")
+        ssid = str(rf.get("ssid") or rf.get("expected_ssid") or "").strip()
+        if mode == "rssi_only" or stype in ("scan", "rssi"):
+            via = str(rf.get("rssi_via") or step.get("channel")
+                      or "serial").strip()
+            iface = str(rf.get("interface") or "").strip()
+            text = f"Wi-Fi scan ({via}): SSID '{ssid}', RSSI >= {rmin} dBm"
+            if iface:
+                text += f" on {iface}"
+            return _fct_one_line(text)
+        if mode == "full_stack" or stype == "ping":
+            gw = str(rf.get("ap_ip") or rf.get("gateway") or "").strip()
+            count = rf.get("ping_count")
+            text = f"Wi-Fi connect/ping: SSID '{ssid}'"
+            if gw:
+                text += f", gateway {gw}"
+            if count:
+                text += f", {count} pings"
+            text += ", pass with >=1 reply" if rf.get("any_reply") else ""
+            return _fct_one_line(text)
+        return _fct_one_line(
+            f"Wi-Fi {stype or 'RF'}: SSID '{ssid}', RSSI >= {rmin} dBm")
+    iperf = params.get("fct_wifi_iperf")
+    if isinstance(iperf, dict):
+        min_mbps = iperf.get("min_mbps", 100)
+        duration = iperf.get("duration", 10)
+        server = str(iperf.get("server_ip") or "").strip()
+        tool = str(iperf.get("tool") or "iperf3")
+        text = (f"Wi-Fi {tool}: >= {min_mbps} Mbps over {duration} s")
+        text += f", server {server}" if server else ", host server auto"
+        return _fct_one_line(text)
+    ping = params.get("fct_wifi_ping")
+    if isinstance(ping, dict):
+        return _fct_one_line(
+            f"DUT Wi-Fi ping: {ping.get('gateway')}, {ping.get('count')} "
+            f"pings, loss <= {ping.get('loss_max')}%")
+
+    # --- host CLI / delay / login -------------------------------------
+    host = params.get("fct_host_cmd")
+    if isinstance(host, dict):
+        cmd = str(host.get("cmd") or "").strip()
+        return _fct_one_line(f"host CLI: {cmd or '(no command)'} (rc 0 = PASS)")
+    if "fct_delay_ms" in params:
+        return f"wait {params.get('fct_delay_ms')} ms"
+    login = params.get("fct_console_login")
+    if isinstance(login, dict):
+        user = str(login.get("username") or login.get("user") or "").strip()
+        return _fct_one_line(f"console login ({ch}): {user or 'configured'}")
+
+    # --- serial console send / wait -----------------------------------
+    is_console = bool(params.get("fct_console")) or category == "console"
+    kind = str(params.get("kind") or "").strip().lower()
+    send = str(params.get("send") or step.get("command") or "").strip()
+    if is_console:
+        if kind == "wait" or (not send and params.get("wait_pattern")):
+            pattern = str(params.get("wait_pattern") or expect).strip()
+            return _fct_one_line(
+                f"serial console ({ch}): wait for '{pattern}'")
+        if send:
+            summary = _fct_command_summary(send)
+            if not summary and expect:
+                return _fct_one_line(
+                    f"serial console ({ch}): expect '{expect}'")
+            verb = "run " if summary != send else ""
+            text = f"serial console ({ch}): {verb}{summary or send}"
+            if expect:
+                text += f", expect '{expect}'"
+            return _fct_one_line(text)
+        if expect:
+            return _fct_one_line(f"serial console ({ch}): expect '{expect}'")
+
+    # --- operations / other kinds -------------------------------------
+    if category == "operation" or stype in ("power_on", "power_off"):
+        return f"standard operation: {stype.replace('_', ' ') or 'operation'}"
+    if stype.endswith("_put") or stype.endswith("_pull"):
+        return f"file transfer ({ch}): {stype.replace('_', ' ')}"
+    if category and stype:
+        label = f"{category} {stype}".replace("_", " ").lower()
+        target = ""
+        for key in ("command", "cmd", "channel", "expect_pass", "tool",
+                    "path"):
+            val = step.get(key)
+            if isinstance(val, (list, tuple)):
+                val = val[0] if val else ""
+            if str(val or "").strip():
+                target = str(val).strip()
+                break
+        return _fct_one_line(f"{label}: {target}" if target else label)
+    return ""
 
 # ICT test cases: the sequence executes strictly top -> bottom. Standard
 # operations (fixture / instrument control) report Done/Error; measurement
@@ -2184,10 +2385,17 @@ class TestWorkFlowPage(QWidget):
         # (# / triangle / EN / Duration / Result) size to their content
         fct_header = self.fct.horizontalHeader()
         fct_header.setStretchLastSection(False)
-        for col in (_FCT_COL_NUM, _FCT_COL_EN, _FCT_COL_DURATION,
-                    _FCT_COL_RESULT):
+        for col in (_FCT_COL_NUM, _FCT_COL_EN, _FCT_COL_DURATION):
             fct_header.setSectionResizeMode(
                 col, QHeaderView.ResizeMode.ResizeToContents)
+        # Result column: fixed width ~2x the old content-sized header so
+        # VIRTUAL PASS / VIRTUAL FAIL / long verdicts never get clipped.
+        fct_header.setSectionResizeMode(
+            _FCT_COL_RESULT, QHeaderView.ResizeMode.Fixed)
+        result_w = max(
+            132,
+            self.fct.fontMetrics().horizontalAdvance("VIRTUAL FAIL") + 44)
+        self.fct.setColumnWidth(_FCT_COL_RESULT, result_w)
         fct_header.setSectionResizeMode(
             _FCT_COL_TOGGLE, QHeaderView.ResizeMode.Fixed)
         for col in (_FCT_COL_TEST, _FCT_COL_WHAT):
@@ -2569,22 +2777,12 @@ class TestWorkFlowPage(QWidget):
         params = self.fct_op_params[r] if r < len(self.fct_op_params) else None
         step = params.get("fct_step") if isinstance(params, dict) else None
         if isinstance(step, dict) and step:
-            parts = [str(step.get("category") or "").strip(),
-                     str(step.get("type") or "").strip()]
-            label = " ".join(p for p in parts if p).replace("_", " ").lower()
-            target = ""
-            for key in _FCT_TARGET_KEYS:
-                value = step.get(key)
-                if isinstance(value, (list, tuple)):
-                    value = value[0] if value else ""
-                text = str(value or "").strip()
-                if text:
-                    target = text
-                    break
-            if not target:
-                target = str(step.get("command") or "").strip()
-            label = label or _FCT_KIND_LABELS.get(kind) or "step"
-            return f"{label}: {target}" if target else label
+            label = _FCT_KIND_LABELS.get(kind) or str(
+                step.get("name") or "").strip() or "step"
+            derived = _fct_step_description(step, label)
+            if derived:
+                return derived
+            return f"{label}: {step.get('name', '')}".strip()
         label = _FCT_KIND_LABELS.get(kind) or kind.replace("_", " ").lower() \
             or "step"
         target = ""
@@ -3695,6 +3893,12 @@ class TestWorkFlowPage(QWidget):
             self._log("Run blocked: no test items "
                       "(ICT and FCT both empty)")
             return
+        if self.multi_console.auto_open_close_enabled():
+            ok, why = self.multi_console.auto_open_selected_ports(
+                self._required_serial_channels(), parent=self)
+            if not ok:
+                self._log("Run blocked: " + why)
+                return
         if not self._console_port_preflight():
             return
         blocked = self._console_precondition_error()
@@ -3992,6 +4196,9 @@ class TestWorkFlowPage(QWidget):
             # legacy: abort / complete emit run_finished (page jump);
             # operator stop does not
             self.run_finished.emit()
+        if reason != "cycle" and self.multi_console.auto_open_close_enabled():
+            self.multi_console.auto_close_selected_ports(
+                self._required_serial_channels())
         # item 15: Restart Run (Ctrl+Shift+F5) - the abort has settled,
         # arm the fresh run on the next event-loop turn
         if self._restart_pending:

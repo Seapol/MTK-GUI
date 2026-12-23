@@ -1064,6 +1064,10 @@ def _wifi_scan_host(step: FctStep, cfg: dict, ctx: FctContext) -> FctOutcome:
                      f'(min {target["rssi_min"]} dBm) '
                      f'{"PASS" if passed else "FAIL"}')
     detail = "; ".join(parts)
+    if not ok:
+        detail += (" - Check: target AP is powered and visible to the "
+                   "host Wi-Fi adapter, SSID matches the active Router AP "
+                   "profile, and signal is above the configured minimum")
     ctx.log(f"wifi scan: {detail}")
     return FctOutcome(VERDICT_PASS if ok else VERDICT_FAIL, detail,
                       [detail])
@@ -1093,7 +1097,11 @@ def _bt_rssi_host(step: FctStep, cfg: dict, ctx: FctContext) -> FctOutcome:
                 virtual_rssi=cfg.get("virtual_rssi"), timeout_s=timeout_s)
         except host_rf.HostRfError as exc:
             ctx.log(f"BT scan failed: {exc}")
-            return FctOutcome(VERDICT_ERROR, str(exc))
+            return FctOutcome(
+                VERDICT_ERROR,
+                f"{exc}. Check: host Bluetooth adapter is enabled, the "
+                "Python bleak package is installed, and the host can scan "
+                "BLE devices.")
         if rssi is not None:
             break
         ctx.log(f"BT scan attempt {attempt}/{attempts}: "
@@ -1102,13 +1110,21 @@ def _bt_rssi_host(step: FctStep, cfg: dict, ctx: FctContext) -> FctOutcome:
             time.sleep(2.0)
     if rssi is None:
         detail = (f'BT scan failed / DUT "{target}" not found '
-                  "(is it broadcasting?)")
+                  "(is it broadcasting?) - Check: confirm the BT "
+                  "discoverable step passed (BT_DISCOVERABLE_OK), host "
+                  "Bluetooth is enabled, the DUT name matches, and the "
+                  "board is within ~1 m of the host Bluetooth antenna")
         ctx.log(f"BT RSSI: {detail}")
         return FctOutcome(VERDICT_FAIL, detail, [detail])
     rssi_min = int(cfg.get("rssi_min", -70))
     passed = int(rssi) >= rssi_min
     detail = (f'BT "{target}": {rssi} dBm (min {rssi_min} dBm) '
               f'{"PASS" if passed else "FAIL"}')
+    if not passed:
+        detail += (f" - RSSI {rssi} dBm is below minimum {rssi_min} dBm. "
+                   "Check: move the DUT closer to the host Bluetooth "
+                   "antenna, remove metal obstruction, and re-run "
+                   "discoverable before measuring")
     ctx.log(f"BT RSSI: {detail}")
     return FctOutcome(VERDICT_PASS if passed else VERDICT_FAIL, detail,
                       [detail])
@@ -1143,6 +1159,47 @@ def _apply_active_ap_wifi_cfg(cfg: dict, run_vars: dict | None) -> dict:
     if router_ip and str(cfg.get("mode") or "") in ("full_stack", "rssi_only"):
         cfg["ap_ip"] = router_ip
     return cfg
+
+
+def _rf_success_detail(family: str, cfg: dict, items: dict) -> str:
+    """Human-readable PASS line that names WHAT was measured."""
+    if family == "wifi":
+        ssid = str(cfg.get("ssid") or cfg.get("expected_ssid") or "")
+        gw = str(cfg.get("ap_ip") or cfg.get("gateway") or "")
+        parts = [f"Wi-Fi connect&ping PASS (SSID '{ssid}', gateway {gw})"]
+        if items.get("rssi") is not None:
+            parts.append(f"RSSI {items['rssi']} dBm (host Wi-Fi)")
+        if items.get("loss_pct") is not None:
+            parts.append(f"host ping loss {items['loss_pct']}%")
+        if items.get("throughput") is not None:
+            parts.append(f"throughput {items['throughput']} Mbps")
+        return "; ".join(parts)
+    return str(items)
+
+
+def _rf_failure_detail(family: str, cfg: dict, items: dict,
+                       lines: list) -> str:
+    """Actionable FAIL line: measured values + what the operator checks."""
+    if family == "wifi":
+        ssid = str(cfg.get("ssid") or cfg.get("expected_ssid") or "")
+        gw = str(cfg.get("ap_ip") or cfg.get("gateway") or "gateway")
+        loss = items.get("loss_pct")
+        rssi = items.get("rssi")
+        detail = [f"Wi-Fi connect&ping FAIL (SSID '{ssid}', gateway {gw})"]
+        if loss is not None:
+            detail.append(f"host ping loss {loss}%")
+        if rssi is not None:
+            detail.append(f"host Wi-Fi RSSI {rssi} dBm")
+        detail.append(
+            "Check: host PC Wi-Fi adapter is connected to the active AP "
+            "profile, the host can ping the gateway, the DUT obtained a "
+            "192.x address from DHCP, and Windows firewall allows ICMP")
+        return "; ".join(detail)
+    mode = str(cfg.get("mode") or "")
+    return (f"Bluetooth {mode or 'RF'} FAIL: {items}. Check: DUT is "
+            "discoverable/advertising (BT_DISCOVERABLE_OK), host Bluetooth "
+            "is enabled, the DUT name/address matches, and the devices are "
+            "close enough (RSSI above minimum)")
 
 
 def _run_rf_tool(step: FctStep, family: str, ctx: FctContext) -> FctOutcome:
@@ -1216,20 +1273,28 @@ def _run_rf_tool(step: FctStep, family: str, ctx: FctContext) -> FctOutcome:
             hint = "configure a command backend for this platform."
         ctx.log(f"{family} RF unavailable: {exc}")
         return FctOutcome(VERDICT_ERROR, f"{exc}. {hint}")
+    items = out.get("items") or {}
     for line in out.get("lines", [])[:20]:
         ctx.log(f"{family}: {line}")
-    ctx.log(f"{family} items: {out.get('items')}")
+    ctx.log(f"{family} items: {items}")
     verdict = out.get("verdict")
     # Connect & Ping sub-test: PASS as soon as >=1 reply is received
     # (loss < 100%); the RSSI / 5%-loss gate of full_stack is not used.
     if family == "wifi" and cfg.get("any_reply"):
-        loss = (out.get("items") or {}).get("loss_pct")
+        loss = items.get("loss_pct")
         if loss is not None:
             verdict = "Pass" if float(loss) < 100.0 else "Fail"
             ctx.log(f"connect&ping: loss {loss}% -> {verdict} "
                     f"(>=1 reply rule)")
-    return FctOutcome(VERDICT_PASS if verdict == "Pass" else VERDICT_FAIL,
-                      str(out.get("items")), out.get("lines", []))
+    passed = verdict == "Pass"
+    if passed:
+        reason = (_rf_success_detail(family, cfg, items)
+                  if family == "wifi" else str(items))
+    else:
+        reason = _rf_failure_detail(family, cfg, items,
+                                    out.get("lines", []))
+    return FctOutcome(VERDICT_PASS if passed else VERDICT_FAIL,
+                      reason, out.get("lines", []))
 
 
 def _wifi_rssi_dut_console(step: FctStep, cfg: dict,
@@ -1274,6 +1339,11 @@ def _wifi_rssi_dut_console(step: FctStep, cfg: dict,
             ok = rssi >= rssi_min
             detail = f"DUT Wi-Fi RSSI {rssi} dBm vs min {rssi_min}"
             ctx.log(f"DUT Wi-Fi RSSI: {rssi} dBm (min {rssi_min})")
+            if not ok:
+                detail += (" - below minimum (weak signal). Check: move "
+                           "the DUT closer to the router AP, avoid metal "
+                           "enclosure / antenna obstruction, and confirm "
+                           "the active Router AP profile on Equipment.")
             if dut_ip:
                 from .host_platform import ping_host
                 reachable = ping_host(dut_ip)
@@ -1281,7 +1351,9 @@ def _wifi_rssi_dut_console(step: FctStep, cfg: dict,
                         + ("reachable" if reachable else "no reply"))
                 detail += (f"; Host -> DUT {dut_ip}: "
                            + ("reachable" if reachable
-                              else "NO REPLY (link FAIL)"))
+                              else "NO REPLY (link FAIL). Check: DUT IP is "
+                              "on the same subnet as the host Wi-Fi adapter "
+                              "and Windows firewall allows ICMP"))
                 ok = ok and reachable
             return FctOutcome(
                 VERDICT_PASS if ok else VERDICT_FAIL,
@@ -1299,12 +1371,19 @@ def _wifi_rssi_dut_console(step: FctStep, cfg: dict,
                 list(collected))
         if re.search(r"not connected|No station|Invalid", reply,
                      re.IGNORECASE):
-            return FctOutcome(VERDICT_FAIL, "DUT Wi-Fi not connected",
-                              list(collected))
+            return FctOutcome(
+                VERDICT_FAIL,
+                "DUT Wi-Fi not connected (mlan0 has no AP association). "
+                "Check: re-run the Wi-Fi connect step, confirm the active "
+                "Equipment > Router AP SSID/password and that the AP is in "
+                "range; inspect 'iw dev mlan0 link' in Console.",
+                list(collected))
         if not got:
             time.sleep(0.02)
     return FctOutcome(VERDICT_FAIL, "TIMEOUT waiting for Wi-Fi link "
-                      "info", list(collected))
+                      "info (iw dev mlan0 link returned no RSSI). Check: "
+                      "confirm Wi-Fi connect passed and run the command "
+                      "manually in Console", list(collected))
 
 
 def bind_sftp_channel(step: FctStep, ctx: FctContext,
