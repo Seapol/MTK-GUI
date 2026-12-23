@@ -567,30 +567,60 @@ class WorkflowTabBar(QTabBar):
         self.update()
 
     def paintEvent(self, event) -> None:
-        """Paint normal tabs, then overlay the running sweep band."""
+        """Paint normal tabs, overlay the sweep band, then draw labels.
+
+        The stylesheet-driven QTabBar label is dropped on Windows West
+        tabs when the fixed width/height, padding and rotated text are
+        combined, so the ICT / FCT captions are painted explicitly in the
+        same palette colours.  The custom font also keeps the caption
+        centred in the 44 px wide vertical strip.
+        """
         super().paintEvent(event)
-        idx = self._running_index
-        if idx < 0 or idx >= self.count():
-            return
-        rect = self.tabRect(idx)
-        if rect.isEmpty():
-            return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        clip = QPainterPath()
-        clip.addRoundedRect(
-            QRectF(rect).adjusted(1.5, 1.5, -1.5, -1.5), 5.0, 5.0)
-        painter.setClipPath(clip)
-        band = max(56.0, rect.height() * 0.36)
-        travel = rect.height() + band * 2.0
-        head = rect.top() - band + travel * self._phase
-        gradient = QLinearGradient(0.0, head, 0.0, head + band)
-        gradient.setColorAt(0.0, QColor(255, 255, 255, 0))
-        gradient.setColorAt(0.30, QColor(255, 255, 255, 95))
-        gradient.setColorAt(0.50, QColor(56, 189, 248, 115))
-        gradient.setColorAt(0.70, QColor(255, 255, 255, 95))
-        gradient.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.fillRect(rect, QBrush(gradient))
+        idx = self._running_index
+        if 0 <= idx < self.count():
+            rect = self.tabRect(idx)
+            if not rect.isEmpty():
+                painter.save()
+                clip = QPainterPath()
+                clip.addRoundedRect(
+                    QRectF(rect).adjusted(1.5, 1.5, -1.5, -1.5), 5.0, 5.0)
+                painter.setClipPath(clip)
+                band = max(56.0, rect.height() * 0.36)
+                travel = rect.height() + band * 2.0
+                head = rect.top() - band + travel * self._phase
+                gradient = QLinearGradient(0.0, head, 0.0, head + band)
+                gradient.setColorAt(0.0, QColor(255, 255, 255, 0))
+                gradient.setColorAt(0.30, QColor(255, 255, 255, 95))
+                gradient.setColorAt(0.50, QColor(56, 189, 248, 115))
+                gradient.setColorAt(0.70, QColor(255, 255, 255, 95))
+                gradient.setColorAt(1.0, QColor(255, 255, 255, 0))
+                painter.fillRect(rect, QBrush(gradient))
+                painter.restore()
+        painter.setRenderHint(
+            QPainter.RenderHint.TextAntialiasing, True)
+        label_font = QFont(self.font())
+        label_font.setPixelSize(14)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        normal = self.palette().color(QPalette.ColorRole.WindowText)
+        active = self.palette().color(QPalette.ColorRole.Link)
+        for i in range(self.count()):
+            label = self.tabText(i)
+            rect = self.tabRect(i)
+            if not label or rect.isEmpty():
+                continue
+            painter.save()
+            painter.setPen(active if i == self.currentIndex() else normal)
+            painter.translate(rect.center())
+            painter.rotate(-90)
+            text_rect = QRectF(
+                -rect.height() / 2.0, -rect.width() / 2.0,
+                rect.height(), rect.width())
+            painter.drawText(
+                text_rect, Qt.AlignmentFlag.AlignCenter, label)
+            painter.restore()
         painter.end()
 
 
