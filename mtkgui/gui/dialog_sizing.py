@@ -122,10 +122,15 @@ def cap_form_inputs(root: QWidget) -> int:
     for layout in root.findChildren(QFormLayout):
         layout.setFieldGrowthPolicy(
             QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    widgets = root.findChildren(QWidget)
     for layout in root.findChildren(QBoxLayout):
-        for index in range(layout.count()):
-            item = layout.itemAt(index)
-            widget = item.widget() if item is not None else None
+        # Use indexOf() instead of itemAt(): itemAt() wraps trailing
+        # QSpacerItems too, and PySide6 can keep that temporary wrapper
+        # alive after its C++ address is freed and reused by a widget.
+        for widget in widgets:
+            index = layout.indexOf(widget)
+            if index < 0:
+                continue
             if widget in inputs:
                 layout.setStretch(index, 1)
             elif isinstance(widget, QPushButton) and \

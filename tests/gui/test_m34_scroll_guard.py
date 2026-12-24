@@ -90,10 +90,13 @@ def _outer_scroll(widget: QWidget) -> QScrollArea | None:
     lay = widget.layout()
     if lay is None:
         return None
-    for index in range(lay.count()):
-        item = lay.itemAt(index)
-        if item is not None and isinstance(item.widget(), QScrollArea):
-            return item.widget()
+    # Use indexOf() rather than itemAt() so a trailing QSpacerItem is
+    # never wrapped (PySide6 can return that stale wrapper later).
+    for child in widget.findChildren(
+            QScrollArea, "",
+            Qt.FindChildOption.FindDirectChildrenOnly):
+        if lay.indexOf(child) >= 0:
+            return child
     return None
 
 

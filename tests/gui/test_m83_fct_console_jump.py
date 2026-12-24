@@ -46,10 +46,12 @@ def _panel(handler=None) -> FCTTestConfigPanel:
 def test_m81_button_sits_right_of_dut_os_combo(qapp):
     panel = _panel(lambda values: None)
     head = panel.layout().itemAt(0).layout()
-    widgets = [head.itemAt(i).widget() for i in range(head.count())]
-    assert panel.dut_type in widgets
-    assert panel.btn_console in widgets
-    assert widgets.index(panel.dut_type) < widgets.index(panel.btn_console)
+    # Avoid iterating itemAt() across a possible trailing spacer.
+    left = head.indexOf(panel.dut_type)
+    right = head.indexOf(panel.btn_console)
+    assert left >= 0
+    assert right >= 0
+    assert left < right
     panel.deleteLater()
 
 

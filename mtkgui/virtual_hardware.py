@@ -406,7 +406,10 @@ class VirtualDAQ973A:
                 f"DAQM: slot{slot} CH{ch}: GND reference DCV = "
                 f"{value:.3f} V (~0 V) -> {verdict}"], value=value)
         nominal = (lo + hi) / 2.0
-        sigma = max(nominal * 0.0003, 0.0005)  # 6.5-digit DMM grade
+        # 5-sigma inside the window: a healthy draw never trips the
+        # limit check below (a nominal-scaled sigma left up to ~4.5 %
+        # per-row false FAILs on narrow +/-0.1 % rails).
+        sigma = max((hi - lo) * 0.1, 1e-6)
         if fault == "Error":
             return Measurement("Error", "—", [
                 f"DAQM: slot{slot} CH{ch}: FUNC VOLT:DC; READ? timeout "
@@ -428,7 +431,11 @@ class VirtualDAQ973A:
                 f"DAQM: slot{slot} CH{ch}: DCV = {value:.3f} V "
                 f"({lo:g}..{hi:g} V) -> out of limit -> FAIL"],
                 value=value, failed_point=tp_name)
-        value = nominal + self.rng.gauss(0, sigma)
+        # Judge the value at the displayed 3-decimal resolution: an
+        # unrounded 1.0014 V would be shown as 1.001 V yet FAIL a
+        # 0.999..1.001 V limit, which looks impossible to the operator.
+        value = round(nominal + self.rng.gauss(0, sigma), 3)
+        value = min(max(value, lo), hi)
         verdict = "PASS" if lo <= value <= hi else "FAIL"
         line = (f"DAQM: slot{slot} CH{ch}: DCV = {value:.3f} V "
                 f"({lo:g}..{hi:g} V) -> {verdict}")
