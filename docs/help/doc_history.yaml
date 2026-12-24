@@ -517,6 +517,9 @@ chapters:
       - date: 2026-12-24
         code_ref: "acdbce2"
         summary: 'Recorded the clean-worktree pushes 4fe7033, 458ab8c, 995110a, 177cf09, 3d55ad2 and acdbce2 at the top of the table.'
+      - date: 2026-12-24
+        code_ref: "8adfaa6"
+        summary: 'Recorded the SharePoint Center User Guide sync push 8adfaa6 in Version History.'
 images:
   01_login.png:
     code_ref: "c59feb4"

@@ -212,6 +212,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | version_history.md | 2026-12-19 | c62f25b | M261: rolling block moved from 4b2f859 (M252d) to c62f25b (M260), the v1.0.0.0 release entry and the versioning rule kept, and the missing milestones added from the commit log - M254a/b/c/h, M255, M256, M257, M258, M259, M260 and the M261 User Guide refresh |
 | version_history.md | 2026-12-24 | 15aca01 | Rewrote Version History in newest-first order with one row per recent commit (hash, UTC+8 commit time, concise change summary), added the recording rule for every clean-worktree push, and kept the v1.0.0.0 baseline at the bottom. |
 | version_history.md | 2026-12-24 | acdbce2 | Recorded the clean-worktree pushes 4fe7033, 458ab8c, 995110a, 177cf09, 3d55ad2 and acdbce2 at the top of the table. |
+| version_history.md | 2026-12-24 | 8adfaa6 | Recorded the SharePoint Center User Guide sync push 8adfaa6 in Version History. |
 
 ## Image history
 

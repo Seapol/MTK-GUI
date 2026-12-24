@@ -10,6 +10,7 @@ Release and commit log of the MTK GUI. **Newest entries are at the top and older
 
 | Commit | Commit time (UTC+8) | Change |
 |---|---|---|
+| `8adfaa6` | 2026-12-24 22:29 | Synced the User Guide for the SharePoint Center: rewrote chapter 19, updated menu, station config, reports, FAQ, tips, deployment and Node 01 docs, added four sanitised screenshots and refreshed the doc history ledger. |
 | `acdbce2` | 2026-12-24 22:10 | Compact SharePoint Configuration page 1 so Address, Hash Import and Login / Test are all visible without an outer vertical scroll at 1360×900 and 1132×720. |
 | `3d55ad2` | 2026-12-24 22:03 | Hide idle Delta ZIP queue cards on page 2, lock button widths and project-grid scrolling so extra projects never stretch the dialog; add layout regression tests. |
 | `177cf09` | 2026-12-24 21:57 | Add the full-value hash editor dialog behind each `Edit…` button: live format/length validation, character count and Clear / Cancel / Apply. |
