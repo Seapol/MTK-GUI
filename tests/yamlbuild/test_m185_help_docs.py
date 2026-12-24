@@ -25,9 +25,10 @@ def test_node07_page_drops_the_removed_buttons():
 
 def test_yaml_build_page_documents_the_window_controls():
     text = _read(YAML_BUILD)
-    assert "### Node window controls" in text
-    for caption in ("← Back", "Lock & Next  →", "Save Draft", "Exit"):
-        assert caption in text, caption
+    assert "## Node window controls" in text
+    normalised = " ".join(text.split())
+    for caption in ("← Back", "Lock & Next →", "Save Draft", "Exit"):
+        assert caption in normalised, caption
     assert "⤢ Maximize" not in text
     assert "Draft NOT saved: <reason>" in text
 
@@ -36,4 +37,4 @@ def test_export_paragraph_names_the_workbook():
     text = _read(YAML_BUILD)
     for sheet in ("Info", "R-GND", "Voltage", "Clock"):
         assert sheet in text, sheet
-    assert "MTK_ICT_<CoreID>_<Product#>_<revHW>_rev-<revision>.xlsx" in text
+    assert "MTK_ICT_<CoreID>_<Part#>_<revHW>_rev-<plan_version>.xlsx" in text

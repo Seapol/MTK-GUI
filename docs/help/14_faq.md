@@ -50,10 +50,10 @@ shows in dialogs, the Event Log or a page status line.
 - **Note:** Virtual mode never opens a real rack, so a missing Address does not
   block a Virtual ICT run.
 
-## Q3: no power-rails CSV in the run folder
+## Q3: no power-rails CSV log in the run folder
 
 - **Symptom:** a finished run has the PDF and the MES CSV but no
-  `power_rails_*.csv`.
+  power-rails CSV log (`power_rails_*.csv`).
 - **Cause:** there was nothing to capture - `power_rails_up_sequence` is empty
   (no rails allocated on node 04 / the DAQ popup lists no rails), or the run
   stopped before `DAQ AI End` closed the capture window.

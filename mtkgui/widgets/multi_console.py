@@ -981,6 +981,10 @@ class MultiConsoleWidget(QGroupBox):
         # keys of the channels defined by the loaded YAML "console"
         # section (None = no console section loaded)
         self._yaml_channel_keys = None
+        # Optional owner hook: bring the full Console popup forward and
+        # focus one channel.  The Work Flow page installs this so "Go to
+        # Console" works even when the Console pane is not visible.
+        self._console_jump_handler = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -1134,6 +1138,12 @@ class MultiConsoleWidget(QGroupBox):
                                f"({ch.get('label') or key.upper()})")
         return True, ""
 
+    def set_console_jump_handler(self, handler):
+        """Install a callable(key) that opens the Console popup and
+        focuses ``key``.  Without it focus_channel() only switches the
+        internal tab, which does nothing while the popup is closed."""
+        self._console_jump_handler = handler
+
     def _show_port_missing_dialog(self, title, text, key="", parent=None):
         box = QMessageBox(parent or self)
         box.setIcon(QMessageBox.Icon.Warning)
@@ -1144,7 +1154,11 @@ class MultiConsoleWidget(QGroupBox):
         box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
         box.exec()
         if box.clickedButton() is go and key:
-            self.focus_channel(key)
+            handler = getattr(self, "_console_jump_handler", None)
+            if callable(handler):
+                handler(key)
+            else:
+                self.focus_channel(key)
         return box.clickedButton() is go
 
     def auto_close_selected_ports(self, keys=None):

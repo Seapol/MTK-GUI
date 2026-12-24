@@ -106,10 +106,12 @@ def test_sharepoint_dialog_is_bounded(qapp, tmp_path):
         None, virtual=True, config_path=tmp_path / "cfg.json",
         state_dir=tmp_path / "state")
     try:
-        avail_w = dlg.screen().availableGeometry().width()
-        expect_w = max(420, min(720, int(avail_w * 0.92), avail_w - 70))
+        avail = dlg.screen().availableGeometry()
+        expect_w = min(960, max(420, min(int(avail.width() * 0.92),
+                                          avail.width() - 70)))
+        expect_h = min(620, max(300, avail.height() - 80))
         assert dlg.width() == expect_w
-        assert dlg.height() == 560
+        assert dlg.height() == expect_h
         # 2026-10-26: the hard maximum size is gone so the dialog can
         # be maximized - fit_dialog keeps the default height and clamps
         # it to the screen instead

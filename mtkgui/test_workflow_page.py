@@ -1264,6 +1264,8 @@ class TestWorkFlowPage(QWidget):
         root.addLayout(header_row)
 
         self.multi_console = MultiConsoleWidget()
+        self.multi_console.set_console_jump_handler(
+            self.open_console_channel)
         self.multi_console.channels_changed.connect(
             self._mirror_console_channels)
         _startup_mark("twf: fct + console built")
@@ -1281,6 +1283,11 @@ class TestWorkFlowPage(QWidget):
         # setTabBar() resets the orientation in Qt, so set West after it
         self.workflow_tabs.setTabPosition(QTabWidget.TabPosition.West)
         self.workflow_tab_bar.setFixedWidth(WORKFLOW_TAB_WIDTH)
+        # Only two fixed-size stage tabs exist.  Qt's automatic vertical
+        # scroll buttons overlap each other at the bottom of the narrow
+        # 44 px strip on smaller windows; the tabs must stay fully
+        # visible, so do not reserve room for scroll arrows.
+        self.workflow_tab_bar.setUsesScrollButtons(False)
         self._ict_tab = self._build_ict()
         self._daq_tab = self._build_rails()
         self._fct_tab = self._build_fct()

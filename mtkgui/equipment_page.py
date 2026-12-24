@@ -17,6 +17,8 @@ Dialog footnotes are mode-aware (Real / Virtual) - the legacy static
 "Demo mode" wording was wrong outside the demo era (user report).
 """
 
+import threading
+
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
@@ -3832,12 +3834,25 @@ class _PeripheralTestWorker(QThread):
     def __init__(self, fn, parent=None):
         super().__init__(parent)
         self._fn = fn
+        self._cancel = threading.Event()
+
+    def cancel(self) -> None:
+        """Ask a blocking host command inside ``fn`` to stop now."""
+        self._cancel.set()
 
     def run(self):
+        from .engine import host_platform
+        previous = host_platform.set_link_cancel_event(self._cancel)
         try:
-            ok, message = self._fn()
-        except Exception as exc:                    # noqa: BLE001
-            ok, message = False, f"{type(exc).__name__}: {exc}"
+            if self._cancel.is_set():
+                ok, message = False, "cancelled"
+            else:
+                try:
+                    ok, message = self._fn()
+                except Exception as exc:            # noqa: BLE001
+                    ok, message = False, f"{type(exc).__name__}: {exc}"
+        finally:
+            host_platform.set_link_cancel_event(previous)
         self.done.emit(bool(ok), str(message))
 
 
@@ -3938,6 +3953,7 @@ class EquipmentPage(QWidget):
         self._host_detect_worker: QThread | None = None
         self._host_detect_result: dict = {}
         self._host_detect_once = False
+        self._host_detect_closing = False
         self._build()
 
     def set_manual_fixture(self, manual):
@@ -4151,6 +4167,33 @@ class EquipmentPage(QWidget):
         # scrollbar, which the M62 layout audit (rightly) rejects.
         self.setMinimumWidth(560)
 
+    def shutdown_background_workers(self):
+        """Stop the Host auto-detect worker before this page is destroyed.
+
+        A QThread must not be destroyed while its ``run()`` is still
+        blocked in a host command (macOS ``security`` keychain lookup,
+        ``system_profiler``, etc.) - Qt aborts the process otherwise.
+        Cancelling kills the command's process group and joining here
+        makes close/exit deterministic.
+        """
+        self._host_detect_closing = True
+        worker = self._host_detect_worker
+        if worker is None:
+            return
+        try:
+            worker.finished.disconnect()
+        except (RuntimeError, TypeError):
+            pass
+        if worker.isRunning():
+            worker.cancel()
+            worker.wait()
+        self._host_detect_worker = None
+
+    def closeEvent(self, event):
+        self._host_detect_closing = True
+        self.shutdown_background_workers()
+        super().closeEvent(event)
+
     def showEvent(self, event):
         """M193: keep the station layout at LEFT 25% / RIGHT 75%.
 
@@ -4158,12 +4201,18 @@ class EquipmentPage(QWidget):
         above that floor the splitter always opens at the 1:3 share.
         """
         super().showEvent(event)
+        self._host_detect_closing = False
         QTimer.singleShot(0, self, qt_safe(self._apply_quarter_split))
         if not self._host_detect_once:
             self._host_detect_once = True
             QTimer.singleShot(
-                50, self,
-                qt_safe(lambda: self._start_host_autodetect(manual=False)))
+                50, self, qt_safe(self._auto_host_autodetect))
+
+    def _auto_host_autodetect(self):
+        """First-open auto-detect; skipped if the page closed first."""
+        if self._host_detect_closing:
+            return
+        self._start_host_autodetect(manual=False)
 
     def _start_host_autodetect(self, manual=False) -> None:
         """Detect Host PC network/Wi-Fi/BT and fill the Equipment fields.
@@ -4174,6 +4223,8 @@ class EquipmentPage(QWidget):
         A change marks the page dirty, persists the station config through
         the existing Apply Save signal, and emits an Event Log line.
         """
+        if self._host_detect_closing:
+            return
         if not self._config_allowed:
             if manual:
                 self.set_status(

@@ -4090,6 +4090,9 @@ class MainWindow(QMainWindow):
         self._cleanup_child_dialogs()
         # M81: no report renderer child may outlive the window
         self._render_client.shutdown()
+        # Equipment auto-detect owns a QThread; cancel and join it before
+        # the page tree is destroyed.
+        self.equipment_page.shutdown_background_workers()
         # M86-F1: no upload may outlive the window - a running QThread
         # destroyed with its parent can abort the process on exit
         for worker in list(self._shopfloor_workers):

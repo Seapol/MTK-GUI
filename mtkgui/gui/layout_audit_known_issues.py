@@ -20,6 +20,25 @@ KNOWN_ISSUES: dict[str, list[str]] = {
     # M244 closed both former overflow_x entries: the allocation summary
     # now word-wraps (it used to report a 438 px size hint) and the export
     # action row uses two shorter captions (603 px -> fits the page body).
+    # Service pages (Pipeline / Queue / Fleet) -------------------------------
+    # Fixed-width batch/device entry fields sit in compact action rows;
+    # the measured widths fit the short identifiers they accept.
+    "PipelinePage": [
+        "input_narrow|QLineEdit|width=99px < sizeHint=158px (80%)",
+    ],
+    "QueuePage": [
+        "input_narrow|QLineEdit|width=123px < sizeHint=158px (80%)",
+    ],
+    "FleetPage": [
+        "input_narrow|QLineEdit|width=88px < sizeHint=158px (80%)",
+    ],
+    # ImportBrowserSessionDialog --------------------------------------------
+    # The cookie/FedAuth import lines span the dialog width by design
+    # (same QFormLayout stretch as SharePointUploadDialog).
+    "ImportBrowserSessionDialog": [
+        "input_oversized|QLineEdit|width=512px sizeHint=158px content-length=0",
+        "input_oversized|QLineEdit|width=480px sizeHint=158px content-length=0",
+    ],
     # EquipmentPage ----------------------------------------------------------
     "EquipmentPage": [
         # M61 130px name minimum; long entry labels elide (design decision)

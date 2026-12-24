@@ -9,10 +9,12 @@ import re
 
 import pytest
 
+from mtkgui.engine import serial_push as sp
 from mtkgui.engine.serial_push import (
     DEFAULT_PROMPT,
     STREAM_DELAY_S,
     PushError,
+    _interrupt_line,
     _send_wait,
     _stream_delay_s,
     push_file,
@@ -33,7 +35,8 @@ class _WireChannel:
     def __init__(self, md5: str = "", replies: dict | None = None,
                  size_replies: list | None = None,
                  glue_size_to_prompt: bool = False,
-                 split_size: bool = False) -> None:
+                 split_size: bool = False,
+                 fail_close_times: int = 0) -> None:
         self.md5 = md5
         #: command prefix -> stderr lines emitted before the marker
         self.replies = dict(replies or {})
@@ -45,6 +48,8 @@ class _WireChannel:
         #: m118: emulate the serial RX being chunked - the size's first
         #: digit arrives as a partial line, then the full number follows
         self.split_size = split_size
+        #: number of PUSH_EOF closings to drop (UART overrun simulation)
+        self.fail_close_times = int(fail_close_times)
         self.writes: list[str] = []
         self.pending: list[str] = []
         self.stale_prompts_seen = 0
@@ -55,6 +60,11 @@ class _WireChannel:
 
     def write(self, data: str) -> None:
         self.writes.append(data)
+        if data == "\x03" and self._in_heredoc:
+            # Ctrl-C terminates cat and returns the shell prompt
+            self._in_heredoc = False
+            self.pending.extend(["^C", "root@done:~# "])
+            return
         if data == "\n":
             self.pending.append("root@done:~# ")
             return
@@ -65,6 +75,11 @@ class _WireChannel:
             return
         if self._in_heredoc:
             if data.endswith("PUSH_EOF\n"):
+                if self.fail_close_times > 0:
+                    # terminator line dropped: shell stays in heredoc
+                    self.fail_close_times -= 1
+                    self.pending.append("> ")
+                    return
                 self._in_heredoc = False
                 self.staged_size += 1        # newline before the tag
                 # heredoc still in continuation mode: stale prompt + "> >"
@@ -311,3 +326,26 @@ def test_push_file_single_mismatch_still_verifies_md5(tmp_path):
     with pytest.raises(PushError, match="checksum mismatch"):
         push_file(channel, str(source), "/fat.log")
     assert any(w.startswith("md5sum") for w in channel.writes)
+
+
+def test_interrupt_line_frees_stuck_heredoc_prompt():
+    channel = _WireChannel()
+    channel.write("cat > /root/.push.b64 <<'PUSH_EOF'\n")
+    assert _interrupt_line(channel, DEFAULT_PROMPT, timeout_s=1.0) is True
+    assert "\x03" in channel.writes
+    assert channel._in_heredoc is False
+
+
+def test_push_file_ctrl_c_and_restream_after_dropped_heredoc_close(
+        tmp_path, monkeypatch):
+    """A dropped PUSH_EOF (UART overrun) is recovered by Ctrl-C and a
+    slower restream instead of killing the whole deploy."""
+    monkeypatch.setattr(sp, "HEREDOC_CLOSE_TIMEOUT_S", 0.25)
+    source, data = _source(tmp_path)
+    channel = _WireChannel(hashlib.md5(data).hexdigest(),
+                           fail_close_times=1)
+    result = push_file(channel, str(source), "/fat.log")
+    assert result["md5"] == hashlib.md5(data).hexdigest()
+    assert "\x03" in channel.writes
+    assert sum(1 for w in channel.writes if w.startswith("cat > ")) == 2
+    assert any(w.startswith("base64 -d") for w in channel.writes)

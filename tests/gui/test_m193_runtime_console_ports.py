@@ -204,3 +204,39 @@ def test_auto_close_selected_ports_stops_worker_and_releases_port(console):
     console.chk_auto_port.setChecked(False)
     assert console.auto_close_selected_ports(["ser1"]) == []
     assert ch["worker"].stopped is False
+
+
+def test_missing_saved_port_dialog_go_opens_console_popup(qapp, monkeypatch):
+    """Go to Console must surface the Console popup, not a hidden tab."""
+    from mtkgui.test_workflow_page import TestWorkFlowPage
+
+    def _fake_exec(box):
+        for button in box.buttons():
+            if button.text() == "Go to Console":
+                button.click()
+                return 0
+        return 0
+
+    monkeypatch.setattr(mc_module.list_ports, "comports", lambda: [])
+    monkeypatch.setattr(QMessageBox, "exec", _fake_exec)
+    page = TestWorkFlowPage()
+    try:
+        page.show()
+        qapp.processEvents()
+        console = page.multi_console
+        console.chk_auto_port.setChecked(True)
+        console.channels["ser1"]["runtime_port"] = "COM9"
+        ok, why = console.auto_open_selected_ports(["ser1"], parent=page)
+        qapp.processEvents()
+        assert ok is False
+        assert "COM9" in why
+        assert page._console_dialog is not None
+        assert page._console_dialog.isVisible()
+        assert page.workflow_tabs.currentWidget() is page._fct_tab
+        assert (console._tabs.currentWidget()
+                is console.channels["ser1"]["tab_page"])
+        page._console_dialog.close()
+    finally:
+        page.close()
+        page.deleteLater()
+        qapp.processEvents()

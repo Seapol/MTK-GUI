@@ -59,6 +59,8 @@ STREAM_SCALE_STEPS = (1.0, 2.0, 4.0)
 #: heredoc terminator (must not appear in base64 - it does not)
 HEREDOC_TAG = "PUSH_EOF"
 STAGING = "/root/.push.b64"
+#: how long the computed close marker may take after the terminator line
+HEREDOC_CLOSE_TIMEOUT_S = 12.0
 
 
 def _stream_delay_s(scale: float = 1.0) -> float:
@@ -83,6 +85,31 @@ def _pump_read(channel, timeout_s: float) -> str:
         if got:
             chunks.append("\n".join(got))
     return "\n".join(chunks)
+
+
+def _interrupt_line(channel, prompt_re, timeout_s: float = 3.0) -> bool:
+    """Abort a stuck heredoc / foreground command with Ctrl-C and wait
+    for a shell prompt.  Returns True when the shell is responsive again.
+
+    A heredoc whose PUSH_EOF line was dropped (UART overrun) leaves the
+    shell reading stdin as heredoc content forever: every later ``stty``
+    or ``true`` line is swallowed.  Ctrl-C terminates ``cat`` and gives
+    the prompt back, so the caller can restore tty/baud and retry.
+    """
+    deadline = time.monotonic() + max(0.5, float(timeout_s))
+    while time.monotonic() < deadline:
+        try:
+            channel.write("\x03")
+        except Exception:                # noqa: BLE001 - best effort
+            pass
+        time.sleep(0.25)
+        if prompt_re.search(_pump_read(channel, 0.35)):
+            return True
+    try:
+        channel.write("\n")
+    except Exception:                    # noqa: BLE001
+        return False
+    return bool(prompt_re.search(_pump_read(channel, 1.0)))
 
 
 def _send_wait(channel, command: str, prompt_re, timeout_s: float,
@@ -159,9 +186,16 @@ def _ensure_remote_parent(channel, remote_path: str, prompt_re,
             raise PushError(f"remote mkdir failed: {line.strip()!r}")
 
 
-def _switch_baud(channel, target: int, prompt_re, log) -> bool:
+def _switch_baud(channel, target: int, prompt_re, log,
+                 previous_baud: int | None = None) -> bool:
     """Raise/lower the link on the DUT (``stty``) and then on the host.
-    Returns True when both ends are confirmed at ``target``."""
+    Returns True when both ends are confirmed at ``target``.
+
+    If the prompt at ``target`` does not answer, send Ctrl-C (a previous
+    failed stream may have left the shell in a heredoc) and probe again.
+    When that still fails, put the host back at ``previous_baud`` so the
+    two ends are never knowingly left at different speeds.
+    """
     setter = getattr(channel, "set_baudrate", None)
     if not callable(setter):
         return False
@@ -176,7 +210,27 @@ def _switch_baud(channel, target: int, prompt_re, log) -> bool:
         _send_wait(channel, "", prompt_re, 8.0, f"prompt@{target}")
         return True
     except PushError:
-        return False
+        pass
+    # A stuck heredoc swallows the blank line; Ctrl-C frees the prompt.
+    if _interrupt_line(channel, prompt_re, timeout_s=2.5):
+        log(f"baud {target}: prompt recovered after Ctrl-C")
+        return True
+    if previous_baud is not None:
+        try:
+            if setter(previous_baud):
+                channel.write("\n")
+                try:
+                    _send_wait(channel, "", prompt_re, 4.0,
+                               f"prompt@{previous_baud}")
+                    log(f"baud switch to {target} failed; "
+                        f"link kept at {previous_baud}")
+                    return False
+                except PushError:
+                    pass
+        except Exception:                # noqa: BLE001
+            pass
+    log(f"WARNING: no prompt at {target} after baud switch")
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -204,7 +258,8 @@ def _stream_heredoc(channel, b64: str, prompt_re, progress, total_bytes: int,
     # still in heredoc continuation this line is swallowed as content, no
     # marker appears, and the call raises PushError instead of skipping
     # the file.
-    _send_wait(channel, "true", prompt_re, 12.0, "heredoc close")
+    _send_wait(channel, "true", prompt_re, HEREDOC_CLOSE_TIMEOUT_S,
+               "heredoc close")
 
 
 def push_file(channel, local_path: str, remote_path: str, *,
@@ -239,9 +294,20 @@ def push_file(channel, local_path: str, remote_path: str, *,
     # mismatch after a wasted base64 -d (m115-B)
     expected = len(b64) + 1          # the b64 body plus its newline
     got = -1
+    last_stream_error = None
     for scale in tuple(stream_scale_steps or STREAM_SCALE_STEPS):
-        _stream_heredoc(channel, b64, prompt_re, progress, len(data), name,
-                        delay_s=_stream_delay_s(scale))
+        try:
+            _stream_heredoc(channel, b64, prompt_re, progress, len(data),
+                            name, delay_s=_stream_delay_s(scale))
+        except PushError as exc:
+            last_stream_error = exc
+            _log(f"stream attempt failed for {name} (scale {scale}): {exc}"
+                 " -> Ctrl-C and retry slower")
+            if not _interrupt_line(channel, prompt_re):
+                raise PushError(
+                    f"console unresponsive after stream failure for {name}: "
+                    f"{exc}") from exc
+            continue
         size_out = _send_wait(channel, f"wc -c < {STAGING}", prompt_re,
                               command_timeout_s, "staging size")
         # m118-fix: with `stty -echo` the shell prompt is still printed and
@@ -263,6 +329,10 @@ def push_file(channel, local_path: str, remote_path: str, *,
         _log(f"staging size mismatch {name}: sent {expected} bytes, DUT kept "
              f"{got} -> restream slower (scale {scale})")
     else:
+        if last_stream_error is not None:
+            raise PushError(
+                f"stream failed for {name} after retries: "
+                f"{last_stream_error}")
         raise PushError(f"staging size mismatch for {name}: expected "
                         f"{expected} bytes, DUT kept {got}")
     decode_out = _send_wait(
@@ -313,7 +383,8 @@ def push_bundle(channel, files: list, *, log=None, progress=None,
     def _send(command, tag=""):
         return _send_wait(channel, command, prompt_re, 20.0, tag)
 
-    high = _switch_baud(channel, high_baud, prompt_re, _log)
+    high = _switch_baud(channel, high_baud, prompt_re, _log,
+                        previous_baud=default_baud)
     if high:
         _log(f"deploy link raised to {high_baud}")
     else:
@@ -348,12 +419,19 @@ def push_bundle(channel, files: list, *, log=None, progress=None,
             results.append(res)
     finally:
         # Restore the interactive tty settings even after a failed stream.
+        # If a failed heredoc left the shell reading stdin as content,
+        # Ctrl-C frees the prompt so the restores below reach the shell.
         try:
             _send("stty icanon echo ixon ixoff", "stty restore")
-        except Exception:             # noqa: BLE001 - keep original error
-            pass
+        except Exception:             # noqa: BLE001 - retry after Ctrl-C
+            if _interrupt_line(channel, prompt_re):
+                try:
+                    _send("stty icanon echo ixon ixoff", "stty restore")
+                except Exception:     # noqa: BLE001 - keep original error
+                    pass
         if high:
-            if not _switch_baud(channel, default_baud, prompt_re, _log):
+            if not _switch_baud(channel, default_baud, prompt_re, _log,
+                                previous_baud=high_baud):
                 _log(f"WARNING: could not restore {default_baud}; the "
                      f"console may stay at {high_baud}")
             else:

@@ -93,7 +93,34 @@ def _drain_deferred_deletes():
     timer fires NOW - every product callback is qt_safe-wrapped, so a
     timer outliving its context is a harmless no-op instead of a
     segfault inside activateTimers."""
+    # Module-scoped fixtures create their MainWindow BEFORE this
+    # function-scoped fixture starts.  Remember those top-level widgets
+    # and never delete them between tests of the same module.
+    app = QApplication.instance()
+    keep = set(app.topLevelWidgets()) if app is not None else set()
     yield
+    # Many GUI tests build a MainWindow without closing it.  Left alive,
+    # hundreds of top-level widget trees pile up across the session and
+    # the first global stylesheet change (theme tests) re-polishes all
+    # of them for many minutes.  Hide and delete only the top-level
+    # widgets created by THIS test (hide, not close: product closeEvent
+    # may run real shutdown prompts that tests do not answer).
+    if app is not None:
+        for widget in list(app.topLevelWidgets()):
+            if widget in keep:
+                continue
+            try:
+                widget.hide()
+                shutdown = getattr(widget, "shutdown_background_workers",
+                                   None)
+                if callable(shutdown):
+                    shutdown()
+            except Exception:            # noqa: BLE001 - test teardown
+                pass
+            try:
+                widget.deleteLater()
+            except RuntimeError:
+                pass
     QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
     QApplication.processEvents()
 

@@ -41,7 +41,8 @@ Node 07 is the release gate, not a seventh lock.
    runs without flashing).
 4. **Node 04** - assign every power and clock net to a station resource in its
    `R-GND` / `Clock` / `Rails` tables, and set the rail capture channels.
-   `Refresh from Station` first if the rack changed.
+   `Refresh from Station` re-reads the saved station file
+   (`Station_Equipment_config.yaml`) if the rack changed.
 5. **Node 05** - import the nets into the empty table, then adjust limits,
    timeout and `Not test`.
 6. **Node 06** - build the FCT rows; console rows need evidence, firmware rows
@@ -60,7 +61,8 @@ Every node opens in its own window with the same footer:
   `Release` and writes the release file instead.
 - `?` - open this node's page under `steps/` in the browser.
 - `Save Draft` - write the current edits to a draft; it neither locks the node
-  nor produces a runnable file. Hidden on node 07.
+  nor produces a runnable file. Hidden on node 07. If saving fails, the footer
+  reads `Draft NOT saved: <reason>` and the node stays unlocked.
 - `Exit` - close the node; edits made since the last `Save Draft` raise the
   discard confirmation (`Discard changes to this node?`).
 - The window uses the native title bar, so it can be minimized and maximized

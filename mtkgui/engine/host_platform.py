@@ -39,6 +39,7 @@ silent PASS, never a traceback.
 from __future__ import annotations
 
 import re
+import threading
 
 from .rf_adapters import PlatformBackendMissing, backend_key_for
 
@@ -297,20 +298,94 @@ def _decode_console_output(data: bytes) -> str:
         return raw.decode("utf-8", errors="replace")
 
 
+# Per-thread cancellation flag used by background GUI probes (Equipment
+# Auto Detect, instrument scans).  A worker sets its own Event before
+# running its callable; closing the owning widget can then stop a blocking
+# host command immediately instead of destroying a live QThread.
+_LINK_CANCEL = threading.local()
+
+
+def set_link_cancel_event(event):
+    """Install (or clear with ``None``) the current thread's cancel event."""
+    previous = getattr(_LINK_CANCEL, "event", None)
+    _LINK_CANCEL.event = event
+    return previous
+
+
+def _cancel_event():
+    return getattr(_LINK_CANCEL, "event", None)
+
+
+def _kill_command_tree(proc) -> None:
+    """Kill a timed-out/cancelled shell command including its children."""
+    import os
+    import signal
+    import subprocess
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           capture_output=True, timeout=2)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except Exception:                     # noqa: BLE001 - best effort
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    try:
+        proc.communicate(timeout=1)
+    except Exception:                     # noqa: BLE001
+        pass
+
+
 def run_link_cmd(cmd_line: str, timeout_s: int = 15) -> str:
     """Run a host-side shell command and return its stdout+stderr text.
 
     A single module-level subprocess wrapper so the connection probe
     (and its unit tests) `monkeypatch` this one entry point instead of
-    reaching into subprocess directly."""
+    reaching into subprocess directly.
+
+    When the calling thread has a cancel event (GUI background probe),
+    the command runs in its own process group and is killed as soon as
+    the event is set.  Plain callers keep the original ``subprocess.run``
+    path (including its monkeypatch-friendly behaviour in tests).
+    """
     import subprocess
+    import time
+
+    cancel = _cancel_event()
+    if cancel is None:
+        try:
+            proc = subprocess.run(cmd_line, shell=True, capture_output=True,
+                                  timeout=timeout_s)
+        except Exception as exc:          # noqa: BLE001 - the text is the
+            return f"ERROR: {exc}"        # probe's real error message
+        stdout = _decode_console_output(proc.stdout or b"")
+        stderr = _decode_console_output(proc.stderr or b"")
+        return stdout + "\n" + stderr
+
+    import os
     try:
-        proc = subprocess.run(cmd_line, shell=True, capture_output=True,
-                              timeout=timeout_s)
-    except Exception as exc:              # noqa: BLE001 - the text is the
-        return f"ERROR: {exc}"            # probe's real error message
-    stdout = _decode_console_output(proc.stdout or b"")
-    stderr = _decode_console_output(proc.stderr or b"")
+        kwargs = {"start_new_session": True} if os.name != "nt" else {}
+        proc = subprocess.Popen(cmd_line, shell=True,
+                                stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, **kwargs)
+    except Exception as exc:              # noqa: BLE001
+        return f"ERROR: {exc}"
+    deadline = time.monotonic() + max(0.1, float(timeout_s))
+    while True:
+        try:
+            out, err = proc.communicate(timeout=0.1)
+            break
+        except subprocess.TimeoutExpired:
+            if cancel.is_set():
+                _kill_command_tree(proc)
+                return "ERROR: cancelled"
+            if time.monotonic() >= deadline:
+                _kill_command_tree(proc)
+                return f"ERROR: command timed out after {timeout_s}s"
+    stdout = _decode_console_output(out or b"")
+    stderr = _decode_console_output(err or b"")
     return stdout + "\n" + stderr
 
 
@@ -457,15 +532,12 @@ def read_wifi_password(ssid: str) -> str:
             f'netsh wlan show profile name="{safe}" key=clear')
         return parse_wifi_profile_password(out)
     if key == "mac":
-        out = run_link_cmd(
-            "security find-generic-password -wa " + shlex.quote(ssid))
-        lines = [line.strip() for line in str(out or "").splitlines()
-                 if line.strip()]
-        if not lines or lines[0].startswith("ERROR:"):
-            return ""
-        # security prints the password on stdout; stderr is appended after
-        # a blank separator.  Prefer the first line.
-        return lines[0]
+        # Never shell out to ``security find-generic-password`` here:
+        # macOS may answer with a system-Keychain authorization dialog
+        # (seen as repeated security prompts when pytest opens the
+        # Equipment page).  Background probes must stay non-interactive;
+        # the password can be typed manually in the Wi-Fi dialog.
+        return ""
     return ""
 
 

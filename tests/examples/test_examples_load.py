@@ -168,9 +168,10 @@ def test_fct_example_declares_the_rssi_budget(fct_cfg):
     rssi = [c for c in rows if c["name"] == "Bluetooth RSSI"]
     assert len(rssi) == 1 and rssi[0].get("enable", True), \
         "the Bluetooth RSSI row must stay enabled"
-    # the retired rev 1.3.1 plan budgeted 35 s; the shipped rev 1.3.2
-    # plan narrowed it to 15 s - assert the value the release carries
-    assert int(rssi[0]["timeout_ms"]) == 15000
+    # the retired rev 1.3.1 plan budgeted 35 s and rev 1.3.2 used 15 s,
+    # which timed out while a scan retried; the shipped example now gives
+    # the RSSI row 45 s - assert the value the release carries
+    assert int(rssi[0]["timeout_ms"]) == 45000
 
 
 def test_ict_release_projects_the_34_rows_onto_the_workflow():

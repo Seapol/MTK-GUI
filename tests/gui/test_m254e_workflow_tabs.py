@@ -95,7 +95,12 @@ def test_stage_buttons_are_left_aligned(page):
         row = pane.layout().itemAt(0).layout()
         assert row.itemAt(0).widget() is button
         assert row.itemAt(0).alignment() & Qt.AlignmentFlag.AlignLeft
-        assert row.itemAt(row.count() - 1).spacerItem() is not None
+        # Do not call spacerItem() here: PySide6 6.10.x can leak the
+        # temporary QSpacerItem wrapper and later hand it back for an
+        # unrelated freed QWidget address.  A non-widget item proves the
+        # trailing expander is present without creating that wrapper.
+        tail = row.itemAt(row.count() - 1)
+        assert tail is not None and tail.widget() is None
 
 
 def test_running_tab_animates_and_clears_on_finish(page, qapp):

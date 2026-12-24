@@ -201,4 +201,7 @@ def test_every_step_page_has_a_worked_example(key):
 @pytest.mark.parametrize("key", sv.STEP_KEYS)
 def test_step_page_does_not_teach_retired_terms(key):
     text = (ROOT / hc.STEP_TOPICS[key]).read_text(encoding="utf-8")
-    assert not re.search(r"\bGPIO\b|Not tested|not tested", text), key
+    assert not re.search(r"\bGPIO\b", text), key
+    # "Not tested" is node 05's own skip field; node 04 must not teach it.
+    if key != "build_ict":
+        assert not re.search(r"Not tested|not tested", text), key
