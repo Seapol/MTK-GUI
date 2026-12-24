@@ -307,6 +307,37 @@ def test_time_dropdowns_48_presets_editable_and_saved(qapp, tmp_path):
         dlg.deleteLater()
 
 
+def test_connection_page_fits_all_modules_without_vertical_scroll(
+        qapp, tmp_path):
+    root = tmp_path / "work" / "DUT_Reports"
+    projects = [_project(root, "96317", "FRDM-IMX93")]
+    dlg, _cfg, _fake = _dialog(tmp_path, projects=projects)
+    try:
+        dlg._auto_push_ready = False
+        dlg.show()
+        for width, height in ((1360, 900), (1132, 720)):
+            dlg.resize(width, height)
+            qapp.processEvents()
+            dlg.show_connection_page()
+            qapp.processEvents()
+            page = dlg.page_connection
+            assert page.verticalScrollBar().maximum() == 0
+            assert page.horizontalScrollBar().maximum() == 0
+            # All three modules, including Login / Test, are inside the
+            # visible viewport without needing to scroll.
+            for widget in (dlg.address_combo, dlg.fed_edit, dlg.rtfa_edit,
+                           dlg.btn_edit_fed, dlg.btn_edit_rtfa,
+                           dlg.btn_signin, dlg.btn_test):
+                bottom = widget.mapTo(
+                    page.viewport(), widget.rect().bottomRight()).y()
+                assert bottom <= page.viewport().height(), (
+                    width, height, widget, bottom,
+                    page.viewport().height())
+    finally:
+        dlg.close()
+        dlg.deleteLater()
+
+
 def test_pack_button_keeps_name_and_isolates_zips(qapp, tmp_path):
     root = tmp_path / "work" / "DUT_Reports"
     projects = [_project(root, "96317", "FRDM-IMX93"),

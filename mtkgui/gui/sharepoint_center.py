@@ -955,14 +955,23 @@ class SharePointCenterDialog(QDialog):
         content.setObjectName("spPage")
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 0, 2, 0)
-        layout.setSpacing(9)
+        layout.setSpacing(7)
         scroll.setWidget(content)
 
         tabs = self._build_tabs(active=1)
         layout.addLayout(tabs)
-        layout.addWidget(self._build_address_card())
-        layout.addWidget(self._build_hash_card())
-        layout.addWidget(self._build_login_card())
+        address_card = self._build_address_card()
+        hash_card = self._build_hash_card()
+        login_card = self._build_login_card()
+        # Page 1 is deliberately compact so all three modules (Address,
+        # Hash Import, Login / Test) fit without a vertical scrollbar on
+        # 1132x720 and 1360x900 windows.
+        for card in (address_card, hash_card, login_card):
+            card.layout().setContentsMargins(18, 10, 18, 10)
+            card.layout().setSpacing(6)
+        layout.addWidget(address_card)
+        layout.addWidget(hash_card)
+        layout.addWidget(login_card)
         footer = QHBoxLayout()
         footer.addWidget(label(
             "No password is stored; saved address + hash pairs and the "
@@ -977,8 +986,8 @@ class SharePointCenterDialog(QDialog):
         self.btn_close_connection.clicked.connect(self.accept)
         footer.addWidget(self.btn_next)
         footer.addWidget(self.btn_close_connection)
-        layout.addLayout(footer)
         layout.addStretch(1)
+        layout.addLayout(footer)
         layout.setSizeConstraint(QLayout.SizeConstraint.SetMinAndMaxSize)
         self.stack.addWidget(scroll)
         self.page_connection = scroll
@@ -1072,10 +1081,9 @@ class SharePointCenterDialog(QDialog):
             layout, "2", "Hash Import",
             "FedAuth = LONG value (1,603 chars) · rtFa = SHORT value (632 chars)")
         layout.addWidget(label(
-            "Paste both browser session cookie values (or click Edit… for a "
-            "full-value editor). Validation runs while you type: blue + "
-            "green check when valid, red + grey when incomplete. Import and "
-            "Save unlock only when the address and both hash fields are valid.",
+            "Paste cookie values or click Edit… for the full editor. "
+            "Validation is live; Import and Save unlock when the address "
+            "and both hashes are valid.",
             size=11, color="#4f6a83", wrap=True))
         self.fed_edit = QLineEdit()
         self.rtfa_edit = QLineEdit()
@@ -1126,17 +1134,11 @@ class SharePointCenterDialog(QDialog):
     def _hash_row(self, layout, title: str, tag_text: str, expected: int,
                   edit: QLineEdit, icon: QLabel, status: QLabel,
                   count: QLabel, edit_btn: QPushButton | None = None) -> None:
-        head = QHBoxLayout()
-        head.addWidget(label(title, size=12, bold=True))
-        head.addWidget(pill(tag_text, "#e8f1fa", "#1a5d8f",
-                            "#c3d4e2", 8))
-        head.addStretch(1)
-        head.addWidget(label(f"Expected length: {expected:,} characters",
-                             size=10, color="#6b7e91"))
-        layout.addLayout(head)
         row = QHBoxLayout()
         row.setSpacing(6)
         row.addWidget(label(f"{title}=", size=12, bold=True))
+        row.addWidget(pill(tag_text, "#e8f1fa", "#1a5d8f",
+                            "#c3d4e2", 8))
         row.addWidget(edit, 1)
         icon.setFixedSize(22, 22)
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1145,8 +1147,11 @@ class SharePointCenterDialog(QDialog):
             row.addWidget(edit_btn)
         layout.addLayout(row)
         foot = QHBoxLayout()
+        foot.setSpacing(8)
         foot.addWidget(status)
         foot.addStretch(1)
+        foot.addWidget(label(f"Expected: {expected:,} chars",
+                             size=10, color="#6b7e91"))
         foot.addWidget(count)
         layout.addLayout(foot)
 
@@ -1157,19 +1162,19 @@ class SharePointCenterDialog(QDialog):
         session_card = QFrame()
         session_card.setObjectName("spSubCard")
         card_box = QHBoxLayout(session_card)
-        card_box.setContentsMargins(10, 8, 10, 8)
-        card_box.setSpacing(10)
+        card_box.setContentsMargins(10, 5, 10, 5)
+        card_box.setSpacing(8)
         self.avatar_label = QLabel("—")
-        self.avatar_label.setFixedSize(36, 36)
+        self.avatar_label.setFixedSize(30, 30)
         self.avatar_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.avatar_label.setStyleSheet(
             "QLabel { background-color: #1f6fa8; color: #ffffff; "
-            "border-radius: 18px; font-size: 12px; font-weight: 700; }")
+            "border-radius: 15px; font-size: 11px; font-weight: 700; }")
         card_box.addWidget(self.avatar_label)
         text_col = QVBoxLayout()
-        text_col.setSpacing(1)
+        text_col.setSpacing(0)
         name_row = QHBoxLayout()
-        self.login_name_label = label("Not signed in", size=13, bold=True)
+        self.login_name_label = label("Not signed in", size=12, bold=True)
         name_row.addWidget(self.login_name_label)
         self.login_pill = pill("NOT SIGNED IN", "#edf2f6", "#5f7388",
                                "#d3e4f2", 8)
@@ -1179,9 +1184,12 @@ class SharePointCenterDialog(QDialog):
         self.login_detail_label = label("", size=10, color="#6b7e91")
         text_col.addWidget(self.login_detail_label)
         card_box.addLayout(text_col, 1)
-        layout.addWidget(session_card)
 
+        # Session summary and both actions share one row so Login / Test
+        # stays fully visible without adding another vertical block.
         actions = QHBoxLayout()
+        actions.setSpacing(8)
+        actions.addWidget(session_card, 1)
         self.btn_signin = ghost_btn("Connect && Sign in…", 180)
         self.btn_signin.setEnabled(not self.virtual)
         self.btn_signin.clicked.connect(self.connect_and_sign_in)
@@ -1192,15 +1200,12 @@ class SharePointCenterDialog(QDialog):
         self.test_progress.setTextVisible(False)
         self.test_progress.hide()
         actions.addWidget(self.test_progress)
-        actions.addStretch(1)
         self.btn_test = primary_btn("Test Connection", 170)
         self.btn_test.clicked.connect(self._start_test_connection)
         actions.addWidget(self.btn_test)
         layout.addLayout(actions)
-        status_row = QHBoxLayout()
-        self.test_status = label("", size=11, color="#6b7e91", wrap=True)
-        status_row.addWidget(self.test_status, 1)
-        layout.addLayout(status_row)
+        self.test_status = label("", size=10, color="#6b7e91", wrap=True)
+        layout.addWidget(self.test_status)
         return frame
 
     # ============================================== LOCAL FOLDER & PUSH
