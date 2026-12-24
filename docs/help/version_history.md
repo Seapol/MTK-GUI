@@ -10,6 +10,7 @@ Release and commit log of the MTK GUI. **Newest entries are at the top and older
 
 | Commit | Commit time (UTC+8) | Change |
 |---|---|---|
+| `e562d1d` | 2026-12-24 16:59 | Merged FCT reference chapters 22-28 into 22. FCT Step Types, rewrote the ICT and FCT examples with more screenshots, documented Console auto open/close, and rewrote Version History newest-first with per-commit entries. |
 | `15aca01` | 2026-12-24 16:12 | Stabilize virtual ICT readings and avoid PySide6 spacer wrappers |
 | `bdeda4e` | 2026-12-24 14:31 | Harden console auto-open, serial push recovery, and test teardown |
 | `9b2dc43` | 2026-12-24 02:56 | Allow 45 seconds for Bluetooth RSSI row |
