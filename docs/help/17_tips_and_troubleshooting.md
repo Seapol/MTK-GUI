@@ -63,20 +63,24 @@ run, then 25 read-out rows*.
 
 ## 6. The Shopfloor light
 
-One lamp in the status bar reports the SharePoint upload state: grey = off or
-not configured, green = last upload succeeded with nothing pending, amber =
-uploading or files waiting to retry, red = the upload failed and the files stay
-in the outbox. Hover it for the exact reason.
+One lamp in the status bar reports the SharePoint session state. Grey = off or
+the first Session Check has not run yet; green = the last check or manual
+upload succeeded; amber/yellow = a check failed and a retry is scheduled, or an
+upload is in progress; red = the failure threshold was reached and automatic
+probing stopped. Hover it for the exact reason.
 
 **More:** [FAQ Q15](14_faq.md) and
 [SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md).
 
 ## 7. Uploads retry by themselves
 
-The upload runs automatically at the end of a run and once at startup for
-whatever the previous session left pending. You can also push the queue without
-running again: `Report > SharePoint Upload…` lists the pending files and its
-`Upload pending now` button pushes them.
+The run-end upload sends the completed DUT report files for the loaded project
+to `<Remote folder name>/<Core ID>/`, and a startup pass retries anything the
+previous session left pending. You can work the station upload manually without
+running a unit: `Report > SharePoint Upload…` opens the dashboard; `Config` →
+page 2 lists the local DUT report folders per Core ID, where `Sync Now` sends
+new/changed files and `Pack & Upload Now` sends one Delta ZIP per enabled Core
+ID using the saved push scheme.
 
 **More:** [SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md).
 

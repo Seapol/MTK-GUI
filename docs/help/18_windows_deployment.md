@@ -135,7 +135,7 @@ dist\MTK_GUI\_build_version.txt  the build stamp
 |---|---|---|
 | `_internal\config\` | factory defaults (`permissions.json`, `report_paths.json`, `settings.json`, `rules\base.v2.json`) | replaced with the package |
 | `config\` (next to the exe) | the writable copies, seeded on first launch - including `Station_Equipment_config.yaml` | **NO - replaced** |
-| `..\work\` | statistics, SharePoint state, Yaml Build state / drafts, SPF index | yes |
+| `..\work\` | statistics, SharePoint upload history / session state / delta ledgers, Yaml Build state / drafts, SPF index | yes |
 | `..\projects\` | the default report root (`<PROJECT>\runs\<run-id>\`) | yes |
 | `..\logs\event\` | one event log per GUI session | yes |
 
@@ -181,8 +181,15 @@ Station-side rules that save hours:
 
 - The Supervisor is the only role that configures a station; the operator's
   flow never changes.
-- Serial numbers, report folders and the SharePoint site link are per station.
-  Reuse the same values across stations of one line so reports stay comparable.
+- Serial numbers, report folders and the whole SharePoint Center setup are
+  station-scoped. The SharePoint setup travels in
+  `Station_Equipment_config.yaml`: copying that file to another station carries
+  the site link, saved hash pairs, project cards, push scheme and Session
+  Check policy. After cloning, change `Remote folder name` on SharePoint
+  Center page 1 (or clear it to fall back to the new computer name) so the two
+  stations upload into separate `<Remote folder name>/<Core ID>/` trees.
+  Reuse the same report-folder conventions across stations of one line so
+  reports stay comparable.
 - One GUI session per package folder. Two copies launched from the same folder
   fight over `logs\` and the report outbox.
 

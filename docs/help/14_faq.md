@@ -238,13 +238,17 @@ shows in dialogs, the Event Log or a page status line.
 ## Q15: What does the Shopfloor light mean?
 
 - **Symptom:** the small lamp next to `Shopfloor:` changes colour.
-- **Cause / meaning:** it mirrors the persisted SharePoint upload state:
-  grey = off or not configured, green = the last upload succeeded with nothing
-  pending, amber = uploading or files waiting to retry, red = the upload failed
-  and the files stay in the outbox. Hover the lamp for the exact reason.
-- **Fix:** amber or red clears on the next automatic retry (run end, upload
-  dialog, startup). Red in Virtual mode only means the fake transport reported a
-  failure.
+- **Cause / meaning:** it mirrors the persisted SharePoint state. Grey = off or
+  the first Session Check has not run yet; green = the last Session Check (or
+  manual Test Connection / upload) succeeded; amber/yellow = a check failed and
+  a randomized retry is scheduled, or an upload is in progress; red = the
+  consecutive-failure threshold (`Red after`, default 3) was reached and
+  automatic probing stopped. Hover the lamp for the exact reason.
+- **Fix:** a manual `Test Connection`, `Sync Now` or `Pack & Upload Now` counts
+  as a check - success turns the lamp green, resets the failure counter and
+  resumes the background schedule. Otherwise re-sign in on page 1. Session
+  Check thresholds live on page 2 (saved in the station config). Virtual mode
+  uses the fake transport and never contacts the real site.
 
 ## Q16: File > Exit takes a few seconds
 

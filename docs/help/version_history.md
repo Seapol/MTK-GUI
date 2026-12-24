@@ -10,6 +10,12 @@ Release and commit log of the MTK GUI. **Newest entries are at the top and older
 
 | Commit | Commit time (UTC+8) | Change |
 |---|---|---|
+| `acdbce2` | 2026-12-24 22:10 | Compact SharePoint Configuration page 1 so Address, Hash Import and Login / Test are all visible without an outer vertical scroll at 1360×900 and 1132×720. |
+| `3d55ad2` | 2026-12-24 22:03 | Hide idle Delta ZIP queue cards on page 2, lock button widths and project-grid scrolling so extra projects never stretch the dialog; add layout regression tests. |
+| `177cf09` | 2026-12-24 21:57 | Add the full-value hash editor dialog behind each `Edit…` button: live format/length validation, character count and Clear / Cancel / Apply. |
+| `995110a` | 2026-12-24 21:49 | Compact the editable `Remote folder name` field and rebalance SharePoint Configuration page 1/2 layouts. |
+| `458ab8c` | 2026-12-24 21:38 | Add SharePoint Center (dashboard, Connection page 1, Local Folder & Push page 2), station-scoped SharePoint configuration, per-Core-ID Delta ZIPs under `<Remote folder name>/<Core ID>/`, upload history dashboard, Session Check and the Node 01 Generate Project Folder dialog. |
+| `4fe7033` | 2026-12-24 17:00 | Record the `e562d1d` docs push in Version History. |
 | `e562d1d` | 2026-12-24 16:59 | Merged FCT reference chapters 22-28 into 22. FCT Step Types, rewrote the ICT and FCT examples with more screenshots, documented Console auto open/close, and rewrote Version History newest-first with per-commit entries. |
 | `15aca01` | 2026-12-24 16:12 | Stabilize virtual ICT readings and avoid PySide6 spacer wrappers |
 | `bdeda4e` | 2026-12-24 14:31 | Harden console auto-open, serial push recovery, and test teardown |

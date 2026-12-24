@@ -8,34 +8,34 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 |---|---|---|---|---|
 | 01_overview.md | 3ac9a0d | 2026-12-21 | 2026-12-21 | audited |
 | 02_getting_started.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
-| 03_menus.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
+| 03_menus.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
 | 04_test_workflow.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 | 05_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 06_instruments.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
-| 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
+| 07_station_equipment.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
 | 08_hardware_bom.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 09_yaml_build.md | 3ac9a0d | 2026-12-21 | 2026-12-21 | audited |
 | 10_console.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
-| 11_reports_logs.md | 40925e6 | 2026-12-21 | 2026-12-21 | audited |
+| 11_reports_logs.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
 | 12_audit_security.md | c857cc2 | 2026-12-19 | 2026-12-19 | audited |
 | 13_case_editor_config.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
-| 14_faq.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
+| 14_faq.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
 | 15_example_ict.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 | 16_example_fct.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
-| 17_tips_and_troubleshooting.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
-| 18_windows_deployment.md | 40925e6 | 2026-12-21 | 2026-12-21 | audited |
-| 19_sharepoint_and_bitbucket.md | d3231c6 | 2026-12-19 | 2026-12-19 | audited |
+| 17_tips_and_troubleshooting.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
+| 18_windows_deployment.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
+| 19_sharepoint_and_bitbucket.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
 | ref/20_standard_operations.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 | ref/21_ict_step_types.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
 | ref/22_fct_step_types.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
-| steps/01_design_input.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
+| steps/01_design_input.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
 | steps/02_parse_nets.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/03_firmware_config.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/04_station_resource.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/05_build_ict_sequence.md | b8a4dbe | 2026-12-19 | 2026-12-19 | audited |
 | steps/06_build_fct_sequence.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
 | steps/07_apply_save.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| version_history.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
+| version_history.md | acdbce2 | 2026-12-24 | 2026-12-24 | audited |
 
 ## Image baselines
 
@@ -72,7 +72,11 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 16_04_fct_design_input.png | 15aca01 | 2026-12-24 |
 | 16_inst_u2355a.png | c62f25b | 2026-12-18 |
 | 17_inst_n5747a.png | c62f25b | 2026-12-18 |
-| 20_sharepoint_upload_dialog.png | c62f25b | 2026-12-19 |
+| 20_sharepoint_connection.png | acdbce2 | 2026-12-24 |
+| 20_sharepoint_dashboard.png | acdbce2 | 2026-12-24 |
+| 20_sharepoint_hash_editor.png | acdbce2 | 2026-12-24 |
+| 20_sharepoint_local_folder_push.png | acdbce2 | 2026-12-24 |
+| 20_sharepoint_upload_dialog.png | acdbce2 | 2026-12-19 |
 | 21_sharepoint_signin.png | c781b23 | 2026-11-23 |
 | 32_example_fct_plan.png | 519f5ea | 2026-12-15 |
 | DAQ973A.webp | c62f25b | 2026-12-18 |
@@ -102,6 +106,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 03_menus.md | 2026-12-18 | c62f25b | M261: audited every menu entry against main_window.py - load stages now include the 70 % station-compatibility step, Close Yaml is gated by edit_yaml_build (not save_yaml) and refused during a run, Excel exports need a loaded project while only the imports need an idle run, Report Folders saves to config/report_paths.json with the runs default, Statistics described by its real cards/charts/CpK/run-history sections and Session/History source switch, SharePoint Upload and Virtual Fault Injection are disabled rather than hidden, Help render state wording, Step Into granularity |
 | 03_menus.md | 2026-12-18 | c62f25b | M261 fix: permission quick map now matches the real gate - an Operator sees Close Yaml and the Excel submenu title still enabled, Close Yaml answers with a Permission dialog and all four Excel entries are greyed out; the Excel paragraph states that the submenu title always opens |
 | 03_menus.md | 2026-12-19 | 26cdc1e | M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json) |
+| 03_menus.md | 2026-12-24 | acdbce2 | SharePoint Center: Report > SharePoint Upload now opens the three-page center (dashboard, Connection page 1, Local Folder & Push page 2); all settings saved to station config; menu row rewritten |
 | 04_test_workflow.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 04_test_workflow.md | 2026-12-18 | c62f25b | M261: align the page with the M254 UI - vertical ICT/DAQ/FCT/Console tab strip, Test Case Viewer checkbox and page Help, read-only Overall Flow EN indicator (no toggle, no log line on refresh), Core ID up to 10 digits, serial alphabet and placeholder, the full Run gate chain (station requirements, report render, release-only plan, IO port, console transport, instrument rack, dummy serial / scan prompt, run folder), FCT seven columns with detail block, TBD rollup, three-page rails properties dialog with cursors, run-folder CSV path, demo plan 34 rows (12 R-GND, 12 Power Voltage, 3 Clock Hz) and the real file name; power-rails screenshot retaken for the four-tab layout |
 | 04_test_workflow.md | 2026-12-19 | c62f25b | M261 fix: the ICT Unit column vocabulary is ohm, volt, kHz and channel - clock rows are kHz end to end in the current builder and MTK workbook; the bundled 96624 plan is marked as a pre-kHz example whose three Clock Hz rows still store unit: Hz with limits in Hz until the plan is rebuilt |
@@ -120,6 +125,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 07_station_equipment.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 07_station_equipment.md | 2026-12-18 | c62f25b | M261: audited against station_config.py and the main_window startup - the file also carries the recomputed sections block and the optional sharepoint section, edits enter through the left-column Config buttons (diagram clicks are read-only), the action bar lists status + Auto Detect Host + Apply Save Station Config + Help, the project YAML does carry the instrument interface/address snapshot but no COM port or credential, the fixture type is station-owned, and the instrument probe is the manual Refresh / Self-Test All VISA query that only drives the LEDs; action-bar screenshot retaken with Auto Detect Host |
 | 07_station_equipment.md | 2026-12-19 | c62f25b | M261 fix: the screenshot is retaken as the whole Equipment page (Hardware Configuration column, rack diagram, action bar) after a real Apply Save Station Config press, so the page status line reads Saved: Station_Equipment_config.yaml; the previous strip crop was empty and had no page context |
+| 07_station_equipment.md | 2026-12-24 | acdbce2 | SharePoint Center: sharepoint block now stores profiles, remote_folder_name, project cards, push_scheme and session_check; Save to station config writes only sharepoint through the same atomic station save; documented station-file portability and project-vs-station scope |
 | 08_hardware_bom.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 08_hardware_bom.md | 2026-12-18 | c62f25b | M261: verified quantities and capacities against the equipment config and station capability derivation - 80 voltage and resistance points (CH101-CH240), fixture probe board 80 pinholes (not 128), peripherals named like the Test Peripherals table, FCT rows named after the current type labels (Wi-Fi scan, ping, iPerf; Bluetooth RSSI, pair, tone; Console Serial and Console SSH; Firmware Flash), and the host software list limited to what the package actually ships (iperf3) |
 | 09_yaml_build.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
@@ -136,6 +142,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 11_reports_logs.md | 2026-12-19 | 26cdc1e | M262: Statistics history source label is History (saved runs), matching the dialog |
 | 11_reports_logs.md | 2026-12-21 | 0f1ca74 | M267: report ink/verdict vocabulary drops WARN (FAT advisory rows report IGNORE) and Virtual uses upper-case IGNORE |
 | 11_reports_logs.md | 2026-12-21 | 40925e6 | M270: DAQ AI Start / End operation rows report plain Done / Error in both modes, outside the Virtual PASS / FAIL / IGNORE vocabulary |
+| 11_reports_logs.md | 2026-12-24 | acdbce2 | Publishing section rewritten around the SharePoint Center dashboard and per-Core-ID Delta ZIPs under <Remote folder name>/<Core ID>/ |
 | 12_audit_security.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 12_audit_security.md | 2026-12-18 | c62f25b | M261: rewritten around the reachable security surface - Supervisor and Operator login, Supervisor-only Virtual mode, account switching, the permission matrix and its keys (with the dead toggle_stages label explained), the real session record (event log file, release header, permissions.json), the OS keyring credential layer with its MTK_CRED fallback and CredentialUnavailable, and the Virtual fault-injection reachability; the retired AuditPage ledger and its CSV and JSON exports are gone and the screenshot is archived in the manifest |
 | 12_audit_security.md | 2026-12-19 | c857cc2 | M262: removed the dead toggle_stages key from permissions.json, PERMISSION_LABELS and the matrix (12 keys), and deleted the legacy-label paragraph |
@@ -146,6 +153,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 14_faq.md | 2026-12-19 | c62f25b | M261: rewrote the FAQ symptom-first against the current build - dropped the retired RBAC, Config, Case I/O and Cluster pages, the invented export permission and the Chinese validation strings; every quoted message now comes from the code (netlist parse, instrument Address, rails CSV, console port and credential errors, the nine Run gates, IGNORE rule, login and Switch Account, operator permission dialogs, invalid station file, Yaml Build lock and Release checks, MTK ICT Sheet fingerprint, report artefacts, Shopfloor light, Exit upload wait, Simplified and Detailed log levels, keyring fallback, firewall rules with iperf3 port 5201) |
 | 14_faq.md | 2026-12-19 | c62f25b | M261 fix: Q2 names the real File menu entry (Save Yaml (current file), not Apply and Save Yaml) and the run evidence path everywhere is <reports root>/<PROJECT>/runs/<run-id>, default projects/<PROJECT>/runs/<run-id> (Q3, Q14 and Still stuck) |
 | 14_faq.md | 2026-12-21 | 0f1ca74 | M267: DAQ references point to the DAQ popup (ICT tab > DAQ) |
+| 14_faq.md | 2026-12-24 | acdbce2 | Q15 rewritten for the Session Check Shopfloor lamp (grey/yellow/green/red, upload-busy amber, manual success resets failures and resumes probing); Q16 unchanged |
 | 15_example_ict.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 15_example_ict.md | 2026-12-19 | c62f25b | M261: rebuilt the walkthrough on the shipped 96624 release - real identity and file names, node 02 summary counts, 82 / 20 / 24 station rows with the two unallocated power nets noted, the current node-05 columns and buttons, the row editor fields, 4 / 4 required nodes for an ICT-only plan, RELEASED rev-1.0.0 and a File name from the released file; all five screenshots retaken and a node-07 shot added |
 | 15_example_ict.md | 2026-12-19 | b8a4dbe | M262: node 05 reopens a saved release sequence unchanged instead of regenerating it; the clock row editor labels kHz rows Expected/Min/Max (kHz) with three decimals, while legacy unit: Hz rows keep (Hz) labels |
@@ -162,14 +170,17 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 17_tips_and_troubleshooting.md | 2026-12-19 | c62f25b | M261: re-verified all sixteen tips - corrected the station folders (projects root, replaced config dir, logs outside work), the MTK-sheet fingerprint rules, the 10-page / 900-line console appendix and its console.log dump, the fat.log source wording, the Shopfloor busy state, the upload retry moments, the three-second Exit wait, the Statistics path, the Virtual-mode scope, the row comment entry and the Not test vocabulary |
 | 17_tips_and_troubleshooting.md | 2026-12-21 | 0f1ca74 | M267: disabled rows report upper-case IGNORE |
 | 17_tips_and_troubleshooting.md | 2026-12-24 | 15aca01 | Updated troubleshooting links to the merged 22. FCT Step Types chapter. |
+| 17_tips_and_troubleshooting.md | 2026-12-24 | acdbce2 | Tips 6 and 7 rewritten for the Session Check lamp and SharePoint Center manual upload controls (Sync Now / Pack & Upload Now instead of the retired outbox dialog) |
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 18_windows_deployment.md | 2026-12-19 | c62f25b | M261: audited against build_windows.ps1, the Windows spec, app_paths and the version sources - the iron-rule gate and post-build checks, iperf3 and examples bundled by the spec, the fixed dist stamp with the manual restamp after OutDir, the projects report root and the replaced config (station file included), the current smoke plan and Virtual PASS counts, the grey / yellow / green Equipment states, Connect and Test Connection, and the current examples folders |
 | 18_windows_deployment.md | 2026-12-19 | 26660cb | M262: the spec writes _build_version.txt into PyInstaller DISTPATH so -OutDir builds are stamped automatically; removed the manual restamp step |
 | 18_windows_deployment.md | 2026-12-21 | 0f1ca74 | M267: smoke expectation uses Virtual IGNORE for disabled rows and DAQ capture |
 | 18_windows_deployment.md | 2026-12-21 | 40925e6 | M270: smoke expectation keeps Virtual IGNORE for disabled Power Voltage rows and expects Done for DAQ AI Start / End |
+| 18_windows_deployment.md | 2026-12-24 | acdbce2 | work folder row now lists upload history / session state / delta ledgers; station rollout explains copying Station_Equipment_config.yaml and changing Remote folder name so cloned stations stay isolated |
 | 19_sharepoint_and_bitbucket.md | 2026-12-17 | 9c28d97 | M256: SharePoint REST uses the canonical web, POST digest, folder fallback and prints the real failed request |
 | 19_sharepoint_and_bitbucket.md | 2026-12-19 | c62f25b | M261: audited against the current dialog and uploader - the two-level status / Advanced UI, the project local_folder source, the station sharepoint section and Save to station config, the browser-session import fallback, the current 401/403 wording, the 30 s driver and outbox retry, the sanitised destination, the archived sign-in placeholder, and current example counts in the end-of-day record |
 | 19_sharepoint_and_bitbucket.md | 2026-12-19 | d3231c6 | M262: SharePoint session state now persists under work\sharepoint_state\ (outside _internal), surviving a package upgrade |
+| 19_sharepoint_and_bitbucket.md | 2026-12-24 | acdbce2 | Rewrote Part 1 for the SharePoint Center: three-page structure, dashboard period/KPIs/charts/projects/dated incidents with scrollbars, Connection page (address, editable Remote folder name, FedAuth/rtFa lengths + Edit dialog, sign-in/Test), Local Folder & Push page (per-Core cards, push scheme, Delta ZIPs, Session Check), station-config ownership and portability, daily flow, acceptance checks; Part 2 and 3 kept |
 | ref/20_standard_operations.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | ref/20_standard_operations.md | 2026-12-19 | c62f25b | M261: audited every procedure against the current UI - login has no fixture switch, node 04 uses Check availability / Refresh from Station (no no-reply row text), OP-05 rewritten to the v2 ICT table (no Import Nets / Clear Sequence, Not tested = IGNORE, frame rows undeletable, block-local moves), OP-06 rewritten to the six-column FCT table and its editors, OP-07 Target file -> Release file and the real Writing / Loading messages, OP-09 serial parameters live under Equipment > Host PC, OP-12 Save as... |
 | ref/20_standard_operations.md | 2026-12-19 | b8a4dbe | M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz) |
@@ -181,6 +192,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/22_fct_step_types.md | 2026-12-24 | 15aca01 | M261 follow-up: merged the seven FCT reference chapters (22-28: Operation, Console, Message, Transfer, ExternalGui, Wifi, Bluetooth) into one page, keeping all existing section anchors and H2 categories; replaced the old per-family links |
 | steps/01_design_input.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/01_design_input.md | 2026-12-19 | c62f25b | M261: audited against design_input_panel.py - the Route A / B / C labels, the real batch options, the six FCT test types and their DUT-software subsets, the validated import behaviour, the Assets gate and the exact lock messages; the example now uses the shipped 96624 identity and files |
+| steps/01_design_input.md | 2026-12-24 | acdbce2 | Documented the Node 01 Generate Project Folder dialog: generated project folder, assets folder + template copy, DUT report folder default work\DUT_Reports\<Core ID>\runs, preview and create/existing behaviour |
 | steps/02_parse_nets.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/02_parse_nets.md | 2026-12-19 | c62f25b | M261: audited against parse_nets_v2_panel.py - current table headers and summary (WARNINGS / skipped), the Auto sort power nets action with manual row moves, the greyed Other table and route notes on Route B and C, and the test-point / POWER IN warning rule |
 | steps/03_firmware_config.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
@@ -199,6 +211,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | version_history.md | 2026-12-15 | 7799072 | M253a: screenshot run skips the Virtual notice under MTKGUI_NO_MODAL_NOTICE=1; manifest documents the Windows capture set; static guard that every help_entry topic and node topic resolves |
 | version_history.md | 2026-12-19 | c62f25b | M261: rolling block moved from 4b2f859 (M252d) to c62f25b (M260), the v1.0.0.0 release entry and the versioning rule kept, and the missing milestones added from the commit log - M254a/b/c/h, M255, M256, M257, M258, M259, M260 and the M261 User Guide refresh |
 | version_history.md | 2026-12-24 | 15aca01 | Rewrote Version History in newest-first order with one row per recent commit (hash, UTC+8 commit time, concise change summary), added the recording rule for every clean-worktree push, and kept the v1.0.0.0 baseline at the bottom. |
+| version_history.md | 2026-12-24 | acdbce2 | Recorded the clean-worktree pushes 4fe7033, 458ab8c, 995110a, 177cf09, 3d55ad2 and acdbce2 at the top of the table. |
 
 ## Image history
 
@@ -271,8 +284,13 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 16_inst_u2355a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - USB interface, Sample rate (kSa/s) 20, Range (V) 10, Averaging 1 and the AI Read / Counter / DIO Loopback / Self Test buttons still match; image kept unchanged |
 | 17_inst_n5747a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 17_inst_n5747a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - LAN (LXI) interface, Voltage set (V) 12.0, Current limit (A) 3.0 from the station file, OVP (V) 15.0 and the Power ON / Power OFF / Read V/I / Self Test buttons still match; image kept unchanged |
+| 20_sharepoint_connection.png | 2026-12-24 | acdbce2 | SharePoint Configuration page 1 Connection rendered offscreen at 1360x900 (Ocean): sanitised contoso.sharepoint.com link, Remote folder name STN-DEMO-01, FedAuth/rtFa rows with Edit buttons and live validation, Login / Test row; dummy masked hash values |
+| 20_sharepoint_dashboard.png | 2026-12-24 | acdbce2 | SharePoint Center dashboard rendered offscreen at 1360x900 (Ocean) for the demo station STN-DEMO-01 with synthetic local statistics: Last 7 days period, session pill, KPI cards, volume/speed and speed-distribution charts, pack efficiency, top projects and recent incidents with DATE + TIME columns |
+| 20_sharepoint_hash_editor.png | 2026-12-24 | acdbce2 | Full-value hash editor dialog rendered offscreen at 730x380 with dummy FedAuth value: live format/length status, expected length and character count, Clear / Cancel / Apply |
+| 20_sharepoint_local_folder_push.png | 2026-12-24 | acdbce2 | SharePoint Configuration page 2 Local Folder & Push rendered offscreen at 1360x900 (Ocean): sanitised STN-DEMO-01 station, three per-Core-ID cards (2 of 3 enabled), push-scheme cards, pack progress/last runs and Session Check settings |
 | 20_sharepoint_upload_dialog.png | 2026-11-23 | c781b23 | docs(sp): WebEngine sign-in + periodic re-login; add screenshots |
 | 20_sharepoint_upload_dialog.png | 2026-12-19 | c62f25b | M261: retaken as the Advanced settings page of the current dialog in Ocean theme - site link, sign-in row, local folder, upload mode and a sanitised Virtual destination; the old shot showed the pre-M254 layout and a real host name |
+| 20_sharepoint_upload_dialog.png | 2026-12-24 | acdbce2 | Archived: the pre-SharePoint-Center Upload dialog was replaced by the dashboard, Connection, hash-editor and Local Folder & Push screenshots; chapter 19 no longer embeds this image |
 | 21_sharepoint_signin.png | 2026-11-23 | c781b23 | docs(sp): WebEngine sign-in + periodic re-login; add screenshots |
 | 21_sharepoint_signin.png | 2026-12-19 | c62f25b | M261: kept as an archived placeholder capture - the real corporate sign-in page cannot be reproduced headlessly, so the current chapter no longer shows it |
 | 32_example_fct_plan.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
@@ -309,3 +327,4 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 26cdc1e | 2026-12-19 | M262 | 03_menus.md, 06_instruments.md, 11_reports_logs.md | Aligned Equipment tooltip / 1-wire wording and Statistics History (saved runs) labels with actual behavior |
 | f68dfbd | 2026-12-19 | M262 | 16_example_fct.md | FCT sub-item block paints an opaque base over the step cell (no text bleed-through), Batch field min width widened so EVT (Proto-1) is fully visible; 16_02 / 16_03 retaken on the Windows bench against the post-M254 UI |
 | 83bc578 | 2026-12-19 | M263/M264 | 16_example_fct.md | Reordered FRDM-IMX93 FCT example: load RF drivers, run the 26-row FAT suite (rows 8-33), then Wi-Fi (rows 34-37) and Bluetooth (rows 38-40); Wi-Fi connect timeout widened to 60 s; ch16 docs, manifest and 16_01/16_02/16_03 screenshots synced to the PASS bench run |
+| acdbce2 | 2026-12-24 | SharePoint Center | 03_menus.md, 07_station_equipment.md, 11_reports_logs.md, 14_faq.md, 17_tips_and_troubleshooting.md, 18_windows_deployment.md, 19_sharepoint_and_bitbucket.md, steps/01_design_input.md | SharePoint Center docs sync: three-page dashboard / Connection / Local Folder & Push workflow, station-config ownership and portability, Remote folder name and per-Core-ID Delta ZIP isolation, full-value hash editor, Session Check lamp semantics, Node 01 Generate Project Folder dialog; sanitised screenshots, manifest and ledger updated; version history records the SharePoint commits |

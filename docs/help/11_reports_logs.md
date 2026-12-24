@@ -120,11 +120,16 @@ warning in the Event Log and never stops a run.
 
 ## Publishing the reports
 
-`Report > SharePoint Upload…` mirrors or zips the report folder to the project
-SharePoint site (Supervisor only). Setup, sign-in, offline outbox behaviour and
-the MCAS-tenant limitation are covered once, in
-[SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md) - this chapter does not
-repeat them.
+`Report > SharePoint Upload…` opens the SharePoint Center dashboard
+(Supervisor only). Page 2 registers the local DUT report folders per Core ID
+and uploads them as incremental Delta ZIPs under
+`<Remote folder name>/<Core ID>/` on the SharePoint site, either by the
+real-time / daily / weekly push scheme or with `Sync Now` / `Pack & Upload
+Now`; the dashboard shows the selected period's volume, speed, efficiency,
+top projects and dated incidents. Setup, sign-in, page details, Session Check,
+the MCAS-tenant limitation and troubleshooting are covered once, in
+[SharePoint & Bitbucket](19_sharepoint_and_bitbucket.md) - this chapter does
+not repeat them.
 
 ## Event Log
 

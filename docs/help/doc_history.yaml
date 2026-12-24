@@ -48,8 +48,8 @@ chapters:
         code_ref: "c858316"
         summary: 'M271: Getting Started notes the three top workspace tabs share the light-blue palette and fixed 220 px width'
   03_menus.md:
-    code_ref: "26cdc1e"
-    updated: 2026-12-19
+    code_ref: "acdbce2"
+    updated: 2026-12-24
     basis: audited
     history:
       - date: 2026-12-15
@@ -64,6 +64,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "26cdc1e"
         summary: 'M262: Statistics data source label renamed to History (saved runs) to match statistics_dialog.py (the dialog reads the monthly work/statistics history shards, not runs.json)'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'SharePoint Center: Report > SharePoint Upload now opens the three-page center (dashboard, Connection page 1, Local Folder & Push page 2); all settings saved to station config; menu row rewritten'
   04_test_workflow.md:
     code_ref: "15aca01"
     updated: 2026-12-24
@@ -125,8 +128,8 @@ chapters:
         code_ref: "26cdc1e"
         summary: 'M262: corrected the DAQM908A reuse wording to 1-wire Ω then DCV via DAQ973A and the harness / resource-map wording to 1-wire (single-ended); read-only block tooltip now says Click to open Hardware Info'
   07_station_equipment.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-18
+    code_ref: "acdbce2"
+    updated: 2026-12-24
     basis: audited
     history:
       - date: 2026-12-15
@@ -138,6 +141,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261 fix: the screenshot is retaken as the whole Equipment page (Hardware Configuration column, rack diagram, action bar) after a real Apply Save Station Config press, so the page status line reads Saved: Station_Equipment_config.yaml; the previous strip crop was empty and had no page context'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'SharePoint Center: sharepoint block now stores profiles, remote_folder_name, project cards, push_scheme and session_check; Save to station config writes only sharepoint through the same atomic station save; documented station-file portability and project-vs-station scope'
   08_hardware_bom.md:
     code_ref: "c62f25b"
     updated: 2026-12-18
@@ -184,8 +190,8 @@ chapters:
         code_ref: "15aca01"
         summary: 'Added the Auto open/close Selected port section and refreshed 12_console.png; updated FCT reference links to the merged 22. FCT Step Types chapter.'
   11_reports_logs.md:
-    code_ref: "40925e6"
-    updated: 2026-12-21
+    code_ref: "acdbce2"
+    updated: 2026-12-24
     basis: audited
     history:
       - date: 2026-12-15
@@ -206,6 +212,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "40925e6"
         summary: 'M270: DAQ AI Start / End operation rows report plain Done / Error in both modes, outside the Virtual PASS / FAIL / IGNORE vocabulary'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'Publishing section rewritten around the SharePoint Center dashboard and per-Core-ID Delta ZIPs under <Remote folder name>/<Core ID>/'
   12_audit_security.md:
     code_ref: "c857cc2"
     updated: 2026-12-19
@@ -235,8 +244,8 @@ chapters:
         code_ref: "0f1ca74"
         summary: 'M267: Console capture batches come from the Console popup (FCT tab > Console)'
   14_faq.md:
-    code_ref: "0f1ca74"
-    updated: 2026-12-21
+    code_ref: "acdbce2"
+    updated: 2026-12-24
     basis: audited
     history:
       - date: 2026-12-15
@@ -251,6 +260,9 @@ chapters:
       - date: 2026-12-21
         code_ref: "0f1ca74"
         summary: 'M267: DAQ references point to the DAQ popup (ICT tab > DAQ)'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'Q15 rewritten for the Session Check Shopfloor lamp (grey/yellow/green/red, upload-busy amber, manual success resets failures and resumes probing); Q16 unchanged'
   15_example_ict.md:
     code_ref: "15aca01"
     updated: 2026-12-24
@@ -298,7 +310,7 @@ chapters:
         code_ref: "15aca01"
         summary: 'Reorganized the walkthrough into nine numbered steps with node 01, node 04, node 06, Console and bench-run sections; added 16_04_fct_design_input.png, the refreshed Console image and the historical 16_02/16_03 bench evidence shots; updated FCT links.'
   17_tips_and_troubleshooting.md:
-    code_ref: "15aca01"
+    code_ref: "acdbce2"
     updated: 2026-12-24
     basis: audited
     history:
@@ -314,9 +326,12 @@ chapters:
       - date: 2026-12-24
         code_ref: "15aca01"
         summary: 'Updated troubleshooting links to the merged 22. FCT Step Types chapter.'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'Tips 6 and 7 rewritten for the Session Check lamp and SharePoint Center manual upload controls (Sync Now / Pack & Upload Now instead of the retired outbox dialog)'
   18_windows_deployment.md:
-    code_ref: "40925e6"
-    updated: 2026-12-21
+    code_ref: "acdbce2"
+    updated: 2026-12-24
     basis: audited
     history:
       - date: 2026-12-15
@@ -334,9 +349,12 @@ chapters:
       - date: 2026-12-21
         code_ref: "40925e6"
         summary: 'M270: smoke expectation keeps Virtual IGNORE for disabled Power Voltage rows and expects Done for DAQ AI Start / End'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'work folder row now lists upload history / session state / delta ledgers; station rollout explains copying Station_Equipment_config.yaml and changing Remote folder name so cloned stations stay isolated'
   19_sharepoint_and_bitbucket.md:
-    code_ref: "d3231c6"
-    updated: 2026-12-19
+    code_ref: "acdbce2"
+    updated: 2026-12-24
     basis: audited
     history:
       - date: 2026-12-17
@@ -348,6 +366,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "d3231c6"
         summary: 'M262: SharePoint session state now persists under work\sharepoint_state\ (outside _internal), surviving a package upgrade'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'Rewrote Part 1 for the SharePoint Center: three-page structure, dashboard period/KPIs/charts/projects/dated incidents with scrollbars, Connection page (address, editable Remote folder name, FedAuth/rtFa lengths + Edit dialog, sign-in/Test), Local Folder & Push page (per-Core cards, push scheme, Delta ZIPs, Session Check), station-config ownership and portability, daily flow, acceptance checks; Part 2 and 3 kept'
   ref/20_standard_operations.md:
     code_ref: "15aca01"
     updated: 2026-12-24
@@ -391,8 +412,8 @@ chapters:
         code_ref: "15aca01"
         summary: 'M261 follow-up: merged the seven FCT reference chapters (22-28: Operation, Console, Message, Transfer, ExternalGui, Wifi, Bluetooth) into one page, keeping all existing section anchors and H2 categories; replaced the old per-family links'
   steps/01_design_input.md:
-    code_ref: "c62f25b"
-    updated: 2026-12-19
+    code_ref: "acdbce2"
+    updated: 2026-12-24
     basis: audited
     history:
       - date: 2026-12-15
@@ -401,6 +422,9 @@ chapters:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: audited against design_input_panel.py - the Route A / B / C labels, the real batch options, the six FCT test types and their DUT-software subsets, the validated import behaviour, the Assets gate and the exact lock messages; the example now uses the shipped 96624 identity and files'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'Documented the Node 01 Generate Project Folder dialog: generated project folder, assets folder + template copy, DUT report folder default work\DUT_Reports\<Core ID>\runs, preview and create/existing behaviour'
   steps/02_parse_nets.md:
     code_ref: "c62f25b"
     updated: 2026-12-19
@@ -477,7 +501,7 @@ chapters:
         code_ref: "c62f25b"
         summary: 'M261: audited against the current node 07 panel - the Release button lives in the dialog footer (disabled while EMPTY and turning into Re-release after a release), Save Draft is hidden and Exit writes nothing, an invalid revision is ignored and reverts, the release checks include a disabled required module, and the MTK ICT sheet example now uses the real revA token'
   version_history.md:
-    code_ref: "15aca01"
+    code_ref: "acdbce2"
     updated: 2026-12-24
     basis: audited
     history:
@@ -490,6 +514,9 @@ chapters:
       - date: 2026-12-24
         code_ref: "15aca01"
         summary: 'Rewrote Version History in newest-first order with one row per recent commit (hash, UTC+8 commit time, concise change summary), added the recording rule for every clean-worktree push, and kept the v1.0.0.0 baseline at the bottom.'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'Recorded the clean-worktree pushes 4fe7033, 458ab8c, 995110a, 177cf09, 3d55ad2 and acdbce2 at the top of the table.'
 images:
   01_login.png:
     code_ref: "c59feb4"
@@ -818,7 +845,7 @@ images:
         code_ref: "c62f25b"
         summary: 'M261: inspected against c62f25b - LAN (LXI) interface, Voltage set (V) 12.0, Current limit (A) 3.0 from the station file, OVP (V) 15.0 and the Power ON / Power OFF / Read V/I / Self Test buttons still match; image kept unchanged'
   20_sharepoint_upload_dialog.png:
-    code_ref: "c62f25b"
+    code_ref: "acdbce2"
     captured: 2026-12-19
     history:
       - date: 2026-11-23
@@ -827,6 +854,37 @@ images:
       - date: 2026-12-19
         code_ref: "c62f25b"
         summary: 'M261: retaken as the Advanced settings page of the current dialog in Ocean theme - site link, sign-in row, local folder, upload mode and a sanitised Virtual destination; the old shot showed the pre-M254 layout and a real host name'
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'Archived: the pre-SharePoint-Center Upload dialog was replaced by the dashboard, Connection, hash-editor and Local Folder & Push screenshots; chapter 19 no longer embeds this image'
+  20_sharepoint_dashboard.png:
+    code_ref: "acdbce2"
+    captured: 2026-12-24
+    history:
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'SharePoint Center dashboard rendered offscreen at 1360x900 (Ocean) for the demo station STN-DEMO-01 with synthetic local statistics: Last 7 days period, session pill, KPI cards, volume/speed and speed-distribution charts, pack efficiency, top projects and recent incidents with DATE + TIME columns'
+  20_sharepoint_connection.png:
+    code_ref: "acdbce2"
+    captured: 2026-12-24
+    history:
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'SharePoint Configuration page 1 Connection rendered offscreen at 1360x900 (Ocean): sanitised contoso.sharepoint.com link, Remote folder name STN-DEMO-01, FedAuth/rtFa rows with Edit buttons and live validation, Login / Test row; dummy masked hash values'
+  20_sharepoint_hash_editor.png:
+    code_ref: "acdbce2"
+    captured: 2026-12-24
+    history:
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'Full-value hash editor dialog rendered offscreen at 730x380 with dummy FedAuth value: live format/length status, expected length and character count, Clear / Cancel / Apply'
+  20_sharepoint_local_folder_push.png:
+    code_ref: "acdbce2"
+    captured: 2026-12-24
+    history:
+      - date: 2026-12-24
+        code_ref: "acdbce2"
+        summary: 'SharePoint Configuration page 2 Local Folder & Push rendered offscreen at 1360x900 (Ocean): sanitised STN-DEMO-01 station, three per-Core-ID cards (2 of 3 enabled), push-scheme cards, pack progress/last runs and Session Check settings'
   21_sharepoint_signin.png:
     code_ref: "c781b23"
     captured: 2026-11-23
@@ -1002,3 +1060,17 @@ changelog:
     chapters:
       - "16_example_fct.md"
     summary: "Reordered FRDM-IMX93 FCT example: load RF drivers, run the 26-row FAT suite (rows 8-33), then Wi-Fi (rows 34-37) and Bluetooth (rows 38-40); Wi-Fi connect timeout widened to 60 s; ch16 docs, manifest and 16_01/16_02/16_03 screenshots synced to the PASS bench run"
+
+  - hash: "acdbce2"
+    date: 2026-12-24
+    milestone: "SharePoint Center"
+    chapters:
+      - "03_menus.md"
+      - "07_station_equipment.md"
+      - "11_reports_logs.md"
+      - "14_faq.md"
+      - "17_tips_and_troubleshooting.md"
+      - "18_windows_deployment.md"
+      - "19_sharepoint_and_bitbucket.md"
+      - "steps/01_design_input.md"
+    summary: "SharePoint Center docs sync: three-page dashboard / Connection / Local Folder & Push workflow, station-config ownership and portability, Remote folder name and per-Core-ID Delta ZIP isolation, full-value hash editor, Session Check lamp semantics, Node 01 Generate Project Folder dialog; sanitised screenshots, manifest and ledger updated; version history records the SharePoint commits"

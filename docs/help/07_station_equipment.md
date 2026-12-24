@@ -53,13 +53,24 @@ this computer and stores the current AP as a profile), `Apply Save Station
 Config` and the page `Help`. All three buttons are disabled when the station is
 read-only.
 
-`Apply Save Station Config` is the only writer of the station file. It collects
-the page configs, the console channels and the current fixture type, then
-writes the file atomically (`saved_at` is stamped and `revision` increments).
-It **never** writes the project YAML.
+`Apply Save Station Config` is the only writer of the equipment blocks,
+console channels and fixture type. It collects the page configs, the console
+channels and the current fixture type, then writes the file atomically
+(`saved_at` is stamped and `revision` increments). The SharePoint Center's
+`Save to station config` button writes only the `sharepoint:` section through
+the same atomic station save (also bumping `revision`); neither path ever
+writes the project YAML.
 
-The single-source rule: **the station owns the ports and credentials; the
-project stores the channel names.**
+The single-source rule: **the station owns the ports, credentials and
+SharePoint upload setup; the project stores the channel names and its DUT
+report folder.**
+
+Because the station file carries the rack, console, fixture type and the whole
+`sharepoint:` section (site link, saved hash pairs, remote folder name, project
+cards, push scheme, Session Check policy), copying
+`Station_Equipment_config.yaml` to another machine carries that station setup
+with it. Project YAML files remain per product/project and carry no
+machine-specific ports or SharePoint credentials.
 
 ## What the file contains
 
@@ -71,7 +82,7 @@ project stores the channel names.**
 | `sections` | per-section summary used by the capability checks (recomputed on every save / load) |
 | `console` | console channels by name (`SER1`..`SER4`, `SSH1`) with their framing parameters |
 | `capabilities` | human-readable snapshot: instruments, resources, fixture type, console names, peripherals, functions |
-| `sharepoint` | optional: the SharePoint connection of this station (site, token, mode, period, browser-session cookies) |
+| `sharepoint` | optional station-scoped SharePoint Center settings: `profiles` (site link + saved FedAuth/rtFa pairs), `remote_folder_name` (default = computer name), project cards, `push_scheme` (real-time / daily / weekly), `session_check` policy |
 
 `capabilities` and `sections` are a **snapshot, never a write source** - both are
 recomputed from `equipment` + `console` + the fixture type on every save and

@@ -45,8 +45,38 @@ Every later node reads what you enter here.
    button beside `Enable` opens the generated project `assets/` folder;
    it stays grey with the tooltip `Generate Project Folder first` until
    the folder exists.
-7. Press `Lock & Next  →` when the node is complete; the wizard resolves
+7. Optional but needed for a Linux DUT FCT: press `Generate Project Folder`
+   (enabled once the five identity fields are filled) and confirm the
+   `Generate Project Folder` dialog - see the next section.
+8. Press `Lock & Next  →` when the node is complete; the wizard resolves
    the route-specific successor internally.
+
+### Generate Project Folder
+
+The `Generate Project Folder` button sits at the bottom of the Project
+Information card. Pressing it opens the Node 01 modal preview:
+
+- **Project folder** is read-only and auto-generated as
+  `projects\<Core ID>_<Product Part #>_<FSW Revision>`. It holds project
+  files, YAML and assets only - no runs or DUT logs.
+- **Assets folder** defaults to `<project>\assets`. Use `Browse...` to point
+  elsewhere. `Copy built-in assets template into this folder on create` is
+  on by default for a `linux` DUT; uncheck it to create an empty `assets\`
+  folder. Linux DUT assets are copied to `/root/fct_assets` during FCT;
+  bare-metal and ICT-only boards do not need them.
+- **DUT report folder** defaults to `<work>\DUT_Reports\<Core ID>\runs`.
+  Use `Browse...` to pick another folder or `Default` to restore that path.
+  The path is stored in the project YAML as `dut_report_folder`; each run
+  creates its own run-id sub-folder there.
+- **Preview** shows the resulting three columns - project files only, assets
+  and DUT reports - and updates as the fields change.
+- `Create Project Folder` creates the folder and `project.json`. If the project
+  folder already exists, nothing is overwritten and the saved paths are
+  reused. `Cancel` closes the dialog without changes.
+
+Once the folder exists, the `Assets` button beside the FCT `Enable` checkbox
+becomes active (before that it is grey with the tooltip
+`Generate Project Folder first`).
 
 ### Example
 
