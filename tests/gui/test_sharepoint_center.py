@@ -10,7 +10,9 @@ import yaml
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QDialog, QLabel, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication, QDialog, QLabel, QMessageBox, QPushButton,
+)
 
 from mtkgui.engine import session_check, upload_history  # noqa: E402
 from mtkgui.engine.uploader import FakeSharePoint  # noqa: E402
@@ -93,6 +95,15 @@ def test_three_pages_and_dashboard_controls(qapp, tmp_path):
         dlg.btn_next.click()
         assert dlg.stack.currentIndex() == 2
         assert dlg.btn_save_folder.isEnabled()
+        # Page 1 keeps a compact, editable Remote folder name field with
+        # no separate reset button (the default is the computer name).
+        dlg.show_connection_page()
+        assert dlg.remote_folder_edit.width() <= 300
+        texts = [w.text() for w in dlg.findChildren(QLabel)]
+        assert "Remote folder name" in texts
+        assert not any(
+            b.text() == "Use computer name"
+            for b in dlg.findChildren(QPushButton))
     finally:
         dlg.deleteLater()
 

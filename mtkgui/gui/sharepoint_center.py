@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QMenu,
     QMessageBox,
@@ -331,8 +332,9 @@ class SharePointCenterDialog(QDialog):
         if self._header_mode == "connection":
             self._set_header(
                 mode="connection", title="SharePoint Configuration",
-                subtitle="Page 1 of 2 — remote connection, editable station "
-                         "folder, hash import, login and connection test.",
+                subtitle="Connection, remote folder name, session import "
+                         "and connection test are on page 1; local folder "
+                         "and push scheme are on page 2.",
                 pill_text="PAGE 1 OF 2 · STATION CONFIG",
                 bg="#e2ecf4", fg="#1a5d8f")
             return
@@ -976,6 +978,7 @@ class SharePointCenterDialog(QDialog):
         footer.addWidget(self.btn_close_connection)
         layout.addLayout(footer)
         layout.addStretch(1)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetMinAndMaxSize)
         self.stack.addWidget(scroll)
         self.page_connection = scroll
 
@@ -1032,31 +1035,30 @@ class SharePointCenterDialog(QDialog):
         layout.addLayout(row)
 
         remote_row = QHBoxLayout()
-        remote_row.setSpacing(8)
-        remote_row.addWidget(label("Remote folder", size=12, bold=True))
+        remote_row.setSpacing(10)
+        remote_row.addWidget(label("Remote folder name", size=12, bold=True))
         self.remote_folder_edit = QLineEdit()
         self.remote_folder_edit.setPlaceholderText(default_station_folder())
-        self.remote_folder_edit.setMinimumWidth(260)
+        self.remote_folder_edit.setFixedWidth(290)
         self.remote_folder_edit.setToolTip(
             "Folder name on SharePoint that isolates this station's "
-            "uploads. Default = computer name; editable.")
+            "uploads. Default = computer name; edit to customize.")
         self.remote_folder_edit.textChanged.connect(self._validate_remote_folder)
-        remote_row.addWidget(self.remote_folder_edit, 1)
-        self.btn_remote_default = ghost_btn("Use computer name")
-        self.btn_remote_default.setToolTip(
-            "Reset the remote folder name to this computer's name.")
-        self.btn_remote_default.clicked.connect(
-            lambda: self.remote_folder_edit.setText(default_station_folder()))
-        remote_row.addWidget(self.btn_remote_default)
+        remote_row.addWidget(self.remote_folder_edit)
+        remote_row.addWidget(label(
+            "Default = computer name · edit to customize",
+            size=10, color="#6b7e91"))
+        remote_row.addStretch(1)
         layout.addLayout(remote_row)
-        self.remote_preview = label("", size=10, color="#6b7e91")
-        self.remote_preview.setWordWrap(True)
-        layout.addWidget(self.remote_preview)
 
         status_row = QHBoxLayout()
+        status_row.setSpacing(12)
         self.address_status = label("", size=11, color="#6b7e91")
         status_row.addWidget(self.address_status)
-        status_row.addStretch(1)
+        self.remote_preview = label("", size=10, color="#6b7e91")
+        self.remote_preview.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        status_row.addWidget(self.remote_preview, 1)
         status_row.addWidget(label(
             "Station_Equipment_config.yaml → sharepoint.remote_folder_name",
             size=10, color="#6b7e91"))
@@ -1225,6 +1227,7 @@ class SharePointCenterDialog(QDialog):
         footer.addWidget(self.btn_close_folder)
         layout.addLayout(footer)
         layout.addStretch(1)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetMinAndMaxSize)
         self.stack.addWidget(scroll)
         self.page_folder_push = scroll
 
@@ -1262,8 +1265,7 @@ class SharePointCenterDialog(QDialog):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.project_scroll.setVerticalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.project_scroll.setMinimumHeight(206)
-        self.project_scroll.setMaximumHeight(236)
+        self.project_scroll.setFixedHeight(112)
         self.project_grid_host = QWidget()
         self.project_grid_host.setStyleSheet("background: transparent;")
         self.project_grid = QGridLayout(self.project_grid_host)
@@ -1295,6 +1297,7 @@ class SharePointCenterDialog(QDialog):
         rt_panel = QFrame()
         rt_panel.setObjectName("spSubCard")
         rt_panel.setMinimumWidth(0)
+        rt_panel.setMinimumHeight(86)
         rt_lay = QVBoxLayout(rt_panel)
         rt_lay.setContentsMargins(10, 8, 10, 8)
         rt_lay.setSpacing(3)
@@ -1308,12 +1311,14 @@ class SharePointCenterDialog(QDialog):
                               "#c3d4e2", 8))
         rt_lay.addLayout(rt_top)
         rt_desc = label(
-            "New / changed files per enabled folder", size=9,
-            color="#4f6a83")
+            "Upload new / changed files per enabled folder",
+            size=9, color="#4f6a83")
         rt_desc.setToolTip(
             "Real-time sync uploads new or changed files per enabled "
             "folder as test runs finish.")
         rt_lay.addWidget(rt_desc)
+        rt_desc2 = label("as runs finish.", size=9, color="#4f6a83")
+        rt_lay.addWidget(rt_desc2)
         rt_lay.addStretch(1)
         scheme_row.addWidget(rt_panel, 1)
         self.scheme_panels["sync"] = rt_panel
@@ -1322,6 +1327,7 @@ class SharePointCenterDialog(QDialog):
         daily_panel = QFrame()
         daily_panel.setObjectName("spSubCard")
         daily_panel.setMinimumWidth(0)
+        daily_panel.setMinimumHeight(86)
         daily_lay = QVBoxLayout(daily_panel)
         daily_lay.setContentsMargins(10, 8, 10, 8)
         daily_lay.setSpacing(3)
@@ -1336,13 +1342,17 @@ class SharePointCenterDialog(QDialog):
         daily_top.addWidget(self.daily_time)
         daily_lay.addLayout(daily_top)
         daily_desc = label(
-            "1 Delta ZIP per project · presets or type HH:MM", size=9,
-            color="#4f6a83")
+            "One Delta ZIP per Core ID per day — new / changed files only",
+            size=9, color="#4f6a83")
         daily_desc.setToolTip(
             "One labelled Delta ZIP per Core ID per day (new / changed "
             "files only). Time dropdown has 48 half-hour presets and also "
             "accepts a typed time such as 17:25.")
         daily_lay.addWidget(daily_desc)
+        daily_desc2 = label(
+            "48 half-hour presets · editable, e.g. 17:25",
+            size=9, color="#4f6a83")
+        daily_lay.addWidget(daily_desc2)
         daily_lay.addStretch(1)
         scheme_row.addWidget(daily_panel, 1)
         self.scheme_panels["daily"] = daily_panel
@@ -1351,6 +1361,7 @@ class SharePointCenterDialog(QDialog):
         weekly_panel = QFrame()
         weekly_panel.setObjectName("spSubCard")
         weekly_panel.setMinimumWidth(0)
+        weekly_panel.setMinimumHeight(86)
         weekly_lay = QVBoxLayout(weekly_panel)
         weekly_lay.setContentsMargins(10, 8, 10, 8)
         weekly_lay.setSpacing(3)
@@ -1369,13 +1380,17 @@ class SharePointCenterDialog(QDialog):
         weekly_top.addWidget(self.weekly_time)
         weekly_lay.addLayout(weekly_top)
         weekly_desc = label(
-            "1 Delta ZIP per project · same 48 presets", size=9,
-            color="#4f6a83")
+            "One Delta ZIP per Core ID per week — new / changed files only",
+            size=9, color="#4f6a83")
         weekly_desc.setToolTip(
             "One labelled Delta ZIP per Core ID per week (new / changed "
             "files only). Same 48 half-hour presets; typed times such as "
             "Friday 17:25 are accepted.")
         weekly_lay.addWidget(weekly_desc)
+        weekly_desc2 = label(
+            "Same 48 presets · editable, e.g. Friday 17:25",
+            size=9, color="#4f6a83")
+        weekly_lay.addWidget(weekly_desc2)
         weekly_lay.addStretch(1)
         scheme_row.addWidget(weekly_panel, 1)
         self.scheme_panels["weekly"] = weekly_panel
@@ -1469,7 +1484,8 @@ class SharePointCenterDialog(QDialog):
         frame, layout = card_frame()
         section_header(
             layout, "6", "Session Check",
-            "Drives the Shopfloor lamp · configured here, last module on page 2")
+            "Drives the Shopfloor lamp · saved in station config · "
+            "applies immediately")
         controls = QHBoxLayout()
         controls.setSpacing(8)
         self.chk_session_enabled = QCheckBox(
@@ -1500,15 +1516,13 @@ class SharePointCenterDialog(QDialog):
         controls.addWidget(label("Red after", size=10, bold=True))
         self.spin_red_after = QSpinBox()
         self.spin_red_after.setRange(1, 10)
-        self.spin_red_after.setSuffix(" failures (1–10)")
+        self.spin_red_after.setSuffix(" failures")
+        self.spin_red_after.setFixedWidth(112)
         self.spin_red_after.setValue(3)
         self.spin_red_after.setToolTip(
             "Consecutive failed checks before the lamp turns red (1–10).")
         controls.addWidget(self.spin_red_after)
         controls.addStretch(1)
-        controls.addWidget(label(
-            "Saved in station config · applies immediately", size=10,
-            color="#6b7e91"))
         layout.addLayout(controls)
 
         cards_row = QHBoxLayout()
@@ -1695,8 +1709,7 @@ class SharePointCenterDialog(QDialog):
         if hasattr(self, "remote_preview"):
             if valid:
                 self.remote_preview.setText(
-                    "Uploads go to: <site>/" + value
-                    + "/<Core ID>/ · isolates every report by this station.")
+                    "Each report goes to " + value + "/<Core ID>/")
             else:
                 self.remote_preview.setText("⚠ " + problem)
                 self.remote_preview.setStyleSheet(
@@ -1714,11 +1727,11 @@ class SharePointCenterDialog(QDialog):
         folder = str(self.remote_folder_edit.text() or "").strip()
         if not self._remote_folder_valid:
             return
-        site_text = address or "<SharePoint site>"
+        site_text = address.rstrip("/") or "<SharePoint site>"
         self.remote_preview.setText(
-            "Uploads go to: " + site_text + "/" + folder
-            + "/<Core ID>/ · isolates every report by this station.")
-        self.remote_preview.setToolTip(self.remote_preview.text())
+            "Each report goes to " + folder + "/<Core ID>/")
+        self.remote_preview.setToolTip(
+            "Uploads go to: " + site_text + "/" + folder + "/<Core ID>/")
 
     def _hash_problem(self, text: str, expected: int, name: str) -> str:
         raw = str(text or "").strip()
@@ -2161,6 +2174,8 @@ class SharePointCenterDialog(QDialog):
             self.project_grid.addWidget(card, index // 6, index % 6)
         for column in range(6):
             self.project_grid.setColumnStretch(column, 1)
+        rows = max(1, (len(self._projects) + 5) // 6)
+        self.project_scroll.setFixedHeight(min(312, 12 + rows * 101))
 
     def _update_enabled_pill(self) -> None:
         if not hasattr(self, "enabled_pill"):
