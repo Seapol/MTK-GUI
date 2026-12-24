@@ -508,6 +508,10 @@ def ask_product_information(parent, product: dict) -> "dict | None":
 
 
 class MainWindow(QMainWindow):
+    #: Background Session Check result (emitted from the worker thread;
+    #: Qt queues it onto the GUI thread before the lamp refreshes).
+    session_check_changed = Signal(dict)
+
 
     #: theme name whose QSS is CURRENTLY active app-wide (dedup guard
     #: for apply_gui_theme - see the docstring there)
@@ -516,6 +520,8 @@ class MainWindow(QMainWindow):
     def __init__(self, role=ROLE_SUPERVISOR, mode="Real",
                  fixture=FIXTURE_ATE):
         super().__init__()
+        self._session_check_daemon = None
+        self.session_check_changed.connect(self._on_session_check_changed)
         # GUI-wide: the wheel never changes a closed dropdown
         self._wheel_guard = _ComboWheelGuard(self)
         QApplication.instance().installEventFilter(self._wheel_guard)
@@ -1081,6 +1087,7 @@ class MainWindow(QMainWindow):
         # startup batch (see _run_deferred_startup).
         # M86 startup retry: once, after the window is up (non-blocking)
         QTimer.singleShot(0, self, qt_safe(self._startup_shopfloor_retry))
+        QTimer.singleShot(0, self, qt_safe(self._start_session_check_daemon))
 
         # M95: the Console LED group was removed from the status bar (the
         # console window shows each channel's own state).  The console log
@@ -1956,6 +1963,69 @@ class MainWindow(QMainWindow):
         self.shopfloor_led.setToolTip(tip)
         self.shopfloor_label.setToolTip(tip)
 
+    def _start_session_check_daemon(self) -> None:
+        """Start the non-blocking Session Check worker if configured."""
+        if self._session_check_daemon is not None:
+            return
+        try:
+            from mtkgui.engine import session_check
+            from mtkgui.engine.station_upload import (
+                probe_connection, session_check_config,
+            )
+            section = sharepoint_store.load_config()
+            cfg = session_check_config(section)
+            if not cfg.get("enabled") or not str(
+                    section.get("site_url") or "").strip():
+                return
+            state_root = app_paths.work_dir() / "sharepoint_state"
+            virtual = self.mode == "Virtual"
+
+            def probe():
+                return probe_connection(
+                    sharepoint_store.load_config(), state_root,
+                    virtual=virtual)
+
+            daemon = session_check.SessionCheckDaemon(
+                cfg, probe, state_dir=state_root,
+                on_change=self.session_check_changed.emit)
+            self._session_check_daemon = daemon
+            daemon.start()
+        except Exception:                 # noqa: BLE001 - never break startup
+            self._session_check_daemon = None
+
+    def _stop_session_check_daemon(self) -> None:
+        daemon = getattr(self, "_session_check_daemon", None)
+        self._session_check_daemon = None
+        if daemon is None:
+            return
+        try:
+            daemon.stop()
+            daemon.join(timeout=2.0)
+        except Exception:                 # noqa: BLE001 - teardown only
+            pass
+
+    def _reload_session_check_config(self, _section=None) -> None:
+        """Save-triggered reload: enabled/disabled takes effect now."""
+        try:
+            from mtkgui.engine.station_upload import session_check_config
+            section = sharepoint_store.load_config()
+            cfg = session_check_config(section)
+            if self._session_check_daemon is None:
+                return
+            self._session_check_daemon.reload_config(cfg)
+        except Exception:                 # noqa: BLE001 - never break save
+            pass
+
+    def _on_session_check_changed(self, snap: dict) -> None:
+        state = str((snap or {}).get("state") or "")
+        light = {"green": "ok", "yellow": "busy",
+                 "red": "fail", "grey": "off"}.get(state, "off")
+        try:
+            sharepoint_store.save_state(light=light)
+        except Exception:                 # noqa: BLE001 - UI only
+            pass
+        self._refresh_shopfloor_light()
+
     def _shopfloor_upload(self, files) -> None:
         """Hand one batch to the worker (never blocks the GUI thread)."""
         paths = [str(path) for path in (files or []) if str(path)]
@@ -1967,23 +2037,56 @@ class MainWindow(QMainWindow):
         worker.finished.connect(
             lambda w=worker: self._shopfloor_workers.discard(w))
         self._shopfloor_workers.add(worker)
+        if self._session_check_daemon is not None:
+            self._session_check_daemon.upload_active = True
         sharepoint_store.save_state(light="busy")
         self._refresh_shopfloor_light()
         worker.start()
 
     def _on_shopfloor_done(self, ok: bool, uploaded: int, pending: int,
                            reason: str) -> None:
+        self._record_session_from_upload(ok, reason)
         self._refresh_shopfloor_light()
         stamp = f"[{datetime.now():%H:%M:%S}] "
         if ok and uploaded:
+            from mtkgui.engine.station_upload import station_folder_name
             self._append_event_log(
                 f"{stamp}SharePoint: uploaded {uploaded} file(s) to "
-                f"{report_paths.project_key()}/"
-                f"{sharepoint_store.identity_folder()}")
+                f"{station_folder_name(sharepoint_store.load_config())}/"
+                f"{report_paths.project_key()}")
         elif pending:
             self._append_event_log(
                 f"{stamp}SharePoint: {pending} file(s) pending - "
                 f"{reason or 'upload failed'}")
+
+    def _record_session_from_upload(self, ok: bool, error: str = "") -> None:
+        """An upload result is equivalent to one Session Check probe."""
+        try:
+            daemon = getattr(self, "_session_check_daemon", None)
+            if daemon is not None:
+                daemon.upload_active = False
+                snap = daemon.manual_result(ok, error or "upload failed")
+                self._on_session_check_changed(snap)
+                return
+            from mtkgui.engine import session_check
+            from mtkgui.engine.station_upload import session_check_config
+            section = sharepoint_store.load_config()
+            cfg = session_check_config(section)
+            state_root = app_paths.work_dir() / "sharepoint_state"
+            state = session_check.load_state(state_root)
+            machine = session_check.SessionCheckMachine(
+                cfg, state, now=time.time())
+            if state.get("state") == session_check.STATE_GREY:
+                machine.arm()
+            snap = (machine.record_success(manual=True) if ok
+                    else machine.record_failure(error=error or "upload failed"))
+            session_check.save_state(snap, state_root)
+            state_name = str(snap.get("state") or "")
+            light = {"green": "ok", "yellow": "busy",
+                     "red": "fail", "grey": "off"}.get(state_name, "off")
+            sharepoint_store.save_state(light=light)
+        except Exception:                 # noqa: BLE001 - never break upload
+            pass
 
     def _startup_shopfloor_retry(self) -> None:
         """Once, after the window is up: retry the previous queue."""
@@ -2119,12 +2222,15 @@ class MainWindow(QMainWindow):
         with a period).  Virtual mode drives the FakeSharePoint
         transport (demo), Real mode talks HTTP to the configured site.
         The 30 s auto-drive runs while the dialog is open."""
-        from .gui.sharepoint_upload_dialog import SharePointUploadDialog
-        dlg = SharePointUploadDialog(
+        from .gui.sharepoint_center import SharePointCenterDialog
+        # The dialog drives its own Session Check / Test Connection while
+        # open; pause the background daemon so both never race on state.
+        self._stop_session_check_daemon()
+        dlg = SharePointCenterDialog(
             self, virtual=self.workflow_page.virtual_mode,
-            # M254c: the upload folder is a project setting - the dialog
-            # reads / writes the loaded YAML's root ``local_folder``
             project_yaml_path=self._project_path)
+        if hasattr(dlg, "config_saved"):
+            dlg.config_saved.connect(self._reload_session_check_config)
         # M11: the dialog stamps its own lines - the level marks the
         # upload result as an important event (shown in Simplified too)
         dlg.action_logged.connect(
@@ -2146,6 +2252,8 @@ class MainWindow(QMainWindow):
             dlg.exec()
         finally:
             self._restore_app_filters(suspended)
+            self._reload_session_check_config()
+            self._start_session_check_daemon()
 
     # ------------------------------------------------- event filters
     def _suspend_app_filters(self):
@@ -2650,6 +2758,8 @@ class MainWindow(QMainWindow):
         from mtkgui import report_paths
         report_paths.set_current_project(
             report_paths.project_label_for(path))
+        report_paths.set_project_report_folder(
+            report_paths.dut_report_folder_from_plan(path))
         # captures belong to the project they were made in
         self.capture_buffer.bind_project(path)
         # a published plan file ("yaml_build" section) is just as
@@ -3041,6 +3151,7 @@ class MainWindow(QMainWindow):
         self._project_path = None
         from mtkgui import report_paths
         report_paths.set_current_project("")
+        report_paths.set_project_report_folder("")
         _stage(100, "Closing project: done")
         self._append_event_log(
             f"[{datetime.now():%H:%M:%S}] "
@@ -4093,6 +4204,8 @@ class MainWindow(QMainWindow):
         # Equipment auto-detect owns a QThread; cancel and join it before
         # the page tree is destroyed.
         self.equipment_page.shutdown_background_workers()
+        # Session Check worker must not outlive the window.
+        self._stop_session_check_daemon()
         # M86-F1: no upload may outlive the window - a running QThread
         # destroyed with its parent can abort the process on exit
         for worker in list(self._shopfloor_workers):

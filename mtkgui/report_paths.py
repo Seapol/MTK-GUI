@@ -47,6 +47,8 @@ NO_PROJECT = "No_Project"
 # project identity of the loaded document - set by main_window on load /
 # close; M86 (SharePoint) keys its folders on the same value
 _current_project = ""
+#: project YAML override for the DUT report ``runs`` folder (Node 01)
+_project_report_folder = ""
 
 
 def default_root() -> Path:
@@ -145,6 +147,47 @@ def set_current_project(name) -> None:
     _current_project = str(name or "").strip()
 
 
+def set_project_report_folder(value) -> None:
+    """Use the project YAML's Node 01 DUT report folder ('' = default)."""
+    global _project_report_folder
+    text = str(value or "").strip()
+    if text:
+        try:
+            text = str(Path(text).expanduser())
+        except (OSError, ValueError):
+            text = ""
+    _project_report_folder = text
+
+
+def project_report_folder() -> str:
+    """The active project-level DUT report folder override ('' = none)."""
+    return _project_report_folder
+
+
+def default_dut_report_folder(core_id) -> Path:
+    """``<work>/DUT_Reports/<Core ID>/runs`` - the Node 01 default."""
+    return (work_dir() / "DUT_Reports"
+            / clean_name(core_id, NO_PROJECT) / "runs")
+
+
+def dut_report_folder_from_plan(path) -> str:
+    """Read ``design_input.dut_report_folder`` from a saved plan/YAML."""
+    if not path:
+        return ""
+    try:
+        import yaml
+        data = yaml.safe_load(Path(str(path)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    design = ((data.get("yaml_build") or {}).get("modules") or {}).get(
+        "design_input") or data.get("design_input") or {}
+    if not isinstance(design, dict):
+        return ""
+    return str(design.get("dut_report_folder") or "").strip()
+
+
 def project_key() -> str:
     """The per-project folder name under the reports root."""
     env = os.environ.get(ENV_PROJECT)
@@ -154,15 +197,19 @@ def project_key() -> str:
 
 
 def project_folder() -> Path:
-    """<reports root>/<PROJECT>."""
+    """<reports root>/<PROJECT> (or the project YAML override's parent)."""
+    if _project_report_folder:
+        return Path(_project_report_folder).parent
     return report_root() / project_key()
 
 
 def runs_folder() -> Path:
-    """``<reports root>/<PROJECT>/runs`` - the per-run evidence root.
+    """Per-run evidence root; project YAML override wins over the default.
 
     Created on demand at the write sites, never here.
     """
+    if _project_report_folder:
+        return Path(_project_report_folder)
     return project_folder() / "runs"
 
 

@@ -2,9 +2,11 @@
 """M191: the per-project workspace folder under ``projects/``.
 
 Node 01 owns the folder: the five Design Input identity fields decide
-its name, and a newly created folder carries ``project.json`` plus the
-``assets/``, ``runs/`` and ``exports/`` sub-folders.  An existing folder
-is never touched - not even its ``project.json``.
+its name, and a newly created folder carries ``project.json`` plus
+``exports/`` and the assets folder.  DUT report output lives in the
+station work tree (stored in the project YAML), never inside the
+project folder.  An existing folder is never touched - not even its
+``project.json``.
 
 Qt-free on purpose (importable from the wizard, the panels and tests).
 """
@@ -92,7 +94,7 @@ def _missing(values: dict) -> bool:
 
 
 def _write_project_json(target: Path, values: dict, name: str,
-                        when: datetime) -> None:
+                        when: datetime, extra: dict | None = None) -> None:
     payload = {
         "schema_version": 1,
         "created_at": when.isoformat(timespec="seconds"),
@@ -103,52 +105,98 @@ def _write_project_json(target: Path, values: dict, name: str,
         "batch": str(values.get("batch") or "").strip(),
         "folder_name": name,
     }
+    if extra:
+        payload["assets_folder"] = str(extra.get("assets_folder") or "")
+        payload["copy_builtin_assets"] = bool(
+            extra.get("copy_builtin_assets"))
+        payload["dut_report_folder"] = str(
+            extra.get("dut_report_folder") or "")
     tmp = target / "project.json.tmp"
     tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, target / "project.json")
 
 
-def ensure_project_folder(root, values: dict, now=None) -> dict:
+def _as_bool(value, default: bool = True) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if not text:
+        return default
+    return text in ("1", "true", "yes", "y", "on")
+
+
+def ensure_project_folder(root, values: dict, now=None, *,
+                          assets_folder=None, copy_builtin_assets=None,
+                          dut_report_folder=None) -> dict:
     """Create the project folder for *values* under *root* (idempotent).
 
-    Returns ``{"status", "path", "name", "message"}``.  An existing
-    folder yields ``exists`` and receives zero writes; a failed create
-    yields ``failed`` and leaves the partial folder in place.
+    ``assets_folder`` / ``copy_builtin_assets`` / ``dut_report_folder``
+    default to the matching keys in *values* (which come from the Node 01
+    Generate Project Folder dialog).  The DUT report folder is only
+    recorded here; the run writes create it on demand.  Returns
+    ``{"status", "path", "name", "message", "assets_folder",
+    "copy_builtin_assets", "dut_report_folder"}``.  An existing folder
+    yields ``exists`` and receives zero writes.
     """
     values = values or {}
     if _missing(values):
         return {"status": STATUS_INVALID, "path": None, "name": "",
                 "message": _MISSING_MESSAGE}
 
+    from mtkgui import report_paths
+
     name = _folder_name(values)
     target = Path(root) / name
+    raw_assets = (assets_folder if assets_folder is not None
+                  else values.get("assets_folder"))
+    assets_text = str(raw_assets or "").strip()
+    assets_path = (Path(assets_text).expanduser() if assets_text
+                   else target / "assets")
+    copy_builtin = _as_bool(
+        copy_builtin_assets if copy_builtin_assets is not None
+        else values.get("copy_builtin_assets"), True)
+    raw_report = (dut_report_folder if dut_report_folder is not None
+                  else values.get("dut_report_folder"))
+    report_text = str(raw_report or "").strip()
+    report_path = (Path(report_text).expanduser() if report_text
+                   else report_paths.default_dut_report_folder(
+                       values.get("product_id")))
+    extra = {
+        "assets_folder": assets_path,
+        "copy_builtin_assets": copy_builtin,
+        "dut_report_folder": report_path,
+    }
     if target.exists():
         return {"status": STATUS_EXISTS, "path": target, "name": name,
-                "message": f"Project folder already exists: {target}"}
+                "message": f"Project folder already exists: {target}",
+                **extra}
 
     when = now if now is not None else datetime.now()
     try:
         target.mkdir(parents=True, exist_ok=True)
-        for child in ("assets", "runs", "exports"):
-            (target / child).mkdir(exist_ok=True)
-        # M198: node 01 prepares the Linux FCT asset workspace, not an
-        # empty folder.  Copy the built-in template tree into it (only
-        # for a new project; an existing folder never receives writes).
-        try:
-            import shutil
-            from mtkgui.engine.assets_config import builtin_assets_dir
-            source = Path(builtin_assets_dir())
-            if source.is_dir():
-                shutil.copytree(source, target / "assets",
-                                dirs_exist_ok=True)
-        except OSError:
-            pass
-        _write_project_json(target, values, name, when)
+        (target / "exports").mkdir(exist_ok=True)
+        assets_path.mkdir(parents=True, exist_ok=True)
+        if copy_builtin:
+            # M198: node 01 prepares the Linux FCT asset workspace, not
+            # an empty folder.  Copy the built-in template tree into it
+            # (only for a new project; an existing folder never receives
+            # writes).
+            try:
+                import shutil
+                from mtkgui.engine.assets_config import builtin_assets_dir
+                source = Path(builtin_assets_dir())
+                if source.is_dir():
+                    shutil.copytree(source, assets_path, dirs_exist_ok=True)
+            except OSError:
+                pass
+        _write_project_json(target, values, name, when, extra=extra)
     except OSError as exc:
         return {"status": STATUS_FAILED, "path": target, "name": name,
-                "message": str(exc)}
+                "message": str(exc), **extra}
     return {"status": STATUS_CREATED, "path": target, "name": name,
-            "message": f"Project folder created: {target}"}
+            "message": f"Project folder created: {target}", **extra}
 
 
 # ---------------------------------------------------------------- run identity

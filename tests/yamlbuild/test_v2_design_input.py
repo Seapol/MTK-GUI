@@ -2,6 +2,9 @@
 """v2-3b: node 01 Design Input — three blocks, new keys, validation."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("PySide6")
@@ -97,8 +100,11 @@ def test_node01_next_creates_tree(qapp, tmp_path, monkeypatch):
         w._on_next()
         project = tmp_path / "projects" / "96317_MTK12345_1.2.3"
         assert (project / "assets").is_dir()
-        assert (project / "runs").is_dir()
+        assert not (project / "runs").exists()
         assert (project / "exports").is_dir()
         assert (project / "project.json").is_file()
+        meta = json.loads((project / "project.json").read_text(encoding="utf-8"))
+        assert Path(meta["dut_report_folder"]).parts[-3:] == (
+            "DUT_Reports", "96317", "runs")
     finally:
         w.deleteLater()

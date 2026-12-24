@@ -67,20 +67,22 @@ def test_ensure_creates_folder_subdirs_and_project_json(tmp_path):
     target = tmp_path / "projects" / "96317_FRDM-IMXRT700_RevA"
     assert result["path"] == target
     assert result["name"] == "96317_FRDM-IMXRT700_RevA"
-    for child in ("assets", "runs", "exports"):
+    for child in ("assets", "exports"):
         assert (target / child).is_dir()
+    assert not (target / "runs").exists()
     payload = json.loads(
         (target / "project.json").read_text(encoding="utf-8"))
-    assert payload == {
-        "schema_version": 1,
-        "created_at": "2026-12-06T10:15:30",
-        "core_id": "96317",
-        "part_number": "FRDM-IMXRT700",
-        "sw_version": "Rev A",
-        "hw_version": "Rev B",
-        "batch": "MP (Production)",
-        "folder_name": "96317_FRDM-IMXRT700_RevA",
-    }
+    assert payload["schema_version"] == 1
+    assert payload["created_at"] == "2026-12-06T10:15:30"
+    assert payload["core_id"] == "96317"
+    assert payload["part_number"] == "FRDM-IMXRT700"
+    assert payload["sw_version"] == "Rev A"
+    assert payload["hw_version"] == "Rev B"
+    assert payload["batch"] == "MP (Production)"
+    assert payload["folder_name"] == "96317_FRDM-IMXRT700_RevA"
+    assert payload["assets_folder"] == str(target / "assets")
+    assert payload["copy_builtin_assets"] is True
+    assert payload["dut_report_folder"].endswith("DUT_Reports/96317/runs")
 
 
 def test_ensure_existing_folder_writes_nothing(tmp_path):

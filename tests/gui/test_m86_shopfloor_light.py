@@ -167,3 +167,15 @@ def test_startup_retries_pending_once(qapp, tmp_path, monkeypatch):
         assert calls == [[str(pending)]]
     finally:
         window.deleteLater()
+
+
+def test_uploader_uses_editable_station_folder(tmp_path, monkeypatch):
+    from mtkgui.gui.shopfloor_worker import build_uploader
+
+    monkeypatch.setenv("MTKGUI_WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setenv("MTKGUI_PROJECT", "96624")
+    uploader = build_uploader(
+        {**SECTION, "remote_folder_name": "Rack-A-07"},
+        state_dir=tmp_path, transport=FakeSharePoint())
+    assert uploader is not None
+    assert uploader.config.dest_segments == ["Rack-A-07", "96624"]

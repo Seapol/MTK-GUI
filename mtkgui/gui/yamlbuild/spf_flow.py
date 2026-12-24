@@ -63,6 +63,10 @@ def project_assets_dir(values) -> Path | None:
         from mtkgui import app_paths
         from mtkgui.gui.yamlbuild.project_folder import project_folder_name
         values = values or {}
+        saved = str(values.get("assets_folder") or "").strip()
+        if saved:
+            folder = Path(saved).expanduser()
+            return folder if folder.is_dir() else None
         name = project_folder_name(
             str(values.get("product_id") or ""),
             str(values.get("part_number") or ""),

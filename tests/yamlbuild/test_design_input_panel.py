@@ -106,6 +106,7 @@ def test_schema_design_input_fields():
         "fct_block_enabled", "dut_board_software", "fct_supported_tests",
         "fct_asset_root", "fct_asset_baud",
         "spf_file", "net_file", "bom_file",
+        "assets_folder", "copy_builtin_assets", "dut_report_folder",
     ]
     assert "design_data" not in names
     batch = next(f for f in MODULE_FIELDS["design_input"]

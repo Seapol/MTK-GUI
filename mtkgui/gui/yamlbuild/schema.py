@@ -187,6 +187,16 @@ MODULE_FIELDS: dict[str, tuple[FieldSpec, ...]] = {
         _f("bom_file", "BOM File",
            remarks="optional CSV/XLSX BOM (RefDes -> MPN/DNP); feeds "
                    "the Parse Nets device-role / input-rail evidence"),
+        _f("assets_folder", "Assets Folder", hidden=True,
+           remarks="Node 01 Generate Project Folder choice; default "
+                   "<project>/assets"),
+        _f("copy_builtin_assets", "Copy Built-in Assets", ftype=T_BOOL,
+           default="true", hidden=True,
+           remarks="copy the built-in asset template into the assets "
+                   "folder on create"),
+        _f("dut_report_folder", "DUT Report Folder", hidden=True,
+           remarks="Node 01 choice stored in the project YAML; "
+                   "default <work>/DUT_Reports/<Core ID>/runs"),
     ),
     "instruments": (
         # NOTE: the VISA addresses are OWNED by the Equipment page

@@ -327,7 +327,7 @@ def test_menu_action_wired(qapp, tmp_path, monkeypatch):
     from PySide6.QtCore import Signal
     from PySide6.QtWidgets import QDialog
     from mtkgui.main_window import MainWindow
-    import mtkgui.gui.sharepoint_upload_dialog as sud
+    import mtkgui.gui.sharepoint_center as sud
     MainWindow.__test__ = False
 
     class _StubDialog(QDialog):
@@ -348,7 +348,7 @@ def test_menu_action_wired(qapp, tmp_path, monkeypatch):
         assert "Supervisor only" not in action.toolTip()
 
         created = []
-        monkeypatch.setattr(sud, "SharePointUploadDialog", _StubDialog)
+        monkeypatch.setattr(sud, "SharePointCenterDialog", _StubDialog)
         win._open_sharepoint_upload()
         assert created
     finally:

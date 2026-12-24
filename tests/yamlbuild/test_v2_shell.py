@@ -96,8 +96,9 @@ def test_next_creates_project_tree(tmp_path, monkeypatch):
     model = _model()
     base = sv.ensure_project_tree(model)
     assert base.parent == tmp_path / "projects"
-    for name in ("assets", "runs", "exports"):
+    for name in ("assets", "exports"):
         assert (base / name).is_dir()
+    assert not (base / "runs").exists()
     assert (base / "project.json").is_file()
     # idempotent: a second call must not fail nor drop an existing file
     marker = base / "assets" / "keep.txt"

@@ -276,6 +276,10 @@ class DesignInputPanel(QWidget):
         self._bom_lib_path = ""
         self._ict_excel_path: str = ""  # Route B workbook (LOAD ONLY)
         self._mtk_sheet_path: str = ""  # Route C workbook (parse on import)
+        # Node 01 Generate Project Folder choices (persisted in the YAML)
+        self._assets_folder: str = ""
+        self._copy_builtin_assets: bool = True
+        self._dut_report_folder: str = ""
 
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
                            QSizePolicy.Policy.Expanding)
@@ -393,7 +397,7 @@ class DesignInputPanel(QWidget):
         self.btn_project_folder.setObjectName("btn_project_folder")
         self.btn_project_folder.setEnabled(False)
         self.btn_project_folder.clicked.connect(
-            lambda: self.generate_project_folder(True))
+            self.open_project_folder_dialog)
         grid.addWidget(self.btn_project_folder, 3, 3,
                        Qt.AlignmentFlag.AlignRight)
 
@@ -1400,6 +1404,13 @@ class DesignInputPanel(QWidget):
             "spf_file": _stored_path(self.spf_path),
             "net_file": _stored_path(self.net_path),
             "bom_file": _stored_path(self.bom_path),
+            "assets_folder": self._resolved_assets_folder(
+                self.edit_product_id.text().strip(),
+                self.edit_part_number.text().strip(),
+                self._revision_value(self.combo_sw_revision)),
+            "copy_builtin_assets": _bool_text(self._copy_builtin_assets),
+            "dut_report_folder": self._resolved_dut_report_folder(
+                self.edit_product_id.text().strip()),
         }
 
     def set_values(self, params: dict) -> None:
@@ -1457,6 +1468,14 @@ class DesignInputPanel(QWidget):
         sw = str(params.get("dut_board_software") or "linux")
         if sw in ("linux", "bare_metal", "slave_daughter"):
             self.combo_board_software.setCurrentText(sw)
+        self._assets_folder = str(params.get("assets_folder") or "").strip()
+        if "copy_builtin_assets" in params:
+            self._copy_builtin_assets = _true_text(
+                params.get("copy_builtin_assets"))
+        else:
+            self._copy_builtin_assets = sw == "linux"
+        self._dut_report_folder = str(
+            params.get("dut_report_folder") or "").strip()
         if "fct_supported_tests" in params:
             # an explicit (possibly EMPTY) list is the project's choice -
             # "all off" is legal (M126) and must not become defaults
@@ -1523,6 +1542,75 @@ class DesignInputPanel(QWidget):
         return True, ""
 
     # ------------------------------------------------- project folder (M191)
+    def _resolved_assets_folder(self, product_id: str, part_number: str,
+                                sw_version: str) -> str:
+        if self._assets_folder:
+            return self._assets_folder
+        if not any((product_id, part_number, sw_version)):
+            return ""
+        from mtkgui import app_paths
+        from mtkgui.gui.yamlbuild.project_folder import project_folder_name
+        try:
+            name = project_folder_name(product_id, part_number, sw_version)
+            return str(app_paths.projects_dir() / name / "assets")
+        except Exception:             # noqa: BLE001 - a UI helper never raises
+            return ""
+
+    def _resolved_dut_report_folder(self, core_id: str) -> str:
+        if self._dut_report_folder:
+            return self._dut_report_folder
+        if not core_id:
+            return ""
+        from mtkgui import report_paths
+        try:
+            return str(report_paths.default_dut_report_folder(core_id))
+        except Exception:             # noqa: BLE001 - a UI helper never raises
+            return ""
+
+    def _apply_project_settings(self, payload: dict) -> None:
+        if str(payload.get("assets_folder") or "").strip():
+            self._assets_folder = str(payload["assets_folder"]).strip()
+        self._copy_builtin_assets = bool(
+            payload.get("copy_builtin_assets", self._copy_builtin_assets))
+        if str(payload.get("dut_report_folder") or "").strip():
+            self._dut_report_folder = str(
+                payload["dut_report_folder"]).strip()
+
+    def open_project_folder_dialog(self) -> dict:
+        """Open the Node 01 Generate Project Folder modal before creating."""
+        from PySide6.QtWidgets import QDialog
+        from mtkgui.gui.yamlbuild.project_folder_dialog import (
+            ProjectFolderDialog)
+
+        try:
+            values = self.values()
+        except Exception:             # noqa: BLE001 - a UI helper never raises
+            values = {}
+        if not all(str(values.get(k) or "").strip() for k in
+                   ("product_id", "part_number", "sw_version",
+                    "hw_version", "batch")):
+            return {"status": "invalid", "message":
+                    "Complete the five identity fields first"}
+
+        dialog = ProjectFolderDialog(self, values=values)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return {"status": "cancelled"}
+        payload = dict(dialog.result_payload or {})
+        status = payload.get("status")
+        path = str(payload.get("path") or "")
+        message = str(payload.get("message") or "")
+        if status in ("created", "exists"):
+            self._apply_project_settings(payload)
+            self._set_project_folder_status(path)
+            self.task_log.emit("INFO", message)
+            self._refresh_project_folder_button()
+            self._refresh_assets_button(self.values())
+            try:
+                self.content_changed.emit()
+            except Exception:         # noqa: BLE001 - never break on a signal
+                pass
+        return payload
+
     def _refresh_project_folder_button(self, *_args) -> None:
         """Enable the generator only when the five identity fields are set."""
         try:
@@ -1556,8 +1644,14 @@ class DesignInputPanel(QWidget):
         from mtkgui.gui.yamlbuild import project_folder
 
         try:
+            vals = self.values()
             result = project_folder.ensure_project_folder(
-                app_paths.projects_dir(), self.values())
+                app_paths.projects_dir(), vals,
+                assets_folder=str(vals.get("assets_folder") or "") or None,
+                copy_builtin_assets=bool(vals.get("copy_builtin_assets",
+                                                    True)),
+                dut_report_folder=str(
+                    vals.get("dut_report_folder") or "") or None)
         except Exception as exc:      # noqa: BLE001 - never raise out of a slot
             result = {"status": project_folder.STATUS_FAILED, "path": None,
                       "name": "", "message": str(exc) or exc.__class__.__name__}
@@ -1567,6 +1661,7 @@ class DesignInputPanel(QWidget):
         message = str(result.get("message") or "")
         if status in (project_folder.STATUS_CREATED,
                       project_folder.STATUS_EXISTS):
+            self._apply_project_settings(result)
             self._set_project_folder_status(str(path))
             self.task_log.emit("INFO", message)
         else:

@@ -14,6 +14,7 @@ from PySide6.QtCore import QThread, Signal
 
 from mtkgui import app_paths, report_paths, sharepoint_store
 from mtkgui.engine.sharepoint_site import SharePointSession
+from mtkgui.engine.station_upload import station_folder_name
 from mtkgui.engine.uploader import (
     MANIFEST_PATTERNS,
     HttpSharePoint,
@@ -67,8 +68,8 @@ def build_uploader(section: dict, *, state_dir=None, transport=None):
     uploader = SharePointUploader(target, state_dir=target,
                                   transport=transport)
     cfg = UploadConfig.from_config({"sharepoint": section})
-    cfg.dest_segments = [report_paths.project_key(),
-                         sharepoint_store.identity_folder()]
+    cfg.dest_segments = [station_folder_name(section),
+                         report_paths.project_key()]
     if not cfg.whitelist:
         cfg.whitelist = list(MANIFEST_PATTERNS)
     uploader.apply_config(cfg)
