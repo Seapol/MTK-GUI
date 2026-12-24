@@ -44,9 +44,9 @@ QFrame#spProjectCard { background-color: #f8fbfe; border: 1px solid #c3d4e2; bor
 QFrame#spProjectCard[selected="true"] { background-color: #edf5fc; border: 1px solid #6fa9d2; }
 QPushButton#primaryBtn { background-color: #1f6fa8; color: #ffffff; border: none; border-radius: 5px; padding: 8px 18px; font-weight: 700; }
 QPushButton#primaryBtn:disabled { background-color: #dfe7ee; color: #8b99a8; }
-QPushButton#ghostBtn { background-color: #ffffff; color: #173049; border: 1px solid #c3d4e2; border-radius: 5px; padding: 7px 16px; }
+QPushButton#ghostBtn { background-color: #ffffff; color: #173049; border: 1px solid #c3d4e2; border-radius: 5px; padding: 7px 18px; }
 QPushButton#ghostBtn:disabled { background-color: #eef3f7; color: #8b99a8; }
-QPushButton#dangerBtn { background-color: #ffffff; color: #b54a44; border: 1px solid #d7a29e; border-radius: 5px; padding: 7px 16px; font-weight: 600; }
+QPushButton#dangerBtn { background-color: #ffffff; color: #b54a44; border: 1px solid #d7a29e; border-radius: 5px; padding: 7px 18px; font-weight: 600; }
 QPushButton#stepActive { background-color: #1f6fa8; color: #ffffff; border: 1px solid #1f6fa8; border-radius: 6px; padding: 9px 10px; font-weight: 700; font-size: 13px; }
 QPushButton#stepDone { background-color: #ffffff; color: #1a5d8f; border: 1px solid #c3d4e2; border-radius: 6px; padding: 9px 10px; font-weight: 600; font-size: 13px; }
 QPushButton#stepIdle { background-color: #f2f6fa; color: #4f6a83; border: 1px solid #c3d4e2; border-radius: 6px; padding: 9px 10px; font-weight: 500; font-size: 13px; }
@@ -111,28 +111,39 @@ def pill(text: str, bg: str, fg: str, border: str | None = None,
     return widget
 
 
+def _fit_button(button: QPushButton, text: str,
+                width: int | None) -> QPushButton:
+    """Lock a button to a width that always fits its label.
+
+    The requested width is a design minimum; the actual fixed width is
+    expanded by the current font metrics (+ horizontal button padding) so
+    a label such as "Remove" or "Save to station config" can never be
+    clipped under a different Windows font / DPI setting.
+    """
+    if not width:
+        return button
+    text_width = QFontMetrics(button.font()).horizontalAdvance(
+        text.replace("&&", "&"))
+    button.setFixedWidth(max(int(width), text_width + 42))
+    return button
+
+
 def primary_btn(text: str, width: int | None = None) -> QPushButton:
     button = QPushButton(text)
     button.setObjectName("primaryBtn")
-    if width:
-        button.setFixedWidth(width)
-    return button
+    return _fit_button(button, text, width)
 
 
 def ghost_btn(text: str, width: int | None = None) -> QPushButton:
     button = QPushButton(text)
     button.setObjectName("ghostBtn")
-    if width:
-        button.setFixedWidth(width)
-    return button
+    return _fit_button(button, text, width)
 
 
 def danger_btn(text: str, width: int | None = None) -> QPushButton:
     button = QPushButton(text)
     button.setObjectName("dangerBtn")
-    if width:
-        button.setFixedWidth(width)
-    return button
+    return _fit_button(button, text, width)
 
 
 def hline() -> QFrame:
@@ -573,6 +584,7 @@ class ProjectCard(QFrame):
         top.addStretch(1)
         self.btn_config = QPushButton("Config…")
         self.btn_config.setObjectName("cardConfigBtn")
+        self.btn_config.setFixedWidth(72)
         self.btn_config.clicked.connect(lambda: self.configure.emit(self))
         top.addWidget(self.btn_config)
         layout.addLayout(top)

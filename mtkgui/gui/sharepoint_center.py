@@ -973,7 +973,7 @@ class SharePointCenterDialog(QDialog):
         footer.addWidget(self.connection_saved_label)
         self.btn_next = primary_btn("Next", 92)
         self.btn_next.clicked.connect(self.show_folder_push_page)
-        self.btn_close_connection = ghost_btn("Close", 84)
+        self.btn_close_connection = ghost_btn("Close", 88)
         self.btn_close_connection.clicked.connect(self.accept)
         footer.addWidget(self.btn_next)
         footer.addWidget(self.btn_close_connection)
@@ -1089,11 +1089,11 @@ class SharePointCenterDialog(QDialog):
                 "Paste the cookie value directly, or click Edit… to open "
                 "the full multi-line hash editor.")
             edit.textChanged.connect(self._validate_hashes)
-        self.btn_edit_fed = ghost_btn("Edit…", 72)
+        self.btn_edit_fed = ghost_btn("Edit…", 82)
         self.btn_edit_fed.clicked.connect(
             lambda: self._edit_hash("FedAuth", "LONG VALUE",
                                     FEDAUTH_LENGTH, self.fed_edit))
-        self.btn_edit_rtfa = ghost_btn("Edit…", 72)
+        self.btn_edit_rtfa = ghost_btn("Edit…", 82)
         self.btn_edit_rtfa.clicked.connect(
             lambda: self._edit_hash("rtFa", "SHORT VALUE",
                                     RTFA_LENGTH, self.rtfa_edit))
@@ -1115,7 +1115,7 @@ class SharePointCenterDialog(QDialog):
         buttons.addWidget(self.hash_ready_label, 1)
         self.btn_import = ghost_btn("Import", 104)
         self.btn_import.clicked.connect(self.import_hash_session)
-        self.btn_save_connection = primary_btn("Save to station config", 190)
+        self.btn_save_connection = primary_btn("Save to station config", 210)
         self.btn_save_connection.clicked.connect(
             lambda: self.save_to_station_config(from_connection=True))
         buttons.addWidget(self.btn_import)
@@ -1229,12 +1229,12 @@ class SharePointCenterDialog(QDialog):
         footer.addStretch(1)
         self.folder_saved_label = label("", object_name="okText")
         footer.addWidget(self.folder_saved_label)
-        self.btn_back = ghost_btn("Back", 84)
+        self.btn_back = ghost_btn("Back", 88)
         self.btn_back.clicked.connect(self.show_connection_page)
-        self.btn_save_folder = primary_btn("Save to station config", 190)
+        self.btn_save_folder = primary_btn("Save to station config", 210)
         self.btn_save_folder.clicked.connect(
             lambda: self.save_to_station_config(from_connection=False))
-        self.btn_close_folder = ghost_btn("Close", 84)
+        self.btn_close_folder = ghost_btn("Close", 88)
         self.btn_close_folder.clicked.connect(self.accept)
         footer.addWidget(self.btn_back)
         footer.addWidget(self.btn_save_folder)
@@ -1257,9 +1257,9 @@ class SharePointCenterDialog(QDialog):
         self.btn_select_all.clicked.connect(lambda: self._select_all(True))
         self.btn_clear = ghost_btn("Clear")
         self.btn_clear.clicked.connect(lambda: self._select_all(False))
-        self.btn_add_projects = primary_btn("Add…", 78)
+        self.btn_add_projects = primary_btn("Add…", 88)
         self.btn_add_projects.clicked.connect(self._open_add_projects)
-        self.btn_remove_projects = danger_btn("Remove", 86)
+        self.btn_remove_projects = danger_btn("Remove", 100)
         self.btn_remove_projects.clicked.connect(self._remove_checked_projects)
         for button in (self.btn_select_all, self.btn_clear,
                        self.btn_add_projects, self.btn_remove_projects):
@@ -1412,16 +1412,20 @@ class SharePointCenterDialog(QDialog):
         layout.addLayout(scheme_row)
         # style scheme radios as cards/radio marks
         for key, button in self.scheme_buttons.items():
+            button.setSizePolicy(QSizePolicy.Policy.Fixed,
+                                 QSizePolicy.Policy.Fixed)
             button.setStyleSheet("""
                 QPushButton { text-align: left; border: none;
                     background: transparent; color: #173049;
-                    font-size: 12px; font-weight: 700; padding: 2px; }
+                    font-size: 12px; font-weight: 700; padding: 2px 5px; }
                 QPushButton:checked { color: #1a5d8f; }
             """)
             button.clicked.connect(
                 lambda checked=False, kind=key: self._set_push_scheme(kind))
 
-        zip_head = QHBoxLayout()
+        self.zip_head_host = QWidget()
+        zip_head = QHBoxLayout(self.zip_head_host)
+        zip_head.setContentsMargins(0, 0, 0, 0)
         zip_head.setSpacing(8)
         zip_head.addWidget(pill("DELTA ZIP PACKAGES", "#e3f3e8",
                                 "#1e7a46", "#c4e2cf", 8))
@@ -1432,7 +1436,7 @@ class SharePointCenterDialog(QDialog):
         zip_head.addWidget(label(
             "only new / changed files since last successful push",
             size=9, color="#6b7e91"))
-        layout.addLayout(zip_head)
+        layout.addWidget(self.zip_head_host)
         self.zip_cards_host = QWidget()
         self.zip_cards_host.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
@@ -1456,10 +1460,10 @@ class SharePointCenterDialog(QDialog):
                                      wrap=True)
         action_left.addWidget(self.action_progress)
         action_row.addLayout(action_left, 1)
-        self.btn_sync_now = ghost_btn("Sync Now", 138)
+        self.btn_sync_now = ghost_btn("Sync Now", 148)
         self.btn_sync_now.clicked.connect(
             lambda: self._start_action("sync"))
-        self.btn_pack_now = primary_btn("Pack && Upload Now", 180)
+        self.btn_pack_now = primary_btn("Pack && Upload Now", 196)
         self.btn_pack_now.clicked.connect(
             lambda: self._start_action("pack"))
         action_row.addWidget(self.btn_sync_now)
@@ -2199,6 +2203,10 @@ class SharePointCenterDialog(QDialog):
         for column in range(6):
             self.project_grid.setColumnStretch(column, 1)
         rows = max(1, (len(self._projects) + 5) // 6)
+        # Explicit content minimum height so QScrollArea scrolls instead of
+        # compressing/overlapping rows once more than three rows are present.
+        self.project_grid_host.setMinimumHeight(
+            12 + rows * 94 + max(0, rows - 1) * 7)
         self.project_scroll.setFixedHeight(min(312, 12 + rows * 101))
 
     def _update_enabled_pill(self) -> None:
@@ -2326,18 +2334,22 @@ class SharePointCenterDialog(QDialog):
                           running: bool = False) -> None:
         if not hasattr(self, "zip_cards_grid"):
             return
+        if self._action_running and projects is None and result is None:
+            return
         self._clear_layout(self.zip_cards_grid)
         source = projects if projects is not None else self._current_projects()
         enabled = [p for p in source if p.get("enabled")]
         if result is not None:
             rows = list(result.get("projects") or [])
-        else:
+        elif running:
             rows = enabled
-        if not rows:
-            note = label(
-                "No enabled projects — check at least one project card "
-                "to see its Delta ZIP package.", object_name="hintText")
-            self.zip_cards_grid.addWidget(note, 0, 0, 1, 3)
+        else:
+            rows = []
+        show_cards = bool(rows)
+        if hasattr(self, "zip_head_host"):
+            self.zip_head_host.setVisible(show_cards)
+        self.zip_cards_host.setVisible(show_cards)
+        if not show_cards:
             self.zip_cards_host.updateGeometry()
             return
         for index, project in enumerate(rows):

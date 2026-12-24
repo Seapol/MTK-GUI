@@ -315,6 +315,10 @@ def test_pack_button_keeps_name_and_isolates_zips(qapp, tmp_path):
     try:
         dlg.show_folder_push_page()
         assert dlg.btn_pack_now.text().replace("&&", "&") == "Pack & Upload Now"
+        # Idle queued placeholder cards are hidden so they take no room.
+        assert dlg.zip_head_host.isHidden()
+        assert dlg.zip_cards_host.isHidden()
+        assert dlg.zip_cards_grid.count() == 0
         dlg._start_action("pack")
         assert dlg.btn_pack_now.text().replace("&&", "&") == "Pack & Upload Now"
         deadline = time.time() + 10
@@ -325,6 +329,8 @@ def test_pack_button_keeps_name_and_isolates_zips(qapp, tmp_path):
         assert len(fake.uploaded) == 2
         assert all(key.startswith("Station-A/") for key in fake.uploaded)
         assert dlg.zip_cards_grid.count() == 2
+        assert not dlg.zip_head_host.isHidden()
+        assert not dlg.zip_cards_host.isHidden()
         assert "2 delta ZIPs packed, 2 uploaded" in dlg.action_headline.text()
         assert "Pack:" in dlg.action_detail.text()
         assert "Upload:" in dlg.action_detail.text()
@@ -336,6 +342,38 @@ def test_pack_button_keeps_name_and_isolates_zips(qapp, tmp_path):
         assert dlg.kpi_labels["projects"][0].text() == "2"
         assert dlg.kpi_labels["rate"][0].text() == "100.0%"
     finally:
+        dlg.deleteLater()
+
+
+def test_many_projects_do_not_grow_or_scroll_dialog_horizontally(
+        qapp, tmp_path):
+    root = tmp_path / "work" / "DUT_Reports"
+    projects = [_project(root, str(96300 + i), "FRDM-IMX93")
+                for i in range(3)]
+    dlg, _cfg, _fake = _dialog(tmp_path, projects=projects)
+    try:
+        dlg._auto_push_ready = False
+        dlg.show()
+        dlg.resize(1360, 900)
+        qapp.processEvents()
+        dlg.show_folder_push_page()
+        qapp.processEvents()
+        assert dlg.zip_head_host.isHidden()
+        assert dlg.zip_cards_host.isHidden()
+        before = dlg.size()
+        dlg._projects = [
+            _project(root, str(96300 + i), "FRDM-IMX93")
+            for i in range(30)]
+        dlg._refresh_folder_push()
+        qapp.processEvents()
+        assert dlg.size() == before
+        page = dlg.page_folder_push
+        assert page.horizontalScrollBar().maximum() == 0
+        assert dlg.project_scroll.verticalScrollBar().maximum() > 0
+        assert dlg.btn_remove_projects.width() >= 100
+        assert dlg.btn_add_projects.width() >= 88
+    finally:
+        dlg.close()
         dlg.deleteLater()
 
 
