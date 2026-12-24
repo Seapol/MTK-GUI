@@ -87,6 +87,7 @@ from mtkgui.gui.sharepoint_widgets import (
     AddProjectsDialog,
     DeltaZipCard,
     ElidedLabel,
+    HashEditDialog,
     ProjectCard,
     ProjectConfigDialog,
     RemoveProjectsDialog,
@@ -1071,20 +1072,31 @@ class SharePointCenterDialog(QDialog):
             layout, "2", "Hash Import",
             "FedAuth = LONG value (1,603 chars) · rtFa = SHORT value (632 chars)")
         layout.addWidget(label(
-            "Paste both browser session cookie values. Validation runs "
-            "while you type: blue + green check when valid, red + grey "
-            "when incomplete. Import and Save unlock only when the "
-            "address and both hash fields are valid.",
+            "Paste both browser session cookie values (or click Edit… for a "
+            "full-value editor). Validation runs while you type: blue + "
+            "green check when valid, red + grey when incomplete. Import and "
+            "Save unlock only when the address and both hash fields are valid.",
             size=11, color="#4f6a83", wrap=True))
         self.fed_edit = QLineEdit()
         self.rtfa_edit = QLineEdit()
         self.fed_edit.setPlaceholderText(
-            "Paste the FedAuth cookie value (or a full FedAuth=… line)")
+            "Paste here or click Edit… for the full FedAuth value")
         self.rtfa_edit.setPlaceholderText(
-            "Paste the rtFa cookie value (or a full rtFa=… line)")
+            "Paste here or click Edit… for the full rtFa value")
         for edit in (self.fed_edit, self.rtfa_edit):
             edit.setMinimumHeight(28)
+            edit.setToolTip(
+                "Paste the cookie value directly, or click Edit… to open "
+                "the full multi-line hash editor.")
             edit.textChanged.connect(self._validate_hashes)
+        self.btn_edit_fed = ghost_btn("Edit…", 72)
+        self.btn_edit_fed.clicked.connect(
+            lambda: self._edit_hash("FedAuth", "LONG VALUE",
+                                    FEDAUTH_LENGTH, self.fed_edit))
+        self.btn_edit_rtfa = ghost_btn("Edit…", 72)
+        self.btn_edit_rtfa.clicked.connect(
+            lambda: self._edit_hash("rtFa", "SHORT VALUE",
+                                    RTFA_LENGTH, self.rtfa_edit))
         self.fed_icon = QLabel("")
         self.rtfa_icon = QLabel("")
         self.fed_status = label("", size=10)
@@ -1093,10 +1105,10 @@ class SharePointCenterDialog(QDialog):
         self.rtfa_count = label("", size=10, color="#6b7e91")
         self._hash_row(layout, "FedAuth", "LONG VALUE",
                        FEDAUTH_LENGTH, self.fed_edit, self.fed_icon,
-                       self.fed_status, self.fed_count)
+                       self.fed_status, self.fed_count, self.btn_edit_fed)
         self._hash_row(layout, "rtFa", "SHORT VALUE",
                        RTFA_LENGTH, self.rtfa_edit, self.rtfa_icon,
-                       self.rtfa_status, self.rtfa_count)
+                       self.rtfa_status, self.rtfa_count, self.btn_edit_rtfa)
         buttons = QHBoxLayout()
         self.hash_ready_label = label("", size=11, color="#6b7e91",
                                       wrap=True)
@@ -1113,7 +1125,7 @@ class SharePointCenterDialog(QDialog):
 
     def _hash_row(self, layout, title: str, tag_text: str, expected: int,
                   edit: QLineEdit, icon: QLabel, status: QLabel,
-                  count: QLabel) -> None:
+                  count: QLabel, edit_btn: QPushButton | None = None) -> None:
         head = QHBoxLayout()
         head.addWidget(label(title, size=12, bold=True))
         head.addWidget(pill(tag_text, "#e8f1fa", "#1a5d8f",
@@ -1129,6 +1141,8 @@ class SharePointCenterDialog(QDialog):
         icon.setFixedSize(22, 22)
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         row.addWidget(icon)
+        if edit_btn is not None:
+            row.addWidget(edit_btn)
         layout.addLayout(row)
         foot = QHBoxLayout()
         foot.addWidget(status)
@@ -1732,6 +1746,16 @@ class SharePointCenterDialog(QDialog):
             "Each report goes to " + folder + "/<Core ID>/")
         self.remote_preview.setToolTip(
             "Uploads go to: " + site_text + "/" + folder + "/<Core ID>/")
+
+    def _edit_hash(self, name: str, tag_text: str, expected: int,
+                   edit: QLineEdit) -> None:
+        dlg = HashEditDialog(
+            self, name=name, tag_text=tag_text, expected=expected,
+            value=edit.text(),
+            validator=lambda raw: self._hash_problem(raw, expected, name),
+            clean_fn=clean_cookie_value)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            edit.setText(dlg.value())
 
     def _hash_problem(self, text: str, expected: int, name: str) -> str:
         raw = str(text or "").strip()

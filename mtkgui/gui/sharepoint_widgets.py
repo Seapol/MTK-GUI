@@ -17,12 +17,15 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
+
+from mtkgui.gui.dialog_sizing import fit_dialog
 
 from mtkgui.engine.station_upload import (
     hhmm_valid,
@@ -54,6 +57,10 @@ QLineEdit { background-color: #ffffff; color: #173049; border: 1px solid #c3d4e2
 QLineEdit:focus { border: 1px solid #1f6fa8; }
 QLineEdit[invalid="true"] { border: 1px solid #b54a44; background-color: #fff7f6; }
 QLineEdit[valid="true"] { border: 1px solid #2a7fb8; }
+QPlainTextEdit { background-color: #ffffff; color: #173049; border: 1px solid #c3d4e2; border-radius: 5px; padding: 8px; }
+QPlainTextEdit:focus { border: 1px solid #1f6fa8; }
+QPlainTextEdit[invalid="true"] { border: 1px solid #b54a44; background-color: #fff7f6; }
+QPlainTextEdit[valid="true"] { border: 1px solid #2a7fb8; }
 QSpinBox { background-color: #ffffff; color: #173049; border: 1px solid #c3d4e2; border-radius: 5px; padding: 4px 6px; min-height: 22px; }
 QCheckBox { color: #173049; }
 QTabWidget::pane { border: 1px solid #c3d4e2; background-color: #ffffff; border-radius: 6px; }
@@ -368,6 +375,129 @@ class SpeedHistogram(QWidget):
                 | Qt.AlignmentFlag.AlignTop,
                 str(bucket.get("label") or ""))
         painter.end()
+
+
+class HashEditDialog(QDialog):
+    """Full-value editor for a long SharePoint session cookie hash.
+
+    The compact row on Page 1 only shows a symbolic slice of the value;
+    this dialog gives the operator a multi-line editor with live length /
+    format validation.  Apply is enabled only when the value is valid.
+    """
+
+    def __init__(self, parent=None, *, name: str, tag_text: str,
+                 expected: int, value: str = "", validator=None,
+                 clean_fn=None):
+        super().__init__(parent)
+        self.setObjectName("spCenter")
+        self.setWindowTitle(f"Edit {name}")
+        self.setModal(True)
+        self._name = str(name)
+        self._expected = int(expected)
+        self._validator = validator or (lambda _raw: "")
+        self._clean_fn = clean_fn or (lambda raw: str(raw or "").strip())
+        if parent is not None and parent.styleSheet():
+            self.setStyleSheet(parent.styleSheet())
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 16, 20, 14)
+        layout.setSpacing(10)
+
+        head = QHBoxLayout()
+        head.setSpacing(9)
+        head.addWidget(label(f"Edit {name}", size=16, bold=True))
+        head.addWidget(pill(tag_text, "#e8f1fa", "#1a5d8f",
+                            "#c3d4e2", 8))
+        head.addStretch(1)
+        head.addWidget(label(
+            f"Expected length: {expected:,} characters",
+            size=10, color="#6b7e91"))
+        layout.addLayout(head)
+        layout.addWidget(label(
+            f"Paste the complete {name} cookie value. Line breaks and "
+            f"spaces are ignored; a full {name}=… line is accepted.",
+            size=11, color="#4f6a83", wrap=True))
+
+        self.editor = QPlainTextEdit()
+        self.editor.setPlaceholderText(
+            f"Paste the full {name} value here…")
+        self.editor.setLineWrapMode(
+            QPlainTextEdit.LineWrapMode.WidgetWidth)
+        self.editor.setMinimumHeight(170)
+        self.editor.setStyleSheet(
+            'QPlainTextEdit { font-family: "Menlo", "Consolas", '
+            '"Courier New", monospace; font-size: 11px; }')
+        self.editor.setPlainText(str(value or ""))
+        self.editor.textChanged.connect(self._on_changed)
+        layout.addWidget(self.editor, 1)
+
+        foot = QHBoxLayout()
+        self.status_label = label("", size=11, color="#6b7e91")
+        foot.addWidget(self.status_label, 1)
+        self.count_label = label("", size=10, color="#6b7e91")
+        foot.addWidget(self.count_label)
+        layout.addLayout(foot)
+
+        buttons = QHBoxLayout()
+        self.btn_clear = ghost_btn("Clear", 84)
+        self.btn_clear.clicked.connect(self._clear_editor)
+        buttons.addWidget(self.btn_clear)
+        buttons.addStretch(1)
+        self.btn_cancel = ghost_btn("Cancel", 92)
+        self.btn_cancel.clicked.connect(self.reject)
+        self.btn_apply = primary_btn("Apply", 104)
+        self.btn_apply.setDefault(True)
+        self.btn_apply.clicked.connect(self.accept)
+        buttons.addWidget(self.btn_cancel)
+        buttons.addWidget(self.btn_apply)
+        layout.addLayout(buttons)
+
+        fit_dialog(self, 760, 380)
+        self.editor.setFocus()
+        self._on_changed()
+
+    def cleaned_value(self) -> str:
+        return self._clean_fn(self.editor.toPlainText())
+
+    value = cleaned_value
+
+    def _clear_editor(self) -> None:
+        self.editor.clear()
+        self.editor.setFocus()
+
+    def _on_changed(self) -> None:
+        raw = self.editor.toPlainText()
+        value = self._clean_fn(raw) if raw.strip() else ""
+        self.count_label.setText(
+            f"Length {len(value):,} / {self._expected:,}")
+        problem = self._validator(raw)
+        if not raw.strip():
+            self.status_label.setText(
+                f"Paste the complete {self._name} value.")
+            self.status_label.setStyleSheet(
+                "QLabel { color: #6b7e91; font-size: 11px; }")
+            self.editor.setProperty("invalid", False)
+            self.editor.setProperty("valid", False)
+            enabled = False
+        elif problem:
+            self.status_label.setText("⚠ " + problem)
+            self.status_label.setStyleSheet(
+                "QLabel { color: #b54a44; font-size: 11px; "
+                "font-weight: 600; }")
+            self.editor.setProperty("invalid", True)
+            self.editor.setProperty("valid", False)
+            enabled = False
+        else:
+            self.status_label.setText(
+                "✓ Format OK · Length matched — ready to apply.")
+            self.status_label.setStyleSheet(
+                "QLabel { color: #1e7a46; font-size: 11px; "
+                "font-weight: 600; }")
+            self.editor.setProperty("invalid", False)
+            self.editor.setProperty("valid", True)
+            enabled = True
+        self.editor.style().unpolish(self.editor)
+        self.editor.style().polish(self.editor)
+        self.btn_apply.setEnabled(enabled)
 
 
 class TimeDropdown(QComboBox):

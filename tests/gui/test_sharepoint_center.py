@@ -17,8 +17,10 @@ from PySide6.QtWidgets import (  # noqa: E402
 from mtkgui.engine import session_check, upload_history  # noqa: E402
 from mtkgui.engine.uploader import FakeSharePoint  # noqa: E402
 from mtkgui.gui.sharepoint_center import SharePointCenterDialog  # noqa: E402
+from mtkgui.gui.sharepoint_upload_dialog import clean_cookie_value  # noqa: E402
 from mtkgui.gui.sharepoint_widgets import (  # noqa: E402
     AddProjectsDialog,
+    HashEditDialog,
     RemoveProjectsDialog,
 )
 
@@ -153,6 +155,53 @@ def test_hash_length_validation_remote_folder_and_station_save(qapp, tmp_path):
             assert dlg2.rtfa_edit.text() == "B" * 632
         finally:
             dlg2.deleteLater()
+    finally:
+        dlg.deleteLater()
+
+
+def test_hash_edit_dialog_validates_and_edit_button_updates_row(
+        qapp, tmp_path, monkeypatch):
+    dlg, _cfg, _fake = _dialog(tmp_path)
+    try:
+        dlg.show_connection_page()
+        assert dlg.btn_edit_fed.text() == "Edit…"
+        assert dlg.btn_edit_rtfa.text() == "Edit…"
+        h = HashEditDialog(
+            dlg, name="FedAuth", tag_text="LONG VALUE", expected=1603,
+            value="",
+            validator=lambda raw: dlg._hash_problem(raw, 1603, "FedAuth"),
+            clean_fn=clean_cookie_value)
+        try:
+            assert not h.btn_apply.isEnabled()
+            h.editor.setPlainText("A" * 100)
+            assert not h.btn_apply.isEnabled()
+            assert "100" in h.status_label.text()
+            h.editor.setPlainText("FedAuth=" + "A" * 1603 + ";")
+            assert h.btn_apply.isEnabled()
+            assert h.value() == "A" * 1603
+            h.btn_clear.click()
+            assert h.editor.toPlainText() == ""
+            assert not h.btn_apply.isEnabled()
+        finally:
+            h.deleteLater()
+
+        import mtkgui.gui.sharepoint_center as sc
+
+        class _FakeHashDialog:
+            def __init__(self, *args, **kwargs):
+                self.kwargs = kwargs
+
+            def exec(self):
+                return QDialog.DialogCode.Accepted
+
+            def value(self):
+                return "A" * 1603
+
+        monkeypatch.setattr(sc, "HashEditDialog", _FakeHashDialog)
+        dlg.btn_edit_fed.click()
+        assert dlg.fed_edit.text() == "A" * 1603
+        assert dlg.fed_icon.text() == "✓"
+        assert dlg.btn_save_connection.isEnabled() is False  # rtFa still empty
     finally:
         dlg.deleteLater()
 
