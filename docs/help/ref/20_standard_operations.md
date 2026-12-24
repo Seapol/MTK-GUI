@@ -191,7 +191,7 @@ is not in `Run variables`.
 
 **See also**
 
-[9. Yaml Build Page](../09_yaml_build.md), [22. FCT Operation](22_fct_operation.md).
+[9. Yaml Build Page](../09_yaml_build.md), [22. FCT Step Types](22_fct_step_types.md).
 
 ### OP-07 — Save the plan on node 07
 

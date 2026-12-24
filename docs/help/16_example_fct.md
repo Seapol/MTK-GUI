@@ -4,10 +4,10 @@
 > FRDM-IMX93 plan. Read [Yaml Build](09_yaml_build.md) and
 > [steps/06](steps/06_build_fct_sequence.md) first; every number below is counted
 > from the shipped YAML.
-> **Read next:** [FCT Console](ref/23_fct_console.md) for the console step family
-> used by 35 of the rows.
+> **Read next:** [22. FCT Step Types](ref/22_fct_step_types.md) for the
+> console, transfer and RF step families used in the sequence.
 
-This chapter walks you end-to-end through the shipped **FCT** example product:
+This chapter is the step-by-step tutorial for the shipped **FCT** example:
 **FRDM-IMX93** (NXP i.MX93 evaluation board, Core ID `96411`). FCT is a
 *message test* — the GUI drives the DUT through its serial console, Wi-Fi /
 Bluetooth interfaces and operator dialogs, and every step passes when the
@@ -20,12 +20,13 @@ the FAT firmware already flashed, so the plan carries **no firmware-flash rows**
 (`firmware.items` is empty and node 03 locks with no items). Every FCT row is a
 serial / transfer / RF exchange whose verdict comes from the DUT's own reply.
 
-**Goal of this tutorial**
+**What you will do**
 
-- Load the shipped FRDM-IMX93 FCT plan (release 1.0.0).
-- Walk through the 7 nodes of the **Yaml Build** wizard.
-- Understand the 43-row FCT sequence and the DUT-side assets it calls.
-- Run it on the bench and read the result the way the current UI reports it.
+1. Load the shipped FRDM-IMX93 FCT plan (release 1.0.0).
+2. Review the project scope on node 01 and the station resources on node 04.
+3. Inspect the 43-row FCT sequence on node 06 and the DUT-side assets it calls.
+4. Check node 07 and release the plan for a run.
+5. Prepare the Console port, run on the bench, and read the result.
 
 ## Prerequisites
 
@@ -61,10 +62,20 @@ run.
 | Stop policy as shipped | *Stop if failure* **on**, *Stop if any R-GND short* **on** (the plan carries no override) |
 | Release state | `kind: release`, `locked: true`, four nodes locked |
 
-## Step 2 — Open the 7-node Yaml Build wizard
+## Step 2 — Review the project scope (node 01)
 
-Go to **Yaml Build**. The flow shows seven nodes; for this plan four are
-required and two are skipped:
+Go to **Yaml Build** and open **01 - Design Input**. For this plan the product
+identity is already filled for FRDM-IMX93 / Core ID `96411`, **Design Files for
+ICT** is off and **Pre-Configure for FCT** is enabled with Linux board software
+and the `/root/fct_assets` DUT asset root.
+
+![Node 01 of the FCT-only example: identity filled, ICT disabled, FCT enabled](images/16_04_fct_design_input.png)
+
+Confirm the identity and the FCT-only scope, then close the node dialog with
+`Lock & Next →` if you changed nothing.
+
+The seven-node flow has four required nodes and two skipped nodes for this
+project:
 
 | Node | State | Why |
 |---|---|---|
@@ -79,7 +90,18 @@ required and two are skipped:
 Clicking a **SKIPPED** node opens it read-only (the import can still be
 audited); it is out of scope for an FCT-only plan.
 
-## Step 3 — Review the FCT sequence (node 06)
+## Step 3 — Check the station resources (node 04)
+
+Open **04 - Station Resources**. The left column groups the station into
+`COMMON`, `ICT` and `FCT`; for this FCT-only plan the FCT group is the one the
+sequence needs (`Console` and `networking`). Use **Check availability** to
+confirm the host PC serial port and the RF peripherals are present, and use
+**Open Equipment page** if you need to edit the station configuration.
+
+Node 04 only assigns test resources. Per-row `Not tested` flags and the final
+sequence order belong to node 06.
+
+## Step 4 — Review the FCT sequence (node 06)
 
 ![Node 06 with the shipped 43-row FCT sequence](images/16_01_fct_sequence.png)
 
@@ -152,7 +174,7 @@ editor on the right carries `Step name`, `Category`, `Type`, an optional
 `Resource`, `Stop run on FAIL / ERROR`, `Skip this step (Not test)`, extra args
 (JSON) and `Timeout`.
 
-## Step 4 — The DUT-side assets
+## Step 5 — The DUT-side assets
 
 The FCT chain calls a small set of files that must exist on the DUT rootfs. They
 are **project assets**: they live in the project folder's
@@ -235,7 +257,7 @@ The rows call the interpreter explicitly (`sh …` / `bash …`), which only nee
 never has to preserve file modes. Do **not** add `chmod +x` rows — they cost a
 serial round-trip and hide the real question (whether the file arrived intact).
 
-## Step 5 — Release and export for review
+## Step 6 — Release and export for review
 
 1. **File → Save Yaml As… (current file)** — save your working copy; this
    writes a draft, not a release.
@@ -249,38 +271,28 @@ serial round-trip and hide the real question (whether the file arrived intact).
    `Release revision` on node 07 and release again - there is no separate
    `Final` publish step.
 
-## Windows real-hardware runbook
-
-These points are the ones that actually stop a first run on a Windows bench.
-
-### 1. Pick the COM port in the SER tab — the YAML does not carry it
+## Step 7 — Prepare the serial Console port and bench
 
 The console port is **runtime-only**. `console[].params.port` in the YAML and
 `console:` in the station file are informational; `open_channel()` reads the port
 from the SER tab's live port list. Leave the tab unset and **Open** refuses with
 *Console Port Not Selected*; with a port set, the tab shows `COM4 @ 115200`.
 
-1. In **Test Work Flow ▸ Console**, select the SER tab of the plan (`ser1` for
-   this plan).
-2. Pick the DUT's COM port from the list (enumerated live — hot-plug and press
-   **Refresh** if the board was connected after the GUI started).
+1. In **Test Work Flow ▸ Console**, select the **SER1** tab (the plan uses
+   `ser1` for every serial row).
+2. Pick the DUT's COM port from the `Port:` dropdown (enumerated live —
+   hot-plug and press **Refresh** if the board was connected after the GUI
+   started).
 3. Press **Open**. The tab shows the port and the traffic counters move.
+4. For repeated board swaps, tick **Auto open/close Selected port** in the
+   Console header. The selected COM port is remembered across restarts; each
+   **Run** opens it automatically and each finished run closes it so the board
+   can be swapped. If the COM number changed, MTK stops the run with
+   **Selected COM Port Not Available** and asks you to pick the port again.
 
-### 2. The Boot-wait row needs a real boot, not a live login prompt
+![Console pane with SER1 selected and the Auto open/close Selected port checkbox](images/12_console.png)
 
-Row 2 (`Boot wait for prompt`) waits up to 60 s for `imx93frdm login:` and sends
-nothing. On an already-booted DUT it waits out its budget and fails.
-
-Do what the operator does on the bench:
-
-1. Log in as `root` on the SER tab (this board accepts a passwordless root
-   login).
-2. Type `reboot` and let the board go down.
-3. Press **Run** while the board is still booting. Row 1's GO gate asks for a
-   confirmation; answer **GO**. Row 2 then sees the real `imx93frdm login:` line
-   at the end of the boot log and passes.
-
-### 3. Host iperf3 server (row 37)
+### Host iperf3 server (row 37)
 
 The throughput test needs an iperf3 server on the Host PC. The plan leaves the
 server address empty, so the host IP comes from the station; start the server
@@ -295,13 +307,51 @@ iperf3.exe -s -D
 - The host runner kills the process after its timeout, so a long-running server
   must be detached (`-D`) — never foreground.
 
-### 4. Serial pull of the FAT log (row 41)
+### Boot-wait needs a real boot, not a live login prompt
+
+Row 2 (`Boot wait for prompt`) waits up to 60 s for `imx93frdm login:` and sends
+nothing. On an already-booted DUT it waits out its budget and fails.
+
+Do what the operator does on the bench:
+
+1. Log in as `root` on the SER1 tab (this board accepts a passwordless root
+   login).
+2. Type `reboot` and let the board go down.
+3. Press **Run** while the board is still booting. Row 1's GO gate asks for a
+   confirmation; answer **GO**. Row 2 then sees the real `imx93frdm login:` line
+   at the end of the boot log and passes.
+
+### Serial pull of the FAT log (row 41)
 
 `Transfer.serial_pull` pulls `/root/fat.log` into the run folder over the serial
 channel, then deletes the remote copy. Without the DUT serial console bound, the
 row is an ERROR — it never falls back to Wi-Fi.
 
-### 5. The gates in front of Run (and Continue Run)
+## Step 8 — Run and read the result
+
+1. Open **Test Work Flow** and confirm the FCT tab is enabled and the plan is
+   loaded (43 rows, `Pending`).
+2. Press **Run**. Confirm any operator dialog (for example row 1's power-on GO
+   prompt) and watch the Console tab — every message row logs its wait / send /
+   capture exchange.
+3. When the run ends, read the **Result** column for each row and the Summary
+   strip at the bottom. A row reports `PASS` when its capture pattern matched,
+   `FAIL` when the wait timed out or a fail keyword fired, and `IGNORE` for a
+   read-out row whose FAT item is advisory.
+4. Open the DUT report from the Report menu or `Report` button; the PDF keeps
+   the full log excerpt with PASS / FAIL highlights when the log is too long.
+
+The two screenshots below are from a real Windows bench run of the shipped
+reordered plan on the earlier four-tab UI (2026-12-19, before the current
+two-tab layout). They are kept as historical bench evidence and show what a
+finished run looks like: the FAT rows, the Wi-Fi / Bluetooth rows and the final
+**Overall Result PASS**.
+
+![Historical Windows bench capture: completed run overall PASS and the FAT / RF tail rows](images/16_02_fct_run_finished.png)
+
+![Historical Windows bench capture: same run scrolled to rows 1-20 showing boot, preparation, FAT and RF rows](images/16_03_fct_case_list_top.png)
+
+## Step 9 — The gates in front of Run (and Continue Run)
 
 `Run` is a gated button, and every gate has its own dialog. They fire in this
 order, so the first one you see is the one that is actually blocking:
@@ -314,7 +364,7 @@ order, so the first one you see is the one that is actually blocking:
 | 4 | *Plan Not Released* | the YAML is a Draft or an unlocked release | **Yaml Build · 07** → lock the required nodes → **Release** |
 | 5 | *No Available Tests* | both stages are disabled in Overall Flow | enable the stage you want to run |
 | 6 | *No Test Items* | both case tables are empty | load a plan with rows |
-| 7 | *Console Port Not Selected* | a used SER tab has no runtime port | pick the port (point 1) |
+| 7 | *Console Port Not Selected* | a used SER tab has no runtime port | pick the port (Step 7) |
 | 8 | *Console Not Connected* | the plan needs a serial / SSH channel and none is connected | connect the tab |
 | 9 | *Instrument Rack* | the real rack cannot open an instrument | check the Equipment page (port / address / power) |
 | 10 | serial scan prompt (Operator) or a DUMMY serial (Supervisor) | the Serial Number field is empty | scan or type the DUT serial; a Supervisor run continues with a dummy serial |
@@ -334,22 +384,13 @@ load — check the *Event Log* for the load error before re-loading.
 
 ## Summary — the FCT build loop
 
-- Load the YAML → review the 7 wizard nodes → check the 43-row FCT sequence
-  (prepare → FAT suite → Wi-Fi / Bluetooth → pull log and clean up) → let row 6
-  deploy the DUT assets → rebuild the DUT state (reboot) → run → read the
-  Summary verdicts.
+- Load the YAML → review node 01 scope and node 04 resources → check the
+  43-row FCT sequence (prepare → FAT suite → Wi-Fi / Bluetooth → pull log and
+  clean up) → let row 6 deploy the DUT assets → rebuild the DUT state (reboot)
+  → run → read the Summary verdicts.
 - FCT passes on **message evidence**: every row needs its capture pattern
   (`RF drivers loaded OK`, `WIFI_CONNECTED_OK`, `Overall result: PASS`). Keep the
   DUT scripts and their output markers in sync with the YAML captures.
 - This FRDM-IMX93 plan has **no firmware-flash stage** — the board ships
   pre-flashed, so node 03 locks with an empty item list and the sequence has no
   flash row.
-- The two dated bench screenshots `16_02_fct_run_finished.png` and
-  `16_03_fct_case_list_top.png` were retaken on the Windows bench on
-  2026-12-19 against the earlier four-tab UI (M254-M266) and the reordered
-  rev-1.0.0 plan: rows 8–33 run the FAT suite, rows 34–40 run the Wi-Fi and
-  Bluetooth checks, and the run finishes with **Overall Result PASS**. The
-  screenshots show this real run on FRDM-IMX93 (`STN-DEMO-01`, `SN-DEMO-0001`,
-  *Stop if failure* off, so peripheral-related failures do not halt the
-  remaining rows) and are kept as bench evidence in the image manifest rather
-  than embedded here.

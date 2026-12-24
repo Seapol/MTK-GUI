@@ -112,7 +112,7 @@ yields zero results, a classic-only dongle cannot see BLE advertisements, and
 instrument traffic.
 
 **More:** [Station Equipment](07_station_equipment.md) and
-[FCT Wi-Fi](ref/27_fct_wifi.md) / [FCT Bluetooth](ref/28_fct_bluetooth.md).
+[22. FCT Step Types](ref/22_fct_step_types.md) (`Wifi` and `Bluetooth`).
 
 ## 12. Virtual mode is for training
 

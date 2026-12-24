@@ -3,13 +3,13 @@
 > **Where this chapter sits:** the `Console` popup opened by the `Console`
 > button inside the `FCT` tab of [Test Work Flow](04_test_workflow.md). The
 > pane's own **Help** button opens this chapter.
-> **Read next:** [FCT Console](ref/23_fct_console.md) for the console step
-> family, [FCT Message](ref/24_fct_message.md) for the console message dialogs.
+> **Read next:** [22. FCT Step Types](ref/22_fct_step_types.md) for the console step
+> family (`Console`) and the console message dialogs (`Message`).
 
 Five fixed serial / SSH terminals, a Linux command helper and pop-out windows.
 FCT console rows read the same channel buffers to judge what the DUT said.
 
-![Console pane: SER1 selected, port row, Annotate / Record / Cmd Helper action row, log and Send row](images/12_console.png)
+![Console pane: Auto open/close Selected port checkbox, SER1 selected, port row, Config / Open / Close / Float, Annotate / Record / Cmd Helper action row, log and Send row](images/12_console.png)
 
 ## Open a serial channel in five steps
 
@@ -96,6 +96,29 @@ A serial COM port is runtime state, not configuration:
 - If a project needs a SER channel and no runtime port is selected, the
   run is blocked as **ERROR** (station configuration, not a DUT FAIL)
   with `Go to Console`; it never silently falls back to COM1.
+
+### Auto open/close Selected port
+
+The console header has one checkbox, **Auto open/close Selected port**. It is
+off by default and its state is remembered across restarts.
+
+1. Tick the checkbox once and pick the COM port for each SER channel used by
+   the plan (for example `COM5` for `SER1`). The selected port is remembered
+   with the workstation settings, so it does not need to be chosen again
+   after restarting MTK.
+2. Press **Run**. MTK opens the remembered selected port before the first
+   FCT step and logs the connection in the channel log.
+3. When the run ends, MTK saves logs and reports first, then closes the
+   selected port automatically and prints `Auto-closed COMx after run - swap
+   the DUT board, then press Run to reopen it.` Unplug the finished board,
+   connect the next one and press **Run** again; the same port is reopened
+   without opening the Console pane.
+4. If the remembered COM number is no longer present when **Run** is pressed
+   (for example the USB-serial adapter re-enumerated as another COM number),
+   the run does not start. MTK shows **Selected COM Port Not Available**
+   with **Go to Console** and **Cancel**. Choose **Go to Console**, pick the
+   correct COM port in the `Port:` dropdown, then press **Run** again.
+
 
 ### Open / Close Behavior
 

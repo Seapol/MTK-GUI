@@ -4,7 +4,7 @@
 > workspace pages. Its page-header **Help** button opens this chapter.
 > **Read next:** [Standard Operations](ref/20_standard_operations.md) and
 > [ICT Step Types](ref/21_ict_step_types.md) for the step vocabulary,
-> [FCT Operation](ref/22_fct_operation.md) for the FCT side,
+> [FCT Step Types](ref/22_fct_step_types.md) for the FCT side,
 > [Console](10_console.md) for the console popup.
 
 The Test Work Flow page is the operator's workspace: run control, the stage
@@ -343,9 +343,8 @@ Do not delete the row and never fake a verdict:
 3. Keep the disabled row in the plan, so the coverage gap stays visible in the
    table and in the report.
 
-Method-by-method detail for all twelve FCT methods lives in
-[FCT Operation](ref/22_fct_operation.md) and the per-family pages
-`ref/23`-`ref/28`.
+Method-by-method detail for every FCT category lives in
+[22. FCT Step Types](ref/22_fct_step_types.md).
 
 ## Power Rails Up Sequence
 

@@ -5,10 +5,12 @@
 > page itself; the node pages carry the field detail.
 > **Read next:** [Example FCT](16_example_fct.md) for the console / flash side.
 
-This chapter follows the shipped ICT example,
+This chapter is a step-by-step walkthrough of the shipped ICT example,
 `examples/ict_96624/S32N79-RDB-S_96624_EVT-Proto-1_HW-A_SW-A_rev-1.0.0.yaml`.
 It is a released, ICT-only plan: `Plan scope: ICT only`, four required nodes
-locked, revision 1.0.0. The screenshots below come from that example.
+locked, revision 1.0.0. Follow Steps 1-6 in order; each Yaml Build step ends
+with `Lock & Next →`, and the screenshots below show the expected state after
+that step.
 
 The Yaml Build page has seven nodes:
 
@@ -187,12 +189,38 @@ button is hidden on this node - node 07 only writes releases. If validation
 reports a finding, fix the named node and press `Release` again; nothing is
 written on a failed check.
 
-## Step 6 - Run it
+## Step 6 - Run the released plan
 
-Open **Test Work Flow** and let an Operator run the released plan. The Yaml Build
-page is no longer involved. A `Not tested` row and a runtime skip both report
-`IGNORE`; there is no separate `SKIPPED` result in the run tables. A Virtual ICT
-run prefixes the verdicts with `Virtual`.
+This step is performed by an Operator (a Supervisor can use the same Run
+control). Yaml Build is no longer involved.
+
+1. Open **Test Work Flow**. Load the released YAML if it is not already the
+   active project: the header shows the product identity and the project file.
+2. Select the **ICT** tab on the left. The table is populated from the released
+   sequence: each measurement row shows its `EN` check box, unit, measured
+   value, limits and result. The right-hand pane shows the DAQ power-rail
+   waveform area with the 12 rail checkboxes.
+3. For a bench check without hardware, switch to **Virtual** mode and press
+   **Run**. Virtual runs simulate the DUT and prefix every numeric verdict with
+   `Virtual` (`Virtual PASS` / `Virtual FAIL`); `IGNORE` rows keep `IGNORE`.
+   A `Not tested` row and a runtime skip both report `IGNORE`; there is no
+   separate `SKIPPED` result in the run tables.
+4. On real hardware, confirm the station is in **Real** mode, the DUT is
+   connected to the fixture and the PSU / DAQ channels are available, then
+   press **Run**. Rows run top to bottom: setup, unpowered R-GND checks, power
+   up, powered voltage checks, clock checks and teardown.
+5. After the run, scroll the ICT table to review `Measured` against `Min` /
+   `Max` and the final `Result` column. Open **Open DAQ Power Rails** to review
+   the captured ramp and click a rail checkbox to show or hide that rail.
+
+![Test Work Flow page after a Virtual ICT run of the 96624 example](images/02_test_workflow.png)
+
+The power-rail chart opens from the ICT tab. It plots the captured rail
+waveform; in Virtual mode the chart carries the `VIRTUAL DATA (simulated)`
+badge.
+
+![DAQ popup showing the 12-rail waveform from the Virtual ICT run](images/11_power_rails.png)
+
 
 ## What this example shows
 

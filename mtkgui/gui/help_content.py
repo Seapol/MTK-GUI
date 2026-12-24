@@ -41,6 +41,8 @@ HELP_ROOT = _help_root()
 #: 2026-10-27: chapters 15 (Example Build of ICT Test Case) and 16
 #: (Example Build of FCT Test Case) added - sixteen chapters in
 #: total.
+#: 2026-12-24: FCT category chapters 22-28 merged into one chapter 22
+#: (FCT Step Types) to keep the sidebar focused.
 CHAPTERS = [
     ("user_guide", "1. Overview", "01_overview.md"),
     ("getting_started", "2. Getting Started", "02_getting_started.md"),
@@ -70,14 +72,8 @@ CHAPTERS = [
     ("standard_operations", "20. Standard Operations",
      "ref/20_standard_operations.md"),
     ("ict_step_types", "21. ICT Step Types", "ref/21_ict_step_types.md"),
-    ("fct_operation", "22. FCT Operation", "ref/22_fct_operation.md"),
-    ("fct_console", "23. FCT Console", "ref/23_fct_console.md"),
-    ("fct_message", "24. FCT Message", "ref/24_fct_message.md"),
-    ("fct_transfer", "25. FCT Transfer", "ref/25_fct_transfer.md"),
-    ("fct_external_gui", "26. FCT External GUI",
-     "ref/26_fct_external_gui.md"),
-    ("fct_wifi", "27. FCT WiFi", "ref/27_fct_wifi.md"),
-    ("fct_bluetooth", "28. FCT Bluetooth", "ref/28_fct_bluetooth.md"),
+    ("fct_step_types", "22. FCT Step Types",
+     "ref/22_fct_step_types.md"),
 ]
 
 #: menu key -> section file (kept for direct lookups by key)

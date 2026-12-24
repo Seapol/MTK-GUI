@@ -37,8 +37,10 @@ def test_all_chapters_exist():
     # (SharePoint & Bitbucket) added - station setup finally documented
     # 2026-12-05: chapters 20-28 (Standard Operations + 8 step-type ref
     # chapters) added by M189
-    assert len(HELP_TOPICS) == 28
-    assert len(CHAPTERS) == 28
+    # 2026-12-24: FCT step-type reference chapters 22-28 merged into
+    # chapter 22 (FCT Step Types) - 22 chapters in total
+    assert len(HELP_TOPICS) == 22
+    assert len(CHAPTERS) == 22
 
 
 def test_every_chapter_renders_non_empty():
@@ -104,16 +106,17 @@ def test_topic_page_html_navigation():
 
 # ------------------------------------------------------- version history
 def test_version_history_page_renders_release_log():
-    """Help > Version History renders the standalone release log with
-    the versioning rule and the v1.0.0.0 baseline entry (releases
-    only - develop commits are never recorded)."""
+    """Help > Version History renders the newest-first commit log with
+    the recording rule, the versioning rule and the v1.0.0.0 baseline."""
     from mtkgui import __version__
     from mtkgui.gui.help_content import version_history_page_html
     page = version_history_page_html()
     assert "MTK GUI &mdash; Version History" in page
-    assert "Versioning rule" in page or "Versioning rule" in page.lower()
+    assert "Recording rule" in page
+    assert "Versioning rule" in page
+    assert "every clean-worktree push to GitHub" in page
     assert f"{__version__} - 2026-10-14" in page
-    assert "develop</code> commits are NOT recorded" in page
+    assert page.index("15aca01") < page.index("v1.0.0.0 - 2026-10-14")
 
 
 def test_version_history_menu_opens_browser(qapp, monkeypatch):
@@ -220,8 +223,8 @@ def test_reference_anchors_render_as_ids():
     assert '<h4 id="fct-operation-power_on">' in html
     assert "{#" not in html
     link = markdown_to_html(
-        "see [power on](ref/22_fct_operation.md#fct-operation-power_on)")
-    assert ('href="mtkgui-help://22_fct_operation.html#fct-operation-power_on"'
+        "see [power on](ref/22_fct_step_types.md#fct-operation-power_on)")
+    assert ('href="mtkgui-help://22_fct_step_types.html#fct-operation-power_on"'
             in link)
 
 

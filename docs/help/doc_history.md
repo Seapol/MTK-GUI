@@ -9,31 +9,25 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 01_overview.md | 3ac9a0d | 2026-12-21 | 2026-12-21 | audited |
 | 02_getting_started.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
 | 03_menus.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
-| 04_test_workflow.md | c858316 | 2026-12-21 | 2026-12-21 | audited |
+| 04_test_workflow.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 | 05_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 06_instruments.md | 26cdc1e | 2026-12-19 | 2026-12-19 | audited |
 | 07_station_equipment.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 08_hardware_bom.md | c62f25b | 2026-12-18 | 2026-12-18 | audited |
 | 09_yaml_build.md | 3ac9a0d | 2026-12-21 | 2026-12-21 | audited |
-| 10_console.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
+| 10_console.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 | 11_reports_logs.md | 40925e6 | 2026-12-21 | 2026-12-21 | audited |
 | 12_audit_security.md | c857cc2 | 2026-12-19 | 2026-12-19 | audited |
 | 13_case_editor_config.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
 | 14_faq.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
-| 15_example_ict.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
-| 16_example_fct.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
-| 17_tips_and_troubleshooting.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
+| 15_example_ict.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
+| 16_example_fct.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
+| 17_tips_and_troubleshooting.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 | 18_windows_deployment.md | 40925e6 | 2026-12-21 | 2026-12-21 | audited |
 | 19_sharepoint_and_bitbucket.md | d3231c6 | 2026-12-19 | 2026-12-19 | audited |
-| ref/20_standard_operations.md | b8a4dbe | 2026-12-19 | 2026-12-19 | audited |
+| ref/20_standard_operations.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 | ref/21_ict_step_types.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
-| ref/22_fct_operation.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/23_fct_console.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/24_fct_message.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/25_fct_transfer.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/26_fct_external_gui.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/27_fct_wifi.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| ref/28_fct_bluetooth.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
+| ref/22_fct_step_types.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 | steps/01_design_input.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/02_parse_nets.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
 | steps/03_firmware_config.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
@@ -41,7 +35,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/05_build_ict_sequence.md | b8a4dbe | 2026-12-19 | 2026-12-19 | audited |
 | steps/06_build_fct_sequence.md | 0f1ca74 | 2026-12-21 | 2026-12-21 | audited |
 | steps/07_apply_save.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
-| version_history.md | c62f25b | 2026-12-18 | 2026-12-19 | audited |
+| version_history.md | 15aca01 | 2026-12-24 | 2026-12-24 | audited |
 
 ## Image baselines
 
@@ -60,7 +54,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 11_power_rails.png | 522bc29 | 2026-12-21 |
 | 11_reports_page.png | 519f5ea | 2026-12-15 |
 | 12_audit_page.png | 519f5ea | 2026-12-15 |
-| 12_console.png | 522bc29 | 2026-12-21 |
+| 12_console.png | 15aca01 | 2026-12-24 |
 | 13_case_editor.png | 519f5ea | 2026-12-15 |
 | 13_config_page.png | 519f5ea | 2026-12-15 |
 | 13_inst_daq973a.png | c62f25b | 2026-12-18 |
@@ -75,6 +69,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 16_01_fct_sequence.png | 83bc578 | 2026-12-19 |
 | 16_02_fct_run_finished.png | 83bc578 | 2026-12-19 |
 | 16_03_fct_case_list_top.png | 83bc578 | 2026-12-19 |
+| 16_04_fct_design_input.png | 15aca01 | 2026-12-24 |
 | 16_inst_u2355a.png | c62f25b | 2026-12-18 |
 | 17_inst_n5747a.png | c62f25b | 2026-12-18 |
 | 20_sharepoint_upload_dialog.png | c62f25b | 2026-12-19 |
@@ -115,6 +110,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 04_test_workflow.md | 2026-12-21 | 16bdfc7 | M269: long fixed light-blue ICT/FCT tabs with a running sweep highlight, left-aligned fixed-width Open DAQ Power Rails / Open Console buttons, and Go to Console now opens the FCT Console popup on the missing channel; 02 screenshot retaken in commit 38b791e |
 | 04_test_workflow.md | 2026-12-21 | 40925e6 | M270: DAQ AI Start and DAQ AI End are unjudged operations reported as Done on completion and Error when they cannot run, in both Real and Virtual mode and never folded to Virtual PASS or IGNORE; 02 screenshot retaken in commit 86d8c22 |
 | 04_test_workflow.md | 2026-12-21 | c858316 | M271: page layout describes the fixed 220 x 40 px light-blue workspace tabs with accent top border and blue selected label |
+| 04_test_workflow.md | 2026-12-24 | 15aca01 | Updated cross-links from the old FCT family pages to the merged 22. FCT Step Types chapter. |
 | 05_equipment.md | 2026-12-15 | ca7e722 | M252: rewrite chapters 1-7 as task-first pages |
 | 05_equipment.md | 2026-12-18 | c62f25b | M261: audited against equipment_page.py - the diagram is read-only and only the left-column Config buttons edit; removed the status-bar Instruments LED row (state lives on the page: window LED plus left-column row LEDs and Refresh / Self-Test All); Parameter Configuration now lists only the three reachable instruments; zoom range 50-300 % with Fit / Reset 100% and auto-fit; Console Configuration framing plus SSH only; Router Wi-Fi AP is a profile manager and RJ45 keeps the route check; read-only blocks described as Hardware Info windows; Real-mode Connect wording and the Manual Fixture notice; screenshot inspected and kept (already current) |
 | 06_instruments.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
@@ -133,6 +129,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 10_console.md | 2026-12-15 | 636d29d | M252b: rewrite chapters 08-13 (hardware BoM, Yaml Build page, Console, Reports, Audit, Case Editor & Config); drop cross-chapter duplication and fix real-UI label drift |
 | 10_console.md | 2026-12-18 | c62f25b | M261: the console is the fourth tab of the Test Work Flow page (not a bottom-right splitter pane), the Help button stays disabled for the render itself, and the status-bar console lights claim is gone - each tab shows its state through Open and Close and its log; SER tab colors, port refresh, log options, send panel, command helper and capture flow verified against the widgets; screenshot inspected and kept |
 | 10_console.md | 2026-12-21 | 0f1ca74 | M267: Console chapter locates the pane in the Console popup opened from the FCT tab |
+| 10_console.md | 2026-12-24 | 15aca01 | Added the Auto open/close Selected port section and refreshed 12_console.png; updated FCT reference links to the merged 22. FCT Step Types chapter. |
 | 11_reports_logs.md | 2026-12-15 | 44f68c6 | M253b: one wording for the report folder (runs, with DUT Report as the legacy alias), channel allocation card attached to chapter 9 |
 | 11_reports_logs.md | 2026-12-18 | c62f25b | M261: rewritten around what the main window reaches - the Report menu items, the per-run evidence folder (dut.json, console.log, rails CSV, certificate PDF, ASCII dump, MES CSV), the real Statistics dialog (data source switch, overview cards, charts, Cp and CpK, run history) with its month shard under work/statistics, and the current Event Log pane (one stamp per line, Simplified and Detailed levels, right-click copy, clear and save, session file under logs/event); the retired ReportPage dashboard and its audit-log claims are gone and its screenshot is archived in the manifest |
 | 11_reports_logs.md | 2026-12-19 | c62f25b | M261 fix: the console appendix cap is 10 pages x 90 lines = 900 wrapped lines (report_console.APPENDIX_MAX_LINES), not 1000 |
@@ -153,15 +150,18 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 15_example_ict.md | 2026-12-19 | c62f25b | M261: rebuilt the walkthrough on the shipped 96624 release - real identity and file names, node 02 summary counts, 82 / 20 / 24 station rows with the two unallocated power nets noted, the current node-05 columns and buttons, the row editor fields, 4 / 4 required nodes for an ICT-only plan, RELEASED rev-1.0.0 and a File name from the released file; all five screenshots retaken and a node-07 shot added |
 | 15_example_ict.md | 2026-12-19 | b8a4dbe | M262: node 05 reopens a saved release sequence unchanged instead of regenerating it; the clock row editor labels kHz rows Expected/Min/Max (kHz) with three decimals, while legacy unit: Hz rows keep (Hz) labels |
 | 15_example_ict.md | 2026-12-21 | 0f1ca74 | M267: Not tested / runtime skip rows report IGNORE (upper-case) |
+| 15_example_ict.md | 2026-12-24 | 15aca01 | Expanded the walkthrough to six numbered steps with a detailed Test Work Flow run step, DAQ power-rail review and two run screenshots (02_test_workflow.png, 11_power_rails.png). |
 | 16_example_fct.md | 2026-12-15 | 4555d9f | docs(help) + docs: the real Run gates in ch16, the bench capture explained, three historical records desensitised |
 | 16_example_fct.md | 2026-12-19 | c62f25b | M261: rewrote around the shipped FRDM-IMX93 rev-1.0.0 release - exact file name and 96411 identity, 43 all-enabled rows with the shipped category and type counts, current node-06 columns and editor, 4 / 4 required nodes, the three-entry deploy list with the connect_wifi.sh gap, the 26-row FAT block, the current Run-gate chain, and the pre-M254 bench shots archived as history |
 | 16_example_fct.md | 2026-12-19 | c107f3d | M262: the shipped rev-1.0.0 FCT example now lists all four serial_deploy_files (connect_wifi.sh included) and uses YOUR_AP_SSID / YOUR_AP_PASSWORD placeholders instead of authoring-bench credentials; the deploy table and warning were updated accordingly |
 | 16_example_fct.md | 2026-12-19 | f68dfbd | M262: retaken 16_02 / 16_03 on the Windows bench against the post-M254 four-tab UI; the FCT sub-item block now paints an opaque base so the table item text no longer bleeds through the FAT per-item rows |
 | 16_example_fct.md | 2026-12-19 | 83bc578 | M263/M264: reordered the shipped FCT plan to load RF drivers then run the 26-row FAT suite (rows 8-33) before Wi-Fi (rows 34-37) and Bluetooth (rows 38-40); Wi-Fi connect timeout widened to 60 s; chapter 16 row table, row references, bench notes and the three example screenshots synced to the reordered PASS run |
 | 16_example_fct.md | 2026-12-21 | 0f1ca74 | M267: FAT read-out Result maps WARN/SKIP/INFO to IGNORE (never WARN); expanded sub-items keep INFO and fold WARN/SKIP to IGNORE; bench screenshot note retains earlier four-tab date |
+| 16_example_fct.md | 2026-12-24 | 15aca01 | Reorganized the walkthrough into nine numbered steps with node 01, node 04, node 06, Console and bench-run sections; added 16_04_fct_design_input.png, the refreshed Console image and the historical 16_02/16_03 bench evidence shots; updated FCT links. |
 | 17_tips_and_troubleshooting.md | 2026-12-15 | 8adb55b | fix(engine) + docs(help): run-scoped fat.py Summary cache, ch16 bench evidence |
 | 17_tips_and_troubleshooting.md | 2026-12-19 | c62f25b | M261: re-verified all sixteen tips - corrected the station folders (projects root, replaced config dir, logs outside work), the MTK-sheet fingerprint rules, the 10-page / 900-line console appendix and its console.log dump, the fat.log source wording, the Shopfloor busy state, the upload retry moments, the three-second Exit wait, the Statistics path, the Virtual-mode scope, the row comment entry and the Not test vocabulary |
 | 17_tips_and_troubleshooting.md | 2026-12-21 | 0f1ca74 | M267: disabled rows report upper-case IGNORE |
+| 17_tips_and_troubleshooting.md | 2026-12-24 | 15aca01 | Updated troubleshooting links to the merged 22. FCT Step Types chapter. |
 | 18_windows_deployment.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | 18_windows_deployment.md | 2026-12-19 | c62f25b | M261: audited against build_windows.ps1, the Windows spec, app_paths and the version sources - the iron-rule gate and post-build checks, iperf3 and examples bundled by the spec, the fixed dist stamp with the manual restamp after OutDir, the projects report root and the replaced config (station file included), the current smoke plan and Virtual PASS counts, the grey / yellow / green Equipment states, Connect and Test Connection, and the current examples folders |
 | 18_windows_deployment.md | 2026-12-19 | 26660cb | M262: the spec writes _build_version.txt into PyInstaller DISTPATH so -OutDir builds are stamped automatically; removed the manual restamp step |
@@ -173,24 +173,12 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | ref/20_standard_operations.md | 2026-12-15 | 52288bb | M252c: rewrite chapters 14-19 (FAQ index, both worked examples counted against the shipped YAML, tips, deployment layout, publishing) |
 | ref/20_standard_operations.md | 2026-12-19 | c62f25b | M261: audited every procedure against the current UI - login has no fixture switch, node 04 uses Check availability / Refresh from Station (no no-reply row text), OP-05 rewritten to the v2 ICT table (no Import Nets / Clear Sequence, Not tested = IGNORE, frame rows undeletable, block-local moves), OP-06 rewritten to the six-column FCT table and its editors, OP-07 Target file -> Release file and the real Writing / Loading messages, OP-09 serial parameters live under Equipment > Host PC, OP-12 Save as... |
 | ref/20_standard_operations.md | 2026-12-19 | b8a4dbe | M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz) |
+| ref/20_standard_operations.md | 2026-12-24 | 15aca01 | Updated reference links to the merged 22. FCT Step Types chapter. |
 | ref/21_ict_step_types.md | 2026-12-10 | e3a3e35 | M201: Node 06 FCT sequence audit, Run variables and Help sync |
 | ref/21_ict_step_types.md | 2026-12-19 | c62f25b | M261: rewritten to the current v2 vocabulary - three test kinds (R-GND / Power Voltage / Clock Hz) with their row-editor fields and defaults, the six operation sub-types, the four neutral kinds, the six blocks and their order rules, and the DONE / PASS / FAIL / ERROR verdicts with Ignore at run time |
 | ref/21_ict_step_types.md | 2026-12-19 | b8a4dbe | M262: the clock row editor labels Expected/Min/Max (kHz) for current rows; legacy unit: Hz rows show (Hz) |
 | ref/21_ict_step_types.md | 2026-12-21 | 0f1ca74 | M267: Not tested rows report upper-case IGNORE |
-| ref/22_fct_operation.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
-| ref/22_fct_operation.md | 2026-12-19 | c62f25b | M261: verdicts corrected to the real op semantics (DONE on success, ERROR on a platform failure - never PASS/FAIL), Fixture Ready described with its debounce and its three Error texts, DAQ AI Start / End marked ICT-only with rate_hz / arm_lead_ms / window_ms, Delay has no timeout field, and adapter power noted as the seeded MessageGoStop rows |
-| ref/23_fct_console.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
-| ref/23_fct_console.md | 2026-12-19 | c62f25b | M261: corrected the console verdicts - Wait / Send / Capture timeouts are FAIL (never ERROR), fail-only capture passes on timeout, capture without a judge is refused, the SSH connection failure stays an ERROR, and the CLI row now documents its host-side execution, working directory, idle timer, exit-code rule and the blank-command ERROR |
-| ref/24_fct_message.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
-| ref/24_fct_message.md | 2026-12-19 | c62f25b | M261: positive message answers corrected from PASS to DONE (message rows are structure steps), the OK row no longer called non-modal (only the Console variant is modeless), and the console variants now state the real wait semantics - wait timeout is FAIL, unbound channel is ERROR, close-window answer per MESSAGE_CLOSE_ACTION |
-| ref/25_fct_transfer.md | 2026-12-15 | 9e37320 | M245/M246 + docs(help): bench fixes found by a real FRDM-IMX93 FCT run, ch16 evidence |
-| ref/25_fct_transfer.md | 2026-12-19 | c62f25b | M261: SFTP failures corrected to platform ERROR (unbound channel, no SFTP endpoint, timeout - the DUT is not judged by a file copy), serial pull no longer claims to delete the source file (only the DUT-side base64 staging file is removed), and the pull protocol text kept in step with serial_transfer.py (PULL_CHUNK requests of 1000 base64 chars, three attempts) |
-| ref/26_fct_external_gui.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
-| ref/26_fct_external_gui.md | 2026-12-19 | c62f25b | M261: flash launch failure corrected from ERROR to FAIL (flash GUI launch failed / Flash Tool Path is not configured), the slot named as stored step data edited in the source plan, and the test row corrected - it does not launch a tool, it only asks the operator for the Yes / No verdict |
-| ref/27_fct_wifi.md | 2026-12-14 | 216dd74 | M250: user guide drift fixes, node-page screenshots, image manifest rewritten |
-| ref/27_fct_wifi.md | 2026-12-19 | c62f25b | M261: route value corrected to host_hotspot (WIFI_PATH_HOST), the stale retries field dropped from all three rows (RF JSON + row timeout instead), and the iperf3 bundle / PlatformBackendMissing ERROR paths re-verified against fct_exec and the Windows spec |
-| ref/28_fct_bluetooth.md | 2026-12-05 | 9adb6dd | M189 A: document all 32 step types and register the ref chapters |
-| ref/28_fct_bluetooth.md | 2026-12-19 | c62f25b | M261: stale retries field dropped (RF JSON + row timeout), pair restated as connect + verify, and the tone row corrected - the host judges the playback it performed (tone_played), not audibility; a heard-it answer belongs to a separate Message Yes / No (Console) row |
+| ref/22_fct_step_types.md | 2026-12-24 | 15aca01 | M261 follow-up: merged the seven FCT reference chapters (22-28: Operation, Console, Message, Transfer, ExternalGui, Wifi, Bluetooth) into one page, keeping all existing section anchors and H2 categories; replaced the old per-family links |
 | steps/01_design_input.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
 | steps/01_design_input.md | 2026-12-19 | c62f25b | M261: audited against design_input_panel.py - the Route A / B / C labels, the real batch options, the six FCT test types and their DUT-software subsets, the validated import behaviour, the Assets gate and the exact lock messages; the example now uses the shipped 96624 identity and files |
 | steps/02_parse_nets.md | 2026-12-15 | 4b2f859 | M252d: node pages reflowed (blank line between every wrapped line made each sentence its own paragraph), cross-chapter .md links now render as real links, fix phantom step names in the resource map |
@@ -210,6 +198,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | steps/07_apply_save.md | 2026-12-19 | c62f25b | M261: audited against the current node 07 panel - the Release button lives in the dialog footer (disabled while EMPTY and turning into Re-release after a release), Save Draft is hidden and Exit writes nothing, an invalid revision is ignored and reverts, the release checks include a disabled required module, and the MTK ICT sheet example now uses the real revA token |
 | version_history.md | 2026-12-15 | 7799072 | M253a: screenshot run skips the Virtual notice under MTKGUI_NO_MODAL_NOTICE=1; manifest documents the Windows capture set; static guard that every help_entry topic and node topic resolves |
 | version_history.md | 2026-12-19 | c62f25b | M261: rolling block moved from 4b2f859 (M252d) to c62f25b (M260), the v1.0.0.0 release entry and the versioning rule kept, and the missing milestones added from the commit log - M254a/b/c/h, M255, M256, M257, M258, M259, M260 and the M261 User Guide refresh |
+| version_history.md | 2026-12-24 | 15aca01 | Rewrote Version History in newest-first order with one row per recent commit (hash, UTC+8 commit time, concise change summary), added the recording rule for every clean-worktree push, and kept the v1.0.0.0 baseline at the bottom. |
 
 ## Image history
 
@@ -246,6 +235,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 12_console.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 12_console.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - SER1-SER4 plus SSH1 tabs, Port + Refresh, Config / Open / Close / Float, Timestamp / HEX / Auto scroll / Filter, Annotate / Record / Cmd Helper / Clear / Save and the Send row still match; image kept unchanged |
 | 12_console.png | 2026-12-21 | 522bc29 | M268: retaken as the Console popup opened from the FCT tab after M267 moved multi_console into a reusable non-modal dialog; SER1 selected with Port + Refresh, Config / Open / Close / Float, log options and Send row |
+| 12_console.png | 2026-12-24 | 15aca01 | M261 follow-up: refreshed headless macOS window-only capture showing the Auto open/close Selected port checkbox added in the console automation work |
 | 13_case_editor.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 13_config_page.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 13_inst_daq973a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
@@ -276,6 +266,7 @@ Generated from `docs/help/doc_history.yaml` by `python tools/doc_freshness.py --
 | 16_03_fct_case_list_top.png | 2026-12-19 | c62f25b | M261: kept as archived historical evidence - the window shows the pre-M254 UI and the old plan, so the current chapter no longer references it |
 | 16_03_fct_case_list_top.png | 2026-12-19 | f68dfbd | M262: retaken on the Windows bench against the post-M254 four-tab UI - the same run, case list scrolled to the top with the clean FAT storage sub-item block and Event Log tail |
 | 16_03_fct_case_list_top.png | 2026-12-19 | 83bc578 | M263/M264: retaken on the Windows bench from the same PASS run of the reordered rev-1.0.0 plan - case list scrolled to the top with the boot/preparation rows then the FAT suite rows 8-20, Overall Result PASS and Event Log tail |
+| 16_04_fct_design_input.png | 2026-12-24 | 15aca01 | M261 follow-up: headless macOS window-only capture of node 01 for the shipped FRDM-IMX93 FCT-only example (identity filled, ICT disabled, FCT enabled with Linux and /root/fct_assets), cropped to the panel content |
 | 16_inst_u2355a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
 | 16_inst_u2355a.png | 2026-12-18 | c62f25b | M261: inspected against c62f25b - USB interface, Sample rate (kSa/s) 20, Range (V) 10, Averaging 1 and the AI Read / Counter / DIO Loopback / Self Test buttons still match; image kept unchanged |
 | 17_inst_n5747a.png | 2026-12-15 | 519f5ea | M253: every screenshot retaken on the real Windows 10/11 desktop (Qt windows platform, no offscreen tofu), ICT shots show a Virtual run with measured values and a real rails waveform, station id desensitised to STN-DEMO-01 |
